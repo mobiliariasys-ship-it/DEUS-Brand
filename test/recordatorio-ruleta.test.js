@@ -277,7 +277,7 @@ test('el correo dice qué pasa: vence, el premio mejorado, el código y cómo da
 
 test('el checkout de la tienda descuenta el 10% extra de la correa y muestra el premio de ahora', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  const i = html.indexOf('function descuentoRuleta()');
+  const i = html.indexOf('function descuentoRuleta(');
   let prof = 0, fin = -1;
   for (let k = html.indexOf('{', i); k < html.length; k++) {
     if (html[k] === '{') prof++;

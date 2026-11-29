@@ -809,6 +809,10 @@ main{max-width:1280px;margin:0 auto;padding:48px 24px 100px;}
 .price-block .price-save{vertical-align:middle;margin-left:12px;font-size:.72rem;padding:5px 12px;}
 .price-block .price-was{font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:#95989f;text-decoration:line-through;text-decoration-color:rgba(255,255,255,.4);text-decoration-thickness:1.5px;margin-left:12px;vertical-align:middle;}
 .fc-price .price-save{margin-left:10px;font-size:.6rem;padding:3px 9px;vertical-align:middle;}
+/* Premio de la ruleta en el precio (ver pintarPrecios()): sello y nota en el verde del ahorro. */
+.price-save.premio{color:#81c798;border-color:rgba(129,199,152,.45);}
+.pb-premio{font-family:'DM Sans',sans-serif;font-size:.8rem;font-weight:600;letter-spacing:.3px;color:#81c798;margin-top:7px;line-height:1.3;white-space:normal;}
+.fc-premio{display:block;font-family:'DM Sans',sans-serif;font-size:.8rem;font-weight:600;letter-spacing:.3px;color:#81c798;margin-top:7px;}
 .reassure-item small{display:block;color:#7f899f;font-size:.63rem;font-weight:400;margin-top:3px;line-height:1.45;}
 .join-line{margin-top:18px;display:flex;align-items:center;gap:11px;font-size:.84rem;color:#ccced2;line-height:1.5;}
 .join-line svg{flex-shrink:0;}
@@ -2153,6 +2157,16 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 .rlc-btn{height:46px;padding:0 16px;border:1px solid #e8b464;background:transparent;color:#e8b464;font:inherit;font-weight:800;font-size:12.5px;letter-spacing:1.4px;text-transform:uppercase;border-radius:2px;cursor:pointer;}
 .rlc.ok .rlc-in{border-color:#81c798;}
 .rlc.ok .rlc-btn{border-color:#4a505c;color:#b5b9c2;}
+/* La ruleta en un cuadrado junto al código (abre la ruleta). Le quita ancho
+   al campo, así que la fila va más junta y, con el código ya aplicado (solo
+   lectura), la letra baja un poco: en un celular de 360 px entra entero un
+   DEUS7-XXXXXX o DEUS3K-XXXXXX. */
+.rlc-fila{gap:6px;}
+.rlc.ok .rlc-in{font-size:14px;letter-spacing:.4px;padding:0 9px;text-overflow:ellipsis;}
+.rlc.ok .rlc-btn{padding:0 11px;letter-spacing:1px;}
+.rlc-rueda{flex:none;width:46px;height:46px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid #454c5b;background:#141416;border-radius:2px;cursor:pointer;transition:border-color .2s;}
+.rlc-rueda svg{display:block;width:28px;height:32px;}
+.rlc-rueda:hover,.rlc-rueda:focus-visible{border-color:#e8b464;}
 .rlc-msg{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#7f889e;margin-top:8px;}
 .rlc-msg:empty{display:none;}
 .rlc-msg.bien{color:#81c798;}
@@ -2244,6 +2258,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   function leer() { try { return JSON.parse(localStorage.getItem(CLAVE) || 'null') || {}; } catch (e) { return {}; } }
   function guardar(o) { try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch (e) {} }
   function evento(n) { try { if (window.deusEvento) window.deusEvento('accion:' + n); } catch (e) {} }
+  // El código aplicado en el checkout (deus-ruleta-aplicado), si hay uno.
+  function codigoAplicado() { try { var ap = JSON.parse(localStorage.getItem('deus-ruleta-aplicado') || 'null'); return ap && ap.codigo; } catch (e) { return null; } }
+  function checkoutAbierto() { var co = document.getElementById('checkout-overlay'); return !!(co && co.classList.contains('show')); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function clp(n) { return '$' + Math.round(n).toLocaleString('es-CL'); }
   function precio() { try { return precioBanda(); } catch (e) { return 68990; } }
@@ -2480,7 +2497,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     capa.classList.remove('abierta');
     var c = capa; capa = null; lienzo = null; ctx = null; rayos = [];
     setTimeout(function () { if (c.parentNode) c.parentNode.removeChild(c); }, 260);
-    document.body.style.overflow = '';
+    // Abierta desde el cuadrado del checkout: la página sigue sin scroll detrás.
+    document.body.style.overflow = checkoutAbierto() ? 'hidden' : '';
     document.removeEventListener('keydown', teclaEsc);
   }
   function teclaEsc(e) { if (e.key === 'Escape') cerrarRuleta(); }
@@ -2543,6 +2561,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       var e = leer(); e.estado = 'giro'; e.email = correo; e.codigo = d.codigo; e.premio = d.premio; e.color = d.color; e.vence = d.vence; e.yaGiro = !!d.yaGiro; e.usado = !!d.usado; e.giroEn = Date.now(); delete e.otro; guardar(e);
       // Código nuevo y sin usar: ya se le puede ofrecer otro lanzamiento.
       if (d.codigo && !d.yaGiro && !d.usado) armarOtroLanzamiento(d.codigo);
+      // El correo del premio ya va en camino: si es un descuento, queda
+      // aplicado y la página entera muestra su precio (ver ponerPremioGanado).
+      if (d.codigo && !d.usado && typeof ponerPremioGanado === 'function') ponerPremioGanado(d);
       finalFuerte(indiceDe(d.premio.id));
       setTimeout(function () { pantallaPremio(); }, quieto ? 300 : 1300);
     }, function (e) {
@@ -2593,7 +2614,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         opcion({ codigo: e.otro.codigo, premio: e.otro.premio }, '2º lanzamiento', 1, vencido) + '</div>';
     } else if (pr.tipo === 'descuento') {
       var p = precio(), d = pr.monto ? pr.monto : Math.ceil(p * pr.pct / 100);
-      medio = cod + enviado + '<div class="rl-precio"><s>' + clp(p) + '</s><b>' + clp(p - d) + '</b></div>';
+      medio = cod + enviado + '<div class="rl-precio"><s>' + clp(p) + '</s><b>' + clp(p - d) + '</b></div>' +
+        (!vencido && codigoAplicado() === e.codigo ? '<div class="rl-fino" style="margin:-4px 0 12px;color:#7fc9a0">Listo: ya ves este precio en toda la página.</div>' : '');
     } else if (pr.tipo === 'correa') {
       var col = e.color === 'gris' ? 'gris' : 'negra';
       medio = '<p class="rl-texto">Tu DEUS Band llega con <b>3 correas</b>: las 2 de siempre + <b>1 de tela extra</b>, del color que elijas.</p>' +
@@ -2663,7 +2685,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     cerrarRuleta();
     setTimeout(function () {
       if (typeof aplicarCodigoRuleta === 'function') aplicarCodigoRuleta(cod, { color: col, silencioso: true });
-      if (typeof abrirCheckout === 'function') abrirCheckout();
+      // Si la abrió desde el checkout, se vuelve a ese mismo checkout (abrirlo
+      // de nuevo le borraría la cantidad y las correas que ya eligió).
+      if (typeof abrirCheckout === 'function' && !checkoutAbierto()) abrirCheckout();
       // El código solo sirve con el correo que lo ganó: se deja escrito para
       // que nadie lo cambie sin querer y el pago lo rechace.
       var em = document.getElementById('co-email');
@@ -2719,6 +2743,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.premio) { var x = new Error(d.error || 'error'); x.tipo = d.tipo; throw x; } return d; }); });
     girar(pedido, function (d) {
       var est = leer(); est.otro = { codigo: d.codigo, premio: d.premio, color: d.color }; est.vence = d.vence; guardar(est);
+      // Si el segundo es un descuento mejor, la página pasa a mostrar ese
+      // (igual elige cuál usar en la pantalla de los dos premios).
+      if (typeof ponerPremioGanado === 'function') ponerPremioGanado(d, est.codigo);
       codigoVivo = null;
       finalFuerte(indiceDe(d.premio.id));
       setTimeout(function () { pantallaPremio(); }, quieto ? 300 : 1300);
@@ -3232,7 +3259,24 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <div class="rlc" id="rl-codigo">
               <div class="rlc-k" id="rlc-k">¿Tienes un código?</div>
               <div class="rlc-fila">
-                <input class="rlc-in" id="rlc-in" placeholder="Escribe tu código" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                <!-- La ruleta en un cuadrado junto al código (pedido del dueño,
+                     29-nov-2026): la misma miniatura de la pestaña lateral.
+                     Abre la ruleta para girar o ver el premio que ya tiene. -->
+                <button type="button" class="rlc-rueda" onclick="ruletaDesdeCupon()" aria-label="Abrir la ruleta Gira y gana" title="Gira y gana">
+                  <svg viewBox="0 0 40 46" aria-hidden="true">
+                    <circle cx="20" cy="26" r="19.5" fill="#141416"/>
+                    <path d="M20,26 L20,9 A17,17 0 0,1 33.29,15.4 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
+                    <path d="M20,26 L33.29,15.4 A17,17 0 0,1 36.57,29.78 Z" fill="#a3a3a3"/>
+                    <path d="M20,26 L36.57,29.78 A17,17 0 0,1 27.38,41.32 Z" fill="#f0c3ca"/>
+                    <path d="M20,26 L27.38,41.32 A17,17 0 0,1 12.62,41.32 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
+                    <path d="M20,26 L12.62,41.32 A17,17 0 0,1 3.43,29.78 Z" fill="#a3a3a3"/>
+                    <path d="M20,26 L3.43,29.78 A17,17 0 0,1 6.71,15.4 Z" fill="#f0c3ca"/>
+                    <path d="M20,26 L6.71,15.4 A17,17 0 0,1 20,9 Z" fill="#e2b766"/>
+                    <circle cx="20" cy="26" r="5" fill="#141416" stroke="#f2f2f2" stroke-width="1.4"/>
+                    <path d="M14.5,0 H25.5 L20,11.5 Z" fill="#f0c3ca" stroke="#141416" stroke-width="1.2" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <input class="rlc-in" id="rlc-in" placeholder="Tu código" autocomplete="off" autocapitalize="characters" spellcheck="false"
                        onkeydown="if(event.key==='Enter'){event.preventDefault();aplicarCodigoRuleta(this.value);}">
                 <button type="button" class="rlc-btn" id="rlc-btn" onclick="botonCodigoRuleta()">Aplicar</button>
               </div>
@@ -3908,6 +3952,19 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           mostrarAvisoEnvioGratis();
           // Lo que escribió antes (mejora 4): solo rellena campos vacíos.
           if (window.deusReponerBorrador) window.deusReponerBorrador();
+          // Con el premio de la ruleta ya aplicado (ponerPremioGanado), el
+          // código solo sirve con el correo que lo ganó: se deja escrito si el
+          // campo está vacío, como hace "Usar mi descuento".
+          if (!checkoutTapones && premioRuleta) {
+            const em = document.getElementById('co-email');
+            let st = null;
+            try { st = JSON.parse(localStorage.getItem('deus-ruleta') || 'null'); } catch (e) {}
+            const suyo = st && typeof st.email === 'string' && (st.codigo === premioRuleta.codigo || (st.otro && st.otro.codigo === premioRuleta.codigo));
+            if (em && !em.value && suyo) {
+              em.value = st.email;
+              try { em.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+            }
+          }
           // El despliegue parte siempre desde arriba del todo; si se estaba
           // cerrando, se corta el cierre (ver .checkout-overlay en el CSS).
           clearTimeout(cierreCheckout);
@@ -4291,25 +4348,88 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         if (!premioRuleta || typeof premioRuleta.codigo !== 'string' || !premioRuleta.premio || typeof premioRuleta.premio !== 'object') premioRuleta = null;
         // MISMA regla que descuentoPremio() en services/precio.js: el % va sobre
         // las bandas y se redondea hacia arriba; el monto fijo, una vez.
-        function descuentoRuleta() {
-          if (!premioRuleta || checkoutTapones) return 0;
-          const pr = premioRuleta.premio || {};
-          const bandas = precioBanda() * checkoutQty;
+        // Sin argumentos: lo del checkout (checkoutQty). Con `cantidad`, para
+        // pintar la página y el carrito (ver premioEnPagina()); con `premio`,
+        // lo que ahorraría ese premio en vez del aplicado.
+        function descuentoRuleta(cantidad, premio) {
+          const pr = premio || (premioRuleta && premioRuleta.premio);
+          if (!pr || (cantidad == null && checkoutTapones)) return 0;
+          const bandas = precioBanda() * (cantidad == null ? checkoutQty : cantidad);
           let d = 0;
           if (pr.tipo === 'descuento') d = pr.monto ? pr.monto : Math.ceil(bandas * (pr.pct || 0) / 100);
           // Recordatorio (21-nov-2026): correa o tapones + un % (pctExtra).
           if (pr.pctExtra) d += Math.ceil(bandas * pr.pctExtra / 100);
           return Math.min(d, bandas);
         }
+        // El precio de la banda con el descuento aplicado, para pintarlo en
+        // toda la página (pintarPrecios()) y en el carrito. null si no hay
+        // descuento: con la correa o los tapones de regalo el precio no cambia.
+        function premioEnPagina(cantidad) {
+          const n = cantidad || 1;
+          const ahorro = descuentoRuleta(n);
+          if (!(ahorro > 0)) return null;
+          const pr = premioRuleta.premio || {};
+          const extra = Number(pr.pctExtra) || 0;
+          const sello = pr.tipo === 'descuento' && pr.monto
+            ? '-' + clp(Number(pr.monto)) + (extra ? ' -' + extra + '%' : '')
+            : '-' + ((pr.tipo === 'descuento' ? Number(pr.pct) || 0 : 0) + extra) + '%';
+          const antes = precioBanda() * n;
+          return { antes, ahora: antes - ahorro, ahorro, sello };
+        }
         function guardarPremioAplicado() {
           try {
             if (premioRuleta) localStorage.setItem('deus-ruleta-aplicado', JSON.stringify(premioRuleta));
             else localStorage.removeItem('deus-ruleta-aplicado');
           } catch (e) {}
+          // El precio de toda la página sigue al premio: lo aplicó, lo quitó,
+          // venció o ya lo usó.
+          pintarPreciosPremio();
         }
+        function pintarPreciosPremio() {
+          if (typeof pintarPrecios === 'function') { try { pintarPrecios(); } catch (e) {} }
+          try { renderizarCarrito(); } catch (e) {}
+        }
+        // Ganó en la ruleta: el descuento queda aplicado al tiro, junto con el
+        // correo del premio (pedido del dueño, 29-nov-2026), y la página pasa
+        // a mostrar su precio. Los datos vienen de la respuesta del servidor
+        // al girar (los mismos de /ruleta/codigo), así que no se vuelve a
+        // preguntar. Solo los premios que bajan el precio: la correa y los
+        // tapones se siguen aplicando con "Usar mi premio". No pisa otro
+        // código ya aplicado (p. ej. uno que regaló el dueño), salvo
+        // `reemplaza`: el primer premio de esta persona, cuando también era un
+        // descuento y el del otro lanzamiento le ahorra más.
+        function ponerPremioGanado(d, reemplaza) {
+          if (!d || typeof d.codigo !== 'string' || !d.premio || typeof d.premio !== 'object') return false;
+          const ahorro = descuentoRuleta(1, d.premio);
+          if (!(ahorro > 0)) return false;
+          if (premioRuleta && premioRuleta.codigo !== d.codigo) {
+            const actual = descuentoRuleta(1);
+            if (!reemplaza || premioRuleta.codigo !== reemplaza || !(actual > 0) || actual >= ahorro) return false;
+          }
+          premioRuleta = { codigo: d.codigo, premio: d.premio, color: null };
+          guardarPremioAplicado();
+          pintarCodigoRuleta();
+          actualizarTotalCheckout();
+          return true;
+        }
+        // Vuelve con un premio aplicado (de la ruleta o del correo): se ve con
+        // su precio desde que carga la página y se le pregunta al servidor si
+        // sigue sirviendo (pudo vencer o usarse en otro equipo). Si no, la
+        // página vuelve al precio de siempre (quitarCodigoRuleta).
+        document.addEventListener('DOMContentLoaded', () => {
+          if (!premioRuleta) return;
+          if (premioEnPagina(1)) pintarPreciosPremio();
+          revalidarCodigoRuleta();
+        });
         function botonCodigoRuleta() {
           if (premioRuleta) quitarCodigoRuleta();
           else aplicarCodigoRuleta(document.getElementById('rlc-in').value);
+        }
+        // El cuadrado con la ruleta junto al código: abre la ruleta para girar
+        // (o ver el premio que ya tiene) sin salir del checkout.
+        function ruletaDesdeCupon() {
+          if (window.deusEvento) window.deusEvento('accion:ruleta-cupon');
+          if (typeof abrirRuleta === 'function') abrirRuleta();
         }
         async function aplicarCodigoRuleta(codigo, opciones) {
           opciones = opciones || {};
@@ -4693,7 +4813,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
               const price = item.precio || 0;
               return sum + (price * qty);
             }, 0);
-            document.getElementById('cart-total-price').textContent = '$' + total.toLocaleString('es-CL');
+            // Con el descuento de la ruleta aplicado, el total también lo
+            // muestra (ver pintarPrecios()): tachado el de siempre y al lado
+            // el que paga. La misma cuenta del checkout, sobre las bandas.
+            const bandas = cart.reduce((s, item) => s + (item.cantidad || 1), 0);
+            const ahorro = premioEnPagina(bandas) ? descuentoRuleta(bandas) : 0;
+            document.getElementById('cart-total-price').innerHTML = ahorro
+              ? `<s class="rlc-tachado">${clp(total)}</s> ${clp(total - ahorro)}`
+              : clp(total);
             footer.style.display = 'block';
           }
         }
@@ -6364,10 +6491,21 @@ function cargarStock() {
 // Cambia todo el sitio a "modo reserva" cuando no queda stock: cambian los
 // textos de botones y el aviso superior, pero el PRECIO NO CAMBIA — son
 // el mismo con o sin stock, igual que lo que cobra precioBanda() del backend.
-function aplicarReserva() {
+// Los precios de la banda en la página: ficha, cuotas, cierre y barra fija.
+// Con un descuento de la ruleta aplicado (premioEnPagina(), junto al
+// checkout) se ven con el descuento: el precio de siempre tachado y al lado
+// el que paga con su código. Pedido del dueño (29-nov-2026): cuando le llega
+// el correo del premio, que vea el precio con su descuento en todos lados.
+// Es solo lo que se MUESTRA: lo que se cobra lo decide calcularMonto() del
+// backend con el mismo código. El tachado es el precio real de hoy, así que
+// no choca con la nota del SERNAC (services/precio.js). Lo llaman
+// aplicarReserva() y guardarPremioAplicado() (cada vez que el premio cambia).
+function pintarPrecios() {
   const on = !!window.modoReserva;
   // Envío gratis activo: se muestra sello verde junto al precio.
   const oferta = ofertaActiva() && !on;
+  const pr = typeof premioEnPagina === 'function' ? premioEnPagina(1) : null;
+  const precio = pr ? pr.ahora : PRECIO.precio;
   const pb = document.querySelector('.price-block');
   // Ancla tachada + sello de descuento. SOLO visual: lo que se cobra y el
   // 'value' que va al píxel/CAPI es PRECIO.precio, que viene del backend.
@@ -6376,29 +6514,39 @@ function aplicarReserva() {
   // que lo anunciado. Al revés sería anunciar una rebaja que no se aplica.
   // El contador junto al precio se retiró: el único que queda es el del top
   // bar, que ya lleva la urgencia sin repetirla dos veces en la misma pantalla.
-  const ancla = (PRECIO.ancla > PRECIO.precio && PRECIO.off > 0)
-    ? ' <span class="price-was">' + clp(PRECIO.ancla) + '</span> <span class="price-save">-' + PRECIO.off + '%</span>' : '';
-  if (pb) pb.innerHTML = '<span class="pb-main"><sup>$</sup>' + clp(PRECIO.precio).slice(1) + ancla + '</span>';
+  // Con el premio de la ruleta, el tachado es el precio de hoy y el sello, el
+  // premio (7% → "-7%": el backend redondea el descuento hacia arriba).
+  const conAncla = !pr && PRECIO.ancla > PRECIO.precio && PRECIO.off > 0;
+  const ancla = pr
+    ? ' <span class="price-was">' + clp(pr.antes) + '</span> <span class="price-save premio">' + pr.sello + '</span>'
+    : conAncla ? ' <span class="price-was">' + clp(PRECIO.ancla) + '</span> <span class="price-save">-' + PRECIO.off + '%</span>' : '';
+  const notaPremio = '🎁 Precio con tu premio de la ruleta';
+  if (pb) pb.innerHTML = '<span class="pb-main"><sup>$</sup>' + clp(precio).slice(1) + ancla + '</span>' +
+    (pr ? '<div class="pb-premio">' + notaPremio + '</div>' : '');
+  const fc = document.querySelector('.fc-price');
+  const fcAncla = pr
+    ? ' <span class="fold">' + clp(pr.antes) + '</span> <span class="price-save premio">' + pr.sello + '</span>'
+    : conAncla ? ' <span class="fold">' + clp(PRECIO.ancla) + '</span> <span class="price-save">-' + PRECIO.off + '%</span>' : '';
+  if (fc) fc.innerHTML = clp(precio) + fcAncla +
+    (pr ? '<small class="fc-premio">' + notaPremio + '</small>' : '') +
+    (oferta ? '<small style="display:block;font-size:.95rem;color:#69c46d;letter-spacing:2.5px;margin-top:8px;">ENVÍO GRATIS A TODO CHILE</small>' : '');
+  // El monto de las cuotas sale del precio real (backend), no del HTML.
+  document.querySelectorAll('.cuota-monto').forEach(el => { el.textContent = clp(cuotaDe(precio)); });
+  const sb = document.querySelector('.sb-price');
+  const sbNota = pr ? '🎁 ' + pr.sello + (oferta ? ' · ENVÍO GRATIS' : ' CON TU PREMIO') : (oferta ? 'ENVÍO GRATIS' : '');
+  if (sb) sb.innerHTML = (pr ? '<span class="sb-old">' + clp(pr.antes) + '</span>' : '') + '<b>' + clp(precio) + '</b>' +
+    (sbNota && (pr || !on) ? '<small style="display:block;font-size:.52rem;color:#69c46d;letter-spacing:1px;margin-top:2px;">' + sbNota + '</small>' : '');
+}
+function aplicarReserva() {
+  const on = !!window.modoReserva;
+  const oferta = ofertaActiva() && !on;
+  pintarPrecios();
   // El envío gratis ya no va pegado al precio: tiene su propia línea fina
   // debajo, para no competir con el botón de comprar.
   const sl = document.getElementById('ship-line');
   if (sl) sl.innerHTML = oferta
     ? '<svg viewBox="0 0 24 24"><rect x="1" y="5" width="13" height="11" rx="1.5"/><path d="M14 9h4l3 3v4h-7z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/></svg>ENVÍO GRATIS A TODO CHILE'
     : '';
-  const fc = document.querySelector('.fc-price');
-  const fcAncla = (PRECIO.ancla > PRECIO.precio && PRECIO.off > 0)
-    ? ' <span class="fold">' + clp(PRECIO.ancla) + '</span> <span class="price-save">-' + PRECIO.off + '%</span>' : '';
-  if (fc) fc.innerHTML = oferta
-    ? clp(PRECIO.precio) + fcAncla + '<small style="display:block;font-size:.95rem;color:#69c46d;letter-spacing:2.5px;margin-top:8px;">ENVÍO GRATIS A TODO CHILE</small>'
-    : clp(PRECIO.precio) + fcAncla;
-  // El monto de las cuotas sale del precio real (backend), no del HTML.
-  document.querySelectorAll('.cuota-monto').forEach(el => { el.textContent = cuota3(); });
-  const sb = document.querySelector('.sb-price');
-  if (sb) sb.innerHTML = on
-    ? '<b>' + clp(PRECIO.precio) + '</b>'
-    : oferta
-    ? '<b>' + clp(PRECIO.precio) + '</b><small style="display:block;font-size:.52rem;color:#69c46d;letter-spacing:1px;margin-top:2px;">ENVÍO GRATIS</small>'
-    : '<b>' + clp(PRECIO.precio) + '</b>';
   const ab = document.getElementById('offer-bar');
   if (ab) {
     ab.classList.remove('reserva');

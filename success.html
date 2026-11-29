@@ -65,7 +65,10 @@ fbq('track', 'PageView');
   // Lo mismo con el borrador del checkout (lo que escribió: nombre, RUT,
   // correo, teléfono y dirección), que index.html guarda para no hacerle
   // escribir todo de nuevo si cierra la ventana.
-  if (ref) { try { localStorage.removeItem('deus-fb-match'); localStorage.removeItem('deus-checkout-borrador'); } catch (e) {} }
+  // Y el código de la ruleta aplicado: ya se usó en esta compra, así que la
+  // tienda vuelve a mostrar el precio de siempre (si no, lo vería con el
+  // descuento hasta que el servidor le diga que ya no sirve).
+  if (ref) { try { localStorage.removeItem('deus-fb-match'); localStorage.removeItem('deus-checkout-borrador'); localStorage.removeItem('deus-ruleta-aplicado'); } catch (e) {} }
 })();
 </script>
 <noscript><img height="1" width="1" style="display:none"
