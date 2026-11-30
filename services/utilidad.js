@@ -108,6 +108,8 @@ function calcularDia(d, ads, comprasMeta) {
     pedidosExternos, unidadesExternas, ingresosExternos,
     costoBandas, costoEnvios, pasarela,
     cargosML, mlPublicidad, mlComision, mlEnvio, mlDevolucion,
+    // Lo vendido en ML a precio completo: aplicarPublicidadML reparte con esto.
+    brutoML,
     adsNeto, ivaAds,
     ads: gastoAds,
     comprasMeta: Number(comprasMeta) || 0,
@@ -180,4 +182,42 @@ function agruparPorMes(filas, devol) {
   return meses;
 }
 
-module.exports = { COSTO_BANDA, COSTO_ENVIO, TASA_PASARELA, CARGOS_ML, IVA, IVA_DESDE, diasDesdeIva, calcularDia, totalizar, agruparPorMes };
+// Gasto REAL de publicidad de ML en los meses que el dueño anotó
+// (services/publicidad-ml.js). Reemplaza la publicidad del porcentaje fijo de
+// cada día por la inversión del mes repartida según lo vendido en ML ese día.
+//  - pubMeses: { 'AAAA-MM': { inversion, sumarIva } }.
+//  - brutoMes: { 'AAAA-MM': total brutoML del mes COMPLETO }. Hace falta
+//    aparte porque la ventana (7, 14 o 30 días) puede cortar el mes: con el
+//    total del mes, cada día se lleva su parte y no la inversión entera.
+//  - Un mes con inversión y sin ventas de ML cargadas: va completa al último
+//    día del mes que esté en `filas` (igual salió del bolsillo).
+// Devuelve filas nuevas (no toca las de entrada) con mlPubReal en las tocadas.
+function aplicarPublicidadML(filas, pubMeses, brutoMes) {
+  const pm = pubMeses || {}, bm = brutoMes || {};
+  const out = (filas || []).map(f => ({ ...f }));
+  const porMes = {};
+  out.forEach((f, i) => { const m = String(f.fecha).slice(0, 7); if (pm[m]) (porMes[m] = porMes[m] || []).push(i); });
+  for (const [mes, idx] of Object.entries(porMes)) {
+    const p = pm[mes];
+    const gasto = Math.round((Number(p.inversion) || 0) * (p.sumarIva ? 1 + IVA : 1));
+    const total = Number(bm[mes]) || 0;
+    const nuevo = {};
+    if (total > 0) {
+      for (const i of idx) nuevo[i] = Math.round(gasto * (Number(out[i].brutoML) || 0) / total);
+    } else {
+      for (const i of idx) nuevo[i] = 0;
+      nuevo[idx[idx.length - 1]] = gasto;
+    }
+    for (const i of idx) {
+      const f = out[i];
+      const dif = nuevo[i] - (f.mlPublicidad || 0);
+      f.mlPublicidad = nuevo[i];
+      f.cargosML = (f.cargosML || 0) + dif;
+      f.utilidad = f.utilidad - dif;
+      f.mlPubReal = true;
+    }
+  }
+  return out;
+}
+
+module.exports = { COSTO_BANDA, COSTO_ENVIO, TASA_PASARELA, CARGOS_ML, IVA, IVA_DESDE, diasDesdeIva, calcularDia, totalizar, agruparPorMes, aplicarPublicidadML };

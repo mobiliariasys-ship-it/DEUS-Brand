@@ -861,6 +861,25 @@
       </div>
     </div>
 
+    <!-- Publicidad de Mercado Libre del mes: lo que muestra ML en Publicidad →
+         Métricas. La utilidad resta esta inversión en vez del % fijo. -->
+    <div class="vm-fondo" id="pml-fondo" onclick="if(event.target===this)cerrarPublicidadML()">
+      <div class="vm-caja">
+        <h3>Publicidad de Mercado Libre</h3>
+        <div class="vm-dia" id="pml-mes"></div>
+        <div style="font-size:.72rem;color:#cfcfcf;line-height:1.45;margin-bottom:10px">Cópialo de Mercado Libre → Publicidad → Métricas, con el filtro de fechas en <b>este mes</b> (del 1 al último día). Cuentan las ventas atribuidas y las otras: la inversión se reparte entre todas tus ventas de ML del mes.</div>
+        <div class="vm-grid">
+          <div class="vm-campo ancho"><label>Inversión del mes</label><input id="pml-inv" type="text" inputmode="numeric" autocomplete="off" placeholder="665869" oninput="calcPublicidadML()"></div>
+          <div class="vm-campo"><label>Ventas atribuidas</label><input id="pml-at" type="number" min="0" inputmode="numeric" placeholder="28" oninput="calcPublicidadML()"></div>
+          <div class="vm-campo"><label>Otras ventas</label><input id="pml-ot" type="number" min="0" inputmode="numeric" placeholder="22" oninput="calcPublicidadML()"></div>
+          <div class="vm-campo ancho"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input id="pml-iva" type="checkbox" style="width:auto" onchange="calcPublicidadML()"> Sumar 19% de IVA (si ML muestra la inversión sin IVA)</label></div>
+        </div>
+        <div id="pml-calc" style="font-size:.75rem;color:#e7cf9c;line-height:1.5;margin-top:8px"></div>
+        <div class="vm-msg" id="pml-msg"></div>
+        <div class="vm-pie"><button class="btn ghost" id="pml-quitar" onclick="quitarPublicidadML()">Quitar</button><button class="btn ghost" onclick="cerrarPublicidadML()">Cerrar</button><button class="btn" id="pml-ok" onclick="guardarPublicidadML()">Guardar</button></div>
+      </div>
+    </div>
+
     <section id="sec-gastoh">
       <div class="sec-h"><h2>⏱️ Gasto por hora · en vivo</h2><button class="btn ghost" onclick="cargarGastoHora(true)">Actualizar</button></div>
       <div class="sec-act" id="gh-act"></div>
@@ -2981,6 +3000,8 @@
   }
   function pintarUtilMensual(d){
     var meses = d.meses || [];
+    pubML = d.publicidadML || {};
+    pubMLMeses = meses;
     document.getElementById('utilmes-off').style.display='none';
     // Texto propio (no marcarAct): esta tabla NO se refresca sola cada 5 minutos.
     var hhMes = new Date().toLocaleTimeString('es-CL', { hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'America/Santiago' });
@@ -3021,7 +3042,8 @@
         '<td class="gasto">' + celdaDevol(m) + '</td>' +
         '<td class="util ' + cls + '">' + plata(m.utilidad) + '</td>' +
         '<td class="' + (pct === null ? '' : cls) + '">' + textoPct(pct) + '</td>' +
-        '<td><button class="util-add" title="Ver o agregar devoluciones de ' + nombreMes(m.mes) + '" aria-label="Devoluciones de ' + nombreMes(m.mes) + '" onclick="abrirDevoluciones(\'' + m.mes + '\')">↩</button></td>' +
+        '<td style="white-space:nowrap"><button class="util-add" title="Ver o agregar devoluciones de ' + nombreMes(m.mes) + '" aria-label="Devoluciones de ' + nombreMes(m.mes) + '" onclick="abrirDevoluciones(\'' + m.mes + '\')">↩</button>' +
+          ' <button class="util-add" title="Publicidad de Mercado Libre de ' + nombreMes(m.mes) + (pubML[m.mes] ? ' (anotada)' : ' (sin anotar: usa el % fijo)') + '" aria-label="Publicidad de Mercado Libre de ' + nombreMes(m.mes) + '" onclick="abrirPublicidadML(\'' + m.mes + '\')"' + (pubML[m.mes] ? ' style="color:#69c46d;border-color:#69c46d"' : '') + '>ML</button></td>' +
       '</tr>';
     }).join('');
     document.getElementById('utilmes-tabla').innerHTML =
@@ -3051,9 +3073,82 @@
       (sin.length ? ' Falta la cartola de ' + sin.join(', ') + ': ahí solo cuentan las que agregues a mano.' : '') +
       ' Se restan completas; si la banda volvió y la revendiste, ese mes ganaste ' + money0((d.costos && d.costos.banda) || 17000) + ' más por cada una.' +
       ' El gasto en ads va con IVA en todos los meses.';
+    var conPub = meses.filter(function(m){ return pubML[m.mes]; }).map(function(m){ return corto(m.mes); });
+    if (conML) nota += ' Publicidad de Mercado Libre: ' + (conPub.length ? 'en ' + conPub.join(', ') + ' se resta la inversión real que anotaste con el botón ML; en los demás meses, ' : 'se estima ') +
+      'con el % fijo. Anota la de cada mes con el botón ML.';
     if (!d.adsOk) nota += ' ⚠️ El gasto en ads figura en 0 y la utilidad está inflada. Motivo: ' + (d.adsError || 'Meta no respondió') + '.';
     document.getElementById('utilmes-nota').textContent = nota;
   }
+
+  // ── Publicidad de Mercado Libre por mes (services/publicidad-ml.js) ──
+  // Lo que muestra ML en Publicidad → Métricas: la inversión del mes y las
+  // ventas atribuidas y otras. Se cuentan las dos (decisión del dueño): la
+  // inversión se reparte entre todas las ventas de ML del mes.
+  var pubML = {}, pubMLMeses = [], pmlMes = null;
+  function abrirPublicidadML(mes){
+    pmlMes = mes;
+    var p = pubML[mes] || {};
+    document.getElementById('pml-mes').textContent = nombreMes(mes);
+    document.getElementById('pml-inv').value = p.inversion != null ? p.inversion : '';
+    document.getElementById('pml-at').value = p.atribuidas != null ? p.atribuidas : '';
+    document.getElementById('pml-ot').value = p.otras != null ? p.otras : '';
+    document.getElementById('pml-iva').checked = !!p.sumarIva;
+    document.getElementById('pml-quitar').style.display = pubML[mes] ? '' : 'none';
+    document.getElementById('pml-msg').textContent = '';
+    calcPublicidadML();
+    document.getElementById('pml-fondo').classList.add('on');
+  }
+  function cerrarPublicidadML(){
+    document.getElementById('pml-fondo').classList.remove('on');
+    pmlMes = null;
+  }
+  function calcPublicidadML(){
+    var inv = leerMontoDe('pml-inv');
+    var at = parseInt(document.getElementById('pml-at').value, 10) || 0;
+    var ot = parseInt(document.getElementById('pml-ot').value, 10) || 0;
+    var gasto = Math.round(inv * (document.getElementById('pml-iva').checked ? 1.19 : 1));
+    var m = pubMLMeses.filter(function(x){ return x.mes === pmlMes; })[0];
+    var enPanel = m ? (m.pedidosExternos || 0) : 0;
+    var el = document.getElementById('pml-calc');
+    if (!inv) { el.textContent = ''; return; }
+    var txt = 'Se restan ' + money0(gasto) + ' de publicidad este mes.';
+    if (at + ot) txt += ' Son ' + money0(Math.round(gasto / (at + ot))) + ' por venta (' + (at + ot) + ' ventas: ' + at + ' atribuidas + ' + ot + ' otras).';
+    txt += ' Ventas de ML cargadas en el panel este mes: ' + enPanel + '.';
+    if (at + ot && enPanel !== at + ot) txt += ' ⚠️ No calzan con las de ML: revisa si te falta cargar alguna.';
+    el.textContent = txt;
+  }
+  function guardarPublicidadML(){
+    var msg = document.getElementById('pml-msg');
+    var inv = leerMontoDe('pml-inv');
+    if (!String(document.getElementById('pml-inv').value).trim()) { msg.style.color = '#e07a6a'; msg.textContent = 'Pon la inversión del mes, por ejemplo 665869.'; return; }
+    var btn = document.getElementById('pml-ok'); btn.disabled = true;
+    return fetch(BASE + '/admin/publicidad-ml?clave=' + encodeURIComponent(clave), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mes: pmlMes, inversion: inv,
+        atribuidas: parseInt(document.getElementById('pml-at').value, 10) || 0,
+        otras: parseInt(document.getElementById('pml-ot').value, 10) || 0,
+        sumarIva: document.getElementById('pml-iva').checked })
+    }).then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || 'No se pudo guardar.'); return j; }); })
+      .then(function(){
+        msg.style.color = '#69c46d'; msg.textContent = 'Listo: guardada. La utilidad se recalcula.';
+        cargarUtilMensual(); if (typeof cargarUtilidad === 'function') cargarUtilidad();
+        setTimeout(cerrarPublicidadML, 900);
+      })
+      .catch(function(e){ msg.style.color = '#e07a6a'; msg.textContent = e.message; })
+      .then(function(){ btn.disabled = false; });
+  }
+  function quitarPublicidadML(){
+    if (!pmlMes || !confirm('¿Quitar la publicidad de ML anotada en ' + nombreMes(pmlMes) + '? Ese mes vuelve a usar el % fijo.')) return;
+    var msg = document.getElementById('pml-msg');
+    return fetch(BASE + '/admin/publicidad-ml/quitar?clave=' + encodeURIComponent(clave), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mes: pmlMes })
+    }).then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || 'No se pudo quitar.'); return j; }); })
+      .then(function(){ cargarUtilMensual(); if (typeof cargarUtilidad === 'function') cargarUtilidad(); cerrarPublicidadML(); })
+      .catch(function(e){ msg.style.color = '#e07a6a'; msg.textContent = e.message; });
+  }
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && document.getElementById('pml-fondo').classList.contains('on')) cerrarPublicidadML();
+  });
 
   // ── Devoluciones pagadas a clientes (la utilidad por mes las resta) ──
   // Las de la cartola de Falabella solo se ven; las cargadas a mano se pueden

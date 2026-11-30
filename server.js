@@ -19,6 +19,7 @@ const recordatorios_ = require('./services/recordatorios');
 let recordatorios = null; // se arranca en arrancar(), con los datos ya cargados
 const utilidad_ = require('./services/utilidad');
 const devoluciones_ = require('./services/devoluciones');
+const publicidadML_ = require('./services/publicidad-ml');
 const { getStock, decrementStock, setStock } = require('./services/stock');
 const metrics = require('./services/metrics');
 const persist = require('./services/persist');
@@ -1211,7 +1212,24 @@ async function utilidadDiaria(diasParam) {
     console.error('[utilidad] Meta no respondió:', adsError);
   }
 
-  const filas = ventas.map(d => utilidad_.calcularDia(d, gasto[d.fecha], compras[d.fecha]));
+  let filas = ventas.map(d => utilidad_.calcularDia(d, gasto[d.fecha], compras[d.fecha]));
+  // Meses con la publicidad de ML anotada por el dueño: se resta lo que de
+  // verdad gastó y no el porcentaje fijo (services/publicidad-ml.js). El total
+  // de ML de cada mes sale del mes completo, aunque la ventana lo corte.
+  let publicidadML = {};
+  try {
+    publicidadML = await publicidadML_.servicio().todos();
+    if (Object.keys(publicidadML).length) {
+      const brutoMes = {};
+      for (const d of metrics.ventasPorDia(400)) {
+        const m = String(d.fecha).slice(0, 7);
+        brutoMes[m] = (brutoMes[m] || 0) + (Number(d.brutoML) || 0);
+      }
+      filas = utilidad_.aplicarPublicidadML(filas, publicidadML, brutoMes);
+    }
+  } catch (e) {
+    console.error('[utilidad] publicidad de ML:', e.message);
+  }
   const tot = utilidad_.totalizar(filas);
 
   // Meta fecha por el huso de la CUENTA publicitaria, y las ventas se agrupan
@@ -1231,7 +1249,8 @@ async function utilidadDiaria(diasParam) {
     dias, desde: desdeIva ? utilidad_.IVA_DESDE : undefined, adsOk, adsError, filas, total: tot,
     diagnostico: { diasMeta: fechasMeta.length, diasQueCalzan: calzan, via, sinArchivadas },
     costos: { banda: utilidad_.COSTO_BANDA, envio: utilidad_.COSTO_ENVIO, pasarela: utilidad_.TASA_PASARELA, iva: utilidad_.IVA,
-              ml: utilidad_.CARGOS_ML }
+              ml: utilidad_.CARGOS_ML },
+    publicidadML
   };
 }
 
@@ -1256,7 +1275,8 @@ app.get('/admin/utilidad-mensual', async (req, res) => {
     const dv = devoluciones_.servicio();
     res.json({
       meses: utilidad_.agruparPorMes(d.filas, await dv.porMes()), mesesRevisados: dv.mesesRevisados(),
-      adsOk: d.adsOk, adsError: d.adsError, diagnostico: d.diagnostico, costos: d.costos
+      adsOk: d.adsOk, adsError: d.adsError, diagnostico: d.diagnostico, costos: d.costos,
+      publicidadML: d.publicidadML
     });
   } catch (e) {
     errorAds(res, e);
@@ -1302,6 +1322,36 @@ app.post('/admin/devolucion/quitar', async (req, res) => {
   } catch (e) {
     console.error('[admin/devolucion/quitar]', e.message);
     res.status(500).json({ error: 'No se pudo quitar la devolución.' });
+  }
+});
+
+// ── Publicidad de Mercado Libre por mes (services/publicidad-ml.js) ──
+// El dueño anota la inversión del mes y las ventas atribuidas y otras que
+// muestra ML; la utilidad resta esa inversión en vez del porcentaje fijo.
+app.post('/admin/publicidad-ml', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try {
+    const { mes, inversion, atribuidas, otras, sumarIva } = req.body || {};
+    const r = await publicidadML_.servicio().guardar({ mes, inversion, atribuidas, otras, sumarIva });
+    console.log('[admin/publicidad-ml] publicidad de ML anotada:', r.mes, r.inversion);
+    res.json({ ok: true, publicidad: r });
+  } catch (e) {
+    if (e.deUsuario) return res.status(400).json({ error: e.message });
+    console.error('[admin/publicidad-ml]', e.message);
+    res.status(500).json({ error: 'No se pudo guardar la publicidad de ML.' });
+  }
+});
+
+app.post('/admin/publicidad-ml/quitar', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try {
+    const q = await publicidadML_.servicio().quitar(req.body && req.body.mes);
+    if (!q) return res.status(404).json({ error: 'Ese mes no tiene publicidad de ML anotada.' });
+    console.log('[admin/publicidad-ml/quitar] quitada la de', q.mes);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('[admin/publicidad-ml/quitar]', e.message);
+    res.status(500).json({ error: 'No se pudo quitar la publicidad de ML.' });
   }
 });
 
