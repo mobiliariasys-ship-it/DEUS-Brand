@@ -725,7 +725,7 @@
            mano ni a quien vuelve a girar, que ya se contó el día que dejó su
            correo por primera vez. -->
       <div class="ru-dia">
-        <div class="ru-dia-h"><span>📧 Correos nuevos por día · últimos 30 días</span><span class="pill" id="ru-dia-total"></span></div>
+        <div class="ru-dia-h"><span>📧 Correos nuevos por día · últimos 30 días <small style="color:#f2c14e;font-weight:600">— línea: % de las visitas que dejó su correo</small></span><span class="pill" id="ru-dia-total"></span></div>
         <div class="chart-container"><canvas id="chartCorreos" width="820" height="200"></canvas></div>
       </div>
       <!-- Qué premio convierte mejor: de los que lo ganaron, cuántos compraron. -->
@@ -2054,6 +2054,9 @@
       };
     });
     CONV_DIAS = convDias;
+    // El gráfico de correos usa estas visitas para su línea de %: si la
+    // ruleta cargó antes que las métricas, se repinta ahora que hay visitas.
+    if (typeof ruleta !== 'undefined' && ruleta) pintarRuleta();
     // El promedio se calcula sobre los totales, no promediando los dias: un dia
     // de 3 visitas no puede pesar lo mismo que uno de 700.
     var convProm = totalVistas ? totalV / totalVistas * 100 : 0;
@@ -2194,6 +2197,9 @@
   // del fondo (6,7:1 de contraste sobre el gráfico). Cada gráfico es una sola
   // serie, así que el color no distingue nada: va el mismo en los tres.
   var COLOR_BARRAS='#17a6ab';
+  // La línea de % que va sobre las barras (gráfico de correos): ámbar, para
+  // que no se confunda con las barras.
+  var COLOR_LINEA='#f2c14e';
   function frameBarras(id){
     var st=charts[id], canvas=document.getElementById(id);
     if(!canvas||!st||!st.datos.length){ if(st) st.corriendo=false; return; }
@@ -2288,6 +2294,40 @@
     }
     ctx.strokeStyle='rgba(63,217,220,.22)'; ctx.beginPath();
     ctx.moveTo(padX,h-padB+.5); ctx.lineTo(w-padX,h-padB+.5); ctx.stroke();
+    // Línea opcional con su propia escala (pedido del dueño, 30-nov-2026: el %
+    // de las visitas que deja su correo, encima de las barras de correos). Los
+    // días sin dato (null) cortan la línea. Cifra solo en el pico y en el
+    // último día con dato, para no tapar las barras.
+    var ln=st.opts.linea;
+    if(ln && ln.length===n){
+      var maxL=0; ln.forEach(function(v){ if(v!=null && v>maxL) maxL=v; });
+      if(maxL>0){
+        var px=function(i){ return padX+i*(barW+gap)+barW/2; };
+        var py=function(v){ return h-padB-(v/maxL)*(h-padB-padT)*0.92; };
+        ctx.save();
+        ctx.strokeStyle=COLOR_LINEA; ctx.lineWidth=2; ctx.beginPath();
+        var abierto=false;
+        for(var li=0;li<n;li++){
+          if(ln[li]==null){ abierto=false; continue; }
+          if(!abierto){ ctx.moveTo(px(li),py(ln[li])); abierto=true; } else ctx.lineTo(px(li),py(ln[li]));
+        }
+        ctx.stroke();
+        ctx.fillStyle=COLOR_LINEA;
+        var iMax=-1, iUlt=-1;
+        for(var lj=0;lj<n;lj++){
+          if(ln[lj]==null) continue;
+          ctx.beginPath(); ctx.arc(px(lj),py(ln[lj]),2.5,0,Math.PI*2); ctx.fill();
+          if(iMax<0 || ln[lj]>ln[iMax]) iMax=lj;
+          iUlt=lj;
+        }
+        ctx.font='700 11px '+FUENTE_GRAF; ctx.shadowColor='rgba(0,0,0,.8)'; ctx.shadowBlur=3;
+        [iMax, iUlt].filter(function(v,k,a){ return v>=0 && a.indexOf(v)===k; }).forEach(function(i){
+          ctx.textAlign = i>n*0.85 ? 'right' : i<n*0.15 ? 'left' : 'center';
+          ctx.fillText(pct1(ln[i]), px(i), Math.max(padT-6, py(ln[i])-8));
+        });
+        ctx.restore();
+      }
+    }
     if(quieto){ st.corriendo=false; return; }
     requestAnimationFrame(function(){ frameBarras(id); });
   }
@@ -2342,6 +2382,25 @@
     }
     return salida;
   }
+  // Para cada día de `dia` ([{fecha, valor}]): correos ÷ visitas × 100.
+  // `visitasDias` = [{fecha, visitas}]. Días con menos de MIN_VIS visitas van
+  // en null (un correo sobre 4 visitas daría 25% y no dice nada). El total se
+  // saca sumando correos y visitas, no promediando porcentajes.
+  function pctCorreosVisitas(dia, visitasDias){
+    var MIN_VIS = 30, vis = {};
+    (visitasDias || []).forEach(function(x){ vis[x.fecha] = Number(x.visitas) || 0; });
+    var sc = 0, sv = 0, hay = false;
+    var linea = (dia || []).map(function(x){
+      var v = vis[x.fecha];
+      if (v == null) return null;
+      sc += x.valor; sv += v;
+      if (v < MIN_VIS) return null;
+      hay = true;
+      return x.valor / v * 100;
+    });
+    return { linea: linea, hay: hay, hoy: linea.length ? linea[linea.length - 1] : null,
+             total: sv ? sc / sv * 100 : null, visitas: sv };
+  }
   function pintarRuleta(){
     if(!ruleta) return;
     var todos = ruleta.personas || [];
@@ -2368,8 +2427,14 @@
     var dia = correosPorDia(pers, 30);
     var en30 = 0; dia.forEach(function(x){ en30 += x.valor; });
     var hoyN = dia.length ? dia[dia.length-1].valor : 0;
-    document.getElementById('ru-dia-total').textContent = 'hoy ' + hoyN + ' · ' + en30 + ' en 30 días';
-    dibujarBarras('chartCorreos', dia, COLOR_BARRAS);
+    // % de las visitas que deja su correo (pedido del dueño, 30-nov-2026):
+    // correos nuevos ÷ visitas de ese día, con las mismas visitas del gráfico
+    // de conversión (CONV_DIAS). Días con muy pocas visitas no llevan punto.
+    var pc = pctCorreosVisitas(dia, CONV_DIAS);
+    var txtHoy = 'hoy ' + hoyN + (pc.hoy != null ? ' (' + pct1(pc.hoy) + ')' : '');
+    document.getElementById('ru-dia-total').textContent = txtHoy + ' · ' + en30 + ' en 30 días' +
+      (pc.total != null ? ' · ' + pct1(pc.total) + ' de ' + num0(pc.visitas) + ' visitas' : '');
+    dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea } : {});
     document.getElementById('ru-kpis').innerHTML =
       kpi('Dejaron su correo', unicos, '', subCorreo.join(' · ')) +
       kpi('Compraron con su código', usados, usados ? 'bien' : '', (unicos ? Math.round(usados*100/unicos) : 0) + '% de los que giraron') +

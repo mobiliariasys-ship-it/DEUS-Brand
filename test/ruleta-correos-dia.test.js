@@ -57,6 +57,32 @@ test('el panel lo dibuja en la sección de la ruleta con el total de hoy y de 30
   assert.ok(sec.includes('<canvas id="chartCorreos"'), 'el gráfico va en la sección de la ruleta');
   assert.ok(sec.includes('id="ru-dia-total"'));
   const pintar = extraer('pintarRuleta');
-  assert.ok(pintar.includes("dibujarBarras('chartCorreos', dia, COLOR_BARRAS)"));
+  assert.ok(pintar.includes("dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea } : {})"), 'barras de correos con la línea de % encima');
+  assert.ok(pintar.includes('pctCorreosVisitas(dia, CONV_DIAS)'), 'el % usa las visitas del gráfico de conversión');
   assert.ok(pintar.includes('correosPorDia(pers, 30)'), 'usa la lista sin los códigos generados a mano');
+});
+
+// % de las visitas que deja su correo (pedido del dueño, 30-nov-2026): va como
+// línea sobre las mismas barras.
+vm.runInContext(extraer('pctCorreosVisitas'), ctx);
+const pctCV = (dia, vis) => JSON.parse(JSON.stringify(vm.runInContext('pctCorreosVisitas', ctx)(dia, vis)));
+
+test('el % es correos ÷ visitas del mismo día, y el total suma antes de dividir', () => {
+  const dia = [{ fecha: '2026-11-28', valor: 6 }, { fecha: '2026-11-29', valor: 2 }, { fecha: '2026-11-30', valor: 3 }];
+  const vis = [{ fecha: '2026-11-28', visitas: 300 }, { fecha: '2026-11-29', visitas: 10 }, { fecha: '2026-11-30', visitas: 100 }];
+  const r = pctCV(dia, vis);
+  // El día con 10 visitas no lleva punto (2 de 10 = 20% no dice nada)…
+  assert.deepStrictEqual(r.linea, [2, null, 3]);
+  assert.strictEqual(r.hoy, 3);
+  // …pero sí entra en el total: 11 correos ÷ 410 visitas.
+  assert.strictEqual(r.visitas, 410);
+  assert.ok(Math.abs(r.total - 11 / 410 * 100) < 1e-9);
+  assert.strictEqual(r.hay, true);
+});
+
+test('sin visitas cargadas todavía no hay línea ni total', () => {
+  const r = pctCV([{ fecha: '2026-11-30', valor: 3 }], []);
+  assert.deepStrictEqual(r.linea, [null]);
+  assert.strictEqual(r.hay, false);
+  assert.strictEqual(r.total, null);
 });
