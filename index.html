@@ -2127,6 +2127,24 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 .rl-sorteo.ok b em{color:#7fc9a0;}
 .rl-sorteo a{color:#a9a9b0;text-decoration:underline;text-underline-offset:2px;}
 .rl-card.gano .rl-sorteo{margin:2px 0 14px;}
+/* Aviso del sorteo en la pantalla de inicio (elegido por el dueño el
+   1-dic-2026: diseño "dorado" con los colores rosados del borde que late).
+   La caja se abre una vez (img/sorteo-caja.*, hecha con Higgsfield a partir
+   de la foto real de la caja) y queda abierta mostrando la banda. */
+.rl-sb{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:10px 12px;border-radius:14px;text-align:left;color:#f2f2f2;
+  background:radial-gradient(120% 140% at 0% 0%,rgba(255,95,162,.22),rgba(20,20,23,.9) 60%);border:1px solid transparent;animation:rlSbPulso 1.8s ease-in-out infinite;}
+.rl-sb::after{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,200,225,.22),transparent);animation:rlSbBrillo 2.8s ease-in-out infinite;}
+@keyframes rlSbPulso{0%,100%{box-shadow:0 0 0 1px rgba(240,195,202,.6),0 0 14px rgba(255,95,162,.25)}50%{box-shadow:0 0 0 1px rgba(255,160,200,.9),0 0 26px rgba(255,95,162,.55)}}
+@keyframes rlSbBrillo{0%{transform:translateX(-120%) skewX(-20deg)}60%,100%{transform:translateX(320%) skewX(-20deg)}}
+.rl-sb-caja{flex:none;width:66px;height:66px;object-fit:cover;object-position:center 70%;border-radius:10px;border:1px solid rgba(255,143,191,.5);background:#efece6;}
+.rl-sb-k{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:#ff8fbf;font-weight:800;}
+.rl-sb-t{font-family:'Bebas Neue',sans-serif;font-size:27px;line-height:.95;letter-spacing:.8px;color:#fff;margin:2px 0 3px;}
+.rl-sb-t b{color:#ff8fbf;font-weight:400;}
+.rl-sb-s{font-size:11px;color:#a9a9b0;}
+.rl-sb-s:empty{display:none;}
+@media (prefers-reduced-motion: reduce){.rl-sb,.rl-sb::after{animation:none;}.rl-sb{box-shadow:0 0 0 1px rgba(240,195,202,.6);}}
+/* Pantallas bajas (iPhone SE): más compacto para que el botón de girar se vea sin bajar. */
+@media (max-height:700px){.rl-sb{padding:8px 10px;gap:10px;margin-bottom:10px;}.rl-sb-caja{width:54px;height:54px;}.rl-sb-t{font-size:22px;}.rl-sb-s:not(#rl-sorteo-gan){display:none;}}
 /* resultado */
 .rl-card.gano .rl-rueda{transform:scale(.58);margin:-42px auto -44px;}
 .rl-premio{font-family:'Bebas Neue',sans-serif;font-size:48px;line-height:.95;letter-spacing:1px;color:#f0c3ca;margin:8px 0 2px;}
@@ -2578,9 +2596,10 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         ? 'Tienes otra oportunidad de lanzamiento: <b>premio seguro</b> en cada giro y lo usas ahora mismo en tu compra.'
         : '<b>Premio seguro</b> en cada giro: solo necesitas tu correo. Te lo mandamos al instante.') + '</p>' +
       rueda(rot) +
-      '<div class="rl-sorteo"><span class="rl-sorteo-ico" aria-hidden="true">🎁</span><div><b>Y participas por una <em>DEUS Band gratis</em></b>' +
-      '<small>Sorteo de ' + nombreMes(mesActual()) + ' · 1 ganador cada mes</small>' +
-      '<small id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</small></div></div>' +
+      '<div class="rl-sb">' + cajaSorteo() + '<div><div class="rl-sb-k">Sorteo de ' + nombreMes(mesActual()) + '</div>' +
+      '<div class="rl-sb-t">Gana una <b>DEUS Band</b> gratis</div>' +
+      '<div class="rl-sb-s">Solo por girar · 1 ganador cada mes</div>' +
+      '<div class="rl-sb-s" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div></div></div>' +
       '<form class="rl-form" id="rl-form" novalidate><input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Tu correo electrónico">' +
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
       '<button class="rl-btn" id="rl-btn" type="submit">Girar la ruleta</button></form>' +
@@ -2592,7 +2611,18 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     // ganador del sorteo. Antes despertaba validando un código inventado, que
     // contaba como un intento fallido de código.
     pedirSorteo();
+    // La caja del sorteo se abre una vez. Algunos navegadores no arrancan
+    // solo un video puesto con innerHTML: se le da play a mano (en silencio).
+    var caja = card.querySelector('video.rl-sb-caja');
+    if (caja) { try { var pr = caja.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (x) {} }
     card.querySelector('#rl-form').addEventListener('submit', function (e) { e.preventDefault(); intentarGiro(); });
+  }
+  // La caja que se abre (4 s, 40 KB). Con "reducir movimiento" va la foto de
+  // la caja ya abierta, sin animación.
+  function cajaSorteo() {
+    if (quieto) return '<img class="rl-sb-caja" src="img/sorteo-caja-final.webp" alt="" aria-hidden="true">';
+    return '<video class="rl-sb-caja" autoplay muted playsinline preload="auto" poster="img/sorteo-caja-inicio.webp" aria-hidden="true">' +
+      '<source src="img/sorteo-caja.webm" type="video/webm"><source src="img/sorteo-caja.mp4" type="video/mp4"></video>';
   }
   function intentarGiro() {
     if (girando) return;

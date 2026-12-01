@@ -214,7 +214,7 @@ test('las bases dicen lo mismo que hace el servidor', () => {
 
 test('la ruleta anuncia el sorteo, enlaza las bases y ya no gasta un intento con /ruleta/codigo/HOLA', () => {
   const html = leer('index.html');
-  assert.match(html, /participas por una <em>DEUS Band gratis<\/em>/);
+  assert.match(html, /Gana una <b>DEUS Band<\/b> gratis/);
   assert.match(html, /href="\/bases-sorteo\.html"/);
   assert.match(html, /\/ruleta\/sorteo'/);
   assert.ok(!html.includes('/ruleta/codigo/HOLA'));
@@ -228,4 +228,16 @@ test('el servidor expone el sorteo y lo protege con la clave del panel', () => {
   assert.match(src.slice(i, i + 400), /req\.query\.clave \|\| ''\) !== clave/);
   // La IP no se guarda: solo una huella con sal.
   assert.match(src, /girar\(correo_\.normalizar\(email\), \{ huella: huellaConexion\(ip\) \}\)/);
+});
+
+test('la caja del sorteo (Higgsfield) es liviana, se abre una vez y respeta "reducir movimiento"', () => {
+  const html = leer('index.html');
+  const fn = html.slice(html.indexOf('function cajaSorteo()'), html.indexOf('function cajaSorteo()') + 600);
+  assert.match(fn, /if \(quieto\) return '<img class="rl-sb-caja" src="img\/sorteo-caja-final\.webp"/);
+  assert.match(fn, /autoplay muted playsinline/);
+  assert.ok(!/\bloop\b/.test(fn), 'se abre una vez, no en bucle');
+  for (const f of ['sorteo-caja.webm', 'sorteo-caja.mp4', 'sorteo-caja-inicio.webp', 'sorteo-caja-final.webp']) {
+    const kb = fs.statSync(path.join(__dirname, '..', 'img', f)).size / 1024;
+    assert.ok(kb < 120, f + ' pesa ' + Math.round(kb) + ' KB');
+  }
 });
