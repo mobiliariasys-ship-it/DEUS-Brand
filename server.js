@@ -9,7 +9,7 @@ const flowRoutes = require('./routes/flow');
 const equipoRoutes = require('./routes/equipo');
 const chatRoutes = require('./routes/chat');
 const atletas = require('./services/atletas');
-const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, diagnostico } = require('./services/email');
+const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarGanadorSorteo, diagnostico } = require('./services/email');
 const colores_ = require('./services/colores');
 const correo_ = require('./services/correo');
 const ruleta_ = require('./services/ruleta');
@@ -440,6 +440,13 @@ function ipCliente(req) {
     || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
     || req.ip || '';
 }
+// Huella de la conexión para el sorteo mensual: sirve para ver si muchos
+// correos participaron desde un mismo lugar, sin guardar la IP. Lleva la clave
+// del panel como sal: sin ella no se puede volver de la huella a la IP.
+function huellaConexion(ip) {
+  if (!ip) return null;
+  return require('crypto').createHash('sha256').update('sorteo|' + (process.env.STOCK_KEY || '') + '|' + ip).digest('hex').slice(0, 16);
+}
 const HORA = 60 * 60 * 1000, DIEZ_MIN = 10 * 60 * 1000;
 const giroNuevoIp = limitador(5, HORA);
 const giroPedidoIp = limitador(15, HORA);
@@ -461,7 +468,7 @@ app.post('/ruleta/girar', async (req, res) => {
   if (giroNuevoIp.lleno(ip)) return res.status(429).json({ error: 'Ya giraste varias veces. Intenta más tarde.' });
   if (giroNuevoTodos.lleno('todos')) return res.status(429).json({ error: 'Mucha gente girando en este momento. Intenta en unos minutos.' });
   try {
-    const r = await ruleta_.servicio().girar(correo_.normalizar(email));
+    const r = await ruleta_.servicio().girar(correo_.normalizar(email), { huella: huellaConexion(ip) });
     if (!r.yaGiro) { giroNuevoIp.anotar(ip); giroNuevoTodos.anotar('todos'); }
     // El código viaja SIEMPRE al correo del dueño; si ya había girado, en la
     // pantalla no se muestra (r.publico no lo trae).
@@ -500,7 +507,39 @@ app.get('/admin/ruleta', async (req, res) => {
   if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
   res.set('Cache-Control', 'no-store');
   const s = ruleta_.servicio();
-  res.json({ ...(await s.resumen()), personas: await s.lista() });
+  res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo() });
+});
+
+// Sorteo mensual de una DEUS Band (ver services/ruleta.js, SORTEO_PLAZO_MS).
+// Para la web: el mes en curso y los últimos ganadores con el correo tapado.
+// La ruleta lo pide al abrirse (de paso despierta al servidor).
+app.get('/ruleta/sorteo', async (req, res) => {
+  res.set('Cache-Control', 'public, max-age=300');
+  try { res.json(await ruleta_.servicio().sorteoPublico()); }
+  catch (e) { res.status(500).json({ error: 'No disponible' }); }
+});
+
+// Panel: sortea el ganador de un mes que ya terminó y le manda el correo.
+// { mes: 'AAAA-MM' } elige al ganador (si ya tenía, lo devuelve sin sortear
+// otra vez). Para volver a sortear: { mes, anular: <correo del ganador>,
+// motivo } (no respondió en 7 días, o hizo trampa). Misma clave que /pedidos.
+app.post('/admin/ruleta/sortear', async (req, res) => {
+  const clave = (process.env.STOCK_KEY || '').trim();
+  if (!clave) return res.status(404).json({ error: 'No disponible' });
+  if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
+  res.set('Cache-Control', 'no-store');
+  const { mes, anular, motivo } = req.body || {};
+  try {
+    const s = ruleta_.servicio();
+    const r = await s.sortearMes(mes, { anular, motivo });
+    if (r.nuevo) {
+      enviarGanadorSorteo({ email: r.ganador.email, mes: r.mes, plazo: r.ganador.plazo })
+        .catch(e => console.error('[sorteo] correo al ganador:', e.message));
+    }
+    res.json({ ...r, sorteo: await s.resumenSorteo() });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
 
 // Panel: el dueño genera códigos con el premio que ELIGE (para probar el

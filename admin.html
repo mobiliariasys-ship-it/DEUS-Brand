@@ -205,6 +205,15 @@
   .ru-gen-cod{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86rem;letter-spacing:.6px;color:#e8e8ee;user-select:all;}
   .ru-gen-c span{flex:1;min-width:150px;font-size:.66rem;color:#8a8a92;}
   .ru-gen-err{margin-top:8px;font-size:.7rem;color:#ff7a7a;}
+  /* Sorteo mensual de una DEUS Band */
+  .ru-so-mes{padding:10px 0;border-top:1px solid var(--border);}
+  .ru-so-mes:first-child{border-top:0;padding-top:2px;}
+  .ru-so-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px;font-size:.78rem;color:#e8e8ee;}
+  .ru-so-top span{font-size:.68rem;color:#8a8a92;}
+  .ru-so-est{font-size:.7rem;color:#8a8a92;}
+  .ru-so-gan{font-size:.78rem;color:#e8e8ee;margin-bottom:8px;}
+  .ru-so-gan b{word-break:break-all;}
+  .ru-so-alerta{display:block;margin-top:5px;font-size:.66rem;color:#f0b35a;}
   .ru-manual{background:rgba(120,170,255,.14);color:#8fb4ff;}
   .ru-estado{display:inline-block;font-size:.66rem;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap;}
   .ru-usado{background:rgba(105,196,109,.14);color:#69c46d;}
@@ -873,6 +882,13 @@
       <div class="ru-mejor" id="ru-mejor"></div>
       <div class="scroll"><table id="t-ru-premios" class="ru-rank"><thead><tr><th>Premio</th><th>Ganaron</th><th>Compraron</th><th>Conversión</th><th>Aún pueden comprar</th></tr></thead><tbody></tbody></table></div>
       <div class="empty" id="ru-premios-empty" style="display:none">Todavía nadie ha girado la ruleta.</div>
+      <!-- Sorteo mensual (desde el 1-dic-2026): cada correo de la ruleta
+           participa por una DEUS Band gratis en el sorteo de su mes. -->
+      <div class="ru-gen">
+        <div class="ru-gen-h">🎁 Sorteo mensual · 1 DEUS Band gratis</div>
+        <div id="ru-sorteo"></div>
+        <div class="ru-gen-nota">Participan los correos que se dejan en la ruleta durante el mes (uno por persona). Se sortea cuando termina el mes: al sortear, al ganador le llega un correo y tiene 7 días para responder con su nombre, RUT y dirección. Si no responde, o hizo trampa, vuelve a sortear. Bases: deusbrand.cl/bases-sorteo.html</div>
+      </div>
       <div class="ru-gen">
         <div class="ru-gen-h">🎟️ Generar códigos</div>
         <div class="ru-acc">
@@ -2312,6 +2328,53 @@
         (p.premioId==='correa' && p.color ? ' (' + esc(p.color) + ')' : '') + ' · ' + esc(p.codigo) + '</span></td>' +
         '<td>' + est + '</td>';
     }, 'ruleta-empty');
+    pintarSorteo();
+  }
+  // Sorteo mensual: participantes por mes, el botón para sortear cuando el mes
+  // ya terminó y el ganador (con aviso si muchos correos salieron de su misma
+  // conexión). Ver sortearMes() en services/ruleta.js.
+  function pintarSorteo(){
+    var el = document.getElementById('ru-sorteo'); if(!el) return;
+    var meses = (ruleta && ruleta.sorteo) || [];
+    if(!meses.length){ el.innerHTML = '<div class="ru-so-est">Todavía nadie participa. Cada correo que se deje en la ruleta entra al sorteo de su mes.</div>'; return; }
+    var cap = function(s){ s = String(s||''); return s.charAt(0).toUpperCase() + s.slice(1); };
+    var attr = function(s){ return esc(s).replace(/"/g, '&quot;'); };
+    el.innerHTML = meses.map(function(m){
+      var h = '<div class="ru-so-mes"><div class="ru-so-top"><b>' + esc(cap(m.nombre)) + '</b><span>' + m.participantes + (m.participantes===1 ? ' participante' : ' participantes') + '</span></div>';
+      if(!m.cerrado){
+        h += '<div class="ru-so-est">⏳ En curso · se sortea cuando termine el mes</div>';
+      } else if(!m.ganador){
+        h += '<button class="btn" data-mes="' + attr(m.mes) + '" onclick="sortearMesRuleta(this)">🎲 Sortear ' + esc(m.nombre) + '</button>';
+      } else {
+        var g = m.ganador, vencio = Date.now() > Date.parse(g.plazo);
+        h += '<div class="ru-so-gan">🏆 <b>' + esc(g.email) + '</b><span class="ru-cod">Sorteado el ' + fechaRuleta(g.fecha) + ' entre ' + g.candidatos + ' · ' +
+          (vencio ? 'el plazo para responder venció el ' : 'tiene hasta el ') + fechaRuleta(g.plazo) + (vencio ? '' : ' para responder') + '</span>' +
+          (g.mismaConexion > 0 ? '<span class="ru-so-alerta">⚠️ ' + g.mismaConexion + (g.mismaConexion===1 ? ' correo más participó' : ' correos más participaron') + ' desde su misma conexión. Revisa antes de despachar.</span>' : '') +
+          '</div><button class="btn ghost" data-mes="' + attr(m.mes) + '" data-anular="' + attr(g.email) + '" onclick="sortearMesRuleta(this)">Volver a sortear</button>';
+      }
+      if(m.anulados && m.anulados.length){
+        h += '<div class="ru-gen-nota" style="margin-top:6px">Anulados: ' + m.anulados.map(function(a){ return esc(a.email) + ' (' + esc(a.motivo) + ')'; }).join(' · ') + '</div>';
+      }
+      return h + '</div>';
+    }).join('');
+  }
+  function sortearMesRuleta(btn){
+    var mes = btn.getAttribute('data-mes'), anular = btn.getAttribute('data-anular') || '';
+    var body = { mes: mes };
+    if(anular){
+      var motivo = prompt('¿Por qué vuelves a sortear? Queda anotado.\nEj.: no respondió en 7 días, mismo domicilio que otro ganador, correos falsos…', 'No respondió a tiempo');
+      if(motivo === null) return;
+      body.anular = anular; body.motivo = motivo;
+    } else if(!confirm('¿Sortear ahora al ganador? Al ganador le llega el correo al tiro.')) return;
+    var txt = btn.textContent; btn.disabled = true; btn.textContent = 'Sorteando…';
+    fetch(BASE+'/admin/ruleta/sortear?clave='+encodeURIComponent(clave), {
+      method:'POST', cache:'no-store', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body)
+    }).then(function(r){ return r.json(); }).then(function(d){
+      if(!d || d.error){ alert((d && d.error) || 'No se pudo sortear.'); return; }
+      if(ruleta) ruleta.sorteo = d.sorteo;
+      pintarSorteo();
+    }).catch(function(){ alert('No hubo conexión con el servidor. Intenta de nuevo.'); })
+      .then(function(){ btn.disabled = false; btn.textContent = txt; });
   }
   function copiarCorreosRuleta(btn){
     // Sin repetir: quien volvió a girar aparece en dos filas con el mismo correo.

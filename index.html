@@ -2019,6 +2019,19 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 .rl-err:empty{display:none;}
 .rl-no{display:inline-block;margin:8px auto 0;font-size:12px;color:#8a8a93;text-decoration:underline;text-underline-offset:3px;background:none;border:0;font-family:inherit;cursor:pointer;}
 .rl-fino{font-size:10.5px;color:#73737c;margin-top:8px;line-height:1.45;}
+.rl-fino a{color:#a9a9b0;text-decoration:underline;text-underline-offset:2px;}
+/* Sorteo mensual de una DEUS Band: se suma a cada giro */
+.rl-sorteo{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 12px;padding:9px 12px;border-radius:12px;border:1px solid rgba(240,195,202,.45);background:linear-gradient(135deg,rgba(240,195,202,.14),rgba(240,195,202,.04));color:#f2f2f2;font:inherit;text-align:left;}
+.rl-sorteo-ico{font-size:22px;line-height:1;flex:none;}
+.rl-sorteo b{display:block;font-size:13px;font-weight:800;letter-spacing:.2px;}
+.rl-sorteo b em{font-style:normal;color:#f0c3ca;}
+.rl-sorteo small{display:block;font-size:11px;color:#a9a9b0;margin-top:2px;line-height:1.35;}
+button.rl-sorteo{cursor:pointer;}
+button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
+.rl-sorteo.ok{border-color:rgba(127,201,160,.45);background:rgba(127,201,160,.08);}
+.rl-sorteo.ok b em{color:#7fc9a0;}
+.rl-sorteo a{color:#a9a9b0;text-decoration:underline;text-underline-offset:2px;}
+.rl-card.gano .rl-sorteo{margin:2px 0 14px;}
 /* resultado */
 .rl-card.gano .rl-rueda{transform:scale(.58);margin:-42px auto -44px;}
 .rl-premio{font-family:'Bebas Neue',sans-serif;font-size:48px;line-height:.95;letter-spacing:1px;color:#f0c3ca;margin:8px 0 2px;}
@@ -2134,6 +2147,36 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function clp(n) { return '$' + Math.round(n).toLocaleString('es-CL'); }
   function precio() { try { return precioBanda(); } catch (e) { return 68990; } }
+
+  // ── Sorteo mensual: una DEUS Band gratis al mes (desde el 1-dic-2026) ──
+  // Cada correo que se deja en la ruleta participa en el sorteo de ESE mes
+  // (hora de Chile). El ganador lo elige el servidor cuando termina el mes
+  // (ver services/ruleta.js); acá solo se avisa. Bases: bases-sorteo.html.
+  var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function mesActual() {
+    try {
+      var y = '', m = '';
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit' }).formatToParts(new Date())
+        .forEach(function (x) { if (x.type === 'year') y = x.value; if (x.type === 'month') m = x.value; });
+      if (y && m) return y + '-' + m;
+    } catch (e) {}
+    var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  function nombreMes(mes) { return MESES[Number(String(mes || '').slice(5, 7)) - 1] || ''; }
+  var BASES = '<a href="/bases-sorteo.html" target="_blank" rel="noopener">Bases del sorteo</a>';
+  // Último ganador (correo tapado), para que se vea que el sorteo es real.
+  var ultimoGanador = null;
+  function pedirSorteo() {
+    try {
+      fetch(base + '/ruleta/sorteo').then(function (r) { return r.json(); }).then(function (d) {
+        var g = d && d.ganadores && d.ganadores[0];
+        if (!g || !g.correo) return;
+        ultimoGanador = g;
+        var el = document.getElementById('rl-sorteo-gan');
+        if (el) el.textContent = 'Ganó ' + g.nombre + ': ' + g.correo;
+      }).catch(function () {});
+    } catch (e) {}
+  }
 
   // ── La ruleta en SVG ──
   function disco(giro, ganador) {
@@ -2390,15 +2433,20 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         ? 'Déjanos tu correo, gira la ruleta y usa tu premio ahora mismo en tu compra.'
         : 'Déjanos tu correo y gira la ruleta. Te mandamos tu premio al instante.') + '</p>' +
       rueda(rot) +
+      '<div class="rl-sorteo"><span class="rl-sorteo-ico" aria-hidden="true">🎁</span><div><b>Y participas por una <em>DEUS Band gratis</em></b>' +
+      '<small>Sorteo de ' + nombreMes(mesActual()) + ' · 1 ganador cada mes</small>' +
+      '<small id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</small></div></div>' +
       '<form class="rl-form" id="rl-form" novalidate><input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Tu correo electrónico">' +
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
       '<button class="rl-btn" id="rl-btn" type="submit">Girar la ruleta</button></form>' +
       '<button type="button" class="rl-no" id="rl-no">No, gracias</button>' +
-      '<div class="rl-fino">Un giro por persona · El premio dura 48 horas.</div>');
+      '<div class="rl-fino">Un giro por persona · El premio dura 48 horas · ' + BASES + '</div>');
     card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
-    // Despierta el servidor mientras la persona escribe su correo: si estaba
-    // dormido, el giro igual termina en 3 segundos.
-    try { fetch(base + '/ruleta/codigo/HOLA', { cache: 'no-store' }).catch(function () {}); } catch (e) {}
+    // Despierta el servidor mientras la persona escribe su correo (si estaba
+    // dormido, el giro igual termina en 3 segundos) y de paso trae el último
+    // ganador del sorteo. Antes despertaba validando un código inventado, que
+    // contaba como un intento fallido de código.
+    pedirSorteo();
     card.querySelector('#rl-form').addEventListener('submit', function (e) { e.preventDefault(); intentarGiro(); });
   }
   function intentarGiro() {
@@ -2413,7 +2461,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     var pedido = fetch(base + '/ruleta/girar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: correo }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.premio) { var e = new Error(d.error || 'error'); e.campo = d.campo; throw e; } return d; }); });
     girar(pedido, function (d) {
-      var e = leer(); e.estado = 'giro'; e.email = correo; e.codigo = d.codigo; e.premio = d.premio; e.color = d.color; e.vence = d.vence; e.yaGiro = !!d.yaGiro; e.usado = !!d.usado; guardar(e);
+      var e = leer(); e.estado = 'giro'; e.email = correo; e.codigo = d.codigo; e.premio = d.premio; e.color = d.color; e.vence = d.vence; e.yaGiro = !!d.yaGiro; e.usado = !!d.usado; e.sorteo = d.sorteo ? d.sorteo.mes : null; guardar(e);
       finalFuerte(indiceDe(d.premio.id));
       setTimeout(function () { pantallaPremio(); }, quieto ? 300 : 1300);
     }, function (e) {
@@ -2460,6 +2508,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       '<span class="rl-tag">' + (e.usado ? 'Ya usaste tu premio' : vencido ? 'Tu premio venció' : tag) + '</span>' +
       '<div class="rl-premio">' + esc(titulo) + '</div><div class="rl-envio">' + (pr.tipo === 'tapones' ? 'de regalo + envío gratis' : '+ envío gratis') + '</div>' +
       medio +
+      bloqueSorteo(e) +
       (vencidoSinUsar ? '<button type="button" class="rl-btn" id="rl-otra">Girar de nuevo</button>'
         : (e.usado || !e.codigo) ? '<button type="button" class="rl-btn" id="rl-listo">Entendido</button>'
         : '<button type="button" class="rl-btn" id="rl-usar">' + (pr.tipo === 'descuento' ? 'Usar mi descuento' : 'Usar mi premio') + '</button>' +
@@ -2478,6 +2527,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         fetch(base + '/ruleta/color', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo: est.codigo, color: c }) }).catch(function () {});
       });
     });
+    var anotar = card.querySelector('#rl-participar');
+    if (anotar) anotar.addEventListener('click', function () { participarSorteo(anotar); });
     var usar = card.querySelector('#rl-usar');
     if (usar) usar.addEventListener('click', usarPremio);
     var listo = card.querySelector('#rl-listo');
@@ -2497,6 +2548,46 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       reloj.textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(function (n) { return String(n).padStart(2, '0'); }).join(':');
     }
     tic(); relojTimer = setInterval(tic, 1000);
+  }
+  // Bajo el premio: si ya participa en el sorteo de este mes, se le confirma.
+  // Si giró otro mes (o antes de que existiera el sorteo), un botón lo anota
+  // en el de este mes con el mismo correo, sin girar otra vez.
+  function bloqueSorteo(e) {
+    var mes = mesActual();
+    if (e.sorteo === mes) {
+      return '<div class="rl-sorteo ok"><span class="rl-sorteo-ico" aria-hidden="true">🎁</span><div><b>Participas por una <em>DEUS Band gratis</em></b>' +
+        '<small>Sorteo de ' + nombreMes(mes) + ' · si ganas, te avisamos a tu correo · ' + BASES + '</small></div></div>';
+    }
+    if (!e.email) return '';
+    return '<button type="button" class="rl-sorteo" id="rl-participar"><span class="rl-sorteo-ico" aria-hidden="true">🎁</span><div><b>Participa por una <em>DEUS Band gratis</em></b>' +
+      '<small>Sorteo de ' + nombreMes(mes) + ' · toca para anotarte con ' + esc(e.email) + '</small></div></button>';
+  }
+  // Usa el mismo /ruleta/girar (con sus límites contra el abuso): con un
+  // correo que ya giró solo lo anota en el sorteo del mes. Si su premio había
+  // vencido hace más de 24 h, el servidor le da además un premio nuevo.
+  function participarSorteo(btn) {
+    var e = leer();
+    if (!e.email || btn.disabled) return;
+    btn.disabled = true;
+    var nota = btn.querySelector('small'); if (nota) nota.textContent = 'Anotándote…';
+    evento('ruleta-sorteo');
+    fetch(base + '/ruleta/girar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e.email }) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.premio) throw new Error(d.error || 'error'); return d; }); })
+      .then(function (d) {
+        var n = leer();
+        if (!d.yaGiro) {
+          n = { estado: 'giro', email: e.email, codigo: d.codigo, premio: d.premio, color: d.color, vence: d.vence, yaGiro: false, usado: false };
+          rotFinal = null;
+        } else {
+          n.usado = !!d.usado;
+        }
+        n.sorteo = d.sorteo ? d.sorteo.mes : null;
+        guardar(n);
+        pantallaPremio();
+      }, function (err) {
+        btn.disabled = false;
+        if (nota) nota.textContent = (err && err.message && err.message !== 'error') ? err.message : 'No pudimos anotarte. Revisa tu conexión e intenta de nuevo.';
+      });
   }
   function usarPremio() {
     var e = leer();

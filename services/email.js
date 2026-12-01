@@ -516,4 +516,54 @@ async function enviarPremioRuleta(datos) {
   return ok;
 }
 
-module.exports = { enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, diagnostico };
+// ── Ganador del sorteo mensual de una DEUS Band ───────────────────────────
+// Lo manda el panel al sortear (POST /admin/ruleta/sortear). El ganador
+// RESPONDE este correo con sus datos (llega al correo de respuesta de la
+// tienda): así se confirma que el correo es suyo antes de despachar. Al dueño
+// le llega una copia para tener el registro.
+async function enviarGanadorSorteo(datos) {
+  const email = (datos && datos.email || '').trim();
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return false;
+  const { nombreMes } = require('./ruleta');
+  const mes = nombreMes(datos.mes);
+  const fp = new Date(datos.plazo);
+  const plazo = fp.toLocaleDateString('es-CL', { timeZone: 'America/Santiago', weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+  const dato = (texto) => `<tr><td style="padding:7px 0;width:26px;vertical-align:top;color:#b0812f;font-weight:bold">•</td><td style="padding:7px 0;font-size:14px;color:#222;text-align:left">${texto}</td></tr>`;
+  const html = `
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
+      <div style="background:#080808;padding:24px;text-align:center">
+        <img src="${SITIO}/img/logo-email.png" alt="DEUS BRAND" width="190" style="width:190px;max-width:72%;height:auto;display:inline-block;border:0;outline:none;text-decoration:none;">
+      </div>
+      <div style="padding:28px 24px 24px;text-align:center;color:#222">
+        <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b0812f;font-weight:bold">Sorteo de ${mes}</div>
+        <h1 style="font-size:25px;line-height:1.2;margin:8px 0 6px;color:#111">¡Ganaste una DEUS Band!</h1>
+        <p style="font-size:14.5px;color:#555;line-height:1.5;margin:0 0 18px">Saliste sorteado entre todas las personas que dejaron su correo en la ruleta de deusbrand.cl en ${mes}. La banda es gratis y te la mandamos con envío gratis.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eeeeee;border-radius:10px;margin:0 0 18px"><tr>
+          <td style="padding:10px;width:88px"><img src="${SITIO}/img/thumb-negra.webp" alt="DEUS Band" width="78" height="78" style="width:78px;height:78px;border-radius:8px;display:block;border:0"></td>
+          <td style="padding:10px 10px 10px 4px;text-align:left"><b style="font-size:15px;color:#111">DEUS Band</b><br><b style="font-size:20px;color:#0a7d2c">GRATIS</b><br><span style="font-size:12px;color:#0a7d2c;font-weight:bold">Envío gratis a todo Chile</span></td>
+        </tr></table>
+        <div style="background:#f7f7f7;border-radius:10px;padding:14px 16px;margin:0 0 16px;text-align:left">
+          <div style="font-size:14px;color:#111;font-weight:bold;margin-bottom:4px">Para mandártela, responde este correo con:</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            ${dato('Tu nombre y apellido')}
+            ${dato('Tu RUT')}
+            ${dato('Dirección de despacho: calle, número, depto, comuna y región')}
+            ${dato('Un teléfono de contacto')}
+            ${dato('El color de banda que quieres')}
+          </table>
+        </div>
+        <p style="font-size:13px;color:#555;line-height:1.5;margin:0">Tienes hasta el <b>${plazo}</b> para responder. Si no alcanzas, sorteamos otro ganador.</p>
+      </div>
+      <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
+        Recibiste este correo porque dejaste tu correo en la ruleta de deusbrand.cl en ${mes}.<br>Bases del sorteo: ${SITIO}/bases-sorteo.html<br>DEUS Brand · Santiago, Chile
+      </div>
+    </div>`;
+  const ok = await enviarCorreo(`🎁 ¡Ganaste una DEUS Band en el sorteo de ${mes}!`, html, null, email);
+  console.log(ok ? '[email] Ganador del sorteo avisado: ' + email : '[email] No se pudo avisar al ganador del sorteo: ' + email);
+  // Copia para el dueño (va a su correo de siempre).
+  enviarCorreo(`🎁 Ganador del sorteo de ${mes}: ${email}`, `<p style="font-family:Arial,sans-serif;font-size:14px">Ganador del sorteo de <b>${mes}</b>: <b>${email.replace(/</g, '&lt;')}</b>.<br>${ok ? 'Ya le llegó el correo para reclamar' : '⚠️ El correo al ganador NO salió: escríbele a mano'}. Tiene hasta el ${plazo} para responder.</p>` + html)
+    .catch(e => console.error('[email] copia del ganador del sorteo:', e.message));
+  return ok;
+}
+
+module.exports = { enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarGanadorSorteo, diagnostico };

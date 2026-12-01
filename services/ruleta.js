@@ -51,6 +51,43 @@ const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LARGO_CODIGO = 6;
 const FORMATO_CODIGO = /^[A-Z0-9]{3,8}-[A-Z0-9]{4,8}$/;
 
+// ── Sorteo mensual: una DEUS Band gratis al mes ──
+// Pedido del dueño (1-dic-2026): "deja tu correo y participa por una gratis
+// al mes", para que más gente gire. La banda NO es un gajo de la ruleta: se
+// sortea UNA al mes, cuando el mes ya terminó, entre todos los que dejaron
+// su correo en la ruleta ese mes. Así:
+//  - No hay cómo "sacarla" desde la página: el giro no la puede dar, y el
+//    ganador lo elige el servidor con crypto cuando el dueño aprieta
+//    "Sortear" en el panel (y nunca antes de que termine el mes).
+//  - El costo es fijo: una banda al mes, giren 100 o 10.000 personas.
+//  - Una participación por PERSONA y mes: el mismo correo normalizado del
+//    giro (Gmail sin puntos ni +etiqueta), sin correos temporales y con los
+//    límites por IP de /ruleta/girar. Inventar correos solo diluye: cada uno
+//    es una participación más entre todas las del mes.
+//  - El ganador tiene que RESPONDER el correo (nombre, RUT y dirección) en
+//    7 días: un correo inventado o ajeno no puede reclamar. Si no responde,
+//    o hizo trampa, el dueño vuelve a sortear desde el panel.
+//  - Un mismo correo gana como máximo una vez cada 12 meses.
+//  - Junto al ganador se guarda cuántos participaron desde su misma conexión
+//    (una huella de la IP, nunca la IP): 20 correos desde un mismo lugar es
+//    una señal para revisar antes de despachar. Solo avisa; no descalifica
+//    sola (en Chile muchas personas comparten IP en el celular).
+// Las bases están en bases-sorteo.html.
+const SORTEO_PLAZO_MS = 7 * 24 * 60 * 60 * 1000;    // para responder el correo
+const SORTEO_UNA_CADA_MS = 365 * 24 * 60 * 60 * 1000; // un mismo correo gana una vez al año
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const FORMATO_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+// 'AAAA-MM' del instante t en hora de Chile (el mes cambia a medianoche de
+// Santiago, no de Londres).
+function mesChile(t) {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit' }).formatToParts(new Date(t));
+  const v = tipo => (p.find(x => x.type === tipo) || {}).value;
+  return v('year') + '-' + v('month');
+}
+// '2026-12' → 'diciembre'.
+const nombreMes = mes => MESES[Number(String(mes).slice(5, 7)) - 1] || '';
+
 // Correos temporales: sirven para inventar correos en serie y girar muchas
 // veces. No es una lista completa; corta a los más usados.
 const DESECHABLES = new Set([
@@ -128,9 +165,12 @@ function enmascarar(email) {
   return local.slice(0, 2) + '•••@' + dominio;
 }
 
-function crearServicio({ load, save, ahora = () => Date.now(), azar } = {}) {
+function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = {}) {
   const crypto = require('crypto');
   const aleatorio = azar || (() => crypto.randomInt(0, 1000000) / 1000000);
+  // El ganador del sorteo: un índice al azar en [0, n), SIEMPRE con crypto
+  // (los tests pasan uno fijo para saber quién gana).
+  const elegirIndice = elegir || (n => crypto.randomInt(0, n));
   // Las letras del código salen SIEMPRE de crypto (no se pueden predecir).
   const letra = () => LETRAS[crypto.randomInt(0, LETRAS.length)];
   let estado = null;
@@ -142,6 +182,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar } = {}) {
       cargando = Promise.resolve(load(ARCHIVO, null)).then(g => {
         estado = (g && g.codigos) ? g : { codigos: {}, porCorreo: {} };
         if (!estado.porCorreo) estado.porCorreo = {};
+        if (!estado.sorteo) estado.sorteo = {};
         return estado;
       });
     }
@@ -182,11 +223,17 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar } = {}) {
   //  publico    → lo que se responde al navegador (sin código si ya había girado)
   //  paraCorreo → lo que va en el correo del premio (con código y correo)
   //  reenviar   → si corresponde mandar (o reenviar) el correo ahora
-  async function girar(email) {
+  //  publico.sorteo → el sorteo del mes en el que quedó participando
+  // opciones.huella: la huella de la conexión (la arma server.js; nunca la IP).
+  async function girar(email, opciones = {}) {
     await cargar();
     const v = validarCorreo(email);
     if (!v.ok) throw error(v.tipo);
     const t = ahora();
+    // Dejar el correo en la ruleta = participar en el sorteo de este mes,
+    // tanto en un giro nuevo como si ya había girado antes (así quien giró
+    // el mes pasado puede volver a participar este mes).
+    const sorteo = anotarEnSorteo(v, t, opciones.huella);
     if (tiene(estado.porCorreo, v.clave) && tiene(estado.codigos, estado.porCorreo[v.clave])) {
       const reg = estado.codigos[estado.porCorreo[v.clave]];
       // ¿Ya puede girar de nuevo? Solo si el premio venció sin usarse y pasaron
@@ -196,13 +243,14 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar } = {}) {
       const giraDesde = reg.vence + REGIRO_MS;
       if (reg.usado || t < giraDesde) {
         const reenviar = !reg.usado && t <= reg.vence && (!reg.ultimoEnvio || t - reg.ultimoEnvio > REENVIO_MS);
-        if (reenviar) { reg.ultimoEnvio = t; await guardar(); }
+        if (reenviar) reg.ultimoEnvio = t;
+        if (reenviar || sorteo.nuevo) await guardar();
         const pub = datos(reg);
         delete pub.codigo;
         delete pub.color;
         pub.usado = !!reg.usado;
         if (!reg.usado && t > reg.vence) pub.giraDesde = new Date(giraDesde).toISOString();
-        return { yaGiro: true, reenviar, publico: { yaGiro: true, ...pub }, paraCorreo: { ...datos(reg), email: reg.emailEnvio || reg.email } };
+        return { yaGiro: true, reenviar, publico: { yaGiro: true, ...pub, sorteo: sorteo.publico }, paraCorreo: { ...datos(reg), email: reg.emailEnvio || reg.email } };
       }
     }
     const premio = sortear(aleatorio());
@@ -211,7 +259,102 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar } = {}) {
     estado.codigos[codigo] = reg;
     estado.porCorreo[v.clave] = codigo;
     await guardar();
-    return { yaGiro: false, reenviar: true, publico: { yaGiro: false, ...datos(reg) }, paraCorreo: { ...datos(reg), email: v.envio } };
+    return { yaGiro: false, reenviar: true, publico: { yaGiro: false, ...datos(reg), sorteo: sorteo.publico }, paraCorreo: { ...datos(reg), email: v.envio } };
+  }
+
+  // ── Sorteo mensual (ver arriba, junto a SORTEO_PLAZO_MS) ──
+  // Una participación por persona y mes; la primera es la que queda.
+  function anotarEnSorteo(v, t, huella) {
+    const mes = mesChile(t);
+    if (!estado.sorteo[mes]) estado.sorteo[mes] = { p: {}, ganadores: [] };
+    const s = estado.sorteo[mes];
+    const nuevo = !tiene(s.p, v.clave);
+    if (nuevo) s.p[v.clave] = { e: v.envio, f: t, h: huella ? String(huella).slice(0, 32) : null };
+    return { nuevo, publico: { mes, nombre: nombreMes(mes) } };
+  }
+  const ganadorVigente = s => (s && s.ganadores || []).find(g => !g.anulado) || null;
+
+  // Elige al ganador de un mes que YA terminó (hora de Chile). Idempotente:
+  // si ese mes ya tiene ganador, lo devuelve sin sortear de nuevo (un doble
+  // clic en el panel no cambia al ganador). Para volver a sortear (no
+  // respondió en 7 días, o hizo trampa) hay que pasar `anular` con el correo
+  // del ganador actual: así dos clics seguidos anulan a uno solo, no a dos.
+  // Devuelve { mes, ganador, nuevo } (nuevo: si se acaba de elegir ahora).
+  async function sortearMes(mes, opciones = {}) {
+    await cargar();
+    mes = String(mes || '');
+    if (!FORMATO_MES.test(mes)) throw new Error('Mes inválido: ' + mes);
+    const t = ahora();
+    if (mes >= mesChile(t)) throw new Error('El sorteo de ' + nombreMes(mes) + ' se hace cuando termine el mes.');
+    const s = estado.sorteo[mes];
+    if (!s || !Object.keys(s.p).length) throw new Error('Nadie participó en el sorteo de ' + nombreMes(mes) + '.');
+    const actual = ganadorVigente(s);
+    if (actual) {
+      if (!opciones.anular || String(opciones.anular).trim().toLowerCase() !== actual.email) {
+        return { mes, ganador: { ...actual }, nuevo: false };
+      }
+      actual.anulado = { fecha: t, motivo: String(opciones.motivo || 'No respondió a tiempo').slice(0, 200) };
+    }
+    // Fuera: los que ya salieron este mes (anulados incluidos) y los que
+    // ganaron otro mes hace menos de 12 meses (sin contar los anulados: esos
+    // nunca recibieron la banda).
+    const fuera = new Set(s.ganadores.map(g => g.clave));
+    for (const [m, x] of Object.entries(estado.sorteo)) {
+      if (m === mes) continue;
+      for (const g of x.ganadores || []) if (!g.anulado && t - g.fecha < SORTEO_UNA_CADA_MS) fuera.add(g.clave);
+    }
+    // Orden fijo (por correo) para que el índice al azar sea lo único que decide.
+    const candidatos = Object.keys(s.p).filter(k => !fuera.has(k)).sort();
+    if (!candidatos.length) {
+      await guardar();
+      throw new Error('No quedan participantes para sortear en ' + nombreMes(mes) + '.');
+    }
+    const clave = candidatos[elegirIndice(candidatos.length)];
+    const part = s.p[clave];
+    const g = {
+      clave,
+      email: part.e,
+      fecha: t,
+      plazo: t + SORTEO_PLAZO_MS,
+      candidatos: candidatos.length,
+      // Otros correos que participaron ese mes desde la misma conexión.
+      mismaConexion: part.h ? Object.values(s.p).filter(x => x.h === part.h).length - 1 : 0,
+    };
+    s.ganadores.push(g);
+    await guardar();
+    return { mes, ganador: { ...g }, nuevo: true };
+  }
+
+  // Para el panel (con clave): cada mes con sus participantes y su ganador.
+  async function resumenSorteo() {
+    await cargar();
+    const actual = mesChile(ahora());
+    return Object.keys(estado.sorteo).sort().reverse().map(mes => {
+      const s = estado.sorteo[mes];
+      const g = ganadorVigente(s);
+      const iso = x => new Date(x).toISOString();
+      return {
+        mes,
+        nombre: nombreMes(mes) + ' ' + mes.slice(0, 4),
+        participantes: Object.keys(s.p).length,
+        cerrado: mes < actual,
+        ganador: g ? { email: g.email, fecha: iso(g.fecha), plazo: iso(g.plazo), candidatos: g.candidatos, mismaConexion: g.mismaConexion } : null,
+        anulados: (s.ganadores || []).filter(x => x.anulado).map(x => ({ email: x.email, fecha: iso(x.anulado.fecha), motivo: x.anulado.motivo })),
+      };
+    });
+  }
+
+  // Para la web (sin clave): el mes en curso y los últimos ganadores con el
+  // correo tapado ("ca•••@gmail.com"), para que se vea que el sorteo es real.
+  async function sorteoPublico() {
+    await cargar();
+    const actual = mesChile(ahora());
+    const ganadores = Object.keys(estado.sorteo).filter(m => m < actual).sort().reverse()
+      .map(m => ({ mes: m, g: ganadorVigente(estado.sorteo[m]) }))
+      .filter(x => x.g)
+      .slice(0, 3)
+      .map(x => ({ mes: x.mes, nombre: nombreMes(x.mes), correo: enmascarar(x.g.email) }));
+    return { mes: actual, nombre: nombreMes(actual), ganadores };
   }
 
   // ¿Sirve este código para pagar ahora? { ok, error, mensaje, ...datos }
@@ -350,7 +493,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar } = {}) {
       .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
   }
 
-  return { girar, validar, elegirColor, premioParaCobro, marcarUsado, resumen, lista, generar, generarUnoDeCada };
+  return { girar, validar, elegirColor, premioParaCobro, marcarUsado, resumen, lista, generar, generarUnoDeCada, sortearMes, resumenSorteo, sorteoPublico };
 }
 
 // Una sola instancia para server.js, Flow y Transbank (comparten los códigos).
@@ -367,5 +510,6 @@ function servicio() {
 
 module.exports = {
   PREMIOS, VIGENCIA_MS, REGIRO_MS, RESERVA_MS, COLORES_CORREA, MENSAJES, DESECHABLES, LARGO_CODIGO,
+  SORTEO_PLAZO_MS, SORTEO_UNA_CADA_MS, mesChile, nombreMes,
   sortear, premioPorId, normalizarCodigo, validarCorreo, enmascarar, crearServicio, servicio,
 };

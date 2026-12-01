@@ -361,7 +361,7 @@ test('el panel ve cuánta gente dejó su correo, los correos y qué pasó con ca
   assert.strictEqual(l.find(x => x.codigo === a.codigo).orden, 'orden-77');
   assert.strictEqual(l.find(x => x.codigo === b.codigo).estado, 'vencido');
   const src = leer('server.js');
-  assert.ok(src.includes("res.json({ ...(await s.resumen()), personas: await s.lista() });"));
+  assert.ok(src.includes("res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo() });"));
   // Los correos son datos personales: el endpoint pide la clave del panel.
   const ep = src.slice(src.indexOf("app.get('/admin/ruleta'"), src.indexOf("app.get('/admin/ruleta'") + 500);
   assert.ok(ep.includes("if ((req.query.clave || '') !== clave) return res.status(403)"));
