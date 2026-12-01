@@ -1,6 +1,6 @@
 'use strict';
 // Ruleta "Gira y gana" (desde el 4-nov-2026, en lugar de la pestaña del
-// sorteo): a los 5,4 segundos aparece, la persona deja su correo, gira (máximo
+// sorteo): a los 3 segundos aparece, la persona deja su correo, gira (máximo
 // 3 segundos) y le llega un código de 48 horas. El premio lo decide el
 // servidor y lo que se cobra lo calcula calcularMonto(): el navegador solo
 // manda el código. Estos tests cuidan las tres cosas que tocan plata: las
@@ -34,13 +34,22 @@ function servicio(opciones = {}) {
 
 test('las probabilidades son las que eligió el dueño y suman 100%', () => {
   const p = Object.fromEntries(ruleta.PREMIOS.map(x => [x.id, x.prob]));
-  assert.deepStrictEqual(p, { d3000: 0.613, p5: 0.20, correa: 0.15, p7: 0.03, tapones: 0.002, p10: 0.005 });
+  // 19-nov-2026: el 5% pasó a 0,1%, el 7% sale más que el $3.000 (hasta el
+  // tope de $3.800 por giro) y entran el $7.000 (2%) y el $10.000 (1%).
+  // Ese mismo día el 10% salió de la ruleta (prob 0) y su 0,5% pasó al $10.000.
+  assert.deepStrictEqual(p, { d3000: 0.222, p5: 0.001, correa: 0.15, p7: 0.59, d7000: 0.02, d10000: 0.015, tapones: 0.002, p10: 0 });
+  assert.ok(p.p7 > p.d3000, 'el 7% sale más que el $3.000');
+  // Tope del dueño: en promedio, cada giro no puede descontar más de $3.800
+  // en plata (una banda; la correa y los tapones van aparte).
+  const promedio = ruleta.PREMIOS.reduce((s, x) => s + x.prob * (x.monto || (x.pct ? Math.ceil(PRECIO * x.pct / 100) : 0)), 0);
+  // 20-nov-2026: el 0,5% del 10% pasó al $10.000 y el tope subió a $3.810.
+  assert.ok(promedio <= 3810, 'descuento promedio por giro $' + promedio.toFixed(0));
   const suma = ruleta.PREMIOS.reduce((s, x) => s + x.prob, 0);
   assert.ok(Math.abs(suma - 1) < 1e-9, 'suman ' + suma);
 });
 
 test('ningún premio que se ve en la ruleta tiene 0% (SERNAC: publicidad engañosa)', () => {
-  for (const p of ruleta.PREMIOS) assert.ok(p.prob > 0, p.etiqueta + ' nunca saldría');
+  for (const p of ruleta.PREMIOS.filter(x => x.enRuleta !== false)) assert.ok(p.prob > 0, p.etiqueta + ' nunca saldría');
 });
 
 test('el sorteo reparte exactamente según las probabilidades', () => {
@@ -50,21 +59,26 @@ test('el sorteo reparte exactamente según las probabilidades', () => {
     cuenta[p.id] = (cuenta[p.id] || 0) + 1;
   }
   for (const p of ruleta.PREMIOS) {
-    assert.ok(Math.abs(cuenta[p.id] / N - p.prob) < 0.0001, p.id + ': ' + cuenta[p.id] / N);
+    assert.ok(Math.abs((cuenta[p.id] || 0) / N - p.prob) < 0.0001, p.id + ': ' + (cuenta[p.id] || 0) / N);
   }
   assert.strictEqual(ruleta.sortear(0).id, 'd3000');
-  assert.strictEqual(ruleta.sortear(0.9999999).id, 'p10');
+  assert.strictEqual(ruleta.sortear(0.9999999).id, 'tapones');
+  assert.ok(!Object.keys(cuenta).includes('p10'), 'el 10% ya no sale en la ruleta');
 });
 
 test('los gajos de la página son los mismos premios del servidor', () => {
   // Si un premio se agrega en services/ruleta.js y no en la ruleta de la
   // página (o al revés), la ruleta se detendría en un gajo equivocado.
   const ids = [...HTML.matchAll(/\{ id: '([a-z0-9]+)',\s+a: '/g)].map(m => m[1]);
-  assert.deepStrictEqual([...ids].sort(), ruleta.PREMIOS.map(p => p.id).sort());
+  assert.deepStrictEqual([...ids].sort(), ruleta.PREMIOS.filter(p => p.enRuleta !== false).map(p => p.id).sort());
 });
 
-test('aparece a los 5,4 segundos y el giro dura máximo 3 segundos', () => {
-  assert.match(HTML, /var ESPERA_MS = 5400;/);
+test('aparece a los 3 segundos y el giro dura máximo 3 segundos', () => {
+  // 20-nov-2026: de 5,4 a 3 s (el 55% de las visitas se iba antes de verla).
+  assert.match(HTML, /var ESPERA_MS = 3000;/);
+  // Y dice de entrada que todos los gajos son premio.
+  assert.ok(HTML.includes('<b>Premio seguro</b> en cada giro: solo necesitas tu correo.'));
+  assert.ok(HTML.includes('Todos los gajos son premio'));
   // El reloj avanza de a 200 ms y solo con la pestaña a la vista.
   assert.match(HTML, /vistos \+= PASO_MS;\s+if \(vistos < ESPERA_MS\) return;/);
   assert.ok(!/var SEGUNDOS = /.test(HTML), 'quedó el reloj viejo de 11 segundos');
@@ -75,13 +89,16 @@ test('aparece a los 5,4 segundos y el giro dura máximo 3 segundos', () => {
 });
 
 test('segunda oportunidad: al cerrar el checkout sin pagar, una sola vez', () => {
-  // Solo a quien la cerró sin girar, nunca con un código ya aplicado, y la
-  // marca queda en una clave propia para que no se borre con el estado.
+  // A quien la cerró sin girar, o a quien giró y no usó su premio (otro
+  // lanzamiento, desde el 20-nov). Sin girar, nunca con un código ya aplicado.
+  // La marca queda en una clave propia para que no se borre con el estado.
   const i = HTML.indexOf('window.ruletaSegundaOportunidad = function');
   assert.ok(i > 0, 'falta la segunda oportunidad');
   const fn = HTML.slice(i, HTML.indexOf('};', i));
-  assert.match(fn, /leer\(\)\.estado !== 'visto'\) return;/);
-  assert.match(fn, /localStorage\.getItem\(CLAVE_2DA\) \|\| localStorage\.getItem\('deus-ruleta-aplicado'\)\) return;/);
+  assert.match(fn, /if \(e\.estado === 'giro'\) \{ if \(!puedeOtroLanzamiento\(e\)\) return false; otro = true; \}/);
+  assert.match(fn, /else if \(e\.estado !== 'visto'\) return false;/);
+  assert.match(fn, /if \(localStorage\.getItem\(CLAVE_2DA\)\) return false;/);
+  assert.match(fn, /if \(!otro && localStorage\.getItem\('deus-ruleta-aplicado'\)\) return false;/);
   assert.match(fn, /localStorage\.setItem\(CLAVE_2DA, '1'\);/);
   // El checkout la llama recién cuando se cierra de verdad, y no en "solo tapones".
   assert.ok(HTML.includes('if (!checkoutTapones && window.ruletaSegundaOportunidad) window.ruletaSegundaOportunidad();'));
@@ -99,7 +116,7 @@ test('un giro por persona: el mismo correo (con puntos o +etiqueta en Gmail) rec
   const a = await s.girar('camila.rojas@gmail.com');
   assert.strictEqual(a.yaGiro, false);
   assert.strictEqual(a.reenviar, true, 'el primer giro manda el correo');
-  assert.match(a.publico.codigo, /^(DEUS3K|DEUS5|DEUS7|DEUS10|CORREA|TAPONES)-[A-HJ-NP-Z2-9]{6}$/);
+  assert.match(a.publico.codigo, /^(DEUS3K|DEUS5|DEUS7|DEUS7K|DEUS10|DEUS10K|CORREA|TAPONES)-[A-HJ-NP-Z2-9]{6}$/);
   assert.strictEqual(a.paraCorreo.email, 'camila.rojas@gmail.com', 'el correo va escrito como lo dejó');
   for (const variante of ['  Camila.Rojas@Gmail.com ', 'camilarojas@gmail.com', 'c.a.m.i.l.a.rojas+ofertas@googlemail.com']) {
     const b = await s.girar(variante);
@@ -213,7 +230,7 @@ test('la página permite el nuevo giro a las 24 h (igual que el servidor) pero N
   const i = HTML.indexOf('function reiniciarSiVencio');
   const fn = HTML.slice(i, HTML.indexOf('})();', i));
   assert.match(fn, /Date\.now\(\) < v \+ REGIRO_MS\) return seguir\(\);/);
-  assert.match(fn, /d\.error === 'usado'\) \{ e\.usado = true; guardar\(e\); seguir\(\); \}/);
+  assert.match(fn, /d\.error === 'usado' \|\| d\.error === 'par-usado'\)\) \{ e\.usado = true; guardar\(e\); seguir\(\); \}/);
   assert.match(fn, /d\.error === 'vencido'\) limpiar\(\);/);
 });
 
@@ -315,8 +332,11 @@ test('el navegador no puede mandar la correa del premio como un par extra pagado
 });
 
 test('el checkout estima el descuento con la MISMA regla que el servidor', () => {
-  assert.ok(HTML.includes('const d = pr.monto ? pr.monto : Math.ceil(bandas * (pr.pct || 0) / 100);'));
+  assert.ok(HTML.includes("if (pr.tipo === 'descuento') d = pr.monto ? pr.monto : Math.ceil(bandas * (pr.pct || 0) / 100);"));
   assert.match(leer('services', 'precio.js'), /Math\.ceil\(precioBanda\(\) \* \(qty \|\| 1\) \* premio\.pct \/ 100\)/);
+  // Recordatorio (21-nov-2026): la correa o los tapones + un %, igual en los dos lados.
+  assert.ok(HTML.includes('if (pr.pctExtra) d += Math.ceil(bandas * pr.pctExtra / 100);'));
+  assert.match(leer('services', 'precio.js'), /if \(premio\.pctExtra\) d \+= Math\.ceil\(precioBanda\(\) \* \(qty \|\| 1\) \* premio\.pctExtra \/ 100\)/);
 });
 
 test('las tres pasarelas validan el código antes de cobrar y lo marcan usado al aprobarse', () => {
@@ -443,13 +463,13 @@ test('el correo de despacho dice qué correa del premio meter en el paquete', as
 test('el dueño genera uno de cada premio desde el panel: 48 h, una vez y no son giros', async () => {
   const { s, avanzar } = servicio();
   const cods = await s.generarUnoDeCada();
-  assert.deepStrictEqual(cods.map(c => c.premio.id), ['d3000', 'p5', 'correa', 'p7', 'tapones', 'p10']);
+  assert.deepStrictEqual(cods.map(c => c.premio.id), ['d3000', 'p5', 'correa', 'p7', 'd7000', 'd10000', 'tapones', 'p10']);
   for (const c of cods) {
     assert.match(c.codigo, /^[A-Z0-9]{3,8}-[A-Z0-9]{6}$/);
     assert.strictEqual(Date.parse(c.vence) - Date.parse('2026-11-04T12:00:00Z'), 48 * 3600 * 1000, 'duran 48 horas');
     assert.strictEqual(c.email, null);
   }
-  assert.strictEqual(new Set(cods.map(c => c.codigo)).size, 6, 'todos distintos');
+  assert.strictEqual(new Set(cods.map(c => c.codigo)).size, ruleta.PREMIOS.length, 'todos distintos');
   // Sin correo: cualquiera lo puede usar, pero UNA sola vez.
   const diez = cods.find(c => c.premio.id === 'p10');
   const r = await s.premioParaCobro(diez.codigo, null, { cliente: 'cualquiera@gmail.com' });
@@ -459,9 +479,9 @@ test('el dueño genera uno de cada premio desde el panel: 48 h, una vez y no son
   // No son giros: no suman en el resumen ni le quitan el giro a nadie.
   const res = await s.resumen();
   assert.strictEqual(res.giros, 0);
-  assert.strictEqual(res.manuales, 6);
+  assert.strictEqual(res.manuales, ruleta.PREMIOS.length);
   assert.strictEqual((await s.girar('cualquiera@gmail.com')).yaGiro, false, 'usar un código generado no le quita el giro');
-  assert.strictEqual((await s.lista()).filter(x => x.manual).length, 6);
+  assert.strictEqual((await s.lista()).filter(x => x.manual).length, ruleta.PREMIOS.length);
   // Vencen a las 48 horas, igual que los de la ruleta.
   avanzar(49 * 3600 * 1000);
   await assert.rejects(s.premioParaCobro(cods[0].codigo, null, { cliente: 'x@gmail.com' }), /venció/);
@@ -490,4 +510,186 @@ test('el panel genera códigos con su clave y no los mezcla con los correos de l
   assert.ok(admin.includes('<option value="todos">Uno de cada premio</option>'));
   assert.ok(admin.includes('var pers = todos.filter(function(p){ return !p.manual; });'), 'los generados no cuentan como gente que giró');
   assert.ok(admin.includes('return !p.manual && p.email;'), '"Copiar correos" no copia los generados');
+});
+
+test('el $10.000 va en dorado y los premios nuevos se cobran como monto fijo', () => {
+  // Pedido del dueño (19-nov-2026): $10.000 OFF en dorado (1%) y $7.000 OFF (2%).
+  const gajos = HTML.slice(HTML.indexOf('var GAJOS = ['), HTML.indexOf('];', HTML.indexOf('var GAJOS = [')));
+  assert.match(gajos, /\{ id: 'd10000',\s+a: '\$10\.000', b: 'OFF', dorado: true \}/);
+  assert.match(gajos, /\{ id: 'd7000',\s+a: '\$7\.000',\s+b: 'OFF' \}/);
+  assert.strictEqual((gajos.match(/dorado: true/g) || []).length, 1, 'un solo gajo dorado');
+  // El dorado no le quita su color a los demás: siguen negro, gris y rosado.
+  assert.ok(HTML.includes("var k = p.dorado ? DORADO : (normales++ % DORADO), col = PALETA[k][2];"));
+  assert.strictEqual(calcularMonto({ cantidad: 1, premio: { tipo: 'descuento', monto: 7000 } }).total, PRECIO - 7000);
+  assert.strictEqual(calcularMonto({ cantidad: 1, premio: { tipo: 'descuento', monto: 10000 } }).total, PRECIO - 10000);
+});
+
+test('arriba van el 7% en negro y el $10.000 dorado; el 5% abajo, en gris', () => {
+  // Pedido del dueño (19-nov-2026). El gajo 0 empieza en el puntero y gira con
+  // el reloj: con 7 gajos (desde que salió el 10%), el 0 y el 6 son los de
+  // arriba y el 3 y el 4 los de abajo.
+  const gajos = HTML.slice(HTML.indexOf('var GAJOS = ['), HTML.indexOf('];', HTML.indexOf('var GAJOS = [')));
+  const ids = [...gajos.matchAll(/\{ id: '([a-z0-9]+)',/g)].map(m => m[1]);
+  assert.strictEqual(ids.length, 7);
+  assert.ok(!ids.includes('p10'), 'el 10% ya no va en la ruleta');
+  assert.strictEqual(ids[0], 'p7', 'el 7% arriba, a la derecha del puntero');
+  assert.strictEqual(ids[6], 'd10000', 'el $10.000 arriba, a la izquierda del puntero');
+  assert.ok(ids.indexOf('p5') === 3 || ids.indexOf('p5') === 4, 'el 5% abajo');
+  // Colores por posición: los normales van negro, gris, rosado... (el dorado
+  // no cuenta). El 7% es el 1.º normal (negro) y el 5% el 5.º (gris).
+  const normales = ids.filter(id => id !== 'd10000');
+  const color = id => ['negro', 'gris', 'rosado'][normales.indexOf(id) % 3];
+  assert.strictEqual(color('p7'), 'negro');
+  assert.strictEqual(color('p5'), 'gris');
+});
+
+// ── Otra oportunidad de lanzamiento (pedido del dueño, 20-nov-2026) ──
+// Quien giró y no usó su premio lanza una vez más: sale un premio distinto,
+// le llegan los dos códigos al correo y elige uno (usar uno anula el otro).
+// Con azar 0,5 el primer giro cae en el 7% y el segundo (sin el 7%) en el $3.000.
+
+test('otro lanzamiento: solo quien giró (con su código), una vez, y sale un premio distinto', async () => {
+  const { s, avanzar } = servicio({ azar: () => 0.5 });
+  const a = (await s.girar('lanza@gmail.com')).publico;
+  assert.strictEqual(a.premio.id, 'p7');
+  // Sin el código del primer giro (o con otro correo) no se puede.
+  await assert.rejects(() => s.otroLanzamiento('lanza@gmail.com', 'DEUS7-AAAAAA'), e => e.codigoError === 'sin-giro');
+  await assert.rejects(() => s.otroLanzamiento('otro@gmail.com', a.codigo), e => e.codigoError === 'sin-giro');
+  await assert.rejects(() => s.otroLanzamiento('nuevo@gmail.com', ''), e => e.codigoError === 'sin-giro');
+  avanzar(10 * 3600 * 1000);
+  // El mismo correo escrito distinto (Gmail) y el código en minúscula sirven.
+  const r = await s.otroLanzamiento('l.anza+x@gmail.com', a.codigo.toLowerCase());
+  assert.strictEqual(r.yaLanzo, false);
+  assert.strictEqual(r.reenviar, true);
+  assert.strictEqual(r.publico.premio.id, 'd3000', 'no repite el 7% que ya tiene');
+  assert.ok(r.publico.codigo && r.publico.codigo !== a.codigo);
+  assert.strictEqual(r.publico.anterior.codigo, a.codigo);
+  // Los dos vencen juntos, 48 h desde el segundo lanzamiento.
+  assert.strictEqual(r.publico.vence, r.publico.anterior.vence);
+  assert.strictEqual(Date.parse(r.publico.vence), Date.parse(a.vence) + 10 * 3600 * 1000);
+  // Al correo van los dos, al correo como lo escribió la primera vez.
+  assert.strictEqual(r.paraCorreo.email, 'lanza@gmail.com');
+  assert.strictEqual(r.paraCorreo.codigo, a.codigo);
+  assert.strictEqual(r.paraCorreo.otro.codigo, r.publico.codigo);
+  // Una sola vez: pedirlo de nuevo devuelve lo mismo, sin sortear ni reenviar.
+  const r2 = await s.otroLanzamiento('lanza@gmail.com', a.codigo);
+  assert.strictEqual(r2.yaLanzo, true);
+  assert.strictEqual(r2.reenviar, false);
+  assert.strictEqual(r2.publico.codigo, r.publico.codigo);
+  assert.strictEqual((await s.lista()).length, 2);
+  // Con el código del segundo tampoco sale un tercero.
+  await assert.rejects(() => s.otroLanzamiento('lanza@gmail.com', r.publico.codigo), e => e.codigoError === 'sin-giro');
+  // Si alguien escribe ese correo en la ruleta, al dueño le llegan los dos.
+  avanzar(11 * 60 * 1000);
+  const g = await s.girar('lanza@gmail.com');
+  assert.strictEqual(g.yaGiro, true);
+  assert.strictEqual(g.paraCorreo.otro.codigo, r.publico.codigo);
+  assert.ok(!('codigo' in g.publico), 'en pantalla sigue sin verse el código');
+});
+
+test('otro lanzamiento: es uno u otro (usar uno anula el otro)', async () => {
+  const { s, avanzar } = servicio({ azar: () => 0.5 });
+  const a = (await s.girar('elige@gmail.com')).publico;
+  const b = (await s.otroLanzamiento('elige@gmail.com', a.codigo)).publico;
+  assert.strictEqual((await s.validar(a.codigo)).ok, true);
+  assert.strictEqual((await s.validar(b.codigo)).ok, true);
+  // Paga con el segundo: el primero ya no sirve.
+  assert.ok(await s.premioParaCobro(b.codigo, '', { cliente: 'elige@gmail.com' }));
+  assert.strictEqual(await s.marcarUsado(b.codigo, 'orden-5'), true);
+  const v = await s.validar(a.codigo);
+  assert.strictEqual(v.error, 'par-usado');
+  assert.ok(v.mensaje.includes('el otro código'));
+  await assert.rejects(() => s.premioParaCobro(a.codigo, '', { cliente: 'elige@gmail.com' }), e => e.codigoError === 'par-usado');
+  // El panel: uno 'usado' y el otro 'anulado'.
+  const l = await s.lista();
+  assert.strictEqual(l.find(x => x.codigo === b.codigo).estado, 'usado');
+  assert.strictEqual(l.find(x => x.codigo === b.codigo).segundo, true);
+  assert.strictEqual(l.find(x => x.codigo === a.codigo).estado, 'anulado');
+  assert.strictEqual((await s.resumen()).segundos, 1);
+  // Ya usó su premio: no hay giro nuevo ni otro lanzamiento, pase lo que pase.
+  avanzar(30 * 24 * 3600 * 1000);
+  const g = (await s.girar('elige@gmail.com')).publico;
+  assert.strictEqual(g.yaGiro, true);
+  assert.strictEqual(g.usado, true);
+  await assert.rejects(() => s.otroLanzamiento('elige@gmail.com', a.codigo), e => e.codigoError === 'usado');
+});
+
+test('otro lanzamiento: no con el premio usado ni vencido; los dos vencen juntos', async () => {
+  const { s } = servicio({ azar: () => 0.5 });
+  const a = (await s.girar('usado@gmail.com')).publico;
+  await s.marcarUsado(a.codigo, 'orden-1');
+  await assert.rejects(() => s.otroLanzamiento('usado@gmail.com', a.codigo), e => e.codigoError === 'usado');
+  const { s: s2, avanzar: av2 } = servicio({ azar: () => 0.5 });
+  const c = (await s2.girar('tarde@gmail.com')).publico;
+  av2(48 * 3600 * 1000 + 1000);
+  await assert.rejects(() => s2.otroLanzamiento('tarde@gmail.com', c.codigo), e => e.codigoError === 'vencido');
+  // Con los dos sin usar: vencen juntos y, a las 24 h de vencer, gira de nuevo (como siempre).
+  const { s: s3, avanzar: av3 } = servicio({ azar: () => 0.5 });
+  const x = (await s3.girar('par@gmail.com')).publico;
+  const y = (await s3.otroLanzamiento('par@gmail.com', x.codigo)).publico;
+  av3(48 * 3600 * 1000 + 1000);
+  assert.strictEqual((await s3.validar(x.codigo)).error, 'vencido');
+  assert.strictEqual((await s3.validar(y.codigo)).error, 'vencido');
+  assert.strictEqual((await s3.lista()).filter(p => p.estado === 'vencido').length, 2);
+  av3(24 * 3600 * 1000);
+  const z = (await s3.girar('par@gmail.com')).publico;
+  assert.strictEqual(z.yaGiro, false, 'premio y código nuevos');
+});
+
+test('el segundo lanzamiento reparte como la ruleta, sin el premio que ya tiene', () => {
+  for (const ya of ['p7', 'd3000', 'correa', 'd10000']) {
+    const N = 100000, cuenta = {};
+    for (let i = 0; i < N; i++) { const p = ruleta.sortearOtro(i / N, ya); cuenta[p.id] = (cuenta[p.id] || 0) + 1; }
+    assert.ok(!cuenta[ya], 'repitió ' + ya);
+    assert.ok(!cuenta.p10, 'el 10% no está en la ruleta');
+    const resto = ruleta.PREMIOS.filter(p => p.enRuleta !== false && p.id !== ya);
+    const total = resto.reduce((t, p) => t + p.prob, 0);
+    for (const p of resto) assert.ok(Math.abs((cuenta[p.id] || 0) / N - p.prob / total) < 0.0002, ya + ' → ' + p.id);
+  }
+});
+
+test('el servidor tiene la ruta del otro lanzamiento, con los frenos del giro', () => {
+  const src = leer('server.js');
+  const i = src.indexOf("app.post('/ruleta/otra'");
+  assert.ok(i > 0, 'falta la ruta');
+  const ep = src.slice(i, src.indexOf('\n});', i));
+  assert.ok(ep.includes('giroPedidoIp.lleno(ip)') && ep.includes('giroPedidoIp.anotar(ip)'));
+  assert.ok(ep.includes("giroNuevoTodos.lleno('todos')"));
+  assert.ok(ep.includes('res.json(r.publico);') && !ep.includes('res.json(r.paraCorreo'));
+  assert.ok(ep.includes('enviarPremioRuleta(r.paraCorreo)'), 'los dos códigos van al correo');
+});
+
+test('el correo del segundo lanzamiento trae los dos códigos, cada uno con su botón', async () => {
+  const email = require('../services/email');
+  const [m] = await conCorreos(() => email.enviarPremioRuleta({
+    email: 'camila@gmail.com', codigo: 'DEUS7-K7Q2AB', vence: '2026-11-22T18:42:00Z',
+    premio: { id: 'p7', etiqueta: '7% OFF', tipo: 'descuento', pct: 7 },
+    otro: { codigo: 'CORREA-M3P9ZZ', vence: '2026-11-22T18:42:00Z', premio: { id: 'correa', etiqueta: 'Correa extra', tipo: 'correa' } },
+  }));
+  assert.deepStrictEqual(m.to, ['camila@gmail.com']);
+  assert.match(m.subject, /Tus 2 premios/);
+  assert.match(m.subject, /elige 7% OFF o Correa extra/);
+  for (const c of ['DEUS7-K7Q2AB', 'CORREA-M3P9ZZ']) {
+    assert.ok(m.html.includes(c), 'falta ' + c);
+    assert.ok(m.html.includes('https://deusbrand.cl/?premio=' + c + '"'), 'falta el botón de ' + c);
+  }
+  assert.ok(m.html.includes('$64.160'), 'el 7% con su precio final');
+  assert.ok(m.html.includes('al usar uno, el otro se anula'));
+  assert.ok(m.html.includes('este mismo correo'));
+});
+
+test('la página ofrece otro lanzamiento a quien giró y no usó su premio', () => {
+  assert.ok(HTML.includes('Tienes otra oportunidad de lanzamiento'));
+  assert.ok(HTML.includes("fetch(base + '/ruleta/otra'"));
+  assert.ok(HTML.includes('JSON.stringify({ email: e.email, codigo: e.codigo })'), 'se pide con el código del primer giro');
+  // Solo con el código revisado (sirve y no lo usó), sin un segundo ya hecho.
+  const f = HTML.slice(HTML.indexOf('function puedeOtroLanzamiento'), HTML.indexOf('function pantallaOtroLanzamiento'));
+  assert.match(f, /e\.codigo !== codigoVivo \|\| e\.usado \|\| e\.otro/);
+  // Los dos premios se eligen en la pantalla, cada uno con su botón.
+  assert.ok(HTML.includes("opcion({ codigo: e.codigo, premio: pr }, '1er lanzamiento', 0, vencido)"));
+  assert.ok(HTML.includes("opcion({ codigo: e.otro.codigo, premio: e.otro.premio }, '2º lanzamiento', 1, vencido)"));
+  // El gajo del premio que ya tiene se ve apagado: esta vez no puede salir.
+  assert.ok(HTML.includes('rueda(rot, undefined, gajoApagado)'));
+  // Los nombres de los eventos caben en lo que acepta el panel (24 caracteres).
+  for (const ev of ['ruleta-otro-ofrecido', 'ruleta-otro-checkout', 'ruleta-otro-giro', 'ruleta-otro-usar']) assert.ok(ev.length <= 24);
 });

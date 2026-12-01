@@ -13,8 +13,13 @@ const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, envi
 const colores_ = require('./services/colores');
 const correo_ = require('./services/correo');
 const ruleta_ = require('./services/ruleta');
+const promo_ = require('./services/promo');
+const intentos_ = require('./services/intentos');
+const recordatorios_ = require('./services/recordatorios');
+let recordatorios = null; // se arranca en arrancar(), con los datos ya cargados
 const utilidad_ = require('./services/utilidad');
 const devoluciones_ = require('./services/devoluciones');
+const publicidadML_ = require('./services/publicidad-ml');
 const { getStock, decrementStock, setStock } = require('./services/stock');
 const metrics = require('./services/metrics');
 const persist = require('./services/persist');
@@ -480,6 +485,29 @@ app.post('/ruleta/girar', async (req, res) => {
     res.status(500).json({ error: 'No pudimos girar la ruleta. Intenta de nuevo.' });
   }
 });
+// "Otra oportunidad de lanzamiento": quien ya giró y no ha usado su premio
+// lanza una vez más; le llegan los dos códigos al correo para que elija uno.
+// Se pide con el código del primer giro (ver ruleta.otroLanzamiento).
+app.post('/ruleta/otra', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const email = req.body && typeof req.body.email === 'string' ? req.body.email : '';
+  const codigo = req.body && typeof req.body.codigo === 'string' ? req.body.codigo : '';
+  if (!correo_.esUsable(email) || !codigo) return res.status(400).json({ error: 'Primero gira la ruleta con tu correo.' });
+  const ip = ipCliente(req);
+  if (giroPedidoIp.lleno(ip)) return res.status(429).json({ error: MUCHOS });
+  giroPedidoIp.anotar(ip);
+  if (giroNuevoTodos.lleno('todos')) return res.status(429).json({ error: 'Mucha gente girando en este momento. Intenta en unos minutos.' });
+  try {
+    const r = await ruleta_.servicio().otroLanzamiento(correo_.normalizar(email), codigo);
+    if (!r.yaLanzo) giroNuevoTodos.anotar('todos');
+    if (r.reenviar) enviarPremioRuleta(r.paraCorreo).catch(e => console.error('[ruleta] correo de los dos premios:', e.message));
+    res.json(r.publico);
+  } catch (e) {
+    if (e.codigoError) return res.status(400).json({ error: e.message, tipo: e.codigoError });
+    console.error('[ruleta/otra]', e.message);
+    res.status(500).json({ error: 'No pudimos lanzar la ruleta. Intenta de nuevo.' });
+  }
+});
 // Color de la correa del premio (lo elige en la ruleta o en el correo).
 app.post('/ruleta/color', async (req, res) => {
   const ip = ipCliente(req);
@@ -563,6 +591,59 @@ app.post('/admin/ruleta/generar', async (req, res) => {
   }
 });
 
+// Panel: cómo va el recordatorio automático de la ruleta (última vuelta,
+// enviados desde que arrancó el servidor). Misma clave que /admin/ruleta.
+app.get('/admin/ruleta/recordatorios', async (req, res) => {
+  const clave = (process.env.STOCK_KEY || '').trim();
+  if (!clave) return res.status(404).json({ error: 'No disponible' });
+  if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
+  res.set('Cache-Control', 'no-store');
+  res.json(recordatorios ? recordatorios.estado() : { vuelta: null });
+});
+
+// ── Correo 11:11: 10% OFF por 24 h a quien dejó su correo y no compró ──
+// Ver services/promo.js. GET = vista previa (cuántos y estado del envío);
+// POST /enviar = arranca el envío en segundo plano (el panel va preguntando
+// el estado con el GET). Misma clave que /admin/ruleta.
+function fuentesPromo() {
+  return Promise.all([ruleta_.servicio().lista(), intentos_.registro().todos()]).then(([personasRuleta, intentos]) => ({
+    personasRuleta,
+    pedidos,
+    intentos,
+    correosCompradores: metrics.obtenerTickets().map(t => t.email).filter(Boolean),
+    nombresCompradores: metrics.obtenerTickets().map(t => t.nombre).filter(Boolean),
+  }));
+}
+app.get('/admin/promo-1111', async (req, res) => {
+  const clave = (process.env.STOCK_KEY || '').trim();
+  if (!clave) return res.status(404).json({ error: 'No disponible' });
+  if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await promo_.campana().vistaPrevia(await fuentesPromo())); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+// El dueño pega correos (p. ej. de sus avisos "Nuevo pedido") que no quedaron
+// guardados: entran como pagos empezados, con los mismos descartes.
+app.post('/admin/promo-1111/agregar', async (req, res) => {
+  const clave = (process.env.STOCK_KEY || '').trim();
+  if (!clave) return res.status(404).json({ error: 'No disponible' });
+  if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
+  res.set('Cache-Control', 'no-store');
+  try {
+    const delDueno = [process.env.MAIL_TO, process.env.GMAIL_USER, process.env.MAIL_REPLY_TO];
+    const agregados = await intentos_.registro().importar(String((req.body && req.body.correos) || '').slice(0, 200000), delDueno);
+    res.json({ agregados, ...(await promo_.campana().vistaPrevia(await fuentesPromo())) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/admin/promo-1111/enviar', async (req, res) => {
+  const clave = (process.env.STOCK_KEY || '').trim();
+  if (!clave) return res.status(404).json({ error: 'No disponible' });
+  if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await promo_.campana().iniciar(await fuentesPromo(), { maximo: req.body && req.body.maximo })); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.post('/notificaciones', async (req, res) => {
   const { type, data } = req.body;
   console.log('Webhook — tipo:', type, '| id:', data?.id);
@@ -635,7 +716,8 @@ app.post('/notificaciones', async (req, res) => {
 
         if (!reaviso) await enviarPagoConfirmado(info, pedido);
         // El código de la ruleta ya no sirve para otra compra (idempotente).
-        if (codigoPremioPago) ruleta_.servicio().marcarUsado(codigoPremioPago, info.id).catch(e => console.error('[ruleta] marcar usado:', e.message));
+        // Con lo que se descontó y las bandas: el panel suma el gasto diario de la ruleta.
+        if (codigoPremioPago) ruleta_.servicio().marcarUsado(codigoPremioPago, info.id, { descuento: descuentoPago, unidades: pedido.cantidad }).catch(e => console.error('[ruleta] marcar usado:', e.message));
         // Purchase a Meta desde el SERVIDOR (Conversions API): captura el 100%
         // de las ventas aunque el cliente no vuelva a success.html. Mismo
         // event_id que el píxel del navegador → Meta deduplica si llegan ambos.
@@ -1137,6 +1219,20 @@ async function utilidadDiaria(diasParam) {
     : diasParam === 'meses' ? 400
     : [7, 14, 30].includes(Number(diasParam)) ? Number(diasParam) : 14;
   const ventas = metrics.ventasPorDia(dias);
+  // Gasto de la ruleta por día (pedido del dueño, 23-nov-2026): lo que se llevó
+  // en premio cada persona que compró ese día. Es un dato de la fila (el
+  // descuento ya viene restado de lo vendido); si falla, la utilidad sale igual.
+  try {
+    const ru = await ruleta_.servicio().gastoPorDia({ buscarVenta: metrics.buscarVenta });
+    for (const d of ventas) {
+      const r = ru[d.fecha];
+      if (!r) continue;
+      Object.assign(d, { ruleta: r.ruleta, ruletaUsados: r.usados, ruletaCorreas: r.correas, ruletaTapones: r.tapones,
+                         ruletaEstimado: r.estimado, ruletaDetalle: r.detalle });
+    }
+  } catch (e) {
+    console.error('[utilidad] gasto de la ruleta:', e.message);
+  }
   // Si Meta no responde, se muestran las ventas igual con gasto 0 y un aviso:
   // media verdad sirve más que un panel en blanco.
   let gasto = {}, compras = {}, adsOk = true, adsError = '', via = '', sinArchivadas = false;
@@ -1155,7 +1251,24 @@ async function utilidadDiaria(diasParam) {
     console.error('[utilidad] Meta no respondió:', adsError);
   }
 
-  const filas = ventas.map(d => utilidad_.calcularDia(d, gasto[d.fecha], compras[d.fecha]));
+  let filas = ventas.map(d => utilidad_.calcularDia(d, gasto[d.fecha], compras[d.fecha]));
+  // Meses con la publicidad de ML anotada por el dueño: se resta lo que de
+  // verdad gastó y no el porcentaje fijo (services/publicidad-ml.js). El total
+  // de ML de cada mes sale del mes completo, aunque la ventana lo corte.
+  let publicidadML = {};
+  try {
+    publicidadML = await publicidadML_.servicio().todos();
+    if (Object.keys(publicidadML).length) {
+      const brutoMes = {};
+      for (const d of metrics.ventasPorDia(400)) {
+        const m = String(d.fecha).slice(0, 7);
+        brutoMes[m] = (brutoMes[m] || 0) + (Number(d.brutoML) || 0);
+      }
+      filas = utilidad_.aplicarPublicidadML(filas, publicidadML, brutoMes);
+    }
+  } catch (e) {
+    console.error('[utilidad] publicidad de ML:', e.message);
+  }
   const tot = utilidad_.totalizar(filas);
 
   // Meta fecha por el huso de la CUENTA publicitaria, y las ventas se agrupan
@@ -1175,7 +1288,8 @@ async function utilidadDiaria(diasParam) {
     dias, desde: desdeIva ? utilidad_.IVA_DESDE : undefined, adsOk, adsError, filas, total: tot,
     diagnostico: { diasMeta: fechasMeta.length, diasQueCalzan: calzan, via, sinArchivadas },
     costos: { banda: utilidad_.COSTO_BANDA, envio: utilidad_.COSTO_ENVIO, pasarela: utilidad_.TASA_PASARELA, iva: utilidad_.IVA,
-              ml: utilidad_.CARGOS_ML }
+              ml: utilidad_.CARGOS_ML },
+    publicidadML
   };
 }
 
@@ -1200,7 +1314,8 @@ app.get('/admin/utilidad-mensual', async (req, res) => {
     const dv = devoluciones_.servicio();
     res.json({
       meses: utilidad_.agruparPorMes(d.filas, await dv.porMes()), mesesRevisados: dv.mesesRevisados(),
-      adsOk: d.adsOk, adsError: d.adsError, diagnostico: d.diagnostico, costos: d.costos
+      adsOk: d.adsOk, adsError: d.adsError, diagnostico: d.diagnostico, costos: d.costos,
+      publicidadML: d.publicidadML
     });
   } catch (e) {
     errorAds(res, e);
@@ -1246,6 +1361,36 @@ app.post('/admin/devolucion/quitar', async (req, res) => {
   } catch (e) {
     console.error('[admin/devolucion/quitar]', e.message);
     res.status(500).json({ error: 'No se pudo quitar la devolución.' });
+  }
+});
+
+// ── Publicidad de Mercado Libre por mes (services/publicidad-ml.js) ──
+// El dueño anota la inversión del mes y las ventas atribuidas y otras que
+// muestra ML; la utilidad resta esa inversión en vez del porcentaje fijo.
+app.post('/admin/publicidad-ml', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try {
+    const { mes, inversion, atribuidas, otras, sumarIva } = req.body || {};
+    const r = await publicidadML_.servicio().guardar({ mes, inversion, atribuidas, otras, sumarIva });
+    console.log('[admin/publicidad-ml] publicidad de ML anotada:', r.mes, r.inversion);
+    res.json({ ok: true, publicidad: r });
+  } catch (e) {
+    if (e.deUsuario) return res.status(400).json({ error: e.message });
+    console.error('[admin/publicidad-ml]', e.message);
+    res.status(500).json({ error: 'No se pudo guardar la publicidad de ML.' });
+  }
+});
+
+app.post('/admin/publicidad-ml/quitar', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try {
+    const q = await publicidadML_.servicio().quitar(req.body && req.body.mes);
+    if (!q) return res.status(404).json({ error: 'Ese mes no tiene publicidad de ML anotada.' });
+    console.log('[admin/publicidad-ml/quitar] quitada la de', q.mes);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('[admin/publicidad-ml/quitar]', e.message);
+    res.status(500).json({ error: 'No se pudo quitar la publicidad de ML.' });
   }
 });
 
@@ -1582,5 +1727,9 @@ async function arrancar() {
   app.listen(PORT, () => {
     console.log(`Servidor DEUS corriendo en http://localhost:${PORT}`);
   });
+  // Recordatorio de la ruleta: 5 h después del código, a quien no compró
+  // (services/recordatorios.js). Mismas fuentes que el correo 11:11 para saber
+  // quién compró o está pagando.
+  recordatorios = recordatorios_.iniciar({ fuentes: fuentesPromo });
 }
 arrancar();

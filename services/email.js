@@ -12,10 +12,17 @@ function destinatario() {
 // ── Envío por Resend (HTTPS — funciona en Render) ──
 // `to` opcional: si no se indica, va al dueño (destinatario()).
 function enviarViaResend(subject, html, attachments, to) {
+  return resendDetallado(subject, html, attachments, to).then(r => r.ok);
+}
+
+// Igual que enviarViaResend, pero dice QUÉ respondió Resend ({ ok, status,
+// cuerpo }): el correo 11:11 lo necesita para detenerse cuando se acaba la
+// cuota del día (429) en vez de seguir generando códigos que no llegan.
+function resendDetallado(subject, html, attachments, to) {
   return new Promise(resolve => {
     const key = process.env.RESEND_API_KEY;
     const dest = to || destinatario();
-    if (!key || !dest) return resolve(false);
+    if (!key || !dest) return resolve({ ok: false, status: 0, cuerpo: 'Falta RESEND_API_KEY o destinatario' });
 
     const body = {
       from: process.env.MAIL_FROM || 'DEUS Band <onboarding@resend.dev>',
@@ -45,15 +52,15 @@ function enviarViaResend(subject, html, attachments, to) {
       res.on('end', () => {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           console.log('[email] Enviado vía Resend');
-          resolve(true);
+          resolve({ ok: true, status: res.statusCode, cuerpo: '' });
         } else {
           console.error('[email] Resend error', res.statusCode, raw.substring(0, 250));
-          resolve(false);
+          resolve({ ok: false, status: res.statusCode, cuerpo: raw.substring(0, 400) });
         }
       });
     });
-    req.on('error', e => { console.error('[email] Resend req error', e.message); resolve(false); });
-    req.setTimeout(10000, () => { req.destroy(); resolve(false); });
+    req.on('error', e => { console.error('[email] Resend req error', e.message); resolve({ ok: false, status: 0, cuerpo: e.message }); });
+    req.setTimeout(10000, () => { req.destroy(); resolve({ ok: false, status: 0, cuerpo: 'timeout' }); });
     req.write(payload);
     req.end();
   });
@@ -448,6 +455,7 @@ const SITIO = 'https://deusbrand.cl';
 async function enviarPremioRuleta(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return false;
+  if (datos.otro && datos.otro.codigo) return enviarDosPremiosRuleta(datos, email);
   const { precioBanda } = require('./precio');
   const premio = datos.premio || {};
   const codigo = String(datos.codigo || '');
@@ -516,6 +524,206 @@ async function enviarPremioRuleta(datos) {
   return ok;
 }
 
+// "Otra oportunidad de lanzamiento" (20-nov-2026): los DOS códigos en un
+// correo, cada uno con su botón, para que elija cuál usar. Usar uno anula el
+// otro y los dos vencen juntos. datos: lo de enviarPremioRuleta + otro: { codigo, premio, vence }.
+async function enviarDosPremiosRuleta(datos, email) {
+  const { precioBanda } = require('./precio');
+  const precio = precioBanda();
+  const fv = new Date(datos.otro.vence || datos.vence);
+  const vence = fv.toLocaleDateString('es-CL', { timeZone: 'America/Santiago', weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')
+    + ' a las ' + fv.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false });
+  const titulo = p => p.tipo === 'correa' ? 'Correa extra' : p.tipo === 'tapones' ? 'Tapones de oído' : p.etiqueta;
+  const tarjeta = (x, n) => {
+    const p = x.premio || {};
+    const codigo = String(x.codigo || '');
+    const d = p.monto ? p.monto : (p.pct ? Math.ceil(precio * p.pct / 100) : 0);
+    const detalle = p.tipo === 'correa' ? 'Tu DEUS Band con <b>3 correas</b>: las 2 de siempre + 1 de tela extra, negra o gris (la eliges en la web).'
+      : p.tipo === 'tapones' ? '<b>Tapones de oído DEUS</b> de regalo en el mismo paquete que tu banda.'
+      : `DEUS Band a <s style="color:#999">${money(precio)}</s> <b style="color:#111;font-size:16px">${money(precio - d)}</b>`;
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e6dcc6;border-radius:12px;margin:0 0 14px"><tr><td style="padding:14px 16px;text-align:left">
+          <div style="font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:#b0812f;font-weight:bold">${n}</div>
+          <div style="font-size:21px;font-weight:bold;color:#111;margin:4px 0">${titulo(p)} + envío gratis</div>
+          <div style="font-size:13.5px;color:#555;line-height:1.45;margin:0 0 10px">${detalle}</div>
+          <div style="border:2px dashed #d9b46c;background:#fbf6ec;border-radius:8px;padding:8px 10px;margin:0 0 10px;text-align:center"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#888">Código</div><div style="font-size:22px;font-weight:bold;letter-spacing:3px;color:#111;margin-top:2px">${codigo}</div></div>
+          <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">Usar este premio</a>
+        </td></tr></table>`;
+  };
+  const html = `
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
+      <div style="background:#080808;padding:24px;text-align:center">
+        <img src="${SITIO}/img/logo-email.png" alt="DEUS BRAND" width="190" style="width:190px;max-width:72%;height:auto;display:inline-block;border:0;outline:none;text-decoration:none;">
+      </div>
+      <div style="padding:28px 24px 24px;text-align:center;color:#222">
+        <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b0812f;font-weight:bold">Otra oportunidad de lanzamiento</div>
+        <h1 style="font-size:25px;line-height:1.2;margin:8px 0 6px;color:#111">Elige tu premio</h1>
+        <p style="font-size:14.5px;color:#555;line-height:1.5;margin:0 0 18px">Lanzaste dos veces y estos son tus dos premios. Usa el que más te guste: <b>al usar uno, el otro se anula</b>.</p>
+        ${tarjeta(datos, '1er lanzamiento')}
+        ${tarjeta(datos.otro, '2º lanzamiento')}
+        <p style="font-size:12.5px;color:#888;margin:4px 0 0;line-height:1.5">Los dos vencen el <b>${vence}</b>. Un código por compra, hecha con <b>este mismo correo</b>.</p>
+      </div>
+      <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
+        Recibiste este correo porque giraste la ruleta en deusbrand.cl.<br>DEUS Brand · Santiago, Chile
+      </div>
+    </div>`;
+  const asunto = `🎁 Tus 2 premios de la ruleta DEUS: elige ${titulo(datos.premio || {})} o ${titulo(datos.otro.premio || {})}`;
+  const ok = await enviarCorreo(asunto, html, null, email);
+  console.log(ok ? '[email] Dos premios de la ruleta enviados: ' + email : '[email] No se pudieron enviar los dos premios de la ruleta: ' + email);
+  return ok;
+}
+
+// Recordatorio de la ruleta (pedido del dueño, 21-nov-2026): a quien no compró,
+// 5 horas después de que se le generó el código (al otro día si fue de noche).
+// Le recuerda que su código vence y le cuenta la mejora: el descuento sube a
+// 10% OFF, o a la correa / los tapones se les suma un 10% OFF (la hace
+// services/ruleta.js). datos: { email, vence, codigos: [{ codigo, premio, antes, vence }] }
+// (dos códigos si lanzó dos veces). El asunto dice de qué se trata y el pie
+// cómo darse de baja (art. 28 B, Ley 19.496). Solo por Resend: devuelve
+// { ok, status, cuerpo } para detenerse si se acaba la cuota del día.
+function textoMejora(c) {
+  const p = c.premio || {}, a = c.antes || {};
+  const nombre = x => x.tipo === 'correa' ? 'correa extra' : x.tipo === 'tapones' ? 'tapones de oído de regalo' : x.etiqueta;
+  if (p.mejoradoDe) return { titulo: `Tu premio sube a ${p.etiqueta}`, corto: `de ${a.etiqueta} pasa a ${p.etiqueta}` };
+  if (p.pctExtra) return { titulo: `${a.tipo === 'tapones' ? 'Tapones de oído' : 'Correa extra'} + ${p.pctExtra}% OFF`, corto: `a tu ${nombre(a)} le sumamos un ${p.pctExtra}% de descuento` };
+  return { titulo: `${p.etiqueta} + envío gratis`, corto: '' };
+}
+function asuntoRecordatorioRuleta(codigos, vez, horasQuedan) {
+  const lista = codigos || [];
+  if (vez === 2) {
+    const h = Math.max(1, Number(horasQuedan) || 1);
+    return `⏰ Último aviso: ${lista.length > 1 ? 'tus códigos DEUS vencen' : 'tu código DEUS vence'} en ${h} ${h === 1 ? 'hora' : 'horas'}`;
+  }
+  if (lista.length > 1) return lista.some(c => c.premio && (c.premio.mejoradoDe || c.premio.pctExtra))
+    ? '⏰ Tus códigos DEUS vencen pronto: te mejoramos los premios'
+    : '⏰ Tus códigos DEUS vencen pronto';
+  const p = (lista[0] && lista[0].premio) || {}, a = (lista[0] && lista[0].antes) || {};
+  if (p.mejoradoDe) return `⏰ Tu código DEUS vence pronto: te subimos el premio a ${p.etiqueta}`;
+  if (p.pctExtra) return a.tipo === 'tapones'
+    ? `⏰ Tus tapones de regalo vencen pronto: te sumamos ${p.pctExtra}% OFF`
+    : `⏰ Tu correa extra vence pronto: te sumamos ${p.pctExtra}% OFF`;
+  return `⏰ Tu código DEUS vence pronto: no pierdas tu ${p.etiqueta || 'premio'}`;
+}
+function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan }) {
+  const { precioBanda } = require('./precio');
+  const precio = precioBanda();
+  const lista = codigos || [];
+  const fv = new Date(vence || (lista[0] && lista[0].vence));
+  const venceTxt = fv.toLocaleDateString('es-CL', { timeZone: 'America/Santiago', weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')
+    + ' a las ' + fv.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false });
+  const dos = lista.length > 1;
+  const tarjeta = (c, n) => {
+    const p = c.premio || {}, a = c.antes || {}, t = textoMejora(c);
+    const codigo = String(c.codigo || '');
+    // Misma cuenta que descuentoPremio() en services/precio.js (1 banda).
+    const d = (p.tipo === 'descuento' ? (p.monto ? p.monto : Math.ceil(precio * (p.pct || 0) / 100)) : 0)
+      + (p.pctExtra ? Math.ceil(precio * p.pctExtra / 100) : 0);
+    const antesTxt = p.mejoradoDe ? `<div style="font-size:13px;color:#888;margin:0 0 6px">Tenías <s>${a.etiqueta}</s> · ahora <b style="color:#0a7d2c">${p.etiqueta}</b></div>`
+      : p.pctExtra ? `<div style="font-size:13px;color:#888;margin:0 0 6px">${a.tipo === 'tapones' ? 'Tus tapones de regalo' : 'Tu correa de tela extra (negra o gris)'} <b style="color:#0a7d2c">+ ${p.pctExtra}% OFF</b></div>` : '';
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e6dcc6;border-radius:12px;margin:0 0 14px"><tr><td style="padding:14px 16px;text-align:left">
+          ${n ? `<div style="font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:#b0812f;font-weight:bold">${n}</div>` : ''}
+          <div style="font-size:21px;font-weight:bold;color:#111;margin:4px 0">${t.titulo}</div>
+          ${antesTxt}
+          <div style="font-size:14px;color:#555;margin:0 0 10px">DEUS Band ${d ? `<s style="color:#999">${money(precio)}</s> <b style="color:#111;font-size:18px">${money(precio - d)}</b>` : `<b style="color:#111;font-size:18px">${money(precio)}</b>`} <span style="font-size:12px;color:#0a7d2c;font-weight:bold">· envío gratis</span></div>
+          <div style="border:2px dashed #d9b46c;background:#fbf6ec;border-radius:8px;padding:8px 10px;margin:0 0 10px;text-align:center"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#888">Tu código</div><div style="font-size:22px;font-weight:bold;letter-spacing:3px;color:#111;margin-top:2px">${codigo}</div></div>
+          <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">${p.mejoradoDe || p.pctExtra ? 'Usar mi premio mejorado' : 'Usar mi premio'}</a>
+        </td></tr></table>`;
+  };
+  const uno = lista[0] ? textoMejora(lista[0]) : { corto: '' };
+  const ultimo = vez === 2;
+  const h = Math.max(1, Number(horasQuedan) || 1);
+  const quedan = h + (h === 1 ? ' hora' : ' horas');
+  const mejorado = lista.some(c => c.premio && (c.premio.mejoradoDe || c.premio.pctExtra));
+  const lead = ultimo
+    ? `Te quedan <b>${quedan}</b> para usar ${dos ? 'tus premios' : 'tu premio'}${mejorado ? ' mejorado' + (dos ? 's' : '') : ''}. Después ${dos ? 'los códigos dejan' : 'el código deja'} de servir.`
+    : dos
+    ? 'Todavía no usas tus premios y tus códigos vencen pronto. Para que no los pierdas, <b>te los mejoramos</b>. Usa el que más te guste: al usar uno, el otro se anula.'
+    : 'Todavía no usas tu premio y tu código vence pronto.' + (uno.corto ? ` Para que no lo pierdas, <b>${uno.corto}</b>.` : ' Úsalo antes de que se pierda.');
+  return `
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">⏰ Tu código vence el ${venceTxt}. ${dos ? 'Te mejoramos tus premios.' : (uno.corto ? 'Te mejoramos tu premio.' : '')}</div>
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
+      <div style="background:#fff4d6;border-bottom:1px solid #f0d58a;color:#7a5200;padding:11px 16px;text-align:center;font-size:13.5px;font-weight:bold">⏰ ${ultimo ? 'Último aviso: quedan ' + quedan : (dos ? 'Tus códigos vencen' : 'Tu código vence') + ' el ' + venceTxt}</div>
+      <div style="background:#080808;padding:22px 24px;text-align:center">
+        <img src="${SITIO}/img/logo-email.png" alt="DEUS BRAND" width="190" style="width:190px;max-width:72%;height:auto;display:inline-block;border:0;outline:none;text-decoration:none;">
+      </div>
+      <div style="padding:26px 24px 24px;text-align:center;color:#222">
+        <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b0812f;font-weight:bold">${ultimo ? 'Último aviso' : 'Recordatorio de tu premio'}</div>
+        <h1 style="font-size:25px;line-height:1.2;margin:8px 0 8px;color:#111">${ultimo ? (dos ? 'Tus premios vencen hoy' : 'Tu premio vence en ' + quedan) : dos ? 'Te mejoramos tus premios' : (uno.corto ? 'Te mejoramos tu premio' : 'Tu premio te está esperando')}</h1>
+        <p style="font-size:14.5px;color:#555;line-height:1.5;margin:0 0 18px">${lead}</p>
+        ${lista.map((c, i) => tarjeta(c, dos ? (i === 0 ? '1er lanzamiento' : '2º lanzamiento') : '')).join('')}
+        <p style="font-size:12.5px;color:#888;margin:4px 0 0;line-height:1.5">${dos ? 'Los dos vencen' : 'Tu código vence'} el <b>${venceTxt}</b>. Un solo uso, en una compra hecha con <b>este mismo correo</b>.</p>
+      </div>
+      <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
+        Recibiste este correo porque giraste la ruleta en deusbrand.cl.<br>Si no quieres recibir más correos como este, responde con la palabra BAJA.<br>DEUS Brand · Santiago, Chile
+      </div>
+    </div>`;
+}
+async function enviarRecordatorioRuleta(datos) {
+  const email = (datos && datos.email || '').trim();
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
+  const r = await resendDetallado(asuntoRecordatorioRuleta(datos.codigos, datos.vez, datos.horasQuedan), htmlRecordatorioRuleta(datos), null, email);
+  console.log(r.ok ? '[email] Recordatorio de la ruleta enviado: ' + email : '[email] No se pudo enviar el recordatorio de la ruleta: ' + email);
+  return r;
+}
+
+// Correo "11:11" (pedido del dueño, 11-nov-2026): a quien dejó su correo y no
+// compró, 10% OFF por 24 horas. Lo manda services/promo.js, de a uno.
+// El asunto es lo que se ve en la notificación del celular: parte con la
+// varita (pedido del dueño) y dice de qué se trata, como pide el art. 28 B de
+// la Ley 19.496 para los correos promocionales; el pie da cómo darse de baja.
+// Solo por Resend: devuelve { ok, status, cuerpo } para que el envío masivo
+// sepa si se acabó la cuota del día.
+const ASUNTO_1111 = '🪄 ¿Estabas buscando una DEUS Band? Tu 10% del 11:11 ✨ solo por 24 horas';
+function html1111({ codigo, vence }) {
+  const { precioBanda } = require('./precio');
+  const precio = precioBanda();
+  const descuento = Math.ceil(precio * 10 / 100); // igual que descuentoPremio()
+  const link = `${SITIO}/?premio=${encodeURIComponent(codigo)}`;
+  const fv = new Date(vence);
+  const venceTxt = fv.toLocaleDateString('es-CL', { timeZone: 'America/Santiago', weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')
+    + ' a las ' + fv.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false });
+  const check = (texto) => `<tr><td style="padding:8px 0;width:30px;vertical-align:middle"><span style="display:inline-block;width:22px;height:22px;border-radius:11px;background:#0a7d2c;color:#ffffff;font-weight:bold;font-size:13px;line-height:22px;text-align:center">✓</span></td><td style="padding:8px 0;font-size:14.5px;color:#222;text-align:left;vertical-align:middle">${texto}</td></tr>`;
+  return `
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">✨ Pide un deseo: 10% OFF en tu DEUS Band. Tu código vence en 24 horas.</div>
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
+      <div style="background:#fff4d6;border-bottom:1px solid #f0d58a;color:#7a5200;padding:11px 16px;text-align:center;font-size:13.5px;font-weight:bold">⚠️ Aviso: tu 10% de descuento vence en 24 horas</div>
+      <div style="background:#080808;padding:22px 24px 18px;text-align:center">
+        <img src="${SITIO}/img/logo-email.png" alt="DEUS BRAND" width="190" style="width:190px;max-width:72%;height:auto;display:inline-block;border:0;outline:none;text-decoration:none;">
+        <div style="margin-top:14px;font-size:12px;letter-spacing:3px;color:#e7cf9c;font-weight:bold">🪄 11:11 · PIDE UN DESEO ✨</div>
+      </div>
+      <div style="padding:26px 24px 24px;text-align:center;color:#222">
+        <h1 style="font-size:25px;line-height:1.2;margin:0 0 10px;color:#111">¿Estabas buscando una DEUS Band?</h1>
+        <p style="font-size:15px;color:#444;line-height:1.55;margin:0 0 18px">Hoy es 11.11, y a las 11:11 se piden deseos ✨. Si el tuyo era tu DEUS Band, acá te dejamos un <b>10% de descuento</b> para tu compra. Válido solo por <b>24 horas</b>.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f7f7;border-radius:10px;margin:0 0 16px"><tr><td style="padding:4px 14px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            ${check('<b>10% de descuento</b> en tu DEUS Band')}
+            ${check('<b>Envío gratis</b> a todo Chile, llega en 1 a 2 días')}
+            ${check('<b>3 cuotas sin interés</b>')}
+          </table>
+        </td></tr></table>
+        <div style="border:2px dashed #d9b46c;background:#fbf6ec;border-radius:10px;padding:12px;margin:0 0 16px">
+          <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#888">Tu código mágico 🪄</div>
+          <div style="font-size:27px;font-weight:bold;letter-spacing:4px;color:#111;margin-top:4px">${codigo}</div>
+        </div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eeeeee;border-radius:10px;margin:0 0 18px"><tr>
+          <td style="padding:10px;width:88px"><img src="${SITIO}/img/thumb-negra.webp" alt="DEUS Band" width="78" height="78" style="width:78px;height:78px;border-radius:8px;display:block;border:0"></td>
+          <td style="padding:10px 10px 10px 4px;text-align:left"><b style="font-size:15px;color:#111">DEUS Band</b><br>
+            <s style="color:#999;font-size:13px">${money(precio)}</s> <b style="font-size:20px;color:#111">${money(precio - descuento)}</b><br>
+            <span style="font-size:12px;color:#0a7d2c;font-weight:bold">Envío gratis · 3 cuotas sin interés</span></td>
+        </tr></table>
+        <a href="${link}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.5px;font-size:14px;text-transform:uppercase;border-radius:10px;padding:16px">🪄 Usar mi 10% ahora</a>
+        <p style="font-size:12.5px;color:#888;margin:14px 0 0;line-height:1.5">Tu código vence el <b>${venceTxt}</b>, 24 horas después de este correo. Un solo uso, en una compra hecha con <b>este mismo correo</b>.</p>
+      </div>
+      <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
+        Recibiste este correo porque dejaste tu correo en deusbrand.cl.<br>Si no quieres recibir más promociones, responde este correo con la palabra BAJA.<br>DEUS Brand · Santiago, Chile
+      </div>
+    </div>`;
+}
+async function enviarPromo1111(datos) {
+  const email = (datos && datos.email || '').trim();
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
+  return resendDetallado(ASUNTO_1111, html1111(datos), null, email);
+}
+
 // ── Ganador del sorteo mensual de una DEUS Band ───────────────────────────
 // Lo manda el panel al sortear (POST /admin/ruleta/sortear). El ganador
 // RESPONDE este correo con sus datos (llega al correo de respuesta de la
@@ -566,4 +774,4 @@ async function enviarGanadorSorteo(datos) {
   return ok;
 }
 
-module.exports = { enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarGanadorSorteo, diagnostico };
+module.exports = { enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarGanadorSorteo, diagnostico };

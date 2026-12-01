@@ -91,12 +91,25 @@ function calcularDia(d, ads, comprasMeta) {
     conTapones: Number(d.conTapones) || 0,
     // Lo mismo con las correas extra (el upsell desde el 27-oct-2026).
     conCorreas: Number(d.conCorreas) || 0,
+    // Ruleta (pedido del dueño, 23-nov-2026): lo que se llevó en premio cada
+    // persona que compró ese día con su código (ruleta.gastoPorDia). El
+    // descuento ya viene restado en `ingresos` (es lo que dejó de pagar), así
+    // que va como dato y NO se resta de la utilidad: restarlo de nuevo lo
+    // contaría dos veces. Correas y tapones de premio, solo cuántos.
+    ruleta: Number(d.ruleta) || 0,
+    ruletaUsados: Number(d.ruletaUsados) || 0,
+    ruletaCorreas: Number(d.ruletaCorreas) || 0,
+    ruletaTapones: Number(d.ruletaTapones) || 0,
+    ruletaEstimado: !!d.ruletaEstimado,
+    ruletaDetalle: d.ruletaDetalle || null,
     // Devoluciones de Mercado Libre en su día de compra. Su costo (lo que
     // cobró ML por los envíos) ya viene restado en ingresos, en negativo.
     devoluciones: Number(d.devoluciones) || 0,
     pedidosExternos, unidadesExternas, ingresosExternos,
     costoBandas, costoEnvios, pasarela,
     cargosML, mlPublicidad, mlComision, mlEnvio, mlDevolucion,
+    // Lo vendido en ML a precio completo: aplicarPublicidadML reparte con esto.
+    brutoML,
     adsNeto, ivaAds,
     ads: gastoAds,
     comprasMeta: Number(comprasMeta) || 0,
@@ -115,6 +128,8 @@ function totalizar(filas) {
     pedidos: a.pedidos + f.pedidos, unidades: a.unidades + f.unidades,
     conTapones: a.conTapones + (f.conTapones || 0),
     conCorreas: a.conCorreas + (f.conCorreas || 0),
+    ruleta: a.ruleta + (f.ruleta || 0), ruletaUsados: a.ruletaUsados + (f.ruletaUsados || 0),
+    ruletaCorreas: a.ruletaCorreas + (f.ruletaCorreas || 0), ruletaTapones: a.ruletaTapones + (f.ruletaTapones || 0),
     devoluciones: a.devoluciones + (f.devoluciones || 0),
     pedidosExternos: a.pedidosExternos + (f.pedidosExternos || 0),
     unidadesExternas: a.unidadesExternas + (f.unidadesExternas || 0),
@@ -126,7 +141,7 @@ function totalizar(filas) {
     mlDevolucion: a.mlDevolucion + (f.mlDevolucion || 0),
     adsNeto: a.adsNeto + f.adsNeto, ivaAds: a.ivaAds + f.ivaAds,
     ads: a.ads + f.ads, comprasMeta: a.comprasMeta + (f.comprasMeta || 0), utilidad: a.utilidad + f.utilidad
-  }), { pedidos: 0, unidades: 0, conTapones: 0, conCorreas: 0, devoluciones: 0, pedidosExternos: 0, unidadesExternas: 0, ingresosExternos: 0, ingresos: 0, costoBandas: 0, costoEnvios: 0, pasarela: 0, cargosML: 0, mlPublicidad: 0, mlComision: 0, mlEnvio: 0, mlDevolucion: 0, adsNeto: 0, ivaAds: 0, ads: 0, comprasMeta: 0, utilidad: 0 });
+  }), { pedidos: 0, unidades: 0, conTapones: 0, conCorreas: 0, ruleta: 0, ruletaUsados: 0, ruletaCorreas: 0, ruletaTapones: 0, devoluciones: 0, pedidosExternos: 0, unidadesExternas: 0, ingresosExternos: 0, ingresos: 0, costoBandas: 0, costoEnvios: 0, pasarela: 0, cargosML: 0, mlPublicidad: 0, mlComision: 0, mlEnvio: 0, mlDevolucion: 0, adsNeto: 0, ivaAds: 0, ads: 0, comprasMeta: 0, utilidad: 0 });
 }
 
 // Utilidad por MES calendario (de Chile): suma los días de cada mes con la
@@ -167,4 +182,42 @@ function agruparPorMes(filas, devol) {
   return meses;
 }
 
-module.exports = { COSTO_BANDA, COSTO_ENVIO, TASA_PASARELA, CARGOS_ML, IVA, IVA_DESDE, diasDesdeIva, calcularDia, totalizar, agruparPorMes };
+// Gasto REAL de publicidad de ML en los meses que el dueño anotó
+// (services/publicidad-ml.js). Reemplaza la publicidad del porcentaje fijo de
+// cada día por la inversión del mes repartida según lo vendido en ML ese día.
+//  - pubMeses: { 'AAAA-MM': { inversion, sumarIva } }.
+//  - brutoMes: { 'AAAA-MM': total brutoML del mes COMPLETO }. Hace falta
+//    aparte porque la ventana (7, 14 o 30 días) puede cortar el mes: con el
+//    total del mes, cada día se lleva su parte y no la inversión entera.
+//  - Un mes con inversión y sin ventas de ML cargadas: va completa al último
+//    día del mes que esté en `filas` (igual salió del bolsillo).
+// Devuelve filas nuevas (no toca las de entrada) con mlPubReal en las tocadas.
+function aplicarPublicidadML(filas, pubMeses, brutoMes) {
+  const pm = pubMeses || {}, bm = brutoMes || {};
+  const out = (filas || []).map(f => ({ ...f }));
+  const porMes = {};
+  out.forEach((f, i) => { const m = String(f.fecha).slice(0, 7); if (pm[m]) (porMes[m] = porMes[m] || []).push(i); });
+  for (const [mes, idx] of Object.entries(porMes)) {
+    const p = pm[mes];
+    const gasto = Math.round((Number(p.inversion) || 0) * (p.sumarIva ? 1 + IVA : 1));
+    const total = Number(bm[mes]) || 0;
+    const nuevo = {};
+    if (total > 0) {
+      for (const i of idx) nuevo[i] = Math.round(gasto * (Number(out[i].brutoML) || 0) / total);
+    } else {
+      for (const i of idx) nuevo[i] = 0;
+      nuevo[idx[idx.length - 1]] = gasto;
+    }
+    for (const i of idx) {
+      const f = out[i];
+      const dif = nuevo[i] - (f.mlPublicidad || 0);
+      f.mlPublicidad = nuevo[i];
+      f.cargosML = (f.cargosML || 0) + dif;
+      f.utilidad = f.utilidad - dif;
+      f.mlPubReal = true;
+    }
+  }
+  return out;
+}
+
+module.exports = { COSTO_BANDA, COSTO_ENVIO, TASA_PASARELA, CARGOS_ML, IVA, IVA_DESDE, diasDesdeIva, calcularDia, totalizar, agruparPorMes, aplicarPublicidadML };

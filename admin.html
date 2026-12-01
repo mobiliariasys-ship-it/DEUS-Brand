@@ -195,6 +195,8 @@
   .ru-badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:.6rem;font-weight:700;background:rgba(63,217,160,.14);color:var(--green,#3fd9a0);}
   .ru-acc{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;}
   .ru-acc input{flex:1;min-width:170px;background:var(--card,#141418);border:1px solid var(--border);color:#e8e8ee;border-radius:8px;padding:9px 11px;font:inherit;font-size:.78rem;}
+  .ru-dia-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.74rem;font-weight:700;color:#e8e8ee;margin:2px 0 8px;}
+  .ru-dia{margin-bottom:14px;}
   .ru-gen{border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px;}
   .ru-gen-h{font-size:.74rem;font-weight:700;color:#e8e8ee;margin-bottom:8px;}
   .ru-gen .ru-acc{margin-bottom:6px;}
@@ -214,6 +216,12 @@
   .ru-so-gan{font-size:.78rem;color:#e8e8ee;margin-bottom:8px;}
   .ru-so-gan b{word-break:break-all;}
   .ru-so-alerta{display:block;margin-top:5px;font-size:.66rem;color:#f0b35a;}
+  .promo-cifra{font-size:.8rem;color:#e8e8ee;margin:10px 0 8px;line-height:1.5;}
+  .promo-cifra b{color:#e7cf9c;font-size:1rem;}
+  .promo-ok{margin-top:8px;font-size:.72rem;color:#7fd589;line-height:1.5;}
+  .promo-pegar{margin-top:10px;font-size:.72rem;color:#c9c9d1;}
+  .promo-pegar summary{cursor:pointer;padding:4px 0;}
+  .promo-pegar textarea{width:100%;box-sizing:border-box;margin:8px 0;background:var(--card,#141418);border:1px solid var(--border);color:#e8e8ee;border-radius:8px;padding:9px 11px;font:inherit;font-size:.74rem;}
   .ru-manual{background:rgba(120,170,255,.14);color:#8fb4ff;}
   .ru-estado{display:inline-block;font-size:.66rem;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap;}
   .ru-usado{background:rgba(105,196,109,.14);color:#69c46d;}
@@ -320,6 +328,9 @@
   .util-tabla th{color:#9a9a9a;font-weight:600;}
   .util-tabla th:first-child,.util-tabla td:first-child{text-align:left;}
   .util-tabla td.gasto{color:#9a8f8f;}
+  /* Ruleta en la utilidad diaria: dato aparte (ya está descontado de lo vendido). */
+  .util-tabla td.ruleta,.util-tabla th.ruleta{color:#e6a9b6;}
+  .util-tabla td.ruleta small,.util-tabla th.ruleta small{display:block;font-size:.58rem;color:#a98e95;font-weight:400;text-transform:none;letter-spacing:0;}
   .util-tabla td.util{font-weight:700;}
   .util-tabla td.pos{color:#69c46d;} .util-tabla td.neg{color:#e07a6a;}
   .util-tabla tr.hoy td{background:rgba(232,180,100,.06);}
@@ -361,7 +372,7 @@
   /* Charts */
   .chart-container{width:100%;overflow-x:auto;background:#0b0b0b;border-radius:12px;padding:14px;border:1px solid var(--border-soft);}
   /* Alto fijo: frameBarras dibuja el canvas al tamaño en que se ve. */
-  #chartDias,#chartVentas,#chartConv{width:100%;height:210px;display:block;min-width:520px;}
+  #chartDias,#chartVentas,#chartConv,#chartCorreos{width:100%;height:210px;display:block;min-width:520px;}
   /* minmax(0,1fr): con 1fr la columna no bajaba del ancho de los canvas (820px)
      y en el celular el panel quedaba más ancho que la pantalla. */
   .two-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px;}
@@ -580,14 +591,14 @@
       <div class="side-logo"><span class="side-mark"></span>DEUS</div>
       <button class="nav-i active" onclick="irA('top',this)"><span class="ico">📊</span> Dashboard</button>
       <button class="nav-i" onclick="irA('sec-graficos',this)"><span class="ico">📈</span> Gráficos</button>
-      <!-- Mismo orden que el panel: Plata, Ruleta, Conversión, Operación y Registros. -->
+      <!-- Mismo orden que el panel: utilidad, Ruleta, el resto de Plata, Conversión, Operación y Registros. -->
       <button class="nav-i" onclick="irA('sec-utilidad',this)"><span class="ico">💰</span> Utilidad</button>
       <button class="nav-i" onclick="irA('sec-utilmes',this)"><span class="ico">📅</span> Por mes</button>
+      <button class="nav-i" onclick="irA('sec-ruleta',this)"><span class="ico">🎡</span> Ruleta</button>
       <button class="nav-i" onclick="irA('sec-checkout',this)"><span class="ico">🧾</span> Checkout</button>
       <button class="nav-i" onclick="irA('sec-gastoh',this)"><span class="ico">⏱️</span> Gasto por hora</button>
       <button class="nav-i" onclick="irA('sec-ads',this)"><span class="ico">📣</span> Ads</button>
       <button class="nav-i" onclick="irA('sec-canales',this)"><span class="ico">💸</span> Canales</button>
-      <button class="nav-i" onclick="irA('sec-ruleta',this)"><span class="ico">🎡</span> Ruleta</button>
       <button class="nav-i" onclick="irA('sec-embudo',this)"><span class="ico">🫗</span> Embudo</button>
       <button class="nav-i" onclick="irA('sec-conducta',this)"><span class="ico">🧭</span> Conducta</button>
       <button class="nav-i" onclick="irA('sec-convierte',this)"><span class="ico">🎯</span> Convierte</button>
@@ -711,9 +722,88 @@
       <div class="empty" id="utilmes-off" style="display:none">No se pudo cargar la utilidad por mes.</div>
     </section>
 
+    <!-- Ruleta "Gira y gana": justo debajo de la utilidad por mes (pedido del
+         dueño, 23-nov-2026; desde el 10-nov iba después de todo el grupo Plata). -->
+    <div class="grupo-h">🎡 Ruleta · Gira y gana</div>
+    <section id="sec-ruleta">
+      <div class="sec-h"><h2>🎡 Ruleta · correos</h2><div class="sec-h-acc"><span class="pill" id="ru-total">0 correos</span><button class="btn ghost" onclick="cargarRuleta()">Actualizar</button></div></div>
+      <div class="util-kpis" id="ru-kpis"></div>
+      <!-- Cuánta gente deja su correo cada día (pedido del dueño, 19-nov-2026):
+           personas NUEVAS por día de Chile, últimos 30 días. Sale de la misma
+           lista de la ruleta (correosPorDia): no cuenta los códigos generados a
+           mano ni a quien vuelve a girar, que ya se contó el día que dejó su
+           correo por primera vez. -->
+      <div class="ru-dia">
+        <div class="ru-dia-h"><span>📧 Correos nuevos por día · últimos 30 días <small style="color:#f2c14e;font-weight:600">— línea: % de las visitas que dejó su correo</small></span><span class="pill" id="ru-dia-total"></span></div>
+        <div class="chart-container"><canvas id="chartCorreos" width="820" height="200"></canvas></div>
+      </div>
+      <!-- Qué premio convierte mejor: de los que lo ganaron, cuántos compraron. -->
+      <div class="ru-mejor" id="ru-mejor"></div>
+      <div class="scroll"><table id="t-ru-premios" class="ru-rank"><thead><tr><th>Premio</th><th>Ganaron</th><th>Compraron</th><th>Conversión</th><th>Aún pueden comprar</th></tr></thead><tbody></tbody></table></div>
+      <div class="empty" id="ru-premios-empty" style="display:none">Todavía nadie ha girado la ruleta.</div>
+      <!-- Sorteo mensual (desde el 1-dic-2026): cada correo de la ruleta
+           participa por una DEUS Band gratis en el sorteo de su mes. -->
+      <div class="ru-gen">
+        <div class="ru-gen-h">🎁 Sorteo mensual · 1 DEUS Band gratis</div>
+        <div id="ru-sorteo"></div>
+        <div class="ru-gen-nota">Participan los correos que se dejan en la ruleta durante el mes (uno por persona). Se sortea cuando termina el mes: al sortear, al ganador le llega un correo y tiene 7 días para responder con su nombre, RUT y dirección. Si no responde, o hizo trampa, vuelve a sortear. Bases: deusbrand.cl/bases-sorteo.html</div>
+      </div>
+      <div class="ru-gen">
+        <div class="ru-gen-h">🎟️ Generar códigos</div>
+        <div class="ru-acc">
+          <select id="ru-gen-premio" aria-label="Premio del código">
+            <option value="todos">Uno de cada premio</option>
+            <option value="d3000">$3.000 OFF</option>
+            <option value="p5">5% OFF</option>
+            <option value="correa">Correa extra</option>
+            <option value="p7">7% OFF</option>
+            <option value="d7000">$7.000 OFF</option>
+            <option value="d10000">$10.000 OFF</option>
+            <option value="tapones">Tapones de oído gratis</option>
+            <option value="p10">10% OFF</option>
+          </select>
+          <input id="ru-gen-email" type="email" placeholder="Solo para este correo (opcional)" aria-label="Correo que puede usar el código (opcional)">
+          <button class="btn" onclick="generarCodigosRuleta(this)">Generar</button>
+        </div>
+        <div class="ru-gen-nota">Duran 48 horas y sirven una sola vez. Sin correo, cualquiera puede usarlos; con correo, solo esa persona. No cuentan como giros de la ruleta.</div>
+        <div id="ru-gen-res"></div>
+      </div>
+      <!-- Correo 11:11 (11-nov-2026): 10% OFF por 24 h a quien dejó su correo
+           y no compró. Ver services/promo.js. -->
+      <div class="ru-gen" id="promo-1111">
+        <div class="ru-gen-h">🪄 Correo 11:11 · 10% OFF por 24 horas</div>
+        <div class="ru-gen-nota">Le llega a quien dejó su correo en la ruleta o empezó un pago y no compró (los pagos de Webpay se guardan desde el 11-nov). Si alguien hizo varios pedidos y pagó uno, no le llega. Cada uno recibe su propio código: sirve una vez, solo con su correo, y vence 24 horas después de que le llega. Nadie lo recibe dos veces.</div>
+        <div class="promo-cifra" id="promo-cifra">Calculando a quiénes les llega…</div>
+        <div class="ru-acc">
+          <input id="promo-max" type="number" min="1" inputmode="numeric" placeholder="Máximo a enviar (vacío = todos)" aria-label="Máximo de correos a enviar">
+          <button class="btn" id="promo-btn" onclick="enviarPromo1111(this)" disabled>Enviar</button>
+          <button class="btn ghost" onclick="cargarPromo1111()">Actualizar</button>
+        </div>
+        <div class="ru-gen-nota">Si tu plan de Resend es el gratis (100 correos al día), pon un máximo y deja margen para las confirmaciones de compra de hoy.</div>
+        <div id="promo-res"></div>
+        <details class="promo-pegar">
+          <summary>Agregar correos de pedidos que no pagaron</summary>
+          <div class="ru-gen-nota">Pega correos sueltos o el texto de tus avisos "Nuevo pedido": se sacan los correos solos. Igual no le llega a quien compró.</div>
+          <textarea id="promo-pegar" rows="4" placeholder="correo1@gmail.com, correo2@hotmail.com…" aria-label="Correos a agregar"></textarea>
+          <button class="btn ghost" onclick="agregarCorreosPromo(this)">Agregar</button>
+        </details>
+      </div>
+      <div class="ru-acc">
+        <input id="ru-buscar" type="search" placeholder="Buscar correo o código…" oninput="pintarRuleta()" aria-label="Buscar correo o código">
+        <button class="btn ghost" onclick="copiarCorreosRuleta(this)">Copiar correos</button>
+        <button class="btn ghost" onclick="descargarRuleta()">Descargar CSV</button>
+      </div>
+      <!-- Alto máximo: la sección va arriba y la lista crece con cada giro. -->
+      <div class="scroll ru-lista"><table id="t-ruleta"><thead><tr><th>Fecha</th><th>Correo y premio</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+      <div class="empty" id="ruleta-empty" style="display:none">Todavía nadie ha dejado su correo en la ruleta.</div>
+    </section>
+
+    <!-- El resto de Plata (checkout, gasto por hora, ads y canales) sigue
+         debajo de la ruleta, con su propio título. -->
+    <div class="grupo-h">💸 Plata · checkout, anuncios y canales</div>
     <!-- Embudo DENTRO del checkout: dónde se cae la gente que ya lo abrió.
-         Va justo debajo de la tabla de utilidad diaria (pedido del dueño,
-         30-oct-2026; antes iba arriba de todo). -->
+         Iba justo debajo de la utilidad diaria (pedido del dueño, 30-oct-2026;
+         antes iba arriba de todo); desde el 23-nov la ruleta va antes. -->
     <section id="sec-checkout">
       <div class="sec-h"><h2>🧾 Dentro del checkout · dónde se caen</h2><span class="pill" id="co-drop"></span></div>
       <!-- Filtro propio del checkout: no mueve el periodo del resto del panel. -->
@@ -784,6 +874,25 @@
         </div>
         <div class="vm-msg" id="dv-msg"></div>
         <div class="vm-pie"><button class="btn ghost" onclick="cerrarDevoluciones()">Cerrar</button><button class="btn" id="dv-ok" onclick="agregarDevolucion()">Agregar devolución</button></div>
+      </div>
+    </div>
+
+    <!-- Publicidad de Mercado Libre del mes: lo que muestra ML en Publicidad →
+         Métricas. La utilidad resta esta inversión en vez del % fijo. -->
+    <div class="vm-fondo" id="pml-fondo" onclick="if(event.target===this)cerrarPublicidadML()">
+      <div class="vm-caja">
+        <h3>Publicidad de Mercado Libre</h3>
+        <div class="vm-dia" id="pml-mes"></div>
+        <div style="font-size:.72rem;color:#cfcfcf;line-height:1.45;margin-bottom:10px">Cópialo de Mercado Libre → Publicidad → Métricas, con el filtro de fechas en <b>este mes</b> (del 1 al último día). Cuentan las ventas atribuidas y las otras: la inversión se reparte entre todas tus ventas de ML del mes.</div>
+        <div class="vm-grid">
+          <div class="vm-campo ancho"><label>Inversión del mes</label><input id="pml-inv" type="text" inputmode="numeric" autocomplete="off" placeholder="665869" oninput="calcPublicidadML()"></div>
+          <div class="vm-campo"><label>Ventas atribuidas</label><input id="pml-at" type="number" min="0" inputmode="numeric" placeholder="28" oninput="calcPublicidadML()"></div>
+          <div class="vm-campo"><label>Otras ventas</label><input id="pml-ot" type="number" min="0" inputmode="numeric" placeholder="22" oninput="calcPublicidadML()"></div>
+          <div class="vm-campo ancho"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input id="pml-iva" type="checkbox" style="width:auto" onchange="calcPublicidadML()"> Sumar 19% de IVA (si ML muestra la inversión sin IVA)</label></div>
+        </div>
+        <div id="pml-calc" style="font-size:.75rem;color:#e7cf9c;line-height:1.5;margin-top:8px"></div>
+        <div class="vm-msg" id="pml-msg"></div>
+        <div class="vm-pie"><button class="btn ghost" id="pml-quitar" onclick="quitarPublicidadML()">Quitar</button><button class="btn ghost" onclick="cerrarPublicidadML()">Cerrar</button><button class="btn" id="pml-ok" onclick="guardarPublicidadML()">Guardar</button></div>
       </div>
     </div>
 
@@ -869,52 +978,6 @@
         </div>
       </div>
       <div class="empty" id="canal-empty" style="display:none">Aún sin compras rastreadas por canal.</div>
-    </section>
-
-    <!-- Ruleta "Gira y gana": va justo después del grupo Plata (pedido del
-         dueño, 10-nov-2026: la plata primero; el 8-nov había subido desde
-         el final del panel hasta arriba de Plata). -->
-    <div class="grupo-h">🎡 Ruleta · Gira y gana</div>
-    <section id="sec-ruleta">
-      <div class="sec-h"><h2>🎡 Ruleta · correos</h2><div class="sec-h-acc"><span class="pill" id="ru-total">0 correos</span><button class="btn ghost" onclick="cargarRuleta()">Actualizar</button></div></div>
-      <div class="util-kpis" id="ru-kpis"></div>
-      <!-- Qué premio convierte mejor: de los que lo ganaron, cuántos compraron. -->
-      <div class="ru-mejor" id="ru-mejor"></div>
-      <div class="scroll"><table id="t-ru-premios" class="ru-rank"><thead><tr><th>Premio</th><th>Ganaron</th><th>Compraron</th><th>Conversión</th><th>Aún pueden comprar</th></tr></thead><tbody></tbody></table></div>
-      <div class="empty" id="ru-premios-empty" style="display:none">Todavía nadie ha girado la ruleta.</div>
-      <!-- Sorteo mensual (desde el 1-dic-2026): cada correo de la ruleta
-           participa por una DEUS Band gratis en el sorteo de su mes. -->
-      <div class="ru-gen">
-        <div class="ru-gen-h">🎁 Sorteo mensual · 1 DEUS Band gratis</div>
-        <div id="ru-sorteo"></div>
-        <div class="ru-gen-nota">Participan los correos que se dejan en la ruleta durante el mes (uno por persona). Se sortea cuando termina el mes: al sortear, al ganador le llega un correo y tiene 7 días para responder con su nombre, RUT y dirección. Si no responde, o hizo trampa, vuelve a sortear. Bases: deusbrand.cl/bases-sorteo.html</div>
-      </div>
-      <div class="ru-gen">
-        <div class="ru-gen-h">🎟️ Generar códigos</div>
-        <div class="ru-acc">
-          <select id="ru-gen-premio" aria-label="Premio del código">
-            <option value="todos">Uno de cada premio</option>
-            <option value="d3000">$3.000 OFF</option>
-            <option value="p5">5% OFF</option>
-            <option value="correa">Correa extra</option>
-            <option value="p7">7% OFF</option>
-            <option value="tapones">Tapones de oído gratis</option>
-            <option value="p10">10% OFF</option>
-          </select>
-          <input id="ru-gen-email" type="email" placeholder="Solo para este correo (opcional)" aria-label="Correo que puede usar el código (opcional)">
-          <button class="btn" onclick="generarCodigosRuleta(this)">Generar</button>
-        </div>
-        <div class="ru-gen-nota">Duran 48 horas y sirven una sola vez. Sin correo, cualquiera puede usarlos; con correo, solo esa persona. No cuentan como giros de la ruleta.</div>
-        <div id="ru-gen-res"></div>
-      </div>
-      <div class="ru-acc">
-        <input id="ru-buscar" type="search" placeholder="Buscar correo o código…" oninput="pintarRuleta()" aria-label="Buscar correo o código">
-        <button class="btn ghost" onclick="copiarCorreosRuleta(this)">Copiar correos</button>
-        <button class="btn ghost" onclick="descargarRuleta()">Descargar CSV</button>
-      </div>
-      <!-- Alto máximo: la sección va arriba y la lista crece con cada giro. -->
-      <div class="scroll ru-lista"><table id="t-ruleta"><thead><tr><th>Fecha</th><th>Correo y premio</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
-      <div class="empty" id="ruleta-empty" style="display:none">Todavía nadie ha dejado su correo en la ruleta.</div>
     </section>
 
     <!-- Conversión: embudo, conducta y qué lleva a comprar (el checkout va arriba de todo). -->
@@ -2007,6 +2070,9 @@
       };
     });
     CONV_DIAS = convDias;
+    // El gráfico de correos usa estas visitas para su línea de %: si la
+    // ruleta cargó antes que las métricas, se repinta ahora que hay visitas.
+    if (typeof ruleta !== 'undefined' && ruleta) pintarRuleta();
     // El promedio se calcula sobre los totales, no promediando los dias: un dia
     // de 3 visitas no puede pesar lo mismo que uno de 700.
     var convProm = totalVistas ? totalV / totalVistas * 100 : 0;
@@ -2147,6 +2213,9 @@
   // del fondo (6,7:1 de contraste sobre el gráfico). Cada gráfico es una sola
   // serie, así que el color no distingue nada: va el mismo en los tres.
   var COLOR_BARRAS='#17a6ab';
+  // La línea de % que va sobre las barras (gráfico de correos): ámbar, para
+  // que no se confunda con las barras.
+  var COLOR_LINEA='#f2c14e';
   function frameBarras(id){
     var st=charts[id], canvas=document.getElementById(id);
     if(!canvas||!st||!st.datos.length){ if(st) st.corriendo=false; return; }
@@ -2241,6 +2310,40 @@
     }
     ctx.strokeStyle='rgba(63,217,220,.22)'; ctx.beginPath();
     ctx.moveTo(padX,h-padB+.5); ctx.lineTo(w-padX,h-padB+.5); ctx.stroke();
+    // Línea opcional con su propia escala (pedido del dueño, 30-nov-2026: el %
+    // de las visitas que deja su correo, encima de las barras de correos). Los
+    // días sin dato (null) cortan la línea. Cifra solo en el pico y en el
+    // último día con dato, para no tapar las barras.
+    var ln=st.opts.linea;
+    if(ln && ln.length===n){
+      var maxL=0; ln.forEach(function(v){ if(v!=null && v>maxL) maxL=v; });
+      if(maxL>0){
+        var px=function(i){ return padX+i*(barW+gap)+barW/2; };
+        var py=function(v){ return h-padB-(v/maxL)*(h-padB-padT)*0.92; };
+        ctx.save();
+        ctx.strokeStyle=COLOR_LINEA; ctx.lineWidth=2; ctx.beginPath();
+        var abierto=false;
+        for(var li=0;li<n;li++){
+          if(ln[li]==null){ abierto=false; continue; }
+          if(!abierto){ ctx.moveTo(px(li),py(ln[li])); abierto=true; } else ctx.lineTo(px(li),py(ln[li]));
+        }
+        ctx.stroke();
+        ctx.fillStyle=COLOR_LINEA;
+        var iMax=-1, iUlt=-1;
+        for(var lj=0;lj<n;lj++){
+          if(ln[lj]==null) continue;
+          ctx.beginPath(); ctx.arc(px(lj),py(ln[lj]),2.5,0,Math.PI*2); ctx.fill();
+          if(iMax<0 || ln[lj]>ln[iMax]) iMax=lj;
+          iUlt=lj;
+        }
+        ctx.font='700 11px '+FUENTE_GRAF; ctx.shadowColor='rgba(0,0,0,.8)'; ctx.shadowBlur=3;
+        [iMax, iUlt].filter(function(v,k,a){ return v>=0 && a.indexOf(v)===k; }).forEach(function(i){
+          ctx.textAlign = i>n*0.85 ? 'right' : i<n*0.15 ? 'left' : 'center';
+          ctx.fillText(pct1(ln[i]), px(i), Math.max(padT-6, py(ln[i])-8));
+        });
+        ctx.restore();
+      }
+    }
     if(quieto){ st.corriendo=false; return; }
     requestAnimationFrame(function(){ frameBarras(id); });
   }
@@ -2266,10 +2369,53 @@
       .then(function(r){ return r.json(); })
       .then(function(d){ if(!d || d.error) return; ruleta = d; pintarRuleta(); })
       .catch(function(){});
+    cargarPromo1111();
   }
   function fechaRuleta(iso){
     try { return new Date(iso).toLocaleString('es-CL', { timeZone:'America/Santiago', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false }); }
     catch(e){ return iso; }
+  }
+  // Correos NUEVOS por día de Chile en los últimos `dias` días, terminando
+  // hoy: cada correo cuenta una sola vez, el día que lo dejó por primera vez
+  // (quien vuelve a girar no suma de nuevo). Los códigos generados a mano no
+  // son gente que dejó su correo. `hoy` (YYYY-MM-DD) solo lo pasan los tests.
+  function correosPorDia(personas, dias, hoy){
+    var diaChile = function(iso){ return new Date(iso).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    var primera = {};
+    (personas||[]).forEach(function(p){
+      if(!p || p.manual || !p.fecha) return;
+      var k = String(p.email||'').toLowerCase(); if(!k) return;
+      if(!primera[k] || p.fecha < primera[k]) primera[k] = p.fecha;
+    });
+    var porDia = {};
+    Object.keys(primera).forEach(function(k){ var d = diaChile(primera[k]); porDia[d] = (porDia[d]||0) + 1; });
+    var fin = hoy || diaChile(new Date().toISOString());
+    var base = Date.UTC(+fin.slice(0,4), +fin.slice(5,7)-1, +fin.slice(8,10), 12);
+    var salida = [];
+    for(var i=dias-1;i>=0;i--){
+      var f = new Date(base - i*86400000).toISOString().slice(0,10);
+      salida.push({ fecha:f, valor: porDia[f]||0 });
+    }
+    return salida;
+  }
+  // Para cada día de `dia` ([{fecha, valor}]): correos ÷ visitas × 100.
+  // `visitasDias` = [{fecha, visitas}]. Días con menos de MIN_VIS visitas van
+  // en null (un correo sobre 4 visitas daría 25% y no dice nada). El total se
+  // saca sumando correos y visitas, no promediando porcentajes.
+  function pctCorreosVisitas(dia, visitasDias){
+    var MIN_VIS = 30, vis = {};
+    (visitasDias || []).forEach(function(x){ vis[x.fecha] = Number(x.visitas) || 0; });
+    var sc = 0, sv = 0, hay = false;
+    var linea = (dia || []).map(function(x){
+      var v = vis[x.fecha];
+      if (v == null) return null;
+      sc += x.valor; sv += v;
+      if (v < MIN_VIS) return null;
+      hay = true;
+      return x.valor / v * 100;
+    });
+    return { linea: linea, hay: hay, hoy: linea.length ? linea[linea.length - 1] : null,
+             total: sv ? sc / sv * 100 : null, visitas: sv };
   }
   function pintarRuleta(){
     if(!ruleta) return;
@@ -2277,19 +2423,42 @@
     // Los códigos que generó el dueño no son gente que giró: no entran en los
     // números, pero sí se ven en la tabla (marcados 🎟️).
     var pers = todos.filter(function(p){ return !p.manual; });
-    var contar = function(est){ return pers.filter(function(p){ return p.estado===est; }).length; };
+    // Con segundo lanzamiento la persona tiene dos filas que vencen juntas:
+    // vigentes y vencidos se cuentan por persona (sin la fila del 2º lanzamiento).
+    var contar = function(est){ return pers.filter(function(p){ return p.estado===est && (est==='usado' || !p.segundo); }).length; };
     var usados = contar('usado'), vigentes = contar('vigente'), vencidos = contar('vencido');
+    var conRec = pers.filter(function(p){ return p.recordatorioResultado === 'enviado'; });
+    var recEnv = conRec.length, recCompro = conRec.filter(function(p){ return p.estado === 'usado' || p.estado === 'anulado'; }).length;
     // Un mismo correo puede girar de nuevo si su premio venció (24 h después
     // de vencer): cada giro es una fila, pero la persona se cuenta una vez.
     var vistosRu = {}, unicos = 0;
     pers.forEach(function(p){ var k = String(p.email||'').toLowerCase(); if(k && !vistosRu[k]){ vistosRu[k] = 1; unicos++; } });
-    var regiros = pers.length - unicos;
+    var segundos = pers.filter(function(p){ return p.segundo; }).length;
+    var regiros = pers.length - segundos - unicos;
+    var subCorreo = [];
+    if (regiros > 0 || segundos > 0) subCorreo.push(pers.length + ' giros');
+    if (segundos > 0) subCorreo.push(segundos + ' con 2º lanzamiento');
+    if (regiros > 0) subCorreo.push(regiros + (regiros===1 ? ' volvió a girar' : ' volvieron a girar'));
     document.getElementById('ru-total').textContent = unicos + (unicos===1 ? ' correo' : ' correos');
+    var dia = correosPorDia(pers, 30);
+    var en30 = 0; dia.forEach(function(x){ en30 += x.valor; });
+    var hoyN = dia.length ? dia[dia.length-1].valor : 0;
+    // % de las visitas que deja su correo (pedido del dueño, 30-nov-2026):
+    // correos nuevos ÷ visitas de ese día, con las mismas visitas del gráfico
+    // de conversión (CONV_DIAS). Días con muy pocas visitas no llevan punto.
+    var pc = pctCorreosVisitas(dia, CONV_DIAS);
+    var txtHoy = 'hoy ' + hoyN + (pc.hoy != null ? ' (' + pct1(pc.hoy) + ')' : '');
+    document.getElementById('ru-dia-total').textContent = txtHoy + ' · ' + en30 + ' en 30 días' +
+      (pc.total != null ? ' · ' + pct1(pc.total) + ' de ' + num0(pc.visitas) + ' visitas' : '');
+    dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea } : {});
     document.getElementById('ru-kpis').innerHTML =
-      kpi('Dejaron su correo', unicos, '', regiros > 0 ? pers.length + ' giros · ' + regiros + (regiros===1 ? ' volvió a girar' : ' volvieron a girar') : '') +
+      kpi('Dejaron su correo', unicos, '', subCorreo.join(' · ')) +
       kpi('Compraron con su código', usados, usados ? 'bien' : '', (unicos ? Math.round(usados*100/unicos) : 0) + '% de los que giraron') +
       kpi('Premios vigentes', vigentes, '', 'todavía pueden comprar') +
-      kpi('Vencieron sin usar', vencidos);
+      kpi('Vencieron sin usar', vencidos) +
+      // Recordatorio automático (21-nov-2026): 5 h después del código, con el
+      // premio mejorado. "Compraron después": usaron el código (o el otro del par).
+      kpi('Recordatorios enviados', recEnv, '', recEnv ? recCompro + (recCompro === 1 ? ' compró después' : ' compraron después') : 'salen 5 h después del código');
     // Qué premio convierte mejor: de los que lo ganaron, cuántos compraron con
     // su código. Solo gente que giró (sin los códigos generados a mano). Los
     // vigentes todavía pueden comprar, así que la tasa puede subir.
@@ -2322,10 +2491,12 @@
     rows('#t-ruleta', vistas, function(p){
       var est = p.estado==='usado' ? '<span class="ru-estado ru-usado">✅ Compró</span>'
         : p.estado==='vigente' ? '<span class="ru-estado ru-vigente">⏳ Vigente</span><span class="ru-cod">vence ' + fechaRuleta(p.vence) + '</span>'
+        : p.estado==='anulado' ? '<span class="ru-estado ru-vencido">Eligió el otro</span><span class="ru-cod">ya no sirve</span>'
         : '<span class="ru-estado ru-vencido">Venció</span><span class="ru-cod">sin usar</span>';
       return '<td class="ru-f">' + fechaRuleta(p.fecha) + '</td>' +
         '<td><span class="ru-mail">' + (p.manual ? '🎟️ ' + (p.email ? esc(p.email) : 'Generado · cualquier correo') : esc(p.email)) + '</span><span class="ru-cod">' + esc(p.premio) +
-        (p.premioId==='correa' && p.color ? ' (' + esc(p.color) + ')' : '') + ' · ' + esc(p.codigo) + '</span></td>' +
+        (p.premioId==='correa' && p.color ? ' (' + esc(p.color) + ')' : '') + ' · ' + esc(p.codigo) + (p.segundo ? ' · 2º lanzamiento' : '') +
+        (p.recordatorioResultado === 'enviado' ? ' · 📩 recordatorio ' + fechaRuleta(p.recordatorio) + (p.recordatorio2 ? ' y último aviso ' + fechaRuleta(p.recordatorio2) : '') : p.recordatorioResultado === 'compro' ? ' · ya había comprado' : '') + '</span></td>' +
         '<td>' + est + '</td>';
     }, 'ruleta-empty');
     pintarSorteo();
@@ -2429,6 +2600,66 @@
     }).catch(function(){
       out.innerHTML = '<div class="ru-gen-err">No hubo conexión con el servidor. Intenta de nuevo.</div>';
     }).then(function(){ btn.disabled = false; btn.textContent = txt; });
+  }
+  // ── Correo 11:11 ──
+  var promoTimer = null, promoTotal = 0;
+  function pintarPromo1111(d){
+    var cifra = document.getElementById('promo-cifra'), btn = document.getElementById('promo-btn'), res = document.getElementById('promo-res');
+    if(!cifra) return;
+    if(!d || d.error){ cifra.textContent = (d && d.error) || 'No se pudo calcular.'; btn.disabled = true; return; }
+    if(typeof d.total === 'number'){
+      promoTotal = d.total;
+      cifra.innerHTML = d.total
+        ? 'Le llegaría a <b>' + d.total + '</b> persona' + (d.total === 1 ? '' : 's') + ' (' + d.porOrigen.ruleta + ' de la ruleta, ' + d.porOrigen.checkout + ' de pagos sin terminar).'
+        : 'No queda nadie por recibirlo.';
+      if(d.yaRecibieron) cifra.innerHTML += '<br><small>Ya lo recibieron ' + d.yaRecibieron + '.</small>';
+    }
+    var enviando = d.estado === 'enviando';
+    btn.disabled = enviando || !promoTotal;
+    btn.textContent = enviando ? 'Enviando…' : 'Enviar';
+    if(d.estado === 'enviando' || d.estado === 'listo' || d.estado === 'detenido'){
+      var txt = (enviando ? 'Enviando: ' : (d.estado === 'listo' ? '✅ Listo: ' : '⚠️ Se detuvo: ')) + d.enviados + ' de ' + d.totalEnvio + ' enviados' + (d.fallidos ? ' · ' + d.fallidos + ' fallaron' : '') + '.';
+      res.innerHTML = '<div class="' + (d.estado === 'detenido' ? 'ru-gen-err' : 'promo-ok') + '">' + esc(txt) + (d.motivo ? '<br>' + esc(d.motivo) : '') + '</div>';
+    }
+    clearTimeout(promoTimer);
+    if(enviando) promoTimer = setTimeout(cargarPromo1111, 3000);
+  }
+  function cargarPromo1111(){
+    fetch(BASE+'/admin/promo-1111?clave='+encodeURIComponent(clave), { cache:'no-store' })
+      .then(function(r){ return r.json(); }).then(pintarPromo1111)
+      .catch(function(){ pintarPromo1111({ error: 'No hubo conexión con el servidor.' }); });
+  }
+  function agregarCorreosPromo(btn){
+    var t = document.getElementById('promo-pegar');
+    if(!t.value.trim()) return;
+    var txt = btn.textContent; btn.disabled = true; btn.textContent = 'Agregando…';
+    fetch(BASE+'/admin/promo-1111/agregar?clave='+encodeURIComponent(clave), {
+      method:'POST', cache:'no-store', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ correos: t.value })
+    }).then(function(r){ return r.json(); }).then(function(d){
+      if(!d || d.error){ document.getElementById('promo-res').innerHTML = '<div class="ru-gen-err">' + esc((d && d.error) || 'No se pudieron agregar.') + '</div>'; return; }
+      t.value = '';
+      pintarPromo1111(d);
+      document.getElementById('promo-res').innerHTML = '<div class="promo-ok">Se agregaron ' + d.agregados + ' correos nuevos (los repetidos y los que compraron no cuentan).</div>';
+    }).catch(function(){
+      document.getElementById('promo-res').innerHTML = '<div class="ru-gen-err">No hubo conexión con el servidor. Intenta de nuevo.</div>';
+    }).then(function(){ btn.disabled = false; btn.textContent = txt; });
+  }
+  function enviarPromo1111(btn){
+    var max = parseInt(document.getElementById('promo-max').value, 10);
+    var n = max > 0 ? Math.min(max, promoTotal) : promoTotal;
+    if(!n || !confirm('¿Enviar el correo 11:11 (10% OFF por 24 horas) a ' + n + ' persona' + (n === 1 ? '' : 's') + '? No se puede deshacer.')) return;
+    btn.disabled = true; btn.textContent = 'Enviando…';
+    fetch(BASE+'/admin/promo-1111/enviar?clave='+encodeURIComponent(clave), {
+      method:'POST', cache:'no-store', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ maximo: max > 0 ? max : null })
+    }).then(function(r){ return r.json(); }).then(function(d){
+      pintarPromo1111(d);
+      promoTimer = setTimeout(cargarPromo1111, 2000);
+    }).catch(function(){
+      document.getElementById('promo-res').innerHTML = '<div class="ru-gen-err">No hubo conexión con el servidor. Intenta de nuevo.</div>';
+      btn.disabled = false; btn.textContent = 'Enviar';
+    });
   }
   function copiarCodigosRuleta(btn, i){
     var t = i < 0
@@ -2736,7 +2967,7 @@
     var f = filas.filter(function(x){ return set[x.fecha]; });
     var campos = ['pedidos','unidades','conTapones','conCorreas','devoluciones','pedidosExternos','unidadesExternas','ingresosExternos',
       'ingresos','costoBandas','costoEnvios','pasarela','cargosML','mlPublicidad','mlComision','mlEnvio','mlDevolucion',
-      'adsNeto','ivaAds','ads','comprasMeta','utilidad'];
+      'adsNeto','ivaAds','ads','comprasMeta','utilidad','ruleta','ruletaUsados','ruletaCorreas','ruletaTapones'];
     var t = {};
     campos.forEach(function(k){ t[k] = 0; });
     f.forEach(function(x){ campos.forEach(function(k){ t[k] += Number(x[k]) || 0; }); });
@@ -2897,6 +3128,8 @@
   }
   function pintarUtilMensual(d){
     var meses = d.meses || [];
+    pubML = d.publicidadML || {};
+    pubMLMeses = meses;
     document.getElementById('utilmes-off').style.display='none';
     // Texto propio (no marcarAct): esta tabla NO se refresca sola cada 5 minutos.
     var hhMes = new Date().toLocaleTimeString('es-CL', { hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'America/Santiago' });
@@ -2937,7 +3170,8 @@
         '<td class="gasto">' + celdaDevol(m) + '</td>' +
         '<td class="util ' + cls + '">' + plata(m.utilidad) + '</td>' +
         '<td class="' + (pct === null ? '' : cls) + '">' + textoPct(pct) + '</td>' +
-        '<td><button class="util-add" title="Ver o agregar devoluciones de ' + nombreMes(m.mes) + '" aria-label="Devoluciones de ' + nombreMes(m.mes) + '" onclick="abrirDevoluciones(\'' + m.mes + '\')">↩</button></td>' +
+        '<td style="white-space:nowrap"><button class="util-add" title="Ver o agregar devoluciones de ' + nombreMes(m.mes) + '" aria-label="Devoluciones de ' + nombreMes(m.mes) + '" onclick="abrirDevoluciones(\'' + m.mes + '\')">↩</button>' +
+          ' <button class="util-add" title="Publicidad de Mercado Libre de ' + nombreMes(m.mes) + (pubML[m.mes] ? ' (anotada)' : ' (sin anotar: usa el % fijo)') + '" aria-label="Publicidad de Mercado Libre de ' + nombreMes(m.mes) + '" onclick="abrirPublicidadML(\'' + m.mes + '\')"' + (pubML[m.mes] ? ' style="color:#69c46d;border-color:#69c46d"' : '') + '>ML</button></td>' +
       '</tr>';
     }).join('');
     document.getElementById('utilmes-tabla').innerHTML =
@@ -2967,9 +3201,82 @@
       (sin.length ? ' Falta la cartola de ' + sin.join(', ') + ': ahí solo cuentan las que agregues a mano.' : '') +
       ' Se restan completas; si la banda volvió y la revendiste, ese mes ganaste ' + money0((d.costos && d.costos.banda) || 17000) + ' más por cada una.' +
       ' El gasto en ads va con IVA en todos los meses.';
+    var conPub = meses.filter(function(m){ return pubML[m.mes]; }).map(function(m){ return corto(m.mes); });
+    if (conML) nota += ' Publicidad de Mercado Libre: ' + (conPub.length ? 'en ' + conPub.join(', ') + ' se resta la inversión real que anotaste con el botón ML; en los demás meses, ' : 'se estima ') +
+      'con el % fijo. Anota la de cada mes con el botón ML.';
     if (!d.adsOk) nota += ' ⚠️ El gasto en ads figura en 0 y la utilidad está inflada. Motivo: ' + (d.adsError || 'Meta no respondió') + '.';
     document.getElementById('utilmes-nota').textContent = nota;
   }
+
+  // ── Publicidad de Mercado Libre por mes (services/publicidad-ml.js) ──
+  // Lo que muestra ML en Publicidad → Métricas: la inversión del mes y las
+  // ventas atribuidas y otras. Se cuentan las dos (decisión del dueño): la
+  // inversión se reparte entre todas las ventas de ML del mes.
+  var pubML = {}, pubMLMeses = [], pmlMes = null;
+  function abrirPublicidadML(mes){
+    pmlMes = mes;
+    var p = pubML[mes] || {};
+    document.getElementById('pml-mes').textContent = nombreMes(mes);
+    document.getElementById('pml-inv').value = p.inversion != null ? p.inversion : '';
+    document.getElementById('pml-at').value = p.atribuidas != null ? p.atribuidas : '';
+    document.getElementById('pml-ot').value = p.otras != null ? p.otras : '';
+    document.getElementById('pml-iva').checked = !!p.sumarIva;
+    document.getElementById('pml-quitar').style.display = pubML[mes] ? '' : 'none';
+    document.getElementById('pml-msg').textContent = '';
+    calcPublicidadML();
+    document.getElementById('pml-fondo').classList.add('on');
+  }
+  function cerrarPublicidadML(){
+    document.getElementById('pml-fondo').classList.remove('on');
+    pmlMes = null;
+  }
+  function calcPublicidadML(){
+    var inv = leerMontoDe('pml-inv');
+    var at = parseInt(document.getElementById('pml-at').value, 10) || 0;
+    var ot = parseInt(document.getElementById('pml-ot').value, 10) || 0;
+    var gasto = Math.round(inv * (document.getElementById('pml-iva').checked ? 1.19 : 1));
+    var m = pubMLMeses.filter(function(x){ return x.mes === pmlMes; })[0];
+    var enPanel = m ? (m.pedidosExternos || 0) : 0;
+    var el = document.getElementById('pml-calc');
+    if (!inv) { el.textContent = ''; return; }
+    var txt = 'Se restan ' + money0(gasto) + ' de publicidad este mes.';
+    if (at + ot) txt += ' Son ' + money0(Math.round(gasto / (at + ot))) + ' por venta (' + (at + ot) + ' ventas: ' + at + ' atribuidas + ' + ot + ' otras).';
+    txt += ' Ventas de ML cargadas en el panel este mes: ' + enPanel + '.';
+    if (at + ot && enPanel !== at + ot) txt += ' ⚠️ No calzan con las de ML: revisa si te falta cargar alguna.';
+    el.textContent = txt;
+  }
+  function guardarPublicidadML(){
+    var msg = document.getElementById('pml-msg');
+    var inv = leerMontoDe('pml-inv');
+    if (!String(document.getElementById('pml-inv').value).trim()) { msg.style.color = '#e07a6a'; msg.textContent = 'Pon la inversión del mes, por ejemplo 665869.'; return; }
+    var btn = document.getElementById('pml-ok'); btn.disabled = true;
+    return fetch(BASE + '/admin/publicidad-ml?clave=' + encodeURIComponent(clave), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mes: pmlMes, inversion: inv,
+        atribuidas: parseInt(document.getElementById('pml-at').value, 10) || 0,
+        otras: parseInt(document.getElementById('pml-ot').value, 10) || 0,
+        sumarIva: document.getElementById('pml-iva').checked })
+    }).then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || 'No se pudo guardar.'); return j; }); })
+      .then(function(){
+        msg.style.color = '#69c46d'; msg.textContent = 'Listo: guardada. La utilidad se recalcula.';
+        cargarUtilMensual(); if (typeof cargarUtilidad === 'function') cargarUtilidad();
+        setTimeout(cerrarPublicidadML, 900);
+      })
+      .catch(function(e){ msg.style.color = '#e07a6a'; msg.textContent = e.message; })
+      .then(function(){ btn.disabled = false; });
+  }
+  function quitarPublicidadML(){
+    if (!pmlMes || !confirm('¿Quitar la publicidad de ML anotada en ' + nombreMes(pmlMes) + '? Ese mes vuelve a usar el % fijo.')) return;
+    var msg = document.getElementById('pml-msg');
+    return fetch(BASE + '/admin/publicidad-ml/quitar?clave=' + encodeURIComponent(clave), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mes: pmlMes })
+    }).then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || 'No se pudo quitar.'); return j; }); })
+      .then(function(){ cargarUtilMensual(); if (typeof cargarUtilidad === 'function') cargarUtilidad(); cerrarPublicidadML(); })
+      .catch(function(e){ msg.style.color = '#e07a6a'; msg.textContent = e.message; });
+  }
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && document.getElementById('pml-fondo').classList.contains('on')) cerrarPublicidadML();
+  });
 
   // ── Devoluciones pagadas a clientes (la utilidad por mes las resta) ──
   // Las de la cartola de Falabella solo se ven; las cargadas a mano se pueden
@@ -3109,6 +3416,43 @@
   }
   function textoPct(p){ return p === null ? '—' : (p < 0 ? '−' : '') + Math.abs(Math.round(p)) + '%'; }
 
+  // ── Ruleta en la utilidad diaria (pedido del dueño, 23-nov-2026) ──
+  // Lo que se llevó en premio cada persona que compró con su código, por día
+  // (services/ruleta.js gastoPorDia). Ya viene descontado de lo vendido, así
+  // que va como dato aparte y no entra en la resta de la utilidad.
+  function detalleRuletaDe(filas){
+    var out = {};
+    (filas || []).forEach(function(r){
+      var d = r.ruletaDetalle || {};
+      Object.keys(d).forEach(function(k){
+        if (!out[k]) out[k] = { n: 0, pesos: 0 };
+        out[k].n += Number(d[k].n) || 0;
+        out[k].pesos += Number(d[k].pesos) || 0;
+      });
+    });
+    return out;
+  }
+  function textoRuleta(r, largo){
+    var n = r.ruletaUsados || 0;
+    if (!n) return largo ? 'nadie compró con su premio en estos días' : '';
+    var partes = [n + (n === 1 ? ' compra' : ' compras') + ' con premio'];
+    if (r.ruletaCorreas) partes.push(r.ruletaCorreas + (r.ruletaCorreas === 1 ? ' correa' : ' correas'));
+    if (r.ruletaTapones) partes.push(r.ruletaTapones + ' tapones');
+    if (largo) partes.push('ya descontado de lo vendido');
+    return partes.join(' · ');
+  }
+  function celdaRuleta(r, tag){
+    var n = r.ruletaUsados || 0;
+    if (!n) return '<' + tag + ' class="ruleta">—</' + tag + '>';
+    var d = r.ruletaDetalle || {};
+    var titulo = Object.keys(d).map(function(k){
+      var x = d[k];
+      return k + ': ' + x.n + (x.n === 1 ? ' compra' : ' compras') + (x.pesos ? ' · ' + money0(x.pesos) : '');
+    }).join(' | ');
+    return '<' + tag + ' class="ruleta" title="' + esc(titulo).replace(/"/g, '&quot;') + '">' + money0(r.ruleta || 0) +
+      (r.ruletaEstimado ? ' *' : '') + '<small>' + textoRuleta(r, false).replace(' con premio', '') + '</small></' + tag + '>';
+  }
+
   function pintarUtilidad(d){
     var sel = diasElegidosUtil();
     // Respuesta que ya no corresponde (se eligieron o soltaron días mientras
@@ -3158,6 +3502,9 @@
                    money0(costoDev) + '</label>' : '') +
       kpi('Ganancia sobre gastos', textoPct(pctGanancia(t)), t.utilidad >= 0 ? 'bien' : 'mal', 'utilidad ÷ todo lo gastado') +
       kpi('Vendido', money0(t.ingresos), '') +
+      // Ruleta (pedido del dueño, 23-nov-2026): lo que se llevaron en premio
+      // quienes compraron con su código. Ya está descontado de lo vendido.
+      kpi('Gastado en la ruleta', money0(t.ruleta || 0), '', textoRuleta(t, true)) +
       kpi('Gastado en ads', money0(t.ads), '') +
       kpi('de eso, IVA', money0(t.ivaAds || 0), '') +
       kpi('Costo por venta', unidadesAds ? money0(cpa) : '—', '') +
@@ -3199,6 +3546,7 @@
           (r.devoluciones ? ' <small style="color:#e07a6a" title="Devoluciones de Mercado Libre: restan lo que cobró ML por los envíos">(' + r.devoluciones + ' dev.)</small>' : '') + '</td>' +
         '<td>' + r.unidades + '</td>' +
         '<td>' + money0(r.ingresos) + '</td>' +
+        celdaRuleta(r, 'td') +
         '<td class="gasto">−' + money0(r.costoBandas) + '</td>' +
         '<td class="gasto">−' + money0(r.costoEnvios) + '</td>' +
         '<td class="gasto">−' + money0(r.pasarela) + '</td>' +
@@ -3215,10 +3563,12 @@
     document.getElementById('util-tabla').innerHTML =
       '<table><thead><tr>' +
       '<th>Día</th><th>Pedidos</th><th>Unid.</th><th>Vendido</th>' +
+      '<th class="ruleta" title="Lo que se llevaron en premios de la ruleta quienes compraron ese día. Ya está descontado de lo vendido: no se resta de nuevo.">🎡 Ruleta</th>' +
       '<th>Bandas</th><th>Envíos</th><th>Pasarela</th>' + (conML ? '<th>Cargos ML</th>' : '') + '<th>Ads +IVA</th><th>Utilidad</th>' +
       '<th title="Ganancia sobre gastos: utilidad ÷ todo lo gastado ese día">% gan.</th><th></th>' +
       '</tr></thead><tbody>' + filas + '</tbody><tfoot><tr>' +
       '<th>Total</th><th>' + t.pedidos + '</th><th>' + t.unidades + '</th><th>' + money0(t.ingresos) + '</th>' +
+      celdaRuleta(Object.assign({}, t, { ruletaDetalle: detalleRuletaDe(f), ruletaEstimado: f.some(function(x){ return x.ruletaEstimado; }) }), 'th') +
       '<th>−' + money0(t.costoBandas) + '</th><th>−' + money0(t.costoEnvios) + '</th>' +
       '<th>−' + money0(t.pasarela) + '</th>' +
       (conML ? '<th title="' + detalleML(t) + '">−' + money0(t.cargosML) + '</th>' : '') +
@@ -3240,6 +3590,9 @@
       (d.diagnostico.sinArchivadas ? ' ⚠️ Meta no dejó leer las campañas archivadas: si archivaste alguna que gastó en estos días, su gasto falta y la utilidad está inflada.' : '');
     if (f.some(function(x){ return x.estimado; })) nota += ' Los días con * tienen ventas anteriores a que se guardara la cantidad: las unidades van estimadas desde el monto.';
     if (f.some(function(x){ return x.mlEstimado; })) nota += ' Algunos días con * tienen ventas de Mercado Libre que el reporte de ML trajo sin montos: van estimadas con el precio de ese día menos el 12% de ML y el envío.';
+    nota += ' 🎡 Ruleta: lo que se llevaron en premio quienes compraron con su código ese día (el descuento de cada uno según lo que le salió).' +
+      ' Ya está descontado de lo vendido, así que no se resta de nuevo; la correa y los tapones de premio van contados aparte, sin costo cargado.';
+    if (f.some(function(x){ return x.ruletaEstimado; })) nota += ' Ruleta con *: compras de antes del 23-nov, calculadas con la regla del premio y el precio de hoy.';
     if (f.some(function(x){ return x.devoluciones; })) nota += ' Las devoluciones de Mercado Libre van en su día de compra: no cuentan como pedido ni banda, y restan lo que cobró ML por los envíos (desde el 28-sep ese costo ya va dentro de los cargos de ML).';
     if (conML) nota += ' Cargos ML: lo que se queda Mercado Libre de cada venta con su precio completo, ' +
       textoCargosML(d.costos.ml) + ', según su resumen de los últimos 30 días.' +
