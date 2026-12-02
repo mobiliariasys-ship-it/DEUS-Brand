@@ -121,7 +121,7 @@ test('lo que el dueño mira menos empieza plegado; lo que pidió sacar ya no est
   assert.ok(!HTML.includes('id="sec-embudo"') && !HTML.includes('🫗 Conversión · dónde se cae la venta</div>'), 'sin el embudo general');
   assert.ok(!HTML.includes('Las visitas en vivo son en tiempo real'), 'sin la nota del pie');
   // Al abrir una plegada, los gráficos se redibujan (escondidos quedaban de ancho 0).
-  assert.match(HTML, /if\(!cerrar\)\{ try\{ window\.dispatchEvent\(new Event\('resize'\)\); \}catch\(e\)\{\} \}/);
+  assert.match(HTML, /if\(!cerrar\)\{ try\{ window\.dispatchEvent\(new Event\('resize'\)\); \}catch\(e\)\{\} setTimeout\(graficosAlFinal, 60\); \}/);
 });
 
 test('el checkout tiene su filtro propio: hoy, ayer, semana, mes y todo', () => {

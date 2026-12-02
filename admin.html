@@ -1133,8 +1133,9 @@
     var cerrar = abrir===undefined ? !s.classList.contains('cerrada') : !abrir;
     s.classList.toggle('cerrada', cerrar);
     var b=s.querySelector('.plegar-btn'); if(b) b.textContent = cerrar ? 'Mostrar ▾' : 'Ocultar ▴';
-    // Los gráficos que se dibujaron escondidos quedaron de ancho 0: al abrir se redibujan.
-    if(!cerrar){ try{ window.dispatchEvent(new Event('resize')); }catch(e){} }
+    // Los gráficos que se dibujaron escondidos quedaron de ancho 0: al abrir se redibujan
+    // y, si se deslizan de lado, parten mostrando lo más nuevo.
+    if(!cerrar){ try{ window.dispatchEvent(new Event('resize')); }catch(e){} setTimeout(graficosAlFinal, 60); }
   }
   // Ir desde la barra lateral a una sección plegada la abre.
   function irA(id, el){ var t=document.getElementById(id); if(t && t.classList.contains('cerrada')) plegar(id, true); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); if(el){ var ns=document.querySelectorAll('.nav-i'); for(var i=0;i<ns.length;i++) ns[i].classList.remove('active'); el.classList.add('active'); } }
@@ -2190,6 +2191,24 @@
       });
     }
     arrancarChart(id);
+    graficosAlFinal();
+  }
+  // Gráficos más anchos que la pantalla (en el celular se deslizan de lado):
+  // parten mostrando lo más nuevo, a la derecha (pedido del dueño, 2-dic-2026:
+  // "para no tener que estar arrastrándolo cada vez que entro"). Una sola vez
+  // por gráfico: si la persona lo arrastra para ver días anteriores, no se le
+  // devuelve. Los que están en secciones plegadas se acomodan al abrirlas.
+  function graficosAlFinal(){
+    Array.prototype.forEach.call(document.querySelectorAll('.chart-container,.ctr-scroll'), function(c){
+      if (c.dataset.alFinal || c.scrollWidth <= c.clientWidth + 2) return;
+      c.scrollLeft = c.scrollWidth; c.dataset.alFinal = '1';
+    });
+  }
+  // Al abrir una sección plegada o al cambiar el tamaño, el gráfico recién
+  // tiene ancho: ahí se acomoda (los de anuncios se dibujan en su propio código).
+  if (window.ResizeObserver) {
+    var obsGraficos = new ResizeObserver(function(){ graficosAlFinal(); });
+    Array.prototype.forEach.call(document.querySelectorAll('.chart-container,.ctr-scroll'), function(c){ obsGraficos.observe(c); });
   }
   // Vuelve a poner en marcha la animacion de un canvas ya dibujado (se usa al
   // cambiar la seleccion, que no cambia los datos pero si como se pintan).
@@ -2502,9 +2521,6 @@
           '<br>ayer: ' + ch.ayerHastaAhora + ' a esta hora · ' + ch.ayerTotal + ' en el día';
       }
     }
-    // Más ancho que la pantalla: la primera vez se muestra el final (hoy y los últimos días).
-    var cajaCorreos = document.getElementById('chartCorreos').parentNode;
-    if (cajaCorreos && !cajaCorreos.dataset.alFinal && cajaCorreos.scrollWidth > cajaCorreos.clientWidth) { cajaCorreos.scrollLeft = cajaCorreos.scrollWidth; cajaCorreos.dataset.alFinal = '1'; }
     document.getElementById('ru-kpis').innerHTML =
       kpi('Dejaron su correo', unicos, '', subCorreo.join(' · ')) +
       kpi('Compraron con su código', usados, usados ? 'bien' : '', (unicos ? Math.round(usados*100/unicos) : 0) + '% de los que giraron') +
