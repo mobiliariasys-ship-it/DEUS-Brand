@@ -57,7 +57,7 @@ test('el panel lo dibuja en la sección de la ruleta con el total de hoy y de 30
   assert.ok(sec.includes('<canvas id="chartCorreos"'), 'el gráfico va en la sección de la ruleta');
   assert.ok(sec.includes('id="ru-dia-total"'));
   const pintar = extraer('pintarRuleta');
-  assert.ok(pintar.includes("dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea } : {})"), 'barras de correos con la línea de % encima');
+  assert.ok(pintar.includes("dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea, pctArriba: true, todasCifras: true } : { todasCifras: true })"), 'barras de correos con la línea de %, el % de cada día arriba y la cifra de todos los días');
   assert.ok(pintar.includes('pctCorreosVisitas(dia, CONV_DIAS)'), 'el % usa las visitas del gráfico de conversión');
   assert.ok(pintar.includes('correosPorDia(pers, 30)'), 'usa la lista sin los códigos generados a mano');
 });
@@ -85,4 +85,12 @@ test('sin visitas cargadas todavía no hay línea ni total', () => {
   assert.deepStrictEqual(r.linea, [null]);
   assert.strictEqual(r.hay, false);
   assert.strictEqual(r.total, null);
+});
+
+test('cada día del gráfico de correos lleva su cifra y su % en un rectángulo arriba (2-dic-2026)', () => {
+  // Antes las cifras salían día por medio: si dos chocaban, una no se pintaba.
+  assert.match(HTML, /#chartCorreos\{min-width:1200px;height:240px;\}/, 'ancho para los 30 días');
+  assert.match(HTML, /var choca=!st\.opts\.todasCifras && puestas\.some/, 'con todasCifras no se salta ninguna');
+  assert.match(HTML, /if\(st\.opts\.pctArriba\)\{/, 'la fila de % arriba');
+  assert.match(HTML, /padT=st\.opts\.pctArriba\?50:22/, 'espacio arriba para los rectángulos');
 });
