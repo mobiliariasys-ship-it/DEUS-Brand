@@ -186,6 +186,19 @@ function telefonoConWhatsApp(telefono, mensaje) {
 }
 const primerNombre = nombre => String(nombre || '').trim().split(/\s+/)[0] || '';
 
+// ── Botón "Llenar en Starken" en el correo de pago confirmado (2-dic-2026) ──
+// Abre la pre-emisión de Starken con los datos del pedido en el link; el
+// marcador "DEUS → Starken" (deusbrand.cl/starken.html) los pone en el
+// formulario. Solo si el envío es por Starken. Ver services/starken-datos.js.
+function botonStarken(pedido) {
+  const carrier = String(pedido?.shipping?.carrier || '');
+  if (carrier && !/starken/i.test(carrier)) return '';
+  const url = require('./starken-datos').linkStarken(pedido);
+  if (!url) return '';
+  return `<p style="margin:16px 0 4px"><a href="${url}" style="background:#00843d;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">📦 Llenar en Starken</a></p>
+        <p style="margin:0;font-size:11px;color:#999">Abre Starken y toca el marcador "DEUS → Starken" en cada paso. ¿Primera vez? Instálalo en ${SITIO}/starken.html</p>`;
+}
+
 // ── Correo: nuevo pedido ──
 async function enviarPedidoNuevo(pedido) {
   const dir = pedido.shipping.address || {};
@@ -292,6 +305,7 @@ async function enviarPagoConfirmado(payment, pedido) {
           ${fila('Dirección', dir.address)}
           ${fila('Costo envío', (envioCosto === 0) ? 'GRATIS' : (envioCosto ? money(envioCosto) : ''))}
         </table>
+        ${botonStarken(pedido)}
 
         <div style="margin-top:20px;padding-top:16px;border-top:2px solid #0a7d2c;display:flex;justify-content:space-between">
           <b style="font-size:16px">TOTAL PAGADO</b>

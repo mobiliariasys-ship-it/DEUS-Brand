@@ -1,0 +1,115 @@
+'use strict';
+// "DEUS → Starken" (pedido del dueño, 2-dic-2026): pasar rápido los datos del
+// correo de pago confirmado a la pre-emisión de Starken. El correo trae el
+// botón "📦 Llenar en Starken" con los datos en el "#" del link, y el marcador
+// de starken.html los pone en el formulario. Estos tests cuidan el formato
+// que pide Starken y que el marcador no se rompa.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const https = require('https');
+const { EventEmitter } = require('events');
+const s = require('../services/starken-datos');
+
+const leer = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
+const decodificar = link => JSON.parse(Buffer.from(link.split('#deus=')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+
+test('nombre y apellido van separados', () => {
+  assert.deepStrictEqual(s.partirNombre('Diego Fuentes'), { nombre: 'Diego', apellido: 'Fuentes' });
+  assert.deepStrictEqual(s.partirNombre('Juan Pérez Soto'), { nombre: 'Juan', apellido: 'Pérez Soto' });
+  assert.deepStrictEqual(s.partirNombre('María José Pérez Soto'), { nombre: 'María José', apellido: 'Pérez Soto' });
+  assert.deepStrictEqual(s.partirNombre('  Camila  '), { nombre: 'Camila', apellido: '' });
+  assert.deepStrictEqual(s.partirNombre(''), { nombre: '', apellido: '' });
+});
+
+test('teléfono de 9 dígitos, sin el 56 (como lo pide Starken)', () => {
+  for (const [a, b] of [['+56987654321', '987654321'], ['+56 9 1234 5678', '912345678'], ['912345678', '912345678'], ['0056912345678', '912345678'], ['12345678', '912345678'], ['123', ''], ['', '']]) {
+    assert.strictEqual(s.telefonoStarken(a), b, a);
+  }
+});
+
+test('RUT con puntos y guion; si no parece RUT, vacío', () => {
+  assert.strictEqual(s.rutStarken('12345678k'), '12.345.678-K');
+  assert.strictEqual(s.rutStarken('7.654.321-0'), '7.654.321-0');
+  assert.strictEqual(s.rutStarken(''), '');
+  assert.strictEqual(s.rutStarken('abc'), '');
+  assert.strictEqual(s.rutStarken('123'), '');
+});
+
+test('la región va sin el número de adelante', () => {
+  assert.strictEqual(s.regionStarken('2|Antofagasta'), 'Antofagasta');
+  assert.strictEqual(s.regionStarken('13 | Metropolitana'), 'Metropolitana');
+  assert.strictEqual(s.regionStarken('Tarapacá'), 'Tarapacá');
+});
+
+test('la dirección se parte en calle, número y detalle', () => {
+  const casos = [
+    ['Pasaje Los Olmos 3224', 'Pasaje Los Olmos', '3224', ''],
+    ['Calle 5 sur 0412 condominio los andes 2 casa 17 vista mar', 'Calle 5 sur', '0412', 'condominio los andes 2 casa 17 vista mar'],
+    ['Av. Ejemplo 123 depto 45', 'Av. Ejemplo', '123', 'depto 45'],
+    ['Los Aromos 1234, Villa Alemana', 'Los Aromos', '1234', 'Villa Alemana'],
+    ['Av. Grecia #2345 dpto 12', 'Av. Grecia', '2345', 'dpto 12'],
+    ['Pje. 7 N° 456 casa B', 'Pje. 7', '456', 'casa B'],
+    ['Camino sin número', 'Camino sin número', '', ''],
+  ];
+  for (const [dir, calle, numero, detalle] of casos) assert.deepStrictEqual(s.partirDireccion(dir), { calle, numero, detalle }, dir);
+});
+
+const pedido = { color: 'negra', cantidad: 1, product: 'DEUS Band', method: 'Flow',
+  customer: { name: 'Camila Rojas', rut: '12345678k', email: 'cliente@ejemplo.com', phone: '+56 9 1234 5678' },
+  shipping: { carrier: 'Starken', cost: 0, address: { region: '2|Antofagasta', commune: 'Antofagasta', address: 'Av. Ejemplo 123 depto 45' } } };
+
+test('el link abre la pre-emisión con los datos en el # (no viajan al servidor de Starken)', () => {
+  const link = s.linkStarken(pedido);
+  assert.ok(link.startsWith('https://www.starken.cl/crear_preemision#deus='), link);
+  assert.match(link.split('#deus=')[1], /^[A-Za-z0-9_-]+$/, 'base64url, sin + / =');
+  assert.deepStrictEqual(decodificar(link), {
+    rut: '12.345.678-K', nombre: 'Camila', apellido: 'Rojas', email: 'cliente@ejemplo.com', telefono: '912345678',
+    region: 'Antofagasta', comuna: 'Antofagasta', calle: 'Av. Ejemplo', numero: '123', detalle: 'depto 45',
+  });
+  assert.strictEqual(s.linkStarken({}), '', 'sin datos no hay link');
+});
+
+// Captura lo que se le mandaría a Resend, sin red (igual que email-color-previa).
+async function correoPagoConfirmado(p) {
+  const { enviarPagoConfirmado } = require('../services/email');
+  const enviados = [], orig = https.request, k = process.env.RESEND_API_KEY, t = process.env.MAIL_TO;
+  process.env.RESEND_API_KEY = 'test';
+  process.env.MAIL_TO = 'despacho@ejemplo.com';
+  https.request = (opts, cb) => {
+    const req = new EventEmitter(); let cuerpo = '';
+    req.setTimeout = () => req; req.destroy = () => {};
+    req.write = c => { cuerpo += c; };
+    req.end = () => { enviados.push(JSON.parse(cuerpo)); const res = new EventEmitter(); res.statusCode = 200; cb(res); res.emit('data', '{}'); res.emit('end'); };
+    return req;
+  };
+  try { await enviarPagoConfirmado({ id: 'pago-1', transaction_amount: 68990 }, p); }
+  finally {
+    https.request = orig;
+    if (k === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = k;
+    if (t === undefined) delete process.env.MAIL_TO; else process.env.MAIL_TO = t;
+  }
+  return enviados[0].html;
+}
+
+test('el correo de pago confirmado trae el botón "Llenar en Starken" (solo si va por Starken)', async () => {
+  const html = await correoPagoConfirmado(pedido);
+  const m = html.match(/<a href="(https:\/\/www\.starken\.cl\/crear_preemision#deus=[A-Za-z0-9_-]+)"[^>]*>📦 Llenar en Starken<\/a>/);
+  assert.ok(m, 'falta el botón');
+  assert.strictEqual(decodificar(m[1]).nombre, 'Camila');
+  assert.match(html, /deusbrand\.cl\/starken\.html/, 'dice dónde instalar el marcador');
+  const otro = await correoPagoConfirmado({ ...pedido, shipping: { ...pedido.shipping, carrier: 'Chilexpress' } });
+  assert.ok(!otro.includes('starken.cl/crear_preemision'), 'con otra empresa no sale');
+});
+
+test('el marcador de starken.html es JavaScript válido y no toca el paso de origen', () => {
+  const html = leer('starken.html');
+  const codigo = html.match(/<script type="text\/plain" id="marcador">([\s\S]*?)<\/script>/)[1];
+  assert.doesNotThrow(() => new Function(codigo), 'el marcador tiene un error de sintaxis');
+  assert.match(codigo, /desde que lugar envias/, 'reconoce el paso de origen');
+  assert.match(codigo, /if \(el\.value\) \{ yaEstaban\.push/, 'no pisa lo que ya está escrito');
+  assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(codigo), 'no manda los datos a ninguna parte');
+  assert.match(html, /a\.href = 'javascript:' \+ encodeURIComponent\(codigo\)/);
+  assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
+});

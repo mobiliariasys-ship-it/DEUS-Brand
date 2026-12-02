@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>DEUS → Starken</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- Marcador "DEUS → Starken" (pedido del dueño, 2-dic-2026: traspasar rápido
+     los datos del correo del pedido a la pre-emisión de Starken).
+     El correo de pago confirmado trae el botón "📦 Llenar en Starken", que
+     abre Starken con los datos en el "#" del link (services/starken-datos.js).
+     Este marcador los lee y llena el formulario del paso que esté a la vista.
+     El código del marcador es el <script id="marcador"> de abajo: el link que
+     se arrastra a la barra se arma con él (lo prueba test/starken.test.js). -->
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#121214;color:#d6d6dc;font-family:'DM Sans',sans-serif;line-height:1.6;padding:32px 16px 48px;}
+  main{max-width:620px;margin:0 auto;}
+  h1{font-family:'Bebas Neue',sans-serif;font-weight:400;letter-spacing:1.5px;font-size:clamp(2.2rem,8vw,3rem);line-height:1;color:#fff;}
+  .sub{color:#a4a4ae;margin:10px 0 26px;}
+  ol{list-style:none;display:flex;flex-direction:column;gap:16px;}
+  li{display:flex;gap:14px;align-items:flex-start;background:#1b1b20;border:1px solid #2c2c33;border-radius:14px;padding:16px;}
+  .n{flex:none;width:30px;height:30px;border-radius:50%;background:#00843d;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;}
+  b{color:#fff;}
+  .marcador{display:inline-block;margin-top:10px;background:#00843d;color:#fff;font-weight:700;text-decoration:none;padding:12px 18px;border-radius:10px;cursor:grab;box-shadow:0 6px 18px rgba(0,132,61,.35);}
+  .marcador:active{cursor:grabbing;}
+  small{display:block;color:#8a8a93;font-size:.82rem;margin-top:6px;}
+  .nota{margin-top:24px;font-size:.86rem;color:#a4a4ae;border-top:1px solid #2a2a30;padding-top:16px;}
+  .nota p+p{margin-top:8px;}
+</style>
+</head>
+<body>
+<main>
+  <h1>DEUS → Starken</h1>
+  <p class="sub">Pasa los datos del pedido al formulario de Starken con un clic, sin copiar campo por campo.</p>
+  <ol>
+    <li><span class="n">1</span><div><b>Instálalo una vez:</b> arrastra este botón a tu barra de marcadores.<br>
+      <a class="marcador" id="marcador-link" href="#">📦 DEUS → Starken</a>
+      <small>¿No ves la barra de marcadores? En Chrome: Ctrl + Shift + B (en Mac: Cmd + Shift + B).</small></div></li>
+    <li><span class="n">2</span><div>En el correo <b>"✅ Pago confirmado"</b>, toca <b>📦 Llenar en Starken</b>. Se abre Starken con los datos del pedido.</div></li>
+    <li><span class="n">3</span><div>En Starken, toca el marcador <b>DEUS → Starken</b> en <b>"¿A quién quieres enviar?"</b> y otra vez en <b>"¿A dónde quieres enviar?"</b>. Revisa que esté bien y continúa.</div></li>
+  </ol>
+  <div class="nota">
+    <p>No toca el paso <b>"¿Desde qué lugar envías?"</b> (son tus datos) ni lo que ya hayas escrito.</p>
+    <p>Si falta el <b>RUT</b>, es porque el cliente no lo dio al comprar: escríbelo a mano o pídeselo por WhatsApp.</p>
+    <p>Arriba de Starken aparece un aviso verde con lo que llenó y lo que falta.</p>
+  </div>
+</main>
+
+<script type="text/plain" id="marcador">
+(function () {
+  var K = 'deus-starken', d = null;
+  var m = /deus=([A-Za-z0-9_-]+)/.exec(location.hash);
+  function aviso(html, ok) {
+    var v = document.getElementById('deus-aviso');
+    if (v) v.parentNode.removeChild(v);
+    v = document.createElement('div');
+    v.id = 'deus-aviso';
+    v.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:92vw;background:' + (ok ? '#0a7d2c' : '#8a1c1c') + ';color:#fff;font:600 14px/1.45 system-ui,sans-serif;padding:12px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.3)';
+    v.innerHTML = html;
+    document.body.appendChild(v);
+    setTimeout(function () { if (v.parentNode) v.parentNode.removeChild(v); }, 9000);
+  }
+  if (m) {
+    try {
+      d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+      sessionStorage.setItem(K, JSON.stringify(d));
+    } catch (e) { d = null; }
+  }
+  if (!d) { try { d = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) { d = null; } }
+  if (!d) {
+    aviso('DEUS → Starken: no encontré datos. Abre Starken con el botón <b>📦 Llenar en Starken</b> del correo del pedido.');
+    return;
+  }
+  function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function visible(el) { var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; }
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+
+  /* Paso de origen ("¿Desde qué lugar envías?"): son los datos del dueño, no se tocan.
+     Se reconoce por el título grande del paso (la lista de pasos de la izquierda va en letra chica). */
+  var titulos = Array.prototype.filter.call(document.querySelectorAll('h1,h2,h3,h4,h5,p,span,div,label'), function (el) {
+    if (!visible(el) || el.children.length > 1) return false;
+    var t = norm(el.textContent);
+    return t.length < 40 && /^(desde que lugar envias|a donde quieres enviar|a quien quieres enviar|que quieres enviar)$/.test(t);
+  });
+  var activo = titulos.filter(function (el) { return /^H[1-4]$/.test(el.tagName) || parseFloat(getComputedStyle(el).fontSize) >= 17; })
+    .map(function (el) { return norm(el.textContent); })[0] || '';
+  if (activo === 'desde que lugar envias') {
+    aviso('DEUS → Starken: este paso son <b>tus datos de origen</b>, no los toco. Toca el marcador en "¿A dónde quieres enviar?".');
+    return;
+  }
+
+  function etiqueta(el) {
+    var t = (el.labels && el.labels.length ? el.labels[0].textContent : '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' +
+      (el.getAttribute('formcontrolname') || '') + ' ' + (el.name || '') + ' ' + (el.id || '');
+    if (!el.labels || !el.labels.length) {
+      for (var p = el.parentElement, i = 0; p && i < 4; p = p.parentElement, i++) {
+        var c = p.cloneNode(true);
+        Array.prototype.forEach.call(c.querySelectorAll('input,select,textarea,option,ul,[role=listbox]'), function (x) { x.parentNode.removeChild(x); });
+        var s = c.textContent.replace(/\s+/g, ' ').trim();
+        if (s && s.length < 60) { t += ' ' + s; break; }
+      }
+    }
+    return norm(t + ' ' + (el.getAttribute('placeholder') || ''));
+  }
+  /* El orden importa: "apellido" antes que "nombre", "teléfono" antes que "número", "depto" antes que "número". */
+  var CAMPOS = [
+    ['rut', /\brut\b/],
+    ['apellido', /apellido/],
+    ['email', /\be ?mail\b|correo/],
+    ['telefono', /telefono|celular|\bfono\b|movil/],
+    ['region', /\bregion\b/],
+    ['comuna', /\bcomuna\b|\bciudad\b|\blocalidad\b/],
+    ['detalle', /depto|departamento|\bblock\b|oficina|referencia|complemento|adicional/],
+    ['numero', /\bnumero\b|\bnro\b|\bnum\b/],
+    ['calle', /\bcalle\b|direccion|avenida/],
+    ['nombre', /\bnombre\b/]
+  ];
+  var NOMBRES = { rut: 'RUT', nombre: 'Nombre', apellido: 'Apellido', email: 'Email', telefono: 'Teléfono', region: 'Región', comuna: 'Comuna', calle: 'Calle', numero: 'Número', detalle: 'Depto/detalle' };
+  var campos = {};
+  Array.prototype.forEach.call(document.querySelectorAll('input,select,textarea'), function (el) {
+    if (!visible(el) || el.disabled || el.readOnly) return;
+    if (el.tagName === 'INPUT' && !/^(text|email|tel|number|search|)$/.test(el.type || '')) return;
+    var t = etiqueta(el);
+    for (var i = 0; i < CAMPOS.length; i++) {
+      if (CAMPOS[i][1].test(t)) { if (!campos[CAMPOS[i][0]]) campos[CAMPOS[i][0]] = el; break; }
+    }
+  });
+  /* Una sola casilla de dirección: va todo junto. */
+  var calle = [d.calle, campos.numero ? '' : d.numero, campos.detalle ? '' : d.detalle].filter(Boolean).join(' ');
+  var valores = { rut: d.rut, nombre: d.nombre, apellido: d.apellido, email: d.email, telefono: d.telefono, region: d.region, comuna: d.comuna, calle: calle, numero: d.numero, detalle: d.detalle };
+
+  function poner(el, v) {
+    var proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    el.focus();
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.dispatchEvent(new Event('blur', { bubbles: true }));
+  }
+  function parecido(a, b) { a = norm(a); b = norm(b); return !!a && !!b && (a === b || (a.length > 3 && b.indexOf(a) >= 0) || (b.length > 3 && a.indexOf(b) >= 0)); }
+  function elegirSelect(sel, v) {
+    var op = Array.prototype.filter.call(sel.options, function (o) { return norm(o.textContent) === norm(v); })[0] ||
+      Array.prototype.filter.call(sel.options, function (o) { return o.value && parecido(o.textContent, v); })[0];
+    if (!op) return false;
+    sel.value = op.value;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+  /* Listas con buscador (escribir y elegir de la lista que aparece). */
+  function elegirLista(el, v, listo) {
+    el.focus(); el.click(); poner(el, v);
+    el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'a' }));
+    var n = 0;
+    (function buscar() {
+      var ops = Array.prototype.filter.call(document.querySelectorAll('[role=option],mat-option,.ng-option,.dropdown-item,li'), function (o) { return visible(o) && !o.contains(el); });
+      var op = ops.filter(function (o) { return norm(o.textContent) === norm(v); })[0] || ops.filter(function (o) { return parecido(o.textContent, v); })[0];
+      if (op) { op.click(); listo(true); }
+      else if (++n < 10) setTimeout(buscar, 250);
+      else listo(false);
+    })();
+  }
+
+  var llenos = [], faltan = [], yaEstaban = [];
+  Object.keys(campos).forEach(function (k) {
+    var el = campos[k], v = valores[k];
+    if (k === 'region' || k === 'comuna') return;
+    /* Sin depto o sin número separado no hay nada que avisar: son opcionales. */
+    if (!v) { if (k !== 'detalle' && k !== 'numero') faltan.push(NOMBRES[k] + (k === 'rut' ? ' (el cliente no lo dio)' : '')); return; }
+    if (el.tagName === 'SELECT') { (elegirSelect(el, v) ? llenos : faltan).push(NOMBRES[k]); return; }
+    if (el.value) { yaEstaban.push(NOMBRES[k]); return; }
+    poner(el, v);
+    llenos.push(NOMBRES[k]);
+  });
+  function lugar(k, sigue) {
+    var el = campos[k], v = valores[k];
+    if (!el) return sigue();
+    if (!v) { faltan.push(NOMBRES[k]); return sigue(); }
+    if (el.tagName === 'SELECT') { (elegirSelect(el, v) ? llenos : faltan).push(NOMBRES[k]); return setTimeout(sigue, 700); }
+    if (el.value && parecido(el.value, v)) { yaEstaban.push(NOMBRES[k]); return sigue(); }
+    elegirLista(el, v, function (ok) { (ok ? llenos : faltan).push(NOMBRES[k] + (ok ? '' : ': elige ' + esc(v))); setTimeout(sigue, 700); });
+  }
+  lugar('region', function () {
+    /* La comuna depende de la región: se busca de nuevo por si la lista recién apareció. */
+    lugar('comuna', function () {
+      if (!llenos.length && !faltan.length && !yaEstaban.length) {
+        aviso('DEUS → Starken: en este paso no hay campos para llenar.', false);
+        return;
+      }
+      aviso('DEUS → Starken · ' + esc(d.nombre + ' ' + d.apellido) + '<br>' +
+        (llenos.length ? '✔ Llené: ' + llenos.join(', ') : 'No llené nada nuevo') +
+        (yaEstaban.length ? '<br>Ya estaban: ' + yaEstaban.join(', ') : '') +
+        (faltan.length ? '<br>⚠ Revisa: ' + faltan.join(', ') : ''), !faltan.length);
+    });
+  });
+})();
+</script>
+<script>
+  // El link que se arrastra a la barra: "javascript:" + el código de arriba.
+  (function () {
+    var codigo = document.getElementById('marcador').textContent.trim();
+    var a = document.getElementById('marcador-link');
+    a.href = 'javascript:' + encodeURIComponent(codigo);
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      alert('Arrástralo a tu barra de marcadores (no lo toques aquí). Después úsalo en la página de Starken.');
+    });
+  })();
+</script>
+</body>
+</html>
