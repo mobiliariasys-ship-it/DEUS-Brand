@@ -723,7 +723,7 @@
            mano ni a quien vuelve a girar, que ya se contó el día que dejó su
            correo por primera vez. -->
       <div class="ru-dia">
-        <div class="ru-dia-h"><span>📧 Correos nuevos por día · últimos 30 días <small style="color:#f2c14e;font-weight:600">— línea: % de las visitas que dejó su correo</small></span><span class="pill" id="ru-dia-total"></span></div>
+        <div class="ru-dia-h"><span>📧 Correos nuevos por día · últimos 30 días <small style="color:#f2c14e;font-weight:600">— arriba: % de las visitas que dejó su correo</small></span><span class="pill" id="ru-dia-total"></span></div>
         <div class="chart-container"><canvas id="chartCorreos" width="820" height="200"></canvas></div>
       </div>
       <!-- Qué premio convierte mejor: de los que lo ganaron, cuántos compraron. -->
@@ -2300,11 +2300,12 @@
     // Línea opcional con su propia escala (pedido del dueño, 30-nov-2026: el %
     // de las visitas que deja su correo, encima de las barras de correos). Los
     // días sin dato (null) cortan la línea. Cifra solo en el pico y en el
-    // último día con dato, para no tapar las barras.
+    // último día con dato, para no tapar las barras. Con pctArriba (2-dic-2026)
+    // la línea no se dibuja: el mismo % va en un rectángulo arriba de cada día.
     var ln=st.opts.linea;
     if(ln && ln.length===n){
       var maxL=0; ln.forEach(function(v){ if(v!=null && v>maxL) maxL=v; });
-      if(maxL>0){
+      if(maxL>0 && !st.opts.pctArriba){
         var px=function(i){ return padX+i*(barW+gap)+barW/2; };
         var py=function(v){ return h-padB-(v/maxL)*(h-padB-padT)*0.92; };
         ctx.save();

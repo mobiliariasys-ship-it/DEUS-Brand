@@ -93,4 +93,7 @@ test('cada día del gráfico de correos lleva su cifra y su % en un rectángulo 
   assert.match(HTML, /var choca=!st\.opts\.todasCifras && puestas\.some/, 'con todasCifras no se salta ninguna');
   assert.match(HTML, /if\(st\.opts\.pctArriba\)\{/, 'la fila de % arriba');
   assert.match(HTML, /padT=st\.opts\.pctArriba\?50:22/, 'espacio arriba para los rectángulos');
+  // "En vez de ese gráfico amarillo": con los rectángulos no va la línea.
+  assert.match(HTML, /if\(maxL>0 && !st\.opts\.pctArriba\)\{/, 'sin la línea amarilla');
+  assert.match(HTML, /— arriba: % de las visitas que dejó su correo/);
 });
