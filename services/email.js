@@ -154,9 +154,43 @@ function filaColor(pedido) {
     : '';
 }
 
+// ── WhatsApp del cliente en los correos al dueño (pedido del dueño, 2-dic-2026) ──
+// El teléfono como lo escribió el cliente → el número para wa.me (código de
+// país, sin + ni espacios). Lo normal en Chile: "+56 9 1234 5678",
+// "912345678" o "9 1234 5678" → 56912345678. Un número de 8 dígitos es un
+// celular antiguo sin el 9. Si ya trae otro código de país, se deja tal cual.
+// Si no parece un teléfono, '' (y el correo no muestra el botón).
+function numeroWhatsApp(telefono) {
+  const n = String(telefono || '').replace(/\D/g, '').replace(/^00/, '');
+  if (n.startsWith('56') && n.length === 11) return n;
+  if (n.length === 9 && n.startsWith('9')) return '56' + n;
+  if (n.length === 8) return '569' + n;
+  if (n.length >= 10 && n.length <= 15 && !n.startsWith('0')) return n;
+  return '';
+}
+// Link wa.me con un mensaje ya escrito (el dueño lo puede cambiar antes de mandarlo).
+function linkWhatsApp(telefono, mensaje) {
+  const n = numeroWhatsApp(telefono);
+  if (!n) return '';
+  return 'https://wa.me/' + n + (mensaje ? '?text=' + encodeURIComponent(mensaje) : '');
+}
+function botonWhatsApp(telefono, mensaje) {
+  const url = linkWhatsApp(telefono, mensaje);
+  return url ? `<p style="margin:14px 0 4px"><a href="${url}" style="background:#25d366;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">💬 Escribirle por WhatsApp</a></p>` : '';
+}
+// El teléfono en la tabla: tocarlo también abre el chat de WhatsApp.
+function telefonoConWhatsApp(telefono, mensaje) {
+  const texto = String(telefono || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  const url = linkWhatsApp(telefono, mensaje);
+  return url ? `<a href="${url}" style="color:#0a7d2c;text-decoration:underline">${texto}</a>` : (texto || '—');
+}
+const primerNombre = nombre => String(nombre || '').trim().split(/\s+/)[0] || '';
+
 // ── Correo: nuevo pedido ──
 async function enviarPedidoNuevo(pedido) {
   const dir = pedido.shipping.address || {};
+  const colorWa = pedido.color ? ' ' + String(pedido.color).toLowerCase() : '';
+  const mensajeWa = `Hola ${primerNombre(pedido.customer?.name)}, te escribo de DEUS Band por tu pedido de la DEUS Band${colorWa}.`.replace('Hola ,', 'Hola,');
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #eee">
       ${filaColor(pedido)}
@@ -170,8 +204,9 @@ async function enviarPedidoNuevo(pedido) {
           <tr><td style="padding:6px 0;color:#888">Nombre</td><td style="text-align:right"><b>${pedido.customer?.name || '—'}</b></td></tr>
           <tr><td style="padding:6px 0;color:#888">RUT</td><td style="text-align:right"><b>${pedido.customer?.rut || '—'}</b></td></tr>
           <tr><td style="padding:6px 0;color:#888">Correo</td><td style="text-align:right"><b>${pedido.customer?.email || '—'}</b></td></tr>
-          <tr><td style="padding:6px 0;color:#888">Teléfono</td><td style="text-align:right"><b>${pedido.customer?.phone || '—'}</b></td></tr>
+          <tr><td style="padding:6px 0;color:#888">Teléfono</td><td style="text-align:right"><b>${telefonoConWhatsApp(pedido.customer?.phone, mensajeWa)}</b></td></tr>
         </table>
+        ${botonWhatsApp(pedido.customer?.phone, mensajeWa)}
         <h3 style="margin:20px 0 12px">Producto</h3>
         <p>${pedido.product || 'DEUS Band'} — ${money(pedido.product_price)}</p>
         <p style="margin-top:6px"><b>Color elegido: ${(pedido.color || '—').toUpperCase()}</b></p>
@@ -217,6 +252,8 @@ async function enviarPagoConfirmado(payment, pedido) {
   // pagadas y la correa de tela del premio de la ruleta.
   const correaPremio = CORREA_PREMIO[pedido?.correaPremio] || null;
   const incluir = correas.map(k => CORREAS[k].nombre).concat(correaPremio ? [correaPremio.nombre] : []);
+  const colorWa = pedido?.color ? ' ' + String(pedido.color).toLowerCase() : '';
+  const mensajeWa = `Hola ${primerNombre(c.name)}, te escribo de DEUS Band: tu pago está confirmado y ya estamos preparando el envío de tu DEUS Band${colorWa}.`.replace('Hola ,', 'Hola,');
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #eee">
       ${filaColor(pedido)}
@@ -231,8 +268,9 @@ async function enviarPagoConfirmado(payment, pedido) {
           ${fila('Nombre', c.name)}
           ${fila('RUT', c.rut)}
           ${fila('Correo', correoCliente)}
-          ${fila('Teléfono', c.phone)}
+          ${c.phone ? fila('Teléfono', telefonoConWhatsApp(c.phone, mensajeWa)) : ''}
         </table>
+        ${botonWhatsApp(c.phone, mensajeWa)}
 
         <h3 style="margin:20px 0 12px">Producto</h3>
         <table style="width:100%;border-collapse:collapse">
@@ -412,7 +450,7 @@ async function enviarPagoFallido(datos) {
 
   const esc = s => String(s == null ? '—' : s).replace(/</g, '&lt;');
   const dir = datos.direccion || {};
-  const wa = (c.phone || '').replace(/[^0-9]/g, '');
+  const wa = linkWhatsApp(c.phone);
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #eee">
       <div style="background:#4a1010;color:#fff;padding:20px 24px">
@@ -430,7 +468,7 @@ async function enviarPagoFallido(datos) {
           <tr><td style="padding:6px 0;color:#888">Correo</td><td style="text-align:right"><b>${esc(c.email)}</b></td></tr>
           <tr><td style="padding:6px 0;color:#888">RUT</td><td style="text-align:right">${esc(c.rut)}</td></tr>
         </table>
-        ${wa ? `<p style="margin:16px 0"><a href="https://wa.me/${wa.startsWith('56') ? wa : '56' + wa}" style="background:#25d366;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">Escribirle por WhatsApp</a></p>` : ''}
+        ${wa ? `<p style="margin:16px 0"><a href="${wa}" style="background:#25d366;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">Escribirle por WhatsApp</a></p>` : ''}
         <h3 style="margin:20px 0 12px">Pedido que intentó hacer</h3>
         <table style="width:100%;border-collapse:collapse;font-size:14px">
           <tr><td style="padding:6px 0;color:#888">Producto</td><td style="text-align:right"><b>${esc(datos.producto)}</b></td></tr>
@@ -774,4 +812,4 @@ async function enviarGanadorSorteo(datos) {
   return ok;
 }
 
-module.exports = { enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarGanadorSorteo, diagnostico };
+module.exports = { enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, diagnostico };
