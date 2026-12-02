@@ -11,6 +11,11 @@ const sesiones = new Map();      // sid -> { inicio, ultimo } (ms) — no se per
 const sesionesOwner = new Set(); // sids del dueño: no cuentan como visitantes ni como vistas
 let vistasTotal = 0;
 const vistasPorDia = {};   // 'YYYY-MM-DD' (Chile) -> N
+// Las mismas visitas por hora de Chile ('YYYY-MM-DD' -> [24]), para que el
+// panel compare "hoy vs ayer a esta hora" (pedido del dueño, 2-dic-2026). Se
+// guardan solo los últimos días: alcanza para hoy y ayer.
+const vistasPorHora = {};
+const DIAS_POR_HORA = 9;
 let duracionTotalMs = 0;   // suma de duración de sesiones ya terminadas (sin el dueño)
 let duracionN = 0;         // cuántas sesiones terminadas acumula duracionTotalMs
 let checkoutsTotal = 0;    // cuántas veces se abrió el checkout (paso medio del embudo, sin el dueño)
@@ -67,6 +72,7 @@ async function init() {
   const guardado = await persist.load(DATA_FILE, {});
   vistasTotal = guardado.vistasTotal || 0;
   Object.assign(vistasPorDia, guardado.vistasPorDia || {});
+  Object.assign(vistasPorHora, guardado.vistasPorHora || {});
   duracionTotalMs = guardado.duracionTotalMs || 0;
   duracionN = guardado.duracionN || 0;
   checkoutsTotal = guardado.checkoutsTotal || 0;
@@ -83,12 +89,26 @@ async function init() {
 }
 
 function guardar() {
-  persist.save(DATA_FILE, { vistasTotal, vistasPorDia, duracionTotalMs, duracionN, checkoutsTotal, eventos, eventosPorDia, conversiones, conversionesPorDia, conversionesN, conversionesOrdenes, ventas, tickets, ventasExternas, importacionesML })
+  persist.save(DATA_FILE, { vistasTotal, vistasPorDia, vistasPorHora, duracionTotalMs, duracionN, checkoutsTotal, eventos, eventosPorDia, conversiones, conversionesPorDia, conversionesN, conversionesOrdenes, ventas, tickets, ventasExternas, importacionesML })
     .catch(e => console.error('[metrics] Error guardando:', e.message));
 }
 
 function hoyChile() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
+}
+// Día y hora de Chile de un instante (ms). hourCycle h23: medianoche es 0, no 24.
+function diaChileDe(ms) {
+  return new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
+}
+function horaChileDe(ms) {
+  return Number(new Date(ms).toLocaleString('en-US', { timeZone: 'America/Santiago', hour: 'numeric', hourCycle: 'h23' })) % 24;
+}
+function contarVistaHora(ms) {
+  const d = diaChileDe(ms), h = horaChileDe(ms);
+  if (!vistasPorHora[d]) vistasPorHora[d] = new Array(24).fill(0);
+  vistasPorHora[d][h] = (vistasPorHora[d][h] || 0) + 1;
+  const dias = Object.keys(vistasPorHora).sort();
+  while (dias.length > DIAS_POR_HORA) delete vistasPorHora[dias.shift()];
 }
 
 // Registra actividad de un visitante. `nueva` = primera carga de la sesión.
@@ -104,6 +124,7 @@ function ping(sid, nueva, esOwner) {
     vistasTotal++;
     const d = hoyChile();
     vistasPorDia[d] = (vistasPorDia[d] || 0) + 1;
+    contarVistaHora(ahora);
     guardar();
   }
 }
@@ -536,16 +557,21 @@ function ordenConfirmada(orden) {
   return !!buscarVenta(orden);
 }
 
-function resumenVentas() {
-  const d = hoyChile();
-  let hoyCount = 0, hoyMonto = 0, totMonto = 0;
+function resumenVentas(ahoraMs) {
+  const ahora = ahoraMs || Date.now();
+  const d = diaChileDe(ahora), ayer = diaChileDe(ahora - 86400000);
+  let hoyCount = 0, hoyMonto = 0, totMonto = 0, ayerCount = 0, ayerMonto = 0;
   for (const v of ventas) {
     totMonto += v.monto;
-    const dv = new Date(v.fecha).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
+    const t = new Date(v.fecha).getTime();
+    const dv = diaChileDe(t);
     if (dv === d) { hoyCount++; hoyMonto += v.monto; }
+    // Ayer hasta esta misma hora: el "vs ayer" del panel no compara medio día contra uno entero.
+    else if (dv === ayer && t <= ahora - 86400000) { ayerCount++; ayerMonto += v.monto; }
   }
   return {
     hoy: { count: hoyCount, monto: hoyMonto },
+    ayerHastaAhora: { count: ayerCount, monto: ayerMonto },
     total: { count: ventas.length, monto: totMonto },
     ultimas: ventas.slice(-12).reverse()
   };
@@ -737,6 +763,8 @@ function snapshot() {
     conducta: { ...eventos },                        // contadores de conducta del visitante
     conductaPorDia: { ...eventosPorDia },            // lo mismo partido por día, para filtrar
     vistasPorDia: { ...vistasPorDia },               // base de visitas por día, para el mismo filtro
+    // Visitas por hora de hoy y de ayer, para "vs ayer a esta hora" en el panel.
+    vistasHora: { hoy: vistasPorHora[hoyChile()] || [], ayer: vistasPorHora[diaChileDe(Date.now() - 86400000)] || [] },
     conversionAccion: { ...conversiones },           // compradores que hicieron cada acción
     conversionesN,                                   // total de compras rastreadas
     ticketPromedio: comprasN ? Math.round(resVentas.total.monto / comprasN) : 0,
@@ -756,5 +784,5 @@ module.exports = {
   init, ping, registrarVenta, ordenConfirmada, buscarVenta, snapshot, visitantesEnVivo, ventasPorDia,
   asignarTicket, reclamarInstagram, obtenerTickets, ticketsTotal, buscarTicketPorOrden, ventaYaRegistrada, importarMercadoLibre,
   quitarMLNetasCargadasAMano, ML_PRECIO_COMPLETO_DESDE, ventasManualesDelDia, quitarVentaManual, resetTiempoPromedio, resetConducta, registrarCheckout, registrarEvento, registrarConversion,
-  registrarFalloChat, ventasPorHora, alVender
+  registrarFalloChat, ventasPorHora, alVender, resumenVentas
 };

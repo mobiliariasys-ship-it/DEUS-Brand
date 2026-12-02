@@ -89,14 +89,20 @@ test('el fondo de tinta existe en 1080 y 4K, liviano, y va detrás del vidrio', 
   assert.match(tema, /backdrop-filter:blur\(22px\)/);
 });
 
-test('las tarjetas de arriba van en bento: ventas, conversión de hoy, utilidad y correos de hoy primero y más grandes', () => {
-  const grid = HTML.slice(HTML.indexOf('<div class="grid bento">'), HTML.indexOf('<div class="rango-bar">'));
-  const ids = [...grid.matchAll(/<div class="stat([^"]*)"[^>]*>.*?id="(s-[a-z-]+)"/g)].map(m => [m[2], m[1].trim()]);
-  // "Correos hoy" se sumó el 2-dic-2026 (pedido del dueño).
-  assert.strictEqual(ids.length, 13, 'son 13 tarjetas');
-  assert.deepStrictEqual(ids.slice(0, 4).map(x => x[0]), ['s-vent-hoy', 's-conv-hoy', 's-util-k', 's-correos-hoy']);
-  for (const [id, cls] of ids.slice(0, 4)) assert.match(cls, /\bhero\b/, id + ' va grande');
-  assert.deepStrictEqual(ids.slice(-3).map(x => x[0]), ['s-conv-sem', 's-conv-mes', 's-conv']);
+test('arriba va "Hoy, de un vistazo": 6 tarjetas con comparación y tendencia, y el resto plegado en "Más números"', () => {
+  // Opción 1 de la reestructuración, elegida por el dueño el 2-dic-2026.
+  const tiles = HTML.slice(HTML.indexOf('<div class="grid hoy-tiles">'), HTML.indexOf('<section id="sec-hoy-embudo">'));
+  const ids = [...tiles.matchAll(/<div class="stat tile"[^>]*>.*?<div class="v" id="([a-z0-9-]+)"/g)].map(m => m[1]);
+  assert.deepStrictEqual(ids, ['s-vent-hoy', 's-util', 's-conv-hoy', 's-correos-hoy', 's-vhoy', 't-ads']);
+  for (const id of ['t-vent-sp', 't-util-sp', 't-conv-sp', 't-correos-sp', 't-vis-sp', 't-ads-sp']) assert.ok(tiles.includes('id="' + id + '"'), 'tendencia ' + id);
+  // El orden de arriba: tarjetas, embudo de hoy, cascada y "Más números" (plegado).
+  const pos = id => HTML.indexOf(id);
+  assert.ok(pos('<div class="grid hoy-tiles">') < pos('<section id="sec-hoy-embudo">'));
+  assert.ok(pos('<section id="sec-hoy-embudo">') < pos('<section id="sec-cascada">'));
+  assert.ok(pos('<section id="sec-cascada">') < pos('<section id="sec-masnum" class="plegable cerrada">'));
+  const mas = HTML.slice(pos('<section id="sec-masnum"'), HTML.indexOf('</section>', pos('<section id="sec-masnum"')));
+  for (const id of ['s-tprom', 's-perv', 's-vent-tot', 's-stock', 's-conv-sem', 's-conv-mes', 's-conv']) assert.ok(mas.includes('id="' + id + '"'), id + ' en Más números');
+  assert.ok(HTML.includes('<b id="s-live">0</b> viendo ahora'), '"Viendo ahora" en la cabecera');
   const tema = tramoTema();
   assert.match(tema, /\.grid\.bento\{grid-template-columns:repeat\(12,minmax\(0,1fr\)\)/);
   // Las fuentes son las del sitio: nada de afuera.
