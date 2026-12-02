@@ -89,12 +89,13 @@ test('el fondo de tinta existe en 1080 y 4K, liviano, y va detrás del vidrio', 
   assert.match(tema, /backdrop-filter:blur\(22px\)/);
 });
 
-test('las tarjetas de arriba van en bento: ventas, conversión de hoy y utilidad primero y más grandes', () => {
+test('las tarjetas de arriba van en bento: ventas, conversión de hoy, utilidad y correos de hoy primero y más grandes', () => {
   const grid = HTML.slice(HTML.indexOf('<div class="grid bento">'), HTML.indexOf('<div class="rango-bar">'));
   const ids = [...grid.matchAll(/<div class="stat([^"]*)"[^>]*>.*?id="(s-[a-z-]+)"/g)].map(m => [m[2], m[1].trim()]);
-  assert.strictEqual(ids.length, 12, 'son 12 tarjetas');
-  assert.deepStrictEqual(ids.slice(0, 3).map(x => x[0]), ['s-vent-hoy', 's-conv-hoy', 's-util-k']);
-  for (const [id, cls] of ids.slice(0, 3)) assert.match(cls, /\bhero\b/, id + ' va grande');
+  // "Correos hoy" se sumó el 2-dic-2026 (pedido del dueño).
+  assert.strictEqual(ids.length, 13, 'son 13 tarjetas');
+  assert.deepStrictEqual(ids.slice(0, 4).map(x => x[0]), ['s-vent-hoy', 's-conv-hoy', 's-util-k', 's-correos-hoy']);
+  for (const [id, cls] of ids.slice(0, 4)) assert.match(cls, /\bhero\b/, id + ' va grande');
   assert.deepStrictEqual(ids.slice(-3).map(x => x[0]), ['s-conv-sem', 's-conv-mes', 's-conv']);
   const tema = tramoTema();
   assert.match(tema, /\.grid\.bento\{grid-template-columns:repeat\(12,minmax\(0,1fr\)\)/);

@@ -484,7 +484,8 @@
      conversión en sus otras ventanas. */
   .grid.bento{grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;}
   .bento .stat{grid-column:span 2;}
-  .bento .stat.hero,.bento .stat.ancha{grid-column:span 4;}
+  .bento .stat.ancha{grid-column:span 4;}
+  .bento .stat.hero{grid-column:span 3;}
   .bento .stat.hero{padding:20px 22px 21px;
     background:radial-gradient(120% 140% at 0% 0%,rgba(23,166,171,.26),rgba(23,166,171,0) 58%),var(--vidrio);
     border-color:rgba(63,217,220,.26);}
@@ -494,6 +495,7 @@
   @media(max-width:1180px){
     .grid.bento{grid-template-columns:repeat(6,minmax(0,1fr));}
     .bento .stat,.bento .stat.hero,.bento .stat.ancha{grid-column:span 2;}
+    .bento .stat.hero{grid-column:span 3;}
     .bento .stat.hero .v{font-size:2.3rem;}
   }
 
@@ -625,12 +627,16 @@
 
     <!-- Tarjetas en "bento": las que más se miran, más grandes. -->
     <div class="grid bento">
-      <!-- Fila 1: la plata y la conversión de hoy, y la utilidad. Utilidad:
-           sin días elegidos en el gráfico de Conversión, la histórica desde
-           que los ads se cuentan con IVA; con días elegidos, la de esos días. -->
+      <!-- Fila 1: la plata y la conversión de hoy, la utilidad y los correos.
+           Utilidad: sin días elegidos en el gráfico de Conversión, la de hoy
+           (con la histórica desde que los ads van con IVA en chico); con días
+           elegidos, la de esos días. -->
       <div class="stat gold hero"><div class="k">Ventas hoy</div><div class="v" id="s-vent-hoy">0 <small id="s-vent-hoy-m"></small></div></div>
       <div class="stat gold hero"><div class="k">Conversión hoy</div><div class="v" id="s-conv-hoy">— <small id="s-conv-hoy-d"></small></div></div>
       <div class="stat hero" style="cursor:pointer" onclick="verUtilHistorica()" title="Ver la utilidad día por día"><div class="k" id="s-util-k">Utilidad hoy</div><div class="v" id="s-util">— <small id="s-util-m"></small></div></div>
+      <!-- Correos que dejaron hoy en la ruleta y cuánto varía contra ayer a esta
+           misma hora (pedido del dueño, 2-dic-2026). Ver correosHoyVsAyer(). -->
+      <div class="stat hero" style="cursor:pointer" onclick="irA('sec-ruleta')" title="Ver los correos por día"><div class="k">Correos hoy</div><div class="v" id="s-correos-hoy">— <small id="s-correos-hoy-m"></small></div></div>
       <!-- Fila 2: tráfico en vivo, ventas y stock. Ventas del periodo = el
            elegido en la barra de abajo (semana, mes, etc.). -->
       <div class="stat live"><div class="k"><span class="dot on"></span>Viendo ahora</div><div class="v" id="s-live">0</div></div>
@@ -2407,6 +2413,30 @@
     }
     return salida;
   }
+  // Tarjeta "Correos hoy" (pedido del dueño, 2-dic-2026): los correos nuevos de
+  // hoy (la misma cuenta que el gráfico: la primera vez de cada correo, sin los
+  // códigos generados a mano) y cuánto varía contra ayer A ESTA MISMA HORA:
+  // contra el día completo de ayer, en la mañana siempre daría una baja.
+  // También el total de ayer completo.
+  function correosHoyVsAyer(personas, ahoraMs){
+    var diaChile = function(ms){ return new Date(ms).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    var ahora = ahoraMs || Date.now(), hoy = diaChile(ahora), ayer = diaChile(ahora - 86400000);
+    var primera = {};
+    (personas||[]).forEach(function(p){
+      if(!p || p.manual || !p.fecha) return;
+      var k = String(p.email||'').toLowerCase(); if(!k) return;
+      var t = Date.parse(p.fecha); if(isNaN(t)) return;
+      if(primera[k] == null || t < primera[k]) primera[k] = t;
+    });
+    var r = { hoy: 0, ayerHastaAhora: 0, ayerTotal: 0, variacion: null };
+    Object.keys(primera).forEach(function(k){
+      var t = primera[k], d = diaChile(t);
+      if (d === hoy) r.hoy++;
+      else if (d === ayer) { r.ayerTotal++; if (t <= ahora - 86400000) r.ayerHastaAhora++; }
+    });
+    if (r.ayerHastaAhora > 0) r.variacion = (r.hoy - r.ayerHastaAhora) / r.ayerHastaAhora * 100;
+    return r;
+  }
   // Para cada día de `dia` ([{fecha, valor}]): correos ÷ visitas × 100.
   // `visitasDias` = [{fecha, visitas}]. Días con menos de MIN_VIS visitas van
   // en null (un correo sobre 4 visitas daría 25% y no dice nada). El total se
@@ -2460,6 +2490,18 @@
     document.getElementById('ru-dia-total').textContent = txtHoy + ' · ' + en30 + ' en 30 días' +
       (pc.total != null ? ' · ' + pct1(pc.total) + ' de ' + num0(pc.visitas) + ' visitas' : '');
     dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea, pctArriba: true, todasCifras: true } : { todasCifras: true });
+    // Tarjeta de arriba: correos de hoy y su variación contra ayer a esta hora.
+    var ch = correosHoyVsAyer(pers), vC = document.getElementById('s-correos-hoy'), mC = document.getElementById('s-correos-hoy-m');
+    if (vC) {
+      vC.childNodes[0].nodeValue = ch.hoy + ' ';
+      if (mC) {
+        var sube = ch.variacion != null && ch.variacion >= 0;
+        // Dos líneas: arriba el % contra ayer a esta hora, abajo los números de ayer.
+        mC.innerHTML = (ch.variacion == null ? 'sin correos ayer a esta hora'
+          : '<b style="color:' + (sube ? '#69c46d' : '#e07a6a') + '">' + (sube ? '▲ +' : '▼ −') + Math.round(Math.abs(ch.variacion)) + '%</b> vs ayer a esta hora') +
+          '<br>ayer: ' + ch.ayerHastaAhora + ' a esta hora · ' + ch.ayerTotal + ' en el día';
+      }
+    }
     // Más ancho que la pantalla: la primera vez se muestra el final (hoy y los últimos días).
     var cajaCorreos = document.getElementById('chartCorreos').parentNode;
     if (cajaCorreos && !cajaCorreos.dataset.alFinal && cajaCorreos.scrollWidth > cajaCorreos.clientWidth) { cajaCorreos.scrollLeft = cajaCorreos.scrollWidth; cajaCorreos.dataset.alFinal = '1'; }
