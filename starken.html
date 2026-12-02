@@ -81,6 +81,10 @@
     return;
   }
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  /* Links de correos de antes del 2-dic: "RM" sin traducir y el número pegado a la calle ("Calle X, 1550"). */
+  if (/^r ?m$/.test(norm(d.region))) d.region = 'Metropolitana';
+  var mc = !d.numero && /^(.*\D)[,\s]+(\d+[a-z]?)$/i.exec(d.calle || '');
+  if (mc) { d.calle = mc[1].replace(/[,\s]+$/, ''); d.numero = mc[2]; }
   function visible(el) { var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; }
   function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
 
@@ -118,22 +122,30 @@
     ['email', /\be ?mail\b|correo/],
     ['telefono', /telefono|celular|\bfono\b|movil/],
     ['region', /\bregion\b/],
-    ['comuna', /\bcomuna\b|\bciudad\b|\blocalidad\b/],
-    ['detalle', /depto|departamento|\bblock\b|oficina|referencia|complemento|adicional/],
-    ['numero', /\bnumero\b|\bnro\b|\bnum\b/],
+    ['comuna', /\bcomuna\b/],
+    ['ciudad', /\bciudad\b|\blocalidad\b/],
+    ['depto', /depto|departamento|\bcasa\b|oficina|\bblock\b/],
+    ['referencia', /referencia|complemento|adicional|indicacion/],
+    ['numero', /\bnumero\b|\bnro\b|\bnum\b|numeracion/],
     ['calle', /\bcalle\b|direccion|avenida/],
     ['nombre', /\bnombre\b/]
   ];
-  var NOMBRES = { rut: 'RUT', nombre: 'Nombre', apellido: 'Apellido', email: 'Email', telefono: 'Teléfono', region: 'Región', comuna: 'Comuna', calle: 'Calle', numero: 'Número', detalle: 'Depto/detalle' };
-  var campos = {};
-  Array.prototype.forEach.call(document.querySelectorAll('input,select,textarea'), function (el) {
-    if (!visible(el) || el.disabled || el.readOnly) return;
-    if (el.tagName === 'INPUT' && !/^(text|email|tel|number|search|)$/.test(el.type || '')) return;
-    var t = etiqueta(el);
-    for (var i = 0; i < CAMPOS.length; i++) {
-      if (CAMPOS[i][1].test(t)) { if (!campos[CAMPOS[i][0]]) campos[CAMPOS[i][0]] = el; break; }
-    }
-  });
+  var NOMBRES = { rut: 'RUT', nombre: 'Nombre', apellido: 'Apellido', email: 'Email', telefono: 'Teléfono', region: 'Región', ciudad: 'Ciudad', comuna: 'Comuna', calle: 'Calle', numero: 'Numeración', depto: 'Casa/Depto', referencia: 'Referencia' };
+  /* También las casillas bloqueadas: en "envío a domicilio" la Comuna se desbloquea recién
+     al elegir la Ciudad, y sin verla la comuna terminaba en la casilla Ciudad. */
+  function detectar() {
+    var c = {};
+    Array.prototype.forEach.call(document.querySelectorAll('input,select,textarea'), function (el) {
+      if (!visible(el)) return;
+      if (el.tagName === 'INPUT' && !/^(text|email|tel|number|search|)$/.test(el.type || '')) return;
+      var t = etiqueta(el);
+      for (var i = 0; i < CAMPOS.length; i++) {
+        if (CAMPOS[i][1].test(t)) { if (!c[CAMPOS[i][0]]) c[CAMPOS[i][0]] = el; break; }
+      }
+    });
+    return c;
+  }
+  var campos = detectar();
   /* Después de pagar, Starken muestra "Tu solicitud N° 284… fue creada": ese número ya es
      de un envío pagado (el correo "Solicitud creada" llega junto con la notificación de pago).
      Ahí no hay campos que llenar: se ofrece avisarle al cliente su N° de seguimiento, en
@@ -159,9 +171,18 @@
     return;
   }
 
-  /* Una sola casilla de dirección: va todo junto. */
-  var calle = [d.calle, campos.numero ? '' : d.numero, campos.detalle ? '' : d.detalle].filter(Boolean).join(' ');
-  var valores = { rut: d.rut, nombre: d.nombre, apellido: d.apellido, email: d.email, telefono: d.telefono, region: d.region, comuna: d.comuna, calle: calle, numero: d.numero, detalle: d.detalle };
+  /* Casa/Departamento: solo el número de la casa, depto u oficina ("depto 45" → 45).
+     Los links de correos viejos no lo traen: se saca acá con las MISMAS expresiones que
+     services/starken-datos.js (numeroDepto). */
+  var DEPTO_1 = /(?:^|\s)(?:depto\.?|dpto\.?|departamento|dep\.?|casa|oficina|of\.?)\s*(?:n[°º]?\s*)?([a-z0-9][a-z0-9-]*)/i;
+  var DEPTO_2 = /(?:^|\s)(?:block|blk\.?|piso|local|torre)\s*(?:n[°º]?\s*)?([a-z0-9][a-z0-9-]*)/i;
+  var md = DEPTO_1.exec(d.detalle || '') || DEPTO_2.exec(d.detalle || '');
+  var depto = d.depto != null ? d.depto : (md ? md[1].toUpperCase() : '');
+  /* "depto 45" cabe entero en Casa/Depto; "condominio … casa 17 …" no: se avisa para revisarlo. */
+  var detalleSimple = /^\s*(?:depto\.?|dpto\.?|departamento|dep\.?|casa|oficina|of\.?)\s*(?:n[°º]?\s*)?[a-z0-9-]+\s*$/i.test(d.detalle || '');
+  /* Sin casilla Numeración, el número va pegado a la calle; sin casilla Casa/Depto ni Referencia, el detalle también. */
+  var calle = [d.calle, campos.numero ? '' : d.numero, (campos.depto || campos.referencia) ? '' : d.detalle].filter(Boolean).join(' ');
+  var valores = { rut: d.rut, nombre: d.nombre, apellido: d.apellido, email: d.email, telefono: d.telefono, region: d.region, comuna: d.comuna, calle: calle, numero: d.numero, depto: depto, referencia: d.detalle };
 
   function poner(el, v) {
     var proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -171,7 +192,18 @@
     el.dispatchEvent(new Event('change', { bubbles: true }));
     el.dispatchEvent(new Event('blur', { bubbles: true }));
   }
-  function parecido(a, b) { a = norm(a); b = norm(b); return !!a && !!b && (a === b || (a.length > 3 && b.indexOf(a) >= 0) || (b.length > 3 && a.indexOf(b) >= 0)); }
+  function claves(s) { return norm(s).split(' ').filter(function (w) { return w && !/^(region|de|del|la|las|los|y|el|[ivxl]+|\d+)$/.test(w); }); }
+  function parecido(a, b) {
+    a = norm(a); b = norm(b);
+    if (!a || !b) return false;
+    if (a === b || (a.length > 3 && b.indexOf(a) >= 0) || (b.length > 3 && a.indexOf(b) >= 0)) return true;
+    /* "Región Metropolitana de Santiago" ≈ "XIII - Metropolitana de Santiago"; "Biobío" ≈ "Bío Bío". */
+    var ka = claves(a), kb = claves(b);
+    if (!ka.length || !kb.length) return false;
+    if (ka.join('') === kb.join('')) return true;
+    var corto = ka.length <= kb.length ? ka : kb, largo = corto === ka ? kb : ka;
+    return corto.every(function (w) { return largo.indexOf(w) >= 0; });
+  }
   function elegirSelect(sel, v) {
     var op = Array.prototype.filter.call(sel.options, function (o) { return norm(o.textContent) === norm(v); })[0] ||
       Array.prototype.filter.call(sel.options, function (o) { return o.value && parecido(o.textContent, v); })[0];
@@ -197,25 +229,75 @@
   var llenos = [], faltan = [], yaEstaban = [];
   Object.keys(campos).forEach(function (k) {
     var el = campos[k], v = valores[k];
-    if (k === 'region' || k === 'comuna') return;
+    if (k === 'region' || k === 'ciudad' || k === 'comuna') return;
+    if (el.disabled || el.readOnly) { if (v) faltan.push(NOMBRES[k]); return; }
     /* Sin depto o sin número separado no hay nada que avisar: son opcionales. */
-    if (!v) { if (k !== 'detalle' && k !== 'numero') faltan.push(NOMBRES[k] + (k === 'rut' ? ' (el cliente no lo dio)' : '')); return; }
+    if (!v) { if (k !== 'depto' && k !== 'referencia' && k !== 'numero') faltan.push(NOMBRES[k] + (k === 'rut' ? ' (el cliente no lo dio)' : k === 'calle' ? ' (la dirección del pedido no trae la calle: pregúntale al cliente)' : '')); return; }
     if (el.tagName === 'SELECT') { (elegirSelect(el, v) ? llenos : faltan).push(NOMBRES[k]); return; }
     if (el.value) { yaEstaban.push(NOMBRES[k]); return; }
     poner(el, v);
     llenos.push(NOMBRES[k]);
   });
+  /* Región → Ciudad → Comuna, en orden: cada lista depende de la anterior.
+     Ciudad: en la Región Metropolitana es "Santiago" (Las Condes, Maipú… son comunas de
+     Santiago); en las otras regiones se prueba con el nombre de la comuna. Si no hay casilla
+     Comuna aparte, la comuna va en Ciudad. */
+  var esRM = /metropolitana|santiago|^r ?m$/.test(norm(d.region));
+  var LUGARES = {
+    region: [d.region],
+    ciudad: esRM ? ['Santiago', d.comuna] : [d.comuna],
+    comuna: [d.comuna]
+  };
+  /* Espera a que la casilla exista y se desbloquee (hasta 3 s); si la página la redibujó, la busca de nuevo. */
+  function esperar(k, listo) {
+    var n = 0;
+    (function mirar() {
+      var el = campos[k];
+      if (!el || !document.contains(el)) { var c2 = detectar(); if (c2[k]) el = campos[k] = c2[k]; }
+      if (el && !el.disabled) return listo(el);
+      if (++n < 12) setTimeout(mirar, 250); else listo(el || null);
+    })();
+  }
+  if (d.detalle && campos.depto && !campos.referencia && !detalleSimple) faltan.push('detalle de la dirección: «' + esc(d.detalle) + '»');
   function lugar(k, sigue) {
-    var el = campos[k], v = valores[k];
-    if (!el) return sigue();
-    if (!v) { faltan.push(NOMBRES[k]); return sigue(); }
-    if (el.tagName === 'SELECT') { (elegirSelect(el, v) ? llenos : faltan).push(NOMBRES[k]); return setTimeout(sigue, 700); }
-    if (el.value && parecido(el.value, v)) { yaEstaban.push(NOMBRES[k]); return sigue(); }
-    elegirLista(el, v, function (ok) { (ok ? llenos : faltan).push(NOMBRES[k] + (ok ? '' : ': elige ' + esc(v))); setTimeout(sigue, 700); });
+    if (k === 'ciudad' && !campos.comuna) LUGARES.ciudad = [d.comuna];
+    var vals = LUGARES[k].filter(Boolean);
+    esperar(k, function (el) {
+      if (!el) return sigue();
+      if (!vals.length) { faltan.push(NOMBRES[k]); return sigue(); }
+      if (el.disabled) { faltan.push(NOMBRES[k] + ': elige ' + esc(vals[0])); return sigue(); }
+      if (el.tagName === 'SELECT') {
+        var ok = vals.some(function (v) { return elegirSelect(el, v); });
+        (ok ? llenos : faltan).push(NOMBRES[k] + (ok ? '' : ': elige ' + esc(vals[0])));
+        return setTimeout(sigue, 700);
+      }
+      if (el.value && vals.some(function (v) { return parecido(el.value, v); })) { yaEstaban.push(NOMBRES[k]); return sigue(); }
+      (function probar(i) {
+        elegirLista(el, vals[i], function (ok) {
+          if (ok) { llenos.push(NOMBRES[k]); return setTimeout(sigue, 700); }
+          if (i + 1 < vals.length) return probar(i + 1);
+          faltan.push(NOMBRES[k] + ': elige ' + esc(vals[0]));
+          setTimeout(sigue, 700);
+        });
+      })(0);
+    });
+  }
+  /* Si la comuna no aparece con Ciudad "Santiago" (en Starken algunas comunas de la RM son su propia ciudad), se prueba con la comuna como ciudad. */
+  function comunaConReintento(fin) {
+    var antes = faltan.length;
+    lugar('comuna', function () {
+      if (faltan.length > antes && esRM && campos.ciudad && LUGARES.ciudad[0] === 'Santiago' && d.comuna && norm(d.comuna) !== 'santiago') {
+        faltan.splice(antes);
+        llenos = llenos.filter(function (x) { return x !== NOMBRES.ciudad; });
+        LUGARES.ciudad = [d.comuna];
+        return lugar('ciudad', function () { lugar('comuna', fin); });
+      }
+      fin();
+    });
   }
   lugar('region', function () {
-    /* La comuna depende de la región: se busca de nuevo por si la lista recién apareció. */
-    lugar('comuna', function () {
+    lugar('ciudad', function () {
+    comunaConReintento(function () {
       if (!llenos.length && !faltan.length && !yaEstaban.length) {
         aviso('DEUS → Starken: en este paso no hay campos para llenar.', false);
         return;
@@ -224,6 +306,7 @@
         (llenos.length ? '✔ Llené: ' + llenos.join(', ') : 'No llené nada nuevo') +
         (yaEstaban.length ? '<br>Ya estaban: ' + yaEstaban.join(', ') : '') +
         (faltan.length ? '<br>⚠ Revisa: ' + faltan.join(', ') : ''), !faltan.length);
+    });
     });
   });
 })();

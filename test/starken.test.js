@@ -19,6 +19,9 @@ test('nombre y apellido van separados', () => {
   assert.deepStrictEqual(s.partirNombre('Diego Fuentes'), { nombre: 'Diego', apellido: 'Fuentes' });
   assert.deepStrictEqual(s.partirNombre('Juan Pérez Soto'), { nombre: 'Juan', apellido: 'Pérez Soto' });
   assert.deepStrictEqual(s.partirNombre('María José Pérez Soto'), { nombre: 'María José', apellido: 'Pérez Soto' });
+  // Las dos últimas palabras son los apellidos, aunque el nombre sea largo.
+  assert.deepStrictEqual(s.partirNombre('MARÍA DEL CARMEN SOTO ROJAS'), { nombre: 'MARÍA DEL CARMEN', apellido: 'SOTO ROJAS' });
+  assert.deepStrictEqual(s.partirNombre('Juan Pablo De la Fuente'), { nombre: 'Juan Pablo', apellido: 'De la Fuente' });
   assert.deepStrictEqual(s.partirNombre('  Camila  '), { nombre: 'Camila', apellido: '' });
   assert.deepStrictEqual(s.partirNombre(''), { nombre: '', apellido: '' });
 });
@@ -41,6 +44,8 @@ test('la región va sin el número de adelante', () => {
   assert.strictEqual(s.regionStarken('2|Antofagasta'), 'Antofagasta');
   assert.strictEqual(s.regionStarken('13 | Metropolitana'), 'Metropolitana');
   assert.strictEqual(s.regionStarken('Tarapacá'), 'Tarapacá');
+  assert.strictEqual(s.regionStarken('RM'), 'Metropolitana');
+  assert.strictEqual(s.regionStarken('r.m.'), 'Metropolitana');
 });
 
 test('la dirección se parte en calle, número y detalle', () => {
@@ -52,6 +57,10 @@ test('la dirección se parte en calle, número y detalle', () => {
     ['Av. Grecia #2345 dpto 12', 'Av. Grecia', '2345', 'dpto 12'],
     ['Pje. 7 N° 456 casa B', 'Pje. 7', '456', 'casa B'],
     ['Camino sin número', 'Camino sin número', '', ''],
+    // Coma antes del número: es parte de la calle, no del detalle.
+    ['Los Almendros, 1550', 'Los Almendros', '1550', ''],
+    // Solo el número: la calle queda vacía (el marcador avisa que falta).
+    ['0921', '', '0921', ''],
   ];
   for (const [dir, calle, numero, detalle] of casos) assert.deepStrictEqual(s.partirDireccion(dir), { calle, numero, detalle }, dir);
 });
@@ -66,7 +75,7 @@ test('el link abre la pre-emisión con los datos en el # (no viajan al servidor 
   assert.match(link.split('#deus=')[1], /^[A-Za-z0-9_-]+$/, 'base64url, sin + / =');
   assert.deepStrictEqual(decodificar(link), {
     rut: '12.345.678-K', nombre: 'Camila', apellido: 'Rojas', email: 'cliente@ejemplo.com', telefono: '912345678',
-    region: 'Antofagasta', comuna: 'Antofagasta', calle: 'Av. Ejemplo', numero: '123', detalle: 'depto 45',
+    region: 'Antofagasta', comuna: 'Antofagasta', calle: 'Av. Ejemplo', numero: '123', depto: '45', detalle: 'depto 45',
   });
   assert.strictEqual(s.linkStarken({}), '', 'sin datos no hay link');
 });
@@ -141,4 +150,35 @@ test('aviso-envio.html pide confirmar, usa la clave del panel y llama a /envio/d
   // Netlify pasa /envio/* al servidor, donde está el endpoint con la clave.
   assert.match(leer('netlify.toml'), /from = "\/envio\/\*"/);
   assert.match(leer('server.js'), /app\.post\('\/envio\/despachado'/);
+});
+
+// Pedido del dueño (2-dic-2026): en "envío a domicilio" de Starken el número de
+// la calle va en "Numeración" y el de la casa, depto u oficina en
+// "Casa/Departamento"; la comuna va en "Comuna" (no en "Ciudad").
+test('Casa/Departamento lleva solo el número de la casa, depto u oficina', () => {
+  for (const [detalle, depto] of [['depto 45', '45'], ['casa B', 'B'], ['of. 302', '302'], ['dpto 1204', '1204'], ['departamento 7C', '7C'],
+    ['condominio los andes 2 casa 17 vista mar', '17'], ['block 3 depto 21', '21'], ['Villa Alemana', ''], ['', '']]) {
+    assert.strictEqual(s.numeroDepto(detalle), depto, detalle);
+  }
+});
+
+test('lo que sobra al final es la comuna repetida, no un depto', () => {
+  const d = s.datosStarken({ customer: { name: 'Diego Fuentes' }, shipping: { address: { region: 'Región de Valparaíso', commune: 'Quilpué', address: 'Av. Los Pinos 2040 Quilpué chile' } } });
+  assert.deepStrictEqual([d.calle, d.numero, d.depto, d.detalle], ['Av. Los Pinos', '2040', '', '']);
+});
+
+test('el marcador usa las casillas de Starken: Numeración, Casa/Departamento, Ciudad y Comuna por separado', () => {
+  const codigo = leer('starken.html').match(/<script type="text\/plain" id="marcador">([\s\S]*?)<\/script>/)[1];
+  const reCampo = k => new RegExp("\\['" + k + "', (\\/.*\\/)\\]").exec(codigo);
+  const regex = k => { const m = reCampo(k); assert.ok(m, 'falta la casilla ' + k); return eval(m[1]); };
+  assert.ok(regex('numero').test('numeracion'), '"Numeración" es el número de la calle');
+  assert.ok(regex('depto').test('casa departamento'), '"Casa/Departamento"');
+  assert.ok(regex('comuna').test('comuna') && !regex('comuna').test('ciudad'), 'la comuna no va en Ciudad');
+  assert.ok(regex('ciudad').test('ciudad'));
+  // Región Metropolitana: la ciudad es Santiago; si la comuna no está ahí, se prueba con la comuna como ciudad.
+  assert.match(codigo, /ciudad: esRM \? \['Santiago', d\.comuna\] : \[d\.comuna\]/);
+  assert.match(codigo, /function comunaConReintento/);
+  // Las mismas expresiones que services/starken-datos.js para el número de depto (links de correos viejos).
+  assert.ok(codigo.includes('var DEPTO_1 = ' + s.DEPTO_1.toString() + ';'), 'DEPTO_1 distinta en el marcador');
+  assert.ok(codigo.includes('var DEPTO_2 = ' + s.DEPTO_2.toString() + ';'), 'DEPTO_2 distinta en el marcador');
 });

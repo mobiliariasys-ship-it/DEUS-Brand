@@ -15,13 +15,21 @@
 
 const STARKEN_URL = 'https://www.starken.cl/crear_preemision';
 
-// "María José Pérez Soto" → { nombre: 'María José', apellido: 'Pérez Soto' }.
-// Con 2 o 3 palabras, la primera es el nombre; con 4 o más, las dos primeras.
+// En Chile se usan dos apellidos: con 3 palabras o más, las dos últimas son
+// los apellidos y lo demás el nombre. Un "de", "del", "la"… justo antes se
+// suma al apellido. Ejemplos (inventados):
+//   "Diego Fuentes" → Diego / Fuentes
+//   "María José Pérez Soto" → María José / Pérez Soto
+//   "MARÍA DEL CARMEN SOTO ROJAS" → MARÍA DEL CARMEN / SOTO ROJAS
+//   "Juan Pablo De la Fuente" → Juan Pablo / De la Fuente
+const PARTICULAS = /^(de|del|la|las|los|y|van|von|da|di|san)$/i;
 function partirNombre(completo) {
   const p = String(completo || '').trim().split(/\s+/).filter(Boolean);
   if (!p.length) return { nombre: '', apellido: '' };
-  const n = p.length >= 4 ? 2 : 1;
-  return { nombre: p.slice(0, n).join(' '), apellido: p.slice(n).join(' ') };
+  if (p.length === 1) return { nombre: p[0], apellido: '' };
+  let i = p.length >= 3 ? p.length - 2 : 1;
+  while (i > 1 && PARTICULAS.test(p[i - 1])) i--;
+  return { nombre: p.slice(0, i).join(' '), apellido: p.slice(i).join(' ') };
 }
 
 // "+56 9 1234 5678" → "912345678" (Starken pide 9 dígitos, sin el 56).
@@ -42,7 +50,11 @@ function rutStarken(rut) {
 }
 
 // "2|Antofagasta" → "Antofagasta" (el checkout guarda el código adelante).
-const regionStarken = region => String(region || '').replace(/^\s*\d+\s*\|\s*/, '').trim();
+// "RM" → "Metropolitana" (así lo escriben algunos clientes).
+function regionStarken(region) {
+  const r = String(region || '').replace(/^\s*\d+\s*\|\s*/, '').trim();
+  return /^r\.?\s*m\.?$/i.test(r) ? 'Metropolitana' : r;
+}
 
 // Dirección en calle / número / detalle. El número es el último número
 // antes de palabras como depto, casa o condominio (lo que sigue es el
@@ -53,11 +65,16 @@ const regionStarken = region => String(region || '').replace(/^\s*\d+\s*\|\s*/, 
 const DETALLE = /^(depto\.?|dpto\.?|departamento|dep\.?|casa|block|blk\.?|torre|condominio|cond\.?|oficina|of\.?|villa|pobl\.?|poblacion|población|piso|local|parcela|lote|sitio|interior|int\.?)$/i;
 function partirDireccion(direccion) {
   const t = String(direccion || '').replace(/\s+/g, ' ').trim().replace(/,/g, ' , ').split(' ').filter(Boolean);
-  let fin = t.findIndex((x, i) => i > 0 && (DETALLE.test(x) || x === ','));
+  const esNumero = x => /^(#|n°|nº|no\.?|n\.)?\d+[a-z]?$/i.test(x);
+  // Solo el número, sin calle ("0921"): la calle queda vacía y el marcador avisa que falta.
+  if (t.length === 1 && esNumero(t[0])) return { calle: '', numero: t[0].replace(/^(#|n°|nº|no\.?|n\.)/i, ''), detalle: '' };
+  // Una coma corta la dirección solo si ya pasó el número ("Los Aromos 1234, Villa Alemana");
+  // antes del número es parte de la calle ("Los Almendros, 1550").
+  let fin = t.findIndex((x, i) => i > 0 && (DETALLE.test(x) || (x === ',' && t.slice(1, i).some(esNumero))));
   if (fin < 0) fin = t.length;
   let k = -1;
   for (let i = fin - 1; i > 0; i--) {
-    if (/^(#|n°|nº|no\.?|n\.)?\d+[a-z]?$/i.test(t[i])) { k = i; break; }
+    if (esNumero(t[i])) { k = i; break; }
   }
   const limpio = a => a.join(' ').replace(/\s+,/g, ',').replace(/^[,\s]+|[,\s]+$/g, '').trim();
   if (k < 0) return { calle: limpio(t), numero: '', detalle: '' };
@@ -66,11 +83,33 @@ function partirDireccion(direccion) {
   return { calle: limpio(t.slice(0, antes)), numero: t[k].replace(/^(#|n°|nº|no\.?|n\.)/i, ''), detalle: limpio(t.slice(k + 1)) };
 }
 
+// El número de la casa, depto u oficina, para la casilla "Casa/Departamento"
+// de Starken (pedido del dueño, 2-dic-2026: "el número de casa o
+// departamento u oficina en casa/departamento"). Si hay depto y casa a la
+// vez, gana el depto; block, piso o local solo si no hay ninguno de esos.
+//   "depto 45" → "45" · "casa B" → "B" · "of. 302" → "302"
+//   "condominio los andes 2 casa 17" → "17" · "block 3 depto 21" → "21"
+//   "Villa Alemana" → "" (no es un depto: se avisa para revisarlo a mano)
+// El marcador de starken.html usa estas MISMAS dos expresiones (para los
+// links de correos viejos, que no traen "depto"): lo cuida test/starken.test.js.
+const DEPTO_1 = /(?:^|\s)(?:depto\.?|dpto\.?|departamento|dep\.?|casa|oficina|of\.?)\s*(?:n[°º]?\s*)?([a-z0-9][a-z0-9-]*)/i;
+const DEPTO_2 = /(?:^|\s)(?:block|blk\.?|piso|local|torre)\s*(?:n[°º]?\s*)?([a-z0-9][a-z0-9-]*)/i;
+function numeroDepto(detalle) {
+  const t = String(detalle || '');
+  const m = DEPTO_1.exec(t) || DEPTO_2.exec(t);
+  return m ? m[1].toUpperCase() : '';
+}
+
 function datosStarken(pedido) {
   const c = (pedido && pedido.customer) || {};
   const dir = (pedido && pedido.shipping && pedido.shipping.address) || {};
   const { nombre, apellido } = partirNombre(c.name);
-  const { calle, numero, detalle } = partirDireccion(dir.address);
+  const { calle, numero } = partirDireccion(dir.address);
+  let { detalle } = partirDireccion(dir.address);
+  // "Av. Los Pinos 2040 Quilpué chile": lo que sobra es la comuna repetida, no un depto.
+  const sinAcentos = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const resto = ' ' + sinAcentos(detalle) + ' ';
+  if (detalle && resto.replace(' ' + sinAcentos(dir.commune) + ' ', ' ').replace(/ chile /g, ' ').trim() === '') detalle = '';
   return {
     rut: rutStarken(c.rut),
     nombre,
@@ -81,6 +120,7 @@ function datosStarken(pedido) {
     comuna: String(dir.commune || '').trim(),
     calle,
     numero,
+    depto: numeroDepto(detalle),
     detalle,
   };
 }
@@ -94,4 +134,4 @@ function linkStarken(pedido) {
   return STARKEN_URL + '#deus=' + b64;
 }
 
-module.exports = { STARKEN_URL, partirNombre, telefonoStarken, rutStarken, regionStarken, partirDireccion, datosStarken, linkStarken };
+module.exports = { STARKEN_URL, DEPTO_1, DEPTO_2, partirNombre, telefonoStarken, rutStarken, regionStarken, partirDireccion, numeroDepto, datosStarken, linkStarken };
