@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Avisar envío</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- Aviso de envío al cliente con su N° de Starken (pedido del dueño,
+     2-dic-2026). Desde que los envíos van por Starken, el aviso automático
+     de automatizacion/gmail-aviso-envio.gs no funciona: los correos de
+     Starken no traen el correo del cliente. Ahora, después de pagar en
+     Starken, el marcador "DEUS → Starken" (starken.html) lee el N° de la
+     solicitud en la pantalla de Starken y abre esta página con el cliente y
+     el N° en el "#". Acá el dueño confirma y se llama a /envio/despachado
+     (el mismo correo "Tu DEUS Band va en camino" de siempre), con la clave
+     del panel que ya está guardada en este navegador. -->
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#121214;color:#d6d6dc;font-family:'DM Sans',sans-serif;line-height:1.55;padding:32px 16px 48px;}
+  main{max-width:480px;margin:0 auto;}
+  h1{font-family:'Bebas Neue',sans-serif;font-weight:400;letter-spacing:1.2px;font-size:2.4rem;line-height:1;color:#fff;margin-bottom:18px;}
+  .card{background:#1b1b20;border:1px solid #2c2c33;border-radius:16px;padding:18px;}
+  .fila{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #26262c;font-size:.95rem;}
+  .fila:last-of-type{border-bottom:0;}
+  .fila span{color:#8a8a93;}
+  .fila b{color:#fff;text-align:right;word-break:break-all;}
+  label{display:block;font-size:.85rem;color:#a4a4ae;margin:14px 0 6px;}
+  input{width:100%;height:48px;border-radius:10px;border:1px solid #3a3a43;background:#111114;color:#fff;font:inherit;font-size:16px;padding:0 12px;}
+  button{width:100%;height:52px;margin-top:16px;border:0;border-radius:12px;background:#00843d;color:#fff;font:inherit;font-weight:700;font-size:1rem;cursor:pointer;}
+  button[disabled]{opacity:.6;cursor:default;}
+  .msg{margin-top:14px;font-size:.95rem;min-height:1.2em;}
+  .ok{color:#7fd589;}
+  .mal{color:#ff8a8a;}
+  .nota{margin-top:16px;font-size:.8rem;color:#8a8a93;}
+  [hidden]{display:none !important;}
+</style>
+</head>
+<body>
+<main>
+  <h1>📦 Avisar envío</h1>
+  <div class="card" id="sin-datos" hidden>
+    <p>No llegaron datos del pedido. Esta página se abre sola desde Starken: después de pagar, toca el marcador <b>DEUS → Starken</b> y luego <b>📧 Avisar al cliente</b>.</p>
+  </div>
+  <div class="card" id="aviso" hidden>
+    <div class="fila"><span>Cliente</span><b id="v-nombre"></b></div>
+    <div class="fila"><span>Correo</span><b id="v-email"></b></div>
+    <label for="v-tracking">N° de seguimiento de Starken</label>
+    <input id="v-tracking" inputmode="numeric" autocomplete="off">
+    <div id="pedir-clave" hidden>
+      <label for="v-clave">Clave del panel (se pide una sola vez en este computador)</label>
+      <input id="v-clave" type="password" autocomplete="current-password">
+    </div>
+    <button id="enviar" type="button">📧 Enviar aviso al cliente</button>
+    <div class="msg" id="msg" role="status"></div>
+    <p class="nota">Le llega el correo "📦 Tu DEUS Band va en camino" con este número. Si ya se le había avisado con el mismo número, no se le manda de nuevo.</p>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'deus-admin-key'; // la misma que guarda el panel (admin.html)
+  var $ = function (id) { return document.getElementById(id); };
+  function leerClave() { try { return localStorage.getItem(CLAVE) || ''; } catch (e) { return ''; } }
+  function guardarClave(v) { try { localStorage.setItem(CLAVE, v); } catch (e) {} }
+  function borrarClave() { try { localStorage.removeItem(CLAVE); } catch (e) {} }
+
+  var d = null;
+  var m = /d=([A-Za-z0-9_-]+)/.exec(location.hash);
+  if (m) {
+    try { d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { d = null; }
+  }
+  if (!d || !d.email) { $('sin-datos').hidden = false; return; }
+
+  $('aviso').hidden = false;
+  $('v-nombre').textContent = ((d.nombre || '') + ' ' + (d.apellido || '')).trim() || '—';
+  $('v-email').textContent = d.email;
+  $('v-tracking').value = d.tracking || '';
+  if (!leerClave()) $('pedir-clave').hidden = false;
+  if (!d.tracking) $('v-tracking').focus();
+
+  function mensaje(t, cls) { var el = $('msg'); el.textContent = t; el.className = 'msg ' + (cls || ''); }
+
+  $('enviar').addEventListener('click', function () {
+    var tracking = String($('v-tracking').value || '').replace(/\s+/g, '').toUpperCase();
+    var clave = leerClave() || String($('v-clave').value || '').trim();
+    if (!/^[A-Z0-9-]{5,30}$/.test(tracking)) { mensaje('Revisa el N° de seguimiento.', 'mal'); $('v-tracking').focus(); return; }
+    if (!clave) { $('pedir-clave').hidden = false; mensaje('Escribe la clave del panel.', 'mal'); $('v-clave').focus(); return; }
+    var btn = $('enviar');
+    btn.disabled = true; btn.textContent = 'Enviando…'; mensaje('');
+    fetch('/envio/despachado', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clave: clave, email: d.email, tracking: tracking, carrier: 'Starken', name: ((d.nombre || '') + ' ' + (d.apellido || '')).trim() })
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); })
+      .then(function (r) {
+        if (r.status === 200 && r.j.ok) {
+          guardarClave(clave);
+          $('pedir-clave').hidden = true;
+          if (r.j.duplicado) mensaje('Ya se le había avisado con este número. No se le mandó de nuevo.', 'ok');
+          else mensaje('✅ Listo: le llegó el aviso a ' + d.email + ' con el N° ' + tracking + '.', 'ok');
+          btn.textContent = '✅ Aviso enviado';
+          return;
+        }
+        if (r.status === 403) {
+          borrarClave(); $('pedir-clave').hidden = false; $('v-clave').value = '';
+          mensaje('La clave no es correcta. Escríbela de nuevo.', 'mal');
+        } else {
+          mensaje((r.j && r.j.error) || 'No se pudo enviar el aviso. Intenta de nuevo en un minuto.', 'mal');
+        }
+        btn.disabled = false; btn.textContent = '📧 Enviar aviso al cliente';
+      })
+      .catch(function () {
+        mensaje('No hubo conexión con la tienda. Intenta de nuevo.', 'mal');
+        btn.disabled = false; btn.textContent = '📧 Enviar aviso al cliente';
+      });
+  });
+})();
+</script>
+</body>
+</html>

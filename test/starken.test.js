@@ -113,3 +113,32 @@ test('el marcador de starken.html es JavaScript válido y no toca el paso de ori
   assert.match(html, /a\.href = 'javascript:' \+ encodeURIComponent\(codigo\)/);
   assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
 });
+
+// Aviso de envío con Starken (2-dic-2026): los correos de Starken no traen el
+// correo del cliente, así que el aviso automático del Gmail (Apps Script) no
+// funciona con Starken. Después de pagar, el marcador lee el N° de la
+// solicitud en la pantalla de Starken y abre aviso-envio.html.
+test('después de pagar, el marcador ofrece avisar al cliente con el N° de la solicitud', () => {
+  const html = leer('starken.html');
+  const codigo = html.match(/<script type="text\/plain" id="marcador">([\s\S]*?)<\/script>/)[1];
+  const re = /solicitud\s*(?:n[°º.o]?\s*)?(\d{6,12})/i;
+  assert.ok(codigo.includes('/' + re.source + '/i'), 'el marcador busca "solicitud N° …" con esta misma expresión');
+  assert.strictEqual(re.exec('Tu solicitud N° 284000111 fue creada con éxito')[1], '284000111');
+  assert.strictEqual(re.exec('Tu solicitud Nº284000111 fue creada')[1], '284000111');
+  assert.match(codigo, /window\.open\('https:\/\/deusbrand\.cl\/aviso-envio\.html#d=' \+ b, '_blank'\)/);
+  assert.match(codigo, /📧 Avisar al cliente/);
+  assert.match(html, /<b>pagar<\/b>, en la pantalla <b>"Tu solicitud N° … fue creada"<\/b>/, 'las instrucciones explican el paso 4');
+});
+
+test('aviso-envio.html pide confirmar, usa la clave del panel y llama a /envio/despachado', () => {
+  const html = leer('aviso-envio.html');
+  assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
+  assert.match(html, /var CLAVE = 'deus-admin-key';/, 'la misma clave que guarda admin.html');
+  assert.match(leer('admin.html'), /localStorage\.setItem\('deus-admin-key',clave\)/);
+  assert.match(html, /\$\('enviar'\)\.addEventListener\('click'/, 'solo manda al tocar el botón');
+  assert.match(html, /fetch\('\/envio\/despachado'/);
+  assert.match(html, /carrier: 'Starken'/);
+  // Netlify pasa /envio/* al servidor, donde está el endpoint con la clave.
+  assert.match(leer('netlify.toml'), /from = "\/envio\/\*"/);
+  assert.match(leer('server.js'), /app\.post\('\/envio\/despachado'/);
+});

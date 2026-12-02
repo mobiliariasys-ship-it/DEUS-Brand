@@ -12,6 +12,14 @@
  * Como se envía al CORREO EXACTO que viene en el correo de la
  * transportadora, siempre le llega al cliente correcto.
  *
+ * ⚠ CON STARKEN NO FUNCIONA (revisado el 2-dic-2026): sus correos
+ * ("Solicitud creada" y "Entrega Orden de Flete") no traen el correo del
+ * cliente. Para Starken el aviso se manda con el marcador "DEUS → Starken"
+ * (deusbrand.cl/starken.html, paso 4): después de pagar, en la pantalla
+ * "Tu solicitud N° … fue creada", se toca el marcador y "Avisar al cliente"
+ * (abre deusbrand.cl/aviso-envio.html). Este script sigue sirviendo para
+ * Chilexpress.
+ *
  * ─────────────────  CÓMO INSTALARLO (una sola vez)  ─────────────────
  * 1. Entra a  https://script.google.com  con tu cuenta de Gmail.
  * 2. "Nuevo proyecto" → borra todo y pega ESTE archivo completo.

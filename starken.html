@@ -43,6 +43,7 @@
       <small>¿No ves la barra de marcadores? En Chrome: Ctrl + Shift + B (en Mac: Cmd + Shift + B).</small></div></li>
     <li><span class="n">2</span><div>En el correo <b>"✅ Pago confirmado"</b>, toca <b>📦 Llenar en Starken</b>. Se abre Starken con los datos del pedido.</div></li>
     <li><span class="n">3</span><div>En Starken, toca el marcador <b>DEUS → Starken</b> en <b>"¿A quién quieres enviar?"</b> y otra vez en <b>"¿A dónde quieres enviar?"</b>. Revisa que esté bien y continúa.</div></li>
+    <li><span class="n">4</span><div>Después de <b>pagar</b>, en la pantalla <b>"Tu solicitud N° … fue creada"</b>, toca el marcador una vez más y luego <b>📧 Avisar al cliente</b>: le llega su correo con el N° de seguimiento.</div></li>
   </ol>
   <div class="nota">
     <p>No toca el paso <b>"¿Desde qué lugar envías?"</b> (son tus datos) ni lo que ya hayas escrito.</p>
@@ -55,15 +56,18 @@
 (function () {
   var K = 'deus-starken', d = null;
   var m = /deus=([A-Za-z0-9_-]+)/.exec(location.hash);
-  function aviso(html, ok) {
+  /* fijo: no se esconde solo (el aviso con el botón para avisar al cliente). */
+  function aviso(html, ok, fijo) {
     var v = document.getElementById('deus-aviso');
     if (v) v.parentNode.removeChild(v);
     v = document.createElement('div');
     v.id = 'deus-aviso';
     v.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:92vw;background:' + (ok ? '#0a7d2c' : '#8a1c1c') + ';color:#fff;font:600 14px/1.45 system-ui,sans-serif;padding:12px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.3)';
-    v.innerHTML = html;
+    v.innerHTML = html + (fijo ? '<span id="deus-cerrar" style="position:absolute;top:4px;right:10px;cursor:pointer;opacity:.8">✕</span>' : '');
+    if (fijo) v.style.paddingRight = '34px';
     document.body.appendChild(v);
-    setTimeout(function () { if (v.parentNode) v.parentNode.removeChild(v); }, 9000);
+    if (fijo) document.getElementById('deus-cerrar').addEventListener('click', function () { if (v.parentNode) v.parentNode.removeChild(v); });
+    else setTimeout(function () { if (v.parentNode) v.parentNode.removeChild(v); }, 9000);
   }
   if (m) {
     try {
@@ -130,6 +134,31 @@
       if (CAMPOS[i][1].test(t)) { if (!campos[CAMPOS[i][0]]) campos[CAMPOS[i][0]] = el; break; }
     }
   });
+  /* Después de pagar, Starken muestra "Tu solicitud N° 284… fue creada": ese número ya es
+     de un envío pagado (el correo "Solicitud creada" llega junto con la notificación de pago).
+     Ahí no hay campos que llenar: se ofrece avisarle al cliente su N° de seguimiento, en
+     deusbrand.cl/aviso-envio.html (pide confirmar antes de mandar nada). */
+  var texto = document.body ? (document.body.innerText || '') : '';
+  var mN = /solicitud\s*(?:n[°º.o]?\s*)?(\d{6,12})/i.exec(texto) ||
+    /orden\s+de\s+flete\s*(?:n[°º.o]?\s*)?[:#]?\s*(\d{6,12})/i.exec(texto) ||
+    /of-(\d{6,12})/i.exec(document.body ? document.body.innerHTML : '');
+  function avisarCliente(n) {
+    var datos = { email: d.email, nombre: d.nombre, apellido: d.apellido, tracking: n || '' };
+    var b = btoa(unescape(encodeURIComponent(JSON.stringify(datos)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    window.open('https://deusbrand.cl/aviso-envio.html#d=' + b, '_blank');
+  }
+  if (!Object.keys(campos).length) {
+    if (mN || !activo) {
+      aviso('DEUS → Starken · ' + esc(d.nombre + ' ' + d.apellido) + '<br>' +
+        (mN ? 'Solicitud N° <b>' + esc(mN[1]) + '</b> creada y pagada.' : 'Si ya pagaste el envío en Starken:') +
+        '<br><button id="deus-avisar" style="margin-top:8px;background:#fff;color:#0a7d2c;border:0;border-radius:8px;padding:9px 14px;font:700 14px system-ui,sans-serif;cursor:pointer">📧 Avisar al cliente</button>', true, true);
+      document.getElementById('deus-avisar').addEventListener('click', function () { avisarCliente(mN ? mN[1] : ''); });
+    } else {
+      aviso('DEUS → Starken: en este paso no hay campos para llenar.', false);
+    }
+    return;
+  }
+
   /* Una sola casilla de dirección: va todo junto. */
   var calle = [d.calle, campos.numero ? '' : d.numero, campos.detalle ? '' : d.detalle].filter(Boolean).join(' ');
   var valores = { rut: d.rut, nombre: d.nombre, apellido: d.apellido, email: d.email, telefono: d.telefono, region: d.region, comuna: d.comuna, calle: calle, numero: d.numero, detalle: d.detalle };
