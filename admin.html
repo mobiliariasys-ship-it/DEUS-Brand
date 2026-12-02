@@ -376,6 +376,12 @@
   /* Correos por día: cada día lleva su cifra y su % arriba (pedido del dueño,
      2-dic-2026: antes salían día por medio porque no cabían). ~40 px por día. */
   #chartCorreos{min-width:1200px;height:240px;}
+  /* Vistas, ventas y conversión con ese mismo ancho (pedido del dueño,
+     2-dic-2026): caben la cifra de cada día en vistas (antes salían día por
+     medio) y el % de cada día arriba en conversión, y los días de los tres
+     gráficos quedan alineados al deslizarlos. */
+  #chartDias,#chartVentas,#chartConv{min-width:1200px;}
+  #chartConv{height:240px;}
   /* minmax(0,1fr): con 1fr la columna no bajaba del ancho de los canvas (820px)
      y en el celular el panel quedaba más ancho que la pantalla. */
   .two-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px;}
@@ -740,7 +746,7 @@
     <section>
       <div class="sec-h"><h2>📈 Conversión · últimos 30 días</h2><span class="pill" id="chart-conv-total"></span></div>
       <div class="chart-container"><canvas id="chartConv" width="820" height="200"></canvas></div>
-      <p class="hint">Ventas ÷ visitas de cada día. La línea punteada es el promedio real del periodo — es la referencia, no las barras sueltas. Los días en gris tienen muy pocas visitas: ahí el porcentaje es ruido, no señal.</p>
+      <p class="hint">Ventas ÷ visitas de cada día (arriba, el % de cada día). La línea punteada es el promedio real del periodo — es la referencia, no las barras sueltas. Los días en gris tienen muy pocas visitas: ahí el porcentaje es ruido, no señal.</p>
       <!-- Elegir días y sacarles el promedio. Se puede tocar barra por barra o
            usar los atajos; el resultado se recalcula solo. -->
       <div class="sel-bar">
@@ -2377,7 +2383,7 @@
     var u30=d.ultimos30||[];
     var totalVistas=0; u30.forEach(function(x){ totalVistas+=x.vistas; });
     document.getElementById('chart-total').textContent=totalVistas+' vistas en 30 días';
-    dibujarBarras('chartDias', u30.map(function(x){ return { fecha:x.fecha, valor:x.vistas }; }), COLOR_BARRAS);
+    dibujarBarras('chartDias', u30.map(function(x){ return { fecha:x.fecha, valor:x.vistas }; }), COLOR_BARRAS, { todasCifras: true });
     var v30=d.ventas30||[];
     var totalV=0, totalM=0; v30.forEach(function(x){ totalV+=x.ventas; totalM+=x.monto; });
     document.getElementById('chart-ventas-total').textContent=totalV+' ventas · '+money(totalM);
@@ -2413,8 +2419,12 @@
     // donde estan los totales de 30 dias, y se repinta esa seccion con ella.
     CONV_SITIO = convProm;
     if (ULT_CONV) pintarConversion(ULT_CONV.convAcc, ULT_CONV.conducta, ULT_CONV.nComp);
+    // El % de cada día va en un rectángulo arriba de su barra, como en el de
+    // correos (pedido del dueño, 2-dic-2026), con dos decimales: la conversión
+    // diaria anda entre 0,3% y 3% y con uno solo se pierde la diferencia.
     dibujarBarras('chartConv', convDias, COLOR_BARRAS,
-      { ref: convProm, refLbl: 'promedio', sinCifras: true, sel: CONV_SEL, onClick: toggleDiaConv });
+      { ref: convProm, refLbl: 'promedio', sinCifras: true, sel: CONV_SEL, onClick: toggleDiaConv,
+        linea: convDias.map(function(x){ return x.visitas ? x.valor : null; }), pctArriba: true, pctDec: 2 });
     refrescarSel();
     document.getElementById('updated').textContent='Actualizado '+new Date().toLocaleTimeString('es-CL');
   }
@@ -2701,7 +2711,11 @@
         var altoR=17, yR=6;
         for(var pi=0;pi<n;pi++){
           if(ln[pi]==null) continue;
-          var tx=pct1(ln[pi]), cxR=padX+pi*(barW+gap)+barW/2;
+          // pctDec: siempre esa cantidad de decimales (0,90% y no 0,9%), para que la fila se lea pareja.
+          var tx=st.opts.pctDec ? (Number(ln[pi])||0).toLocaleString('es-CL', { minimumFractionDigits: st.opts.pctDec, maximumFractionDigits: st.opts.pctDec })+'%' : pct1(ln[pi]), cxR=padX+pi*(barW+gap)+barW/2;
+          // Como su barra: tenue si el día tuvo muy pocas visitas, y apagado si
+          // hay días elegidos y este no es uno de ellos.
+          ctx.globalAlpha=(st.datos[pi].tenue?0.45:1)*((!haySel || st.opts.sel[st.datos[pi].fecha])?1:0.35);
           var anchoR=Math.min(barW+gap-2, ctx.measureText(tx).width+8), xR=cxR-anchoR/2, rr=4;
           ctx.beginPath();
           ctx.moveTo(xR+rr,yR); ctx.lineTo(xR+anchoR-rr,yR); ctx.quadraticCurveTo(xR+anchoR,yR,xR+anchoR,yR+rr);
@@ -2712,6 +2726,7 @@
           ctx.strokeStyle='rgba(242,193,78,.75)'; ctx.lineWidth=1; ctx.stroke();
           ctx.fillStyle=COLOR_LINEA; ctx.fillText(tx, cxR, yR+altoR/2+.5);
         }
+        ctx.globalAlpha=1;
         ctx.restore();
       }
     }
