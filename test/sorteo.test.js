@@ -249,3 +249,10 @@ test('el aviso nombra el mes del sorteo ("1 ganador en diciembre"), no "cada mes
   assert.match(aviso, /1 ganador en ' \+ nombreMes\(mesActual\(\)\)/);
   assert.ok(!/cada mes|al mes/.test(aviso), 'el pedido del dueño: por diciembre, no por mes');
 });
+
+test('la letra chica de la ruleta no dice "Dura 48 horas" (se confundía con el sorteo)', () => {
+  const html = leer('index.html');
+  const fino = html.slice(html.indexOf('<div class="rl-fino">Todos los gajos son premio'), html.indexOf('</div>', html.indexOf('<div class="rl-fino">Todos los gajos son premio')));
+  assert.ok(fino.length > 0, 'falta la letra chica');
+  assert.ok(!/48|hora/i.test(fino), 'pedido del dueño: sin "Dura 48 horas" en la ruleta');
+});
