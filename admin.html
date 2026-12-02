@@ -630,7 +630,7 @@
            que los ads se cuentan con IVA; con días elegidos, la de esos días. -->
       <div class="stat gold hero"><div class="k">Ventas hoy</div><div class="v" id="s-vent-hoy">0 <small id="s-vent-hoy-m"></small></div></div>
       <div class="stat gold hero"><div class="k">Conversión hoy</div><div class="v" id="s-conv-hoy">— <small id="s-conv-hoy-d"></small></div></div>
-      <div class="stat hero" style="cursor:pointer" onclick="verUtilHistorica()" title="Ver la utilidad día por día"><div class="k" id="s-util-k">Utilidad histórica</div><div class="v" id="s-util">— <small id="s-util-m"></small></div></div>
+      <div class="stat hero" style="cursor:pointer" onclick="verUtilHistorica()" title="Ver la utilidad día por día"><div class="k" id="s-util-k">Utilidad hoy</div><div class="v" id="s-util">— <small id="s-util-m"></small></div></div>
       <!-- Fila 2: tráfico en vivo, ventas y stock. Ventas del periodo = el
            elegido en la barra de abajo (semana, mes, etc.). -->
       <div class="stat live"><div class="k"><span class="dot on"></span>Viendo ahora</div><div class="v" id="s-live">0</div></div>
@@ -3019,9 +3019,9 @@
   }
 
   // ── Tarjeta "Utilidad" de arriba (antes "Ticket promedio") ──
-  // Sin días elegidos en el gráfico de Conversión: la utilidad acumulada desde
-  // que los ads se cuentan con IVA (IVA_DESDE en services/utilidad.js). Con días
-  // elegidos: la de esos días. Es la misma cuenta que "Utilidad diaria": suma
+  // Sin días elegidos en el gráfico de Conversión: la utilidad de hoy, con la
+  // acumulada desde que los ads se cuentan con IVA (IVA_DESDE en
+  // services/utilidad.js) en la nota. Con días elegidos: la de esos días. Es la misma cuenta que "Utilidad diaria": suma
   // las filas que el servidor ya calculó día por día.
   // El panel se refresca cada pocos segundos: esto pide a Meta como mucho cada
   // 10 min (o 1 min si la última vez falló), no en cada refresco.
@@ -3054,8 +3054,13 @@
       return { etiqueta: 'Utilidad · ' + u.filas.length + (u.filas.length === 1 ? ' día elegido' : ' días elegidos'),
                utilidad: u.total.utilidad, nota: 'en Conversión', adsOk: hist.adsOk !== false };
     }
-    return { etiqueta: 'Utilidad histórica', utilidad: hist.total ? hist.total.utilidad : utilDeDias(filas, []).total.utilidad,
-             nota: (hist.dias ? hist.dias + (hist.dias === 1 ? ' día' : ' días') + ' · ' : '') + 'con IVA',
+    // Sin días elegidos: la utilidad de HOY en grande (pedido del dueño,
+    // 2-dic-2026: "que en esa parte se vea la utilidad diaria") y la histórica
+    // en la nota. Las filas llegan día por día hasta hoy: hoy es la más nueva.
+    var hoyF = filas.reduce(function(a, x){ return !a || x.fecha > a.fecha ? x : a; }, null);
+    var totalHist = hist.total ? hist.total.utilidad : 0;
+    return { etiqueta: 'Utilidad hoy', utilidad: hoyF ? (Number(hoyF.utilidad) || 0) : 0,
+             nota: 'histórica ' + (totalHist < 0 ? '−' : '') + money0(Math.abs(totalHist)) + ' · con IVA',
              adsOk: hist.adsOk !== false };
   }
   // Tocar la tarjeta: sin días elegidos abre el histórico día por día; con días
