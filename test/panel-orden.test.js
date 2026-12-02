@@ -27,7 +27,7 @@ test('las secciones van agrupadas y los registros plegados al final', () => {
   // El 2-dic también se sacaron "Pedidos recientes" y el embudo general con su título
   // "Conversión · dónde se cae la venta".
   const orden = ['sec-utilidad', 'sec-ruleta', 'sec-utilmes', 'sec-checkout', 'sec-gastoh', 'sec-ads', 'sec-canales', 'sec-conducta',
-    'sec-convierte', 'sec-negocio', 'sec-resenas', 'sec-chat', 'sec-ventas', 'sec-sorteo'];
+    'sec-convierte', 'sec-pedidos', 'sec-negocio', 'sec-resenas', 'sec-chat', 'sec-ventas', 'sec-sorteo'];
   const posiciones = orden.map(pos);
   assert.deepStrictEqual(posiciones, posiciones.slice().sort((a, b) => a - b), 'orden de las secciones');
   assert.strictEqual((HTML.match(/<div class="grupo-h">/g) || []).length, 5);
@@ -128,13 +128,14 @@ test('el checkout ya no va arriba de todo: queda después de los gráficos, en e
 });
 
 test('lo que el dueño mira menos empieza plegado; lo que pidió sacar ya no está (2-dic-2026)', () => {
-  for (const id of ['sec-checkout', 'sec-gastoh', 'sec-ads', 'sec-canales', 'sec-conducta', 'sec-convierte', 'sec-negocio', 'sec-resenas']) {
+  for (const id of ['sec-checkout', 'sec-gastoh', 'sec-ads', 'sec-canales', 'sec-conducta', 'sec-convierte', 'sec-pedidos', 'sec-negocio', 'sec-resenas']) {
     assert.match(HTML, new RegExp('<section id="' + id + '" class="plegable cerrada">'), id + ' empieza plegada');
     assert.match(HTML, new RegExp("onclick=\"plegar\\('" + id + "'\\)\">Mostrar ▾</button>"), id + ' tiene su botón Mostrar');
   }
   // La utilidad diaria y por mes y la ruleta siguen abiertas.
   for (const id of ['sec-utilidad', 'sec-utilmes', 'sec-ruleta']) assert.match(HTML, new RegExp('<section id="' + id + '">'), id + ' abierta');
-  assert.ok(!HTML.includes('id="sec-pedidos"'), 'sin Pedidos recientes');
+  // "Pedidos recientes" volvió el mismo 2-dic, plegada y con su botón a Starken
+  // (ver test/pedidos-panel.test.js).
   assert.ok(!HTML.includes('id="sec-embudo"') && !HTML.includes('🫗 Conversión · dónde se cae la venta</div>'), 'sin el embudo general');
   assert.ok(!HTML.includes('Las visitas en vivo son en tiempo real'), 'sin la nota del pie');
   // Al abrir una plegada, los gráficos se redibujan (escondidos quedaban de ancho 0).

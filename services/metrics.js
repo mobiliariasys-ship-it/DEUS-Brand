@@ -728,6 +728,16 @@ function registrarFalloChat(motivo) {
   fallosChat[hoy].motivo = String(motivo || '').slice(0, 120);
 }
 
+// Ventas (nombre, fecha y medio de pago) desde `desdeMs`. La lista de
+// pedidos del panel las cruza con los pedidos de MercadoPago: ese pago se
+// registra con su propio número y el pedido queda como 'pending'.
+function ventasDesde(desdeMs) {
+  const corte = Number(desdeMs) || 0;
+  return ventas
+    .filter(v => { const t = Date.parse(v.fecha); return !isNaN(t) && t >= corte; })
+    .map(v => ({ nombre: v.nombre || '', fecha: v.fecha, metodo: v.metodo || '' }));
+}
+
 // Ventas de los últimos N días, compactas: f=fecha, m=monto, me=método.
 function ventasUltimosDias(n) {
   const corte = Date.now() - n * 86400000;
@@ -784,5 +794,5 @@ module.exports = {
   init, ping, registrarVenta, ordenConfirmada, buscarVenta, snapshot, visitantesEnVivo, ventasPorDia,
   asignarTicket, reclamarInstagram, obtenerTickets, ticketsTotal, buscarTicketPorOrden, ventaYaRegistrada, importarMercadoLibre,
   quitarMLNetasCargadasAMano, ML_PRECIO_COMPLETO_DESDE, ventasManualesDelDia, quitarVentaManual, resetTiempoPromedio, resetConducta, registrarCheckout, registrarEvento, registrarConversion,
-  registrarFalloChat, ventasPorHora, alVender, resumenVentas
+  registrarFalloChat, ventasPorHora, alVender, resumenVentas, ventasDesde
 };

@@ -526,6 +526,11 @@
   #cascada .cs-kpis span{font-size:.66rem;letter-spacing:1.3px;text-transform:uppercase;color:#9aa6aa;}
   #cascada .cs-kpis small{display:block;font-size:.72rem;color:#9aa6aa;margin-top:2px;}
   #cascada .cs-nota{font-size:.8rem;color:#9aa6aa;margin-top:10px;line-height:1.45;}
+  /* Pedidos recientes: botón a Starken en cada pedido pagado sin enviar. */
+  .ped-starken{display:inline-block;background:#00843d;color:#fff;padding:6px 10px;border-radius:8px;font-weight:700;font-size:.76rem;text-decoration:none;white-space:nowrap;}
+  .ped-starken:hover{filter:brightness(1.1);}
+  #t-pedidos td{white-space:nowrap;}
+  #sec-pedidos .hint a{color:#3fd9dc;}
   /* Recomendaciones de la IA (2-dic-2026). */
   .ia-pedir{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
   #ia-uso{white-space:nowrap;}
@@ -664,6 +669,7 @@
       <button class="nav-i" onclick="irA('sec-canales',this)"><span class="ico">💸</span> Canales</button>
       <button class="nav-i" onclick="irA('sec-conducta',this)"><span class="ico">🧭</span> Conducta</button>
       <button class="nav-i" onclick="irA('sec-convierte',this)"><span class="ico">🎯</span> Convierte</button>
+      <button class="nav-i" onclick="irA('sec-pedidos',this)"><span class="ico">🚚</span> Pedidos</button>
       <button class="nav-i" onclick="irA('sec-negocio',this)"><span class="ico">📦</span> Negocio</button>
       <button class="nav-i" onclick="irA('sec-resenas',this)"><span class="ico">⭐</span> Reseñas</button>
       <button class="nav-i" onclick="irA('sec-chat',this)"><span class="ico">💬</span> Chat</button>
@@ -1123,6 +1129,16 @@
 
     <!-- Operación del día a día. -->
     <div class="grupo-h">📦 Operación · stock, pedidos y clientes</div>
+    <!-- Pedidos recientes, de vuelta y con su botón a Starken (pedido del dueño,
+         2-dic-2026). El botón sale en los pagados que todavía no se envían y
+         hace lo mismo que el del correo del pedido: abre Starken con los datos,
+         y el marcador "DEUS → Starken" los pone en el formulario. -->
+    <section id="sec-pedidos" class="plegable cerrada">
+      <div class="sec-h"><h2>🚚 Pedidos recientes</h2><div class="sec-h-acc"><span class="pill" id="ped-por-enviar"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-pedidos')">Mostrar ▾</button></div></div>
+      <div class="scroll"><table id="t-pedidos"><thead><tr><th>Cliente</th><th>Estado</th><th>Fecha</th><th>Comuna</th><th>Color</th><th>Total</th></tr></thead><tbody></tbody></table></div>
+      <div class="empty" id="pedidos-empty" style="display:none">Sin pedidos recientes.</div>
+      <p class="hint">«📦 Starken» abre Starken con los datos del pedido: ahí toca el marcador «DEUS → Starken» en cada paso, igual que desde el correo. ¿Primera vez? Instálalo en <a href="/starken.html" target="_blank" rel="noopener">deusbrand.cl/starken.html</a>.</p>
+    </section>
     <!-- Negocio: ticket promedio, stock, medios de pago y cuándo compran -->
     <section id="sec-negocio" class="plegable cerrada">
       <div class="sec-h"><h2>📦 Negocio · stock, pagos y horarios</h2><div class="sec-h-acc"><span class="pill" id="neg-ticket"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-negocio')">Mostrar ▾</button></div></div>
@@ -2261,6 +2277,27 @@
     cont.innerHTML = html;
   }
 
+  // ── Pedidos recientes con su botón a Starken (2-dic-2026) ──
+  // El servidor ya dice si cada pedido está pagado o enviado y trae el link a
+  // Starken solo para los pagados sin enviar (services/pedidos-panel.js).
+  function pintarPedidos(lista){
+    if (!document.getElementById('t-pedidos')) return;
+    lista = lista || [];
+    var porEnviar = lista.filter(function(p){ return p.pagado && !p.enviado; }).length;
+    var pill = document.getElementById('ped-por-enviar');
+    if (pill) pill.textContent = porEnviar ? porEnviar + ' por enviar' : '';
+    // El estado va al lado del nombre (en el celular la tabla se desliza y
+    // así el botón se ve sin moverla). Un pedido por enviar muestra el botón
+    // en vez de la palabra "Pagado".
+    rows('#t-pedidos', lista, function(p){
+      var link = /^https:\/\//.test(String(p.starken || '')) ? String(p.starken).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
+      var est = link ? '<a class="ped-starken" href="' + link + '" target="_blank" rel="noopener">📦 Starken</a>'
+        : p.enviado ? '🚚 Enviado' : p.pagado ? '✅ Pagado' : (p.estado === 'rejected' ? '✖ Rechazado' : '⏳ Sin pagar');
+      return '<td>' + esc(p.nombre || '—') + '</td><td>' + est + '</td><td>' + fecha(p.fecha) + '</td><td>' + esc(p.comuna || '—') +
+        '</td><td>' + esc(p.color || '—') + '</td><td>' + money(p.total) + '</td>';
+    }, 'pedidos-empty');
+  }
+
   // ── Recomendaciones de la IA ──
   // El POST arranca el análisis y responde al tiro (Netlify corta a los ~26 s);
   // después se pregunta cada 4 s hasta que termina, con un máximo de 5 minutos.
@@ -2351,6 +2388,7 @@
     document.getElementById('s-vent-tot').childNodes[0].nodeValue=d.ventas.total.count+' ';
     document.getElementById('s-vent-tot-m').textContent=money(d.ventas.total.monto);
     document.getElementById('s-tickets').textContent=d.ticketsTotal+(d.ticketsTotal===1?' ticket':' tickets');
+    pintarPedidos(d.pedidos);
     // Las 4 conversiones (hoy / semana / mes / histórica). Antes esto era un
     // textContent que habría borrado el detalle "n de N" de cada tarjeta.
     pintarConversiones(d);

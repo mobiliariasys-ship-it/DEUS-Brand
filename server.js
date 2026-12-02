@@ -28,6 +28,7 @@ const metaCapi = require('./services/meta-capi');
 const metaAds = require('./services/meta-ads');
 const metricasLectura = require('./services/metricas-lectura');
 const recomendaciones_ = require('./services/recomendaciones');
+const pedidosPanel = require('./services/pedidos-panel');
 const avisosPush = require('./services/avisos-push');
 const resenas = require('./services/resenas');
 
@@ -871,10 +872,8 @@ app.get('/admin/stats', (req, res) => {
   if (!clave) return res.status(404).json({ error: 'No disponible' });
   if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
   const snap = metrics.snapshot();
-  const pedidosRecientes = pedidos.slice(-15).reverse().map(p => ({
-    fecha: p.created_at, nombre: p.customer?.name, comuna: p.shipping?.address?.commune,
-    color: p.color, total: p.total, estado: p.status, id: p.preference_id
-  }));
+  // Los últimos 15, con si están pagados y su botón a Starken (services/pedidos-panel.js).
+  const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)));
   // Agregados sobre TODOS los pedidos (la tabla solo muestra los últimos 15).
   // Color: qué color pedir al reponer, ahora que elegirlo ya no depende de un
   // swipe accidental. Comuna: dónde concentrar el reparto y la publicidad.
