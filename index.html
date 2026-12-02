@@ -2598,7 +2598,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       rueda(rot) +
       '<div class="rl-sb">' + cajaSorteo() + '<div><div class="rl-sb-k">Sorteo de ' + nombreMes(mesActual()) + '</div>' +
       '<div class="rl-sb-t">Gana una <b>DEUS Band</b> gratis</div>' +
-      '<div class="rl-sb-s">Solo por girar · 1 ganador cada mes</div>' +
+      '<div class="rl-sb-s">Solo por girar · 1 ganador en ' + nombreMes(mesActual()) + '</div>' +
       '<div class="rl-sb-s" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div></div></div>' +
       '<form class="rl-form" id="rl-form" novalidate><input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Tu correo electrónico">' +
       '<div class="rl-err" id="rl-err" role="alert"></div>' +

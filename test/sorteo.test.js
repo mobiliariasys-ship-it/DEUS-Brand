@@ -241,3 +241,11 @@ test('la caja del sorteo (Higgsfield) es liviana, se abre una vez y respeta "red
     assert.ok(kb < 120, f + ' pesa ' + Math.round(kb) + ' KB');
   }
 });
+
+test('el aviso nombra el mes del sorteo ("1 ganador en diciembre"), no "cada mes"', () => {
+  const html = leer('index.html');
+  const i = html.indexOf('<div class="rl-sb">');
+  const aviso = html.slice(i, html.indexOf("'<form class=\"rl-form\"", i));
+  assert.match(aviso, /1 ganador en ' \+ nombreMes\(mesActual\(\)\)/);
+  assert.ok(!/cada mes|al mes/.test(aviso), 'el pedido del dueño: por diciembre, no por mes');
+});
