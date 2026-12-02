@@ -492,15 +492,12 @@
   .bento .stat.hero .v{font-size:2.75rem;}
   .bento .stat.hero .k{margin-bottom:16px;}
   .bento .stat.hero .v small{font-size:.86rem;margin-left:4px;}
-  /* Hoy, de un vistazo (2-dic-2026): 6 tarjetas con comparación y tendencia. */
-  .hoy-cab{display:flex;justify-content:flex-end;margin:-4px 0 8px;}
-  .hoy-vivo{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;color:#7fd589;border:1px solid rgba(127,213,137,.4);border-radius:999px;padding:5px 11px;}
-  .hoy-vivo .dot{margin:0;}
-  .grid.hoy-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
-  .tile .v{font-size:1.9rem;}
-  .tile .v small{font-size:.8rem;margin-left:4px;}
-  .tile .t-d{font-size:.78rem;color:#9aa6aa;margin-top:7px;line-height:1.4;min-height:1.1em;}
-  .tile .t-sp svg{display:block;width:100%;height:30px;margin-top:8px;}
+  /* Fila 3: las tres conversiones y "Anuncios hoy", de a cuatro. */
+  .bento .stat.cuarto{grid-column:span 3;}
+  /* Diseño de "Hoy, de un vistazo" (2-dic-2026) dentro del bento de siempre:
+     cada número de hoy con su comparación (.t-d) y su tendencia (.t-sp). */
+  .stat .t-d{font-size:.78rem;color:#9aa6aa;margin-top:7px;line-height:1.4;min-height:1.1em;}
+  .stat .t-sp svg{display:block;width:100%;height:30px;margin-top:8px;}
   .t-up{color:#69c46d;font-weight:700;} .t-down{color:#e07a6a;font-weight:700;}
   .alerta.verde{background:rgba(105,196,109,.10);border-color:rgba(105,196,109,.4);border-left-color:#69c46d;}
   .alerta.ambar{background:rgba(242,193,78,.10);border-color:rgba(242,193,78,.4);border-left-color:#f2c14e;}
@@ -523,17 +520,14 @@
   #cascada .cs-kpis span{font-size:.66rem;letter-spacing:1.3px;text-transform:uppercase;color:#9aa6aa;}
   #cascada .cs-kpis small{display:block;font-size:.72rem;color:#9aa6aa;margin-top:2px;}
   #cascada .cs-nota{font-size:.8rem;color:#9aa6aa;margin-top:10px;line-height:1.45;}
-  @media(max-width:1180px){ .grid.hoy-tiles{grid-template-columns:repeat(3,minmax(0,1fr));} }
   @media(max-width:560px){
-    .grid.hoy-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
-    .tile .v{font-size:1.5rem;}
     #cascada .cs{grid-template-columns:104px 1fr 92px;font-size:.8rem;gap:7px;}
     #cascada .cs-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
   }
   @media(max-width:1180px){
     .grid.bento{grid-template-columns:repeat(6,minmax(0,1fr));}
     .bento .stat,.bento .stat.hero,.bento .stat.ancha{grid-column:span 2;}
-    .bento .stat.hero{grid-column:span 3;}
+    .bento .stat.hero,.bento .stat.cuarto{grid-column:span 3;}
     .bento .stat.hero .v{font-size:2.3rem;}
   }
 
@@ -597,7 +591,7 @@
      vidrio con menos desenfoque: en el celular el blur grande cuesta fluidez. */
   @media(max-width:560px){
     .grid.bento{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
-    .bento .stat,.bento .stat.ancha{grid-column:span 1;}
+    .bento .stat,.bento .stat.ancha,.bento .stat.cuarto{grid-column:span 1;}
     .bento .stat.hero,.bento .stat.ancha:last-child{grid-column:span 2;}
     .bento .stat.hero .v{font-size:2.1rem;}
     .stat{padding:14px 14px 13px;}
@@ -663,56 +657,40 @@
          error únicamente se veía en los logs de Render. -->
     <div id="alertas"></div>
 
-    <!-- HOY, DE UN VISTAZO (opción 1 de la reestructuración, elegida por el
-         dueño el 2-dic-2026): lo primero responde "¿cómo voy hoy?". Cada
-         número trae su comparación (ayer a esta hora o promedio de 7 días) y
-         su tendencia de 14 días; las alertas van arriba (#alertas); después el
-         embudo de hoy y la cascada de lo vendido a la utilidad (de la opción
-         3, que el dueño también pidió). El resto de los números quedó en "Más
-         números", plegado. Los ids de antes se mantienen: los llena el mismo
-         código (pintarTodo, pintarConversiones, pintarUtilTarjeta...). -->
-    <div class="hoy-cab"><span class="hoy-vivo"><span class="dot on"></span><b id="s-live">0</b> viendo ahora</span></div>
+    <!-- Tarjetas en "bento", en el orden de siempre: el dueño pidió el
+         2-dic-2026 volver a este orden pero con el diseño de "Hoy, de un
+         vistazo": cada número de hoy trae su comparación (ayer a esta hora o
+         promedio de 7 días) y su tendencia de 14 días, y las alertas de hoy van
+         arriba. El embudo de hoy va después de los gráficos y la cascada al
+         principio de "Plata". Los llena el mismo código de siempre (pintarTodo,
+         pintarConversiones, pintarUtilTarjeta) más pintarHoy y pintarHoyUtil. -->
     <div id="alertas-hoy"></div>
-    <div class="grid hoy-tiles">
-      <div class="stat tile"><div class="k">Ventas hoy</div><div class="v" id="s-vent-hoy">0 <small id="s-vent-hoy-m"></small></div><div class="t-d" id="t-vent-d"></div><div class="t-sp" id="t-vent-sp"></div></div>
-      <div class="stat tile" style="cursor:pointer" onclick="verUtilHistorica()" title="Ver la utilidad día por día"><div class="k" id="s-util-k">Utilidad hoy</div><div class="v" id="s-util">— <small id="s-util-m"></small></div><div class="t-d" id="t-util-d"></div><div class="t-sp" id="t-util-sp"></div></div>
-      <div class="stat tile"><div class="k">Conversión hoy</div><div class="v" id="s-conv-hoy">— <small id="s-conv-hoy-d"></small></div><div class="t-d" id="t-conv-d"></div><div class="t-sp" id="t-conv-sp"></div></div>
+    <div class="grid bento">
+      <!-- Fila 1: la plata y la conversión de hoy, la utilidad y los correos.
+           Utilidad: sin días elegidos en el gráfico de Conversión, la de hoy
+           (con la histórica desde que los ads van con IVA en chico); con días
+           elegidos, la de esos días. -->
+      <div class="stat gold hero"><div class="k">Ventas hoy</div><div class="v" id="s-vent-hoy">0 <small id="s-vent-hoy-m"></small></div><div class="t-d" id="t-vent-d"></div><div class="t-sp" id="t-vent-sp"></div></div>
+      <div class="stat gold hero"><div class="k">Conversión hoy</div><div class="v" id="s-conv-hoy">— <small id="s-conv-hoy-d"></small></div><div class="t-d" id="t-conv-d"></div><div class="t-sp" id="t-conv-sp"></div></div>
+      <div class="stat hero" style="cursor:pointer" onclick="verUtilHistorica()" title="Ver la utilidad día por día"><div class="k" id="s-util-k">Utilidad hoy</div><div class="v" id="s-util">— <small id="s-util-m"></small></div><div class="t-d" id="t-util-d"></div><div class="t-sp" id="t-util-sp"></div></div>
       <!-- Correos que dejaron hoy en la ruleta y cuánto varía contra ayer a esta
            misma hora (pedido del dueño, 2-dic-2026). Ver correosHoyVsAyer(). -->
-      <div class="stat tile" style="cursor:pointer" onclick="irA('sec-ruleta')" title="Ver los correos por día"><div class="k">Correos hoy</div><div class="v" id="s-correos-hoy">— <small id="s-correos-pct"></small></div><div class="t-d" id="s-correos-hoy-m"></div><div class="t-sp" id="t-correos-sp"></div></div>
-      <div class="stat tile"><div class="k">Visitas hoy</div><div class="v" id="s-vhoy">0</div><div class="t-d" id="t-vis-d"></div><div class="t-sp" id="t-vis-sp"></div></div>
-      <div class="stat tile" style="cursor:pointer" onclick="irA('sec-ads')" title="Ver los anuncios"><div class="k">Anuncios hoy</div><div class="v" id="t-ads">—</div><div class="t-d" id="t-ads-d"></div><div class="t-sp" id="t-ads-sp"></div></div>
+      <div class="stat hero" style="cursor:pointer" onclick="irA('sec-ruleta')" title="Ver los correos por día"><div class="k">Correos hoy</div><div class="v" id="s-correos-hoy">— <small id="s-correos-pct"></small></div><div class="t-d" id="s-correos-hoy-m"></div><div class="t-sp" id="t-correos-sp"></div></div>
+      <!-- Fila 2: tráfico en vivo, ventas y stock. Ventas del periodo = el
+           elegido en la barra de abajo (semana, mes, etc.). -->
+      <div class="stat live"><div class="k"><span class="dot on"></span>Viendo ahora</div><div class="v" id="s-live">0</div></div>
+      <div class="stat"><div class="k">Visitas hoy</div><div class="v" id="s-vhoy">0</div><div class="t-d" id="t-vis-d"></div><div class="t-sp" id="t-vis-sp"></div></div>
+      <div class="stat"><div class="k">Tiempo promedio <span onclick="resetTiempo()" title="Reiniciar el promedio (limpia tu tiempo)" style="margin-left:auto;cursor:pointer;color:#777;font-size:.8rem">⟳</span></div><div class="v" id="s-tprom">—</div></div>
+      <div class="stat gold"><div class="k" id="s-perv-k">Ventas del periodo</div><div class="v" id="s-perv">— <small id="s-perv-m"></small></div></div>
+      <div class="stat"><div class="k">Ventas totales</div><div class="v" id="s-vent-tot">0 <small id="s-vent-tot-m"></small></div></div>
+      <div class="stat"><div class="k">Stock restante</div><div class="v" id="s-stock">—</div></div>
+      <!-- Fila 3: la conversión en sus otras ventanas, juntas y comparables
+           (hoy vs. semana vs. mes vs. siempre), y el gasto en anuncios de hoy. -->
+      <div class="stat gold cuarto"><div class="k">Conversión semana</div><div class="v" id="s-conv-sem">— <small id="s-conv-sem-d"></small></div></div>
+      <div class="stat gold cuarto"><div class="k">Conversión mes</div><div class="v" id="s-conv-mes">— <small id="s-conv-mes-d"></small></div></div>
+      <div class="stat cuarto"><div class="k">Conversión histórica</div><div class="v" id="s-conv">— <small id="s-conv-d"></small></div></div>
+      <div class="stat cuarto" style="cursor:pointer" onclick="irA('sec-ads')" title="Ver los anuncios"><div class="k">Anuncios hoy</div><div class="v" id="t-ads">—</div><div class="t-d" id="t-ads-d"></div><div class="t-sp" id="t-ads-sp"></div></div>
     </div>
-
-    <!-- Embudo de hoy: de cada 100 visitas de hoy, cuántas dejan su correo,
-         abren el checkout y pagan. Dice dónde se cae la venta HOY. -->
-    <section id="sec-hoy-embudo">
-      <div class="sec-h"><h2>🫗 Embudo de hoy</h2><span class="pill">dónde se cae la venta</span></div>
-      <div id="hoy-embudo"></div>
-    </section>
-
-    <!-- Cascada (de la opción 3): de lo vendido a la utilidad, con la misma
-         cuenta que "Utilidad diaria" (services/utilidad.js calcularDia). -->
-    <section id="sec-cascada">
-      <div class="sec-h"><h2>💰 De lo vendido a la utilidad</h2><div class="sec-h-acc ctr-rango" id="cas-rango">
-        <button data-cdias="1" onclick="cascadaDias(1)">Hoy</button><button data-cdias="7" class="on" onclick="cascadaDias(7)">7 días</button><button data-cdias="30" onclick="cascadaDias(30)">30 días</button></div></div>
-      <div id="cascada"></div>
-    </section>
-
-    <!-- El resto de los números de antes, juntos y plegados. Ventas del periodo
-         = el elegido en la barra de abajo (semana, mes, etc.). -->
-    <section id="sec-masnum" class="plegable cerrada">
-      <div class="sec-h"><h2>🔢 Más números</h2><button class="btn ghost plegar-btn" onclick="plegar('sec-masnum')">Mostrar ▾</button></div>
-      <div class="grid bento">
-        <div class="stat"><div class="k">Tiempo promedio <span onclick="resetTiempo()" title="Reiniciar el promedio (limpia tu tiempo)" style="margin-left:auto;cursor:pointer;color:#777;font-size:.8rem">⟳</span></div><div class="v" id="s-tprom">—</div></div>
-        <div class="stat gold"><div class="k" id="s-perv-k">Ventas del periodo</div><div class="v" id="s-perv">— <small id="s-perv-m"></small></div></div>
-        <div class="stat"><div class="k">Ventas totales</div><div class="v" id="s-vent-tot">0 <small id="s-vent-tot-m"></small></div></div>
-        <div class="stat"><div class="k">Stock restante</div><div class="v" id="s-stock">—</div></div>
-        <div class="stat gold ancha"><div class="k">Conversión semana</div><div class="v" id="s-conv-sem">— <small id="s-conv-sem-d"></small></div></div>
-        <div class="stat gold ancha"><div class="k">Conversión mes</div><div class="v" id="s-conv-mes">— <small id="s-conv-mes-d"></small></div></div>
-        <div class="stat ancha"><div class="k">Conversión histórica</div><div class="v" id="s-conv">— <small id="s-conv-d"></small></div></div>
-      </div>
-    </section>
 
     <!-- Filtro de periodo: aplica a la conducta y las ventas del periodo (el checkout tiene el suyo).
          Sirve para medir si un cambio funcionó, comparando con el acumulado. -->
@@ -757,8 +735,23 @@
     </section>
     </div>
 
+    <!-- Embudo de hoy: de cada 100 visitas de hoy, cuántas dejan su correo,
+         abren el checkout y pagan. Dice dónde se cae la venta HOY. -->
+    <section id="sec-hoy-embudo">
+      <div class="sec-h"><h2>🫗 Embudo de hoy</h2><span class="pill">dónde se cae la venta</span></div>
+      <div id="hoy-embudo"></div>
+    </section>
+
     <!-- Plata: utilidad, gasto en ads por hora, Ads Manager y qué canal deja plata. -->
     <div class="grupo-h">💰 Plata · cuánto queda y en qué se va</div>
+    <!-- Cascada (de la opción 3): de lo vendido a la utilidad, con la misma
+         cuenta que "Utilidad diaria" (services/utilidad.js calcularDia). -->
+    <section id="sec-cascada">
+      <div class="sec-h"><h2>💰 De lo vendido a la utilidad</h2><div class="sec-h-acc ctr-rango" id="cas-rango">
+        <button data-cdias="1" onclick="cascadaDias(1)">Hoy</button><button data-cdias="7" class="on" onclick="cascadaDias(7)">7 días</button><button data-cdias="30" onclick="cascadaDias(30)">30 días</button></div></div>
+      <div id="cascada"></div>
+    </section>
+
     <section id="sec-utilidad">
       <div class="sec-h"><h2>💰 Utilidad diaria</h2><button class="btn ghost" onclick="cargarUtilidad()">Actualizar</button></div>
       <div class="sec-act" id="util-act"></div>

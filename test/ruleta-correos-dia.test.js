@@ -120,6 +120,6 @@ test('la tarjeta "Correos hoy" compara contra ayer a esta misma hora', () => {
   // Ayer a esta hora sin correos: no hay % (no se divide por cero).
   assert.strictEqual(f([{ email: 'a@x.cl', fecha: '2026-12-02T14:00:00Z' }], ahora).variacion, null);
   // Está arriba, entre las tarjetas grandes, y se llena desde la ruleta.
-  assert.match(HTML, /<div class="stat tile"[^>]*><div class="k">Correos hoy<\/div><div class="v" id="s-correos-hoy">/);
+  assert.match(HTML, /<div class="stat hero"[^>]*><div class="k">Correos hoy<\/div><div class="v" id="s-correos-hoy">/);
   assert.match(HTML, /var ch = correosHoyVsAyer\(pers\)/);
 });
