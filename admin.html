@@ -593,17 +593,15 @@
       <button class="nav-i" onclick="irA('sec-graficos',this)"><span class="ico">📈</span> Gráficos</button>
       <!-- Mismo orden que el panel: utilidad, Ruleta, el resto de Plata, Conversión, Operación y Registros. -->
       <button class="nav-i" onclick="irA('sec-utilidad',this)"><span class="ico">💰</span> Utilidad</button>
-      <button class="nav-i" onclick="irA('sec-utilmes',this)"><span class="ico">📅</span> Por mes</button>
       <button class="nav-i" onclick="irA('sec-ruleta',this)"><span class="ico">🎡</span> Ruleta</button>
+      <button class="nav-i" onclick="irA('sec-utilmes',this)"><span class="ico">📅</span> Por mes</button>
       <button class="nav-i" onclick="irA('sec-checkout',this)"><span class="ico">🧾</span> Checkout</button>
       <button class="nav-i" onclick="irA('sec-gastoh',this)"><span class="ico">⏱️</span> Gasto por hora</button>
       <button class="nav-i" onclick="irA('sec-ads',this)"><span class="ico">📣</span> Ads</button>
       <button class="nav-i" onclick="irA('sec-canales',this)"><span class="ico">💸</span> Canales</button>
-      <button class="nav-i" onclick="irA('sec-embudo',this)"><span class="ico">🫗</span> Embudo</button>
       <button class="nav-i" onclick="irA('sec-conducta',this)"><span class="ico">🧭</span> Conducta</button>
       <button class="nav-i" onclick="irA('sec-convierte',this)"><span class="ico">🎯</span> Convierte</button>
       <button class="nav-i" onclick="irA('sec-negocio',this)"><span class="ico">📦</span> Negocio</button>
-      <button class="nav-i" onclick="irA('sec-pedidos',this)"><span class="ico">🚚</span> Pedidos</button>
       <button class="nav-i" onclick="irA('sec-resenas',this)"><span class="ico">⭐</span> Reseñas</button>
       <button class="nav-i" onclick="irA('sec-chat',this)"><span class="ico">💬</span> Chat</button>
       <button class="nav-i" onclick="irA('sec-ventas',this)"><span class="ico">💳</span> Ventas</button>
@@ -710,19 +708,7 @@
       <div class="empty" id="util-off" style="display:none">No se pudo cargar la utilidad.</div>
     </section>
 
-    <!-- Utilidad por mes (pedido del dueño, 10-nov-2026): los mismos días de la
-         tabla diaria sumados por mes calendario, menos las devoluciones
-         pagadas a clientes. Va justo DEBAJO de la diaria (mismo día: primero
-         la puso arriba y pidió bajarla). -->
-    <section id="sec-utilmes">
-      <div class="sec-h"><h2>📅 Utilidad por mes</h2><button class="btn ghost" onclick="cargarUtilMensual()">Actualizar</button></div>
-      <div class="sec-act" id="utilmes-act"></div>
-      <div class="util-tabla" id="utilmes-tabla"></div>
-      <div class="util-nota" id="utilmes-nota"></div>
-      <div class="empty" id="utilmes-off" style="display:none">No se pudo cargar la utilidad por mes.</div>
-    </section>
-
-    <!-- Ruleta "Gira y gana": justo debajo de la utilidad por mes (pedido del
+    <!-- Ruleta "Gira y gana": justo debajo de la utilidad diaria (pedido del
          dueño, 23-nov-2026; desde el 10-nov iba después de todo el grupo Plata). -->
     <div class="grupo-h">🎡 Ruleta · Gira y gana</div>
     <section id="sec-ruleta">
@@ -798,14 +784,26 @@
       <div class="empty" id="ruleta-empty" style="display:none">Todavía nadie ha dejado su correo en la ruleta.</div>
     </section>
 
+    <!-- Utilidad por mes (pedido del dueño, 10-nov-2026): los mismos días de la
+         tabla diaria sumados por mes calendario, menos las devoluciones
+         pagadas a clientes. Va DEBAJO de los correos de la ruleta (pedido del
+         dueño, 2-dic-2026; antes iba justo debajo de la diaria). -->
+    <section id="sec-utilmes">
+      <div class="sec-h"><h2>📅 Utilidad por mes</h2><button class="btn ghost" onclick="cargarUtilMensual()">Actualizar</button></div>
+      <div class="sec-act" id="utilmes-act"></div>
+      <div class="util-tabla" id="utilmes-tabla"></div>
+      <div class="util-nota" id="utilmes-nota"></div>
+      <div class="empty" id="utilmes-off" style="display:none">No se pudo cargar la utilidad por mes.</div>
+    </section>
+
     <!-- El resto de Plata (checkout, gasto por hora, ads y canales) sigue
          debajo de la ruleta, con su propio título. -->
     <div class="grupo-h">💸 Plata · checkout, anuncios y canales</div>
     <!-- Embudo DENTRO del checkout: dónde se cae la gente que ya lo abrió.
          Iba justo debajo de la utilidad diaria (pedido del dueño, 30-oct-2026;
          antes iba arriba de todo); desde el 23-nov la ruleta va antes. -->
-    <section id="sec-checkout">
-      <div class="sec-h"><h2>🧾 Dentro del checkout · dónde se caen</h2><span class="pill" id="co-drop"></span></div>
+    <section id="sec-checkout" class="plegable cerrada">
+      <div class="sec-h"><h2>🧾 Dentro del checkout · dónde se caen</h2><div class="sec-h-acc"><span class="pill" id="co-drop"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-checkout')">Mostrar ▾</button></div></div>
       <!-- Filtro propio del checkout: no mueve el periodo del resto del panel. -->
       <div class="rango-bar co-filtros">
         <button class="rango-btn co-rango" data-co="1" onclick="setRangoCheckout(1)">Hoy</button>
@@ -896,8 +894,8 @@
       </div>
     </div>
 
-    <section id="sec-gastoh">
-      <div class="sec-h"><h2>⏱️ Gasto por hora · en vivo</h2><button class="btn ghost" onclick="cargarGastoHora(true)">Actualizar</button></div>
+    <section id="sec-gastoh" class="plegable cerrada">
+      <div class="sec-h"><h2>⏱️ Gasto por hora · en vivo</h2><div class="sec-h-acc"><button class="btn ghost solo-abierta" onclick="cargarGastoHora(true)">Actualizar</button><button class="btn ghost plegar-btn" onclick="plegar('sec-gastoh')">Mostrar ▾</button></div></div>
       <div class="sec-act" id="gh-act"></div>
       <div class="util-kpis" id="gh-kpis"></div>
       <div class="ctr-wrap" id="gh-wrap" style="display:none;position:relative;">
@@ -914,8 +912,8 @@
       <div class="empty" id="gh-off" style="display:none"></div>
     </section>
 
-    <section id="sec-ads">
-      <div class="sec-h"><h2>📣 Ads Manager (Meta) · últimos 7 días, con hoy</h2><button class="btn ghost" onclick="cargarAds()">Actualizar</button></div>
+    <section id="sec-ads" class="plegable cerrada">
+      <div class="sec-h"><h2>📣 Ads Manager (Meta) · últimos 7 días, con hoy</h2><div class="sec-h-acc"><button class="btn ghost solo-abierta" onclick="cargarAds()">Actualizar</button><button class="btn ghost plegar-btn" onclick="plegar('sec-ads')">Mostrar ▾</button></div></div>
       <div class="sec-act" id="ads-act"></div>
       <div class="empty" id="ads-off" style="display:none">Meta Ads no está configurado (falta META_ADS_ACCESS_TOKEN / META_AD_ACCOUNT_ID).</div>
       <div class="empty" id="ads-empty" style="display:none">Sin campañas.</div>
@@ -964,8 +962,8 @@
     <!-- Conversión por fuente y dispositivo. El dato ya se guardaba (cuando
          alguien compra viaja su sesión entera, incluido fuente: y disp:) pero
          el panel lo descartaba. Es lo que dice DÓNDE poner la plata. -->
-    <section id="sec-canales">
-      <div class="sec-h"><h2>💸 Qué canal deja plata</h2><span class="pill" id="canal-base"></span></div>
+    <section id="sec-canales" class="plegable cerrada">
+      <div class="sec-h"><h2>💸 Qué canal deja plata</h2><div class="sec-h-acc"><span class="pill" id="canal-base"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-canales')">Mostrar ▾</button></div></div>
       <p style="color:#777;font-size:.78rem;margin:0 0 14px">De cada 100 visitas de ese canal, cuántas compraron. Es el dato para decidir dónde invertir en publicidad. <b style="color:#6fd0f5">Respeta el filtro de periodo</b> — compradores y visitantes se cuentan en la misma ventana.</p>
       <div class="cond-grid">
         <div class="cond-col">
@@ -980,19 +978,10 @@
       <div class="empty" id="canal-empty" style="display:none">Aún sin compras rastreadas por canal.</div>
     </section>
 
-    <!-- Conversión: embudo, conducta y qué lleva a comprar (el checkout va arriba de todo). -->
-    <div class="grupo-h">🫗 Conversión · dónde se cae la venta</div>
-    <section id="sec-embudo">
-      <div class="sec-h"><h2>🫗 Embudo · dónde se caen</h2><span class="pill" id="funnel-conv"></span></div>
-      <div id="funnel">
-        <div class="fn-row"><div class="fn-lbl">👀 Visitas</div><div class="fn-track"><div class="fn-bar" id="fn-vis"></div></div><div class="fn-val" id="fn-vis-v">0</div></div>
-        <div class="fn-row"><div class="fn-lbl">🛒 Abrieron checkout</div><div class="fn-track"><div class="fn-bar" id="fn-co"></div></div><div class="fn-val" id="fn-co-v">0</div></div>
-        <div class="fn-row"><div class="fn-lbl">✅ Pagaron</div><div class="fn-track"><div class="fn-bar" id="fn-pay"></div></div><div class="fn-val" id="fn-pay-v">0</div></div>
-      </div>
-    </section>
-
-    <section id="sec-conducta">
-      <div class="sec-h"><h2>🧭 Conducta del visitante</h2><span class="pill" id="cond-base"></span></div>
+    <!-- Conducta y qué lleva a comprar (plegadas). El título "Conversión · dónde se
+         cae la venta" y el embudo general se sacaron (pedido del dueño, 2-dic-2026). -->
+    <section id="sec-conducta" class="plegable cerrada">
+      <div class="sec-h"><h2>🧭 Conducta del visitante</h2><div class="sec-h-acc"><span class="pill" id="cond-base"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-conducta')">Mostrar ▾</button></div></div>
       <div class="cond-grid">
         <div class="cond-col">
           <h3 class="cond-h">📜 Hasta dónde llegan (scroll)</h3>
@@ -1014,8 +1003,8 @@
       <div class="empty" id="cond-empty" style="display:none">Aún no hay datos de conducta. Se llenan con las próximas visitas.</div>
     </section>
 
-    <section id="sec-convierte">
-      <div class="sec-h"><h2>🎯 Qué lleva a comprar</h2><span class="pill" id="conv-base"></span></div>
+    <section id="sec-convierte" class="plegable cerrada">
+      <div class="sec-h"><h2>🎯 Qué lleva a comprar</h2><div class="sec-h-acc"><span class="pill" id="conv-base"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-convierte')">Mostrar ▾</button></div></div>
       <!-- Dos formas de leer lo mismo:
            "Tasa de conversión" = de los que hicieron la acción, cuántos compraron.
            "% de compradores"   = de los que compraron, cuántos hicieron la acción. -->
@@ -1031,8 +1020,8 @@
     <!-- Operación del día a día. -->
     <div class="grupo-h">📦 Operación · stock, pedidos y clientes</div>
     <!-- Negocio: ticket promedio, stock, medios de pago y cuándo compran -->
-    <section id="sec-negocio">
-      <div class="sec-h"><h2>📦 Negocio · stock, pagos y horarios</h2><span class="pill" id="neg-ticket"></span></div>
+    <section id="sec-negocio" class="plegable cerrada">
+      <div class="sec-h"><h2>📦 Negocio · stock, pagos y horarios</h2><div class="sec-h-acc"><span class="pill" id="neg-ticket"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-negocio')">Mostrar ▾</button></div></div>
       <div class="cond-grid">
         <div class="cond-col">
           <h3 class="cond-h">🎨 Pedidos por color</h3>
@@ -1053,14 +1042,8 @@
       <div id="neg-dias"></div>
     </section>
 
-    <section id="sec-pedidos">
-      <div class="sec-h"><h2>📦 Pedidos recientes</h2></div>
-      <div class="scroll"><table id="t-pedidos"><thead><tr><th>Fecha</th><th>Cliente</th><th>Comuna</th><th>Color</th><th>Total</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
-      <div class="empty" id="pedidos-empty" style="display:none">Sin pedidos recientes.</div>
-    </section>
-
-    <section id="sec-resenas">
-      <div class="sec-h"><h2>⭐ Reseñas · subir a la web</h2><span class="pill" id="rp-total"></span></div>
+    <section id="sec-resenas" class="plegable cerrada">
+      <div class="sec-h"><h2>⭐ Reseñas · subir a la web</h2><div class="sec-h-acc"><span class="pill" id="rp-total"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-resenas')">Mostrar ▾</button></div></div>
       <div class="rp-form">
         <div class="vm-grid">
           <div class="vm-campo"><label for="rp-autor">Quién la escribió</label><input id="rp-autor" maxlength="60" placeholder="@usuario o nombre" autocomplete="off"></div>
@@ -1115,10 +1098,6 @@
       <div class="empty" id="tickets-empty" style="display:none">Aún no hay tickets canjeados.</div>
     </section>
 
-    <p style="font-size:.66rem;color:#666;line-height:1.5;margin-top:18px">
-      Las visitas en vivo son en tiempo real. Ventas, pedidos y conducta se guardan en base de datos
-      y sobreviven a los reinicios del servidor; además cada venta y cada ticket también te llegan por correo (respaldo permanente).
-    </p>
 
     </main>
    </div>
@@ -1135,14 +1114,18 @@
   function fecha(s){ try{ return new Date(s).toLocaleString('es-CL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(e){ return '—'; } }
 
   // Navegación del sidebar (scroll a la sección + estado activo)
-  // Secciones plegables (Últimas ventas y Tickets del sorteo): empiezan
-  // cerradas para que el panel muestre primero lo que se mira a diario.
+  // Secciones plegables: empiezan cerradas para que el panel muestre primero
+  // lo que se mira a diario. Desde el 2-dic-2026 (pedido del dueño) también
+  // checkout, gasto por hora, Ads, canales, conducta, qué lleva a comprar,
+  // negocio y reseñas, además de Últimas ventas y Tickets del sorteo.
   // Sin `abrir` alterna; con true/false abre o cierra.
   function plegar(id, abrir){
     var s=document.getElementById(id); if(!s) return;
     var cerrar = abrir===undefined ? !s.classList.contains('cerrada') : !abrir;
     s.classList.toggle('cerrada', cerrar);
     var b=s.querySelector('.plegar-btn'); if(b) b.textContent = cerrar ? 'Mostrar ▾' : 'Ocultar ▴';
+    // Los gráficos que se dibujaron escondidos quedaron de ancho 0: al abrir se redibujan.
+    if(!cerrar){ try{ window.dispatchEvent(new Event('resize')); }catch(e){} }
   }
   // Ir desde la barra lateral a una sección plegada la abre.
   function irA(id, el){ var t=document.getElementById(id); if(t && t.classList.contains('cerrada')) plegar(id, true); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); if(el){ var ns=document.querySelectorAll('.nav-i'); for(var i=0;i<ns.length;i++) ns[i].classList.remove('active'); el.classList.add('active'); } }
@@ -1384,6 +1367,7 @@
 
   // Embudo: barras proporcionales a las visitas (la base = 100%) y % de cada paso.
   function pintarEmbudo(e, conv){
+    if(!document.getElementById('funnel')) return; // el embudo general se sacó del panel (2-dic-2026)
     var vis=e.visitas||0, co=e.checkouts||0, pay=e.ventas||0;
     var base=Math.max(vis,1);
     var pct=function(n){ return Math.round(n/base*100); };
@@ -2043,7 +2027,7 @@
     tickets=d.tickets||[];
     rows('#t-tickets',tickets,function(t){ return '<td><b>#'+String(t.numero||0).padStart(4,"0")+'</b></td><td>'+esc(t.nombre||'—')+'</td><td>'+esc(t.instagram||'—')+'</td><td>'+esc(t.orden)+'</td><td>'+fecha(t.fecha)+'</td>'; },'tickets-empty');
     rows('#t-ventas',d.ventas.ultimas||[],function(v){ return '<td>'+fecha(v.fecha)+'</td><td>'+esc(v.nombre||'—')+'</td><td>'+esc(v.metodo)+'</td><td>'+money(v.monto)+'</td>'; },'ventas-empty');
-    rows('#t-pedidos',d.pedidos||[],function(p){ return '<td>'+fecha(p.fecha)+'</td><td>'+esc(p.nombre||'—')+'</td><td>'+esc(p.comuna||'—')+'</td><td>'+esc((p.color||'—'))+'</td><td>'+money(p.total)+'</td><td><span class="pill">'+esc(p.estado||'—')+'</span></td>'; },'pedidos-empty');
+    if(document.getElementById('t-pedidos')) rows('#t-pedidos',d.pedidos||[],function(p){ return '<td>'+fecha(p.fecha)+'</td><td>'+esc(p.nombre||'—')+'</td><td>'+esc(p.comuna||'—')+'</td><td>'+esc((p.color||'—'))+'</td><td>'+money(p.total)+'</td><td><span class="pill">'+esc(p.estado||'—')+'</span></td>'; },'pedidos-empty');
     var u30=d.ultimos30||[];
     var totalVistas=0; u30.forEach(function(x){ totalVistas+=x.vistas; });
     document.getElementById('chart-total').textContent=totalVistas+' vistas en 30 días';

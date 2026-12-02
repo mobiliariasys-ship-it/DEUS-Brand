@@ -11,28 +11,30 @@ const path = require('path');
 const HTML = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
 const pos = id => { const i = HTML.indexOf('<section id="' + id + '"'); assert.ok(i >= 0, 'falta ' + id); return i; };
 
-test('debajo de la utilidad diaria va la utilidad por mes, la ruleta, el checkout y el gasto por hora', () => {
+test('debajo de la utilidad diaria va la ruleta, la utilidad por mes, el checkout y el gasto por hora', () => {
   // El 30-oct el dueño pidió el checkout justo debajo de la utilidad diaria; el
-  // 10-nov pidió la utilidad por mes debajo de la diaria, así que va entre las dos;
-  // el 23-nov pidió la ruleta ("Gira y gana") justo debajo de la utilidad por mes.
+  // 10-nov pidió la utilidad por mes debajo de la diaria; el 23-nov, la ruleta
+  // ("Gira y gana") justo debajo de la utilidad por mes; y el 2-dic, la utilidad
+  // por mes debajo de los correos de la ruleta.
   const ids = [...HTML.matchAll(/<section id="(sec-[a-z]+)"/g)].map(m => m[1]);
   const u = ids.indexOf('sec-utilidad');
-  assert.deepStrictEqual(ids.slice(u, u + 5), ['sec-utilidad', 'sec-utilmes', 'sec-ruleta', 'sec-checkout', 'sec-gastoh']);
+  assert.deepStrictEqual(ids.slice(u, u + 5), ['sec-utilidad', 'sec-ruleta', 'sec-utilmes', 'sec-checkout', 'sec-gastoh']);
 });
 
 test('las secciones van agrupadas y los registros plegados al final', () => {
-  // Plata primero (utilidad diaria y, debajo, la utilidad por mes), la ruleta justo
-  // debajo de la utilidad por mes (pedido del dueño, 23-nov-2026; del 10-nov al 23-nov
-  // iba después de todo Plata) y el resto de Plata con su propio título.
-  const orden = ['sec-utilidad', 'sec-utilmes', 'sec-ruleta', 'sec-checkout', 'sec-gastoh', 'sec-ads', 'sec-canales', 'sec-embudo', 'sec-conducta',
-    'sec-convierte', 'sec-negocio', 'sec-pedidos', 'sec-resenas', 'sec-chat', 'sec-ventas', 'sec-sorteo'];
+  // Plata primero (utilidad diaria), la ruleta y, debajo de sus correos, la utilidad
+  // por mes (pedido del dueño, 2-dic-2026), y el resto de Plata con su propio título.
+  // El 2-dic también se sacaron "Pedidos recientes" y el embudo general con su título
+  // "Conversión · dónde se cae la venta".
+  const orden = ['sec-utilidad', 'sec-ruleta', 'sec-utilmes', 'sec-checkout', 'sec-gastoh', 'sec-ads', 'sec-canales', 'sec-conducta',
+    'sec-convierte', 'sec-negocio', 'sec-resenas', 'sec-chat', 'sec-ventas', 'sec-sorteo'];
   const posiciones = orden.map(pos);
   assert.deepStrictEqual(posiciones, posiciones.slice().sort((a, b) => a - b), 'orden de las secciones');
-  assert.strictEqual((HTML.match(/<div class="grupo-h">/g) || []).length, 6);
+  assert.strictEqual((HTML.match(/<div class="grupo-h">/g) || []).length, 5);
   const ru = HTML.indexOf('<div class="grupo-h">🎡 Ruleta · Gira y gana</div>');
   const plata2 = HTML.indexOf('<div class="grupo-h">💸 Plata · checkout, anuncios y canales</div>');
-  assert.ok(pos('sec-utilmes') < ru && ru < pos('sec-ruleta'), 'el título de la ruleta va entre la utilidad por mes y la ruleta');
-  assert.ok(pos('sec-ruleta') < plata2 && plata2 < pos('sec-checkout'), 'el resto de Plata lleva su título después de la ruleta');
+  assert.ok(pos('sec-utilidad') < ru && ru < pos('sec-ruleta'), 'el título de la ruleta va entre la utilidad diaria y la ruleta');
+  assert.ok(pos('sec-utilmes') < plata2 && plata2 < pos('sec-checkout'), 'el resto de Plata lleva su título después de la utilidad por mes');
   for (const id of ['sec-ventas', 'sec-sorteo']) {
     assert.match(HTML, new RegExp('<section id="' + id + '" class="plegable cerrada">'), id + ' empieza plegada');
     assert.match(HTML, new RegExp("onclick=\"plegar\\('" + id + "'\\)\">Mostrar ▾</button>"));
@@ -103,8 +105,22 @@ test('las tarjetas de arriba van en bento: ventas, conversión de hoy y utilidad
 
 test('el checkout ya no va arriba de todo: queda después de los gráficos, en el grupo de la plata', () => {
   assert.ok(pos('sec-checkout') > HTML.indexOf('id="sec-graficos"'));
-  assert.ok(pos('sec-checkout') > HTML.indexOf('<div class="grupo-h">💰 Plata'));
-  assert.ok(pos('sec-checkout') < HTML.indexOf('<div class="grupo-h">🫗 Conversión'));
+  assert.ok(pos('sec-checkout') > HTML.indexOf('<div class="grupo-h">💸 Plata · checkout'));
+  assert.ok(pos('sec-checkout') < HTML.indexOf('<div class="grupo-h">📦 Operación'));
+});
+
+test('lo que el dueño mira menos empieza plegado; lo que pidió sacar ya no está (2-dic-2026)', () => {
+  for (const id of ['sec-checkout', 'sec-gastoh', 'sec-ads', 'sec-canales', 'sec-conducta', 'sec-convierte', 'sec-negocio', 'sec-resenas']) {
+    assert.match(HTML, new RegExp('<section id="' + id + '" class="plegable cerrada">'), id + ' empieza plegada');
+    assert.match(HTML, new RegExp("onclick=\"plegar\\('" + id + "'\\)\">Mostrar ▾</button>"), id + ' tiene su botón Mostrar');
+  }
+  // La utilidad diaria y por mes y la ruleta siguen abiertas.
+  for (const id of ['sec-utilidad', 'sec-utilmes', 'sec-ruleta']) assert.match(HTML, new RegExp('<section id="' + id + '">'), id + ' abierta');
+  assert.ok(!HTML.includes('id="sec-pedidos"'), 'sin Pedidos recientes');
+  assert.ok(!HTML.includes('id="sec-embudo"') && !HTML.includes('🫗 Conversión · dónde se cae la venta</div>'), 'sin el embudo general');
+  assert.ok(!HTML.includes('Las visitas en vivo son en tiempo real'), 'sin la nota del pie');
+  // Al abrir una plegada, los gráficos se redibujan (escondidos quedaban de ancho 0).
+  assert.match(HTML, /if\(!cerrar\)\{ try\{ window\.dispatchEvent\(new Event\('resize'\)\); \}catch\(e\)\{\} \}/);
 });
 
 test('el checkout tiene su filtro propio: hoy, ayer, semana, mes y todo', () => {
