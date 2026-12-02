@@ -27,6 +27,7 @@ const { programarRecuperacion, marcarPagadoPorEmail } = require('./services/reco
 const metaCapi = require('./services/meta-capi');
 const metaAds = require('./services/meta-ads');
 const metricasLectura = require('./services/metricas-lectura');
+const recomendaciones_ = require('./services/recomendaciones');
 const avisosPush = require('./services/avisos-push');
 const resenas = require('./services/resenas');
 
@@ -1320,6 +1321,47 @@ app.get('/admin/utilidad-mensual', async (req, res) => {
   } catch (e) {
     errorAds(res, e);
   }
+});
+
+// ── Recomendaciones con IA (pedido del dueño, 2-dic-2026) ──
+// El panel junta sus números y Claude los lee como analista: qué cambió y qué
+// hacer. Solo viajan números agregados (ver services/recomendaciones.js): los
+// correos de la ruleta solo se cuentan, nunca se mandan. Netlify corta a los
+// ~26 s y un análisis puede tardar más: el POST lo arranca y responde al tiro,
+// y el panel pregunta con el GET hasta que termina. Misma clave del panel.
+async function datosParaRecomendaciones() {
+  // Meta puede tardar o no responder: a los 20 s se sigue sin esos datos.
+  const conTope = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+  const ru = ruleta_.servicio();
+  const [utilidad, personas, ruleta, campañas] = await Promise.all([
+    conTope(utilidadDiaria(30).catch(() => null), 20000),
+    ru.lista().catch(() => []),
+    ru.resumen().catch(() => null),
+    conTope(metaAds.listCampaigns()
+      .then(cs => Promise.all(cs.map(async c => ({ ...c, insights: await metaAds.getInsights(c.id).catch(() => null) }))))
+      .catch(() => null), 20000)
+  ]);
+  return recomendaciones_.armarResumen({
+    snap: metrics.snapshot(), utilidad, personas, ruleta, campañas, stock: getStock(), precio: precioBanda()
+  });
+}
+
+app.get('/admin/recomendaciones', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await recomendaciones_.servicio().estado()); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/admin/recomendaciones', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try {
+    res.json(await recomendaciones_.servicio().pedir({
+      juntarDatos: datosParaRecomendaciones,
+      pregunta: req.body && req.body.pregunta
+    }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ── Devoluciones pagadas a clientes (se restan en la utilidad por mes) ──

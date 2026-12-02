@@ -520,6 +520,25 @@
   #cascada .cs-kpis span{font-size:.66rem;letter-spacing:1.3px;text-transform:uppercase;color:#9aa6aa;}
   #cascada .cs-kpis small{display:block;font-size:.72rem;color:#9aa6aa;margin-top:2px;}
   #cascada .cs-nota{font-size:.8rem;color:#9aa6aa;margin-top:10px;line-height:1.45;}
+  /* Recomendaciones de la IA (2-dic-2026). */
+  .ia-pedir{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  #ia-uso{white-space:nowrap;}
+  .ia-pedir input{flex:1 1 260px;min-width:0;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:10px;color:inherit;padding:10px 12px;font:inherit;font-size:.86rem;}
+  .ia-pedir .btn{flex:none;}
+  .ia-estado{font-size:.82rem;color:#9aa6aa;margin-top:10px;line-height:1.45;}
+  .ia-estado.error{color:#e07a6a;}
+  .ia-estado .ia-giro{display:inline-block;width:12px;height:12px;border:2px solid rgba(63,217,220,.3);border-top-color:#3fd9dc;border-radius:50%;margin-right:7px;vertical-align:-2px;animation:ia-gira .8s linear infinite;}
+  @keyframes ia-gira{to{transform:rotate(360deg);}}
+  @media (prefers-reduced-motion:reduce){ .ia-estado .ia-giro{animation:none;} }
+  .ia-resumen{margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(63,217,220,.07);border:1px solid rgba(63,217,220,.22);font-size:.92rem;line-height:1.5;}
+  .ia-rec{margin-top:12px;padding:13px 14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-left:3px solid #8ea3a8;}
+  .ia-rec.alta{border-left-color:#e07a6a;} .ia-rec.media{border-left-color:#f2c14e;} .ia-rec.baja{border-left-color:#69c46d;}
+  .ia-rec-h{display:flex;gap:8px;align-items:center;font-size:.7rem;letter-spacing:1.2px;text-transform:uppercase;color:#9aa6aa;}
+  .ia-prio{font-weight:700;} .ia-rec.alta .ia-prio{color:#e07a6a;} .ia-rec.media .ia-prio{color:#f2c14e;} .ia-rec.baja .ia-prio{color:#69c46d;}
+  .ia-tit{font-weight:700;font-size:.98rem;margin:6px 0 8px;line-height:1.35;}
+  .ia-fila{font-size:.86rem;line-height:1.5;margin-top:6px;color:#d5dfe1;}
+  .ia-fila b{display:block;font-size:.68rem;letter-spacing:1.2px;text-transform:uppercase;color:#9aa6aa;margin-bottom:1px;}
+  .ia-pie{font-size:.74rem;color:#7d8b8f;margin-top:12px;}
   @media(max-width:560px){
     #cascada .cs{grid-template-columns:104px 1fr 92px;font-size:.8rem;gap:7px;}
     #cascada .cs-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -627,6 +646,7 @@
     <aside class="sidebar">
       <div class="side-logo"><span class="side-mark"></span>DEUS</div>
       <button class="nav-i active" onclick="irA('top',this)"><span class="ico">📊</span> Dashboard</button>
+      <button class="nav-i" onclick="irA('sec-ia',this)"><span class="ico">🤖</span> IA</button>
       <button class="nav-i" onclick="irA('sec-graficos',this)"><span class="ico">📈</span> Gráficos</button>
       <!-- Mismo orden que el panel: utilidad, Ruleta, el resto de Plata, Conversión, Operación y Registros. -->
       <button class="nav-i" onclick="irA('sec-utilidad',this)"><span class="ico">💰</span> Utilidad</button>
@@ -740,6 +760,21 @@
     <section id="sec-hoy-embudo">
       <div class="sec-h"><h2>🫗 Embudo de hoy</h2><span class="pill">dónde se cae la venta</span></div>
       <div id="hoy-embudo"></div>
+    </section>
+
+    <!-- Recomendaciones de la IA (pedido del dueño, 2-dic-2026): Claude lee los
+         números de hoy, de los últimos 30 días, el checkout, la ruleta, la
+         utilidad y los anuncios, y dice qué cambió y qué hacer. Solo se pide al
+         apretar el botón (cuesta plata) y solo viajan números agregados: nada de
+         datos de clientes (services/recomendaciones.js). -->
+    <section id="sec-ia">
+      <div class="sec-h"><h2>🤖 Recomendaciones IA</h2><span class="pill" id="ia-uso"></span></div>
+      <div class="ia-pedir">
+        <input id="ia-pregunta" maxlength="300" placeholder="Opcional: hazle una pregunta" title="Por ejemplo: ¿por qué bajó la conversión esta semana?" onkeydown="if(event.key==='Enter') pedirIA()">
+        <button class="btn" id="ia-btn" onclick="pedirIA()">Analizar ahora</button>
+      </div>
+      <div class="ia-estado" id="ia-estado"></div>
+      <div id="ia-res"></div>
     </section>
 
     <!-- Plata: utilidad, gasto en ads por hora, Ads Manager y qué canal deja plata. -->
@@ -2220,6 +2255,87 @@
     cont.innerHTML = html;
   }
 
+  // ── Recomendaciones de la IA ──
+  // El POST arranca el análisis y responde al tiro (Netlify corta a los ~26 s);
+  // después se pregunta cada 4 s hasta que termina, con un máximo de 5 minutos.
+  var IA_TEMAS = { anuncios:'📣 Anuncios', checkout:'🧾 Checkout', pagina:'🧭 Página', ruleta:'🎡 Ruleta', precio:'🏷️ Precio', stock:'📦 Stock', otro:'💡 General' };
+  var iaSondeo = null, iaHasta = 0, iaUlt = null;
+  function fechaCortaIA(iso){
+    try { return new Date(iso).toLocaleString('es-CL', { timeZone:'America/Santiago', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false }); }
+    catch(e){ return ''; }
+  }
+  function haceCuantoIA(iso, ahoraMs){
+    var min = Math.round(((ahoraMs || Date.now()) - Date.parse(iso)) / 60000);
+    if (isNaN(min)) return '';
+    if (min < 1) return 'recién';
+    if (min < 60) return 'hace ' + min + ' min';
+    var h = Math.floor(min / 60);
+    return h < 24 ? 'hace ' + h + ' h' : 'el ' + fechaCortaIA(iso);
+  }
+  // HTML de un análisis. Todo el texto de la IA pasa por esc().
+  function htmlIA(u, ahoraMs){
+    if (!u || !u.recomendaciones) return '';
+    var html = '<div class="ia-resumen">' + esc(u.resumen) + '</div>';
+    u.recomendaciones.forEach(function(r){
+      var prio = { alta:'Alta', media:'Media', baja:'Baja' }[r.prioridad] || 'Media';
+      html += '<div class="ia-rec ' + (r.prioridad === 'alta' || r.prioridad === 'baja' ? r.prioridad : 'media') + '">' +
+        '<div class="ia-rec-h"><span class="ia-prio">Prioridad ' + prio + '</span><span>·</span><span>' + esc(IA_TEMAS[r.tema] || IA_TEMAS.otro) + '</span></div>' +
+        '<div class="ia-tit">' + esc(r.titulo) + '</div>' +
+        (r.dato ? '<div class="ia-fila"><b>📊 El dato</b>' + esc(r.dato) + '</div>' : '') +
+        (r.accion ? '<div class="ia-fila"><b>✅ Qué hacer</b>' + esc(r.accion) + '</div>' : '') +
+        (r.comoMedir ? '<div class="ia-fila"><b>🔎 Cómo saber si funcionó</b>' + esc(r.comoMedir) + '</div>' : '') +
+        '</div>';
+    });
+    html += '<div class="ia-pie">Análisis ' + esc(haceCuantoIA(u.fecha, ahoraMs)) + ' (' + esc(fechaCortaIA(u.fecha)) + ')' +
+      (u.pregunta ? ' · tu pregunta: «' + esc(u.pregunta) + '»' : '') + '. Es una sugerencia: revisa el dato antes de cambiar algo.</div>';
+    return html;
+  }
+  function pintarIA(st){
+    var est = document.getElementById('ia-estado'), res = document.getElementById('ia-res'), btn = document.getElementById('ia-btn'), uso = document.getElementById('ia-uso');
+    if (!est || !res) return;
+    st = st || {};
+    // Un aviso suelto (pensando, error de conexión) no borra el último análisis.
+    if (st.ultimo !== undefined) iaUlt = st.ultimo; else st.ultimo = iaUlt;
+    var pensando = st.estado === 'pensando';
+    if (btn) { btn.disabled = pensando; btn.textContent = pensando ? 'Analizando…' : 'Analizar ahora'; }
+    if (uso) uso.textContent = st.maxDia ? (st.usadosHoy || 0) + ' de ' + st.maxDia + ' hoy' : '';
+    est.className = 'ia-estado';
+    if (pensando) est.innerHTML = '<span class="ia-giro"></span>Leyendo tus números de hoy y de los últimos 30 días… puede tardar uno o dos minutos.';
+    else if (st.error) { est.className = 'ia-estado error'; est.textContent = '⚠ ' + (st.error.mensaje || 'No se pudo analizar.'); }
+    else if (st.repetido) est.textContent = 'Es el análisis de hace un momento: espera unos minutos para pedir otro.';
+    else if (!st.ultimo) est.textContent = 'Aprieta «Analizar ahora» y la IA lee tus números (hoy, 30 días, checkout, ruleta, utilidad y anuncios) y te dice qué hacer. Cada análisis cuesta unos centavos de dólar.';
+    else est.textContent = '';
+    res.innerHTML = htmlIA(st.ultimo);
+  }
+  function sondearIA(){
+    clearTimeout(iaSondeo);
+    if (Date.now() > iaHasta) { pintarIA({ error: { mensaje: 'El análisis está tardando demasiado. Vuelve a abrir el panel en un rato.' } }); return; }
+    iaSondeo = setTimeout(function(){
+      fetch(BASE + '/admin/recomendaciones?clave=' + encodeURIComponent(clave))
+        .then(function(r){ if (!r.ok) throw new Error('sin datos'); return r.json(); })
+        .then(function(st){ pintarIA(st); if (st.estado === 'pensando') sondearIA(); })
+        .catch(function(){ sondearIA(); });
+    }, 4000);
+  }
+  function cargarIA(){
+    fetch(BASE + '/admin/recomendaciones?clave=' + encodeURIComponent(clave))
+      .then(function(r){ if (!r.ok) throw new Error('sin datos'); return r.json(); })
+      .then(function(st){ pintarIA(st); if (st.estado === 'pensando') { iaHasta = Date.now() + 5 * 60000; sondearIA(); } })
+      .catch(function(){});
+  }
+  function pedirIA(){
+    var btn = document.getElementById('ia-btn'); if (btn && btn.disabled) return;
+    var pregunta = (document.getElementById('ia-pregunta') || {}).value || '';
+    pintarIA({ estado: 'pensando' });
+    fetch(BASE + '/admin/recomendaciones?clave=' + encodeURIComponent(clave), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pregunta: pregunta })
+    })
+      .then(function(r){ if (!r.ok) throw new Error('sin datos'); return r.json(); })
+      .then(function(st){ pintarIA(st); if (st.estado === 'pensando') { iaHasta = Date.now() + 5 * 60000; sondearIA(); } })
+      .catch(function(){ pintarIA({ error: { mensaje: 'No se pudo conectar con el servidor. Prueba de nuevo.' } }); });
+  }
+  window.pedirIA = pedirIA;
+
   function pintarTodo(d, conducta, visitasBase){
     document.getElementById('s-live').textContent=d.visitantesEnVivo;
     document.getElementById('s-vhoy').textContent=d.vistasHoy;
@@ -2973,7 +3089,7 @@
       if(r.status===403||r.status===404){ throw new Error('clave'); }
       return r.json();
     }).then(function(d){
-      if(primera){ localStorage.setItem('deus-admin-key',clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); pintarAvisoBtn(); activarPush(); }
+      if(primera){ localStorage.setItem('deus-admin-key',clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarIA(); pintarAvisoBtn(); activarPush(); }
       pintar(d);
       avisarVentas(d);
       cargarChats();
