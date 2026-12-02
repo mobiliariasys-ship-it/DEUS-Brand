@@ -1,5 +1,13 @@
 # DEUS Band — guía para el asistente
 
+## Idioma: SIEMPRE en español
+
+El dueño pidió (2-dic-2026): **nunca hablarle en inglés**. Todas las
+respuestas, resúmenes, preguntas y explicaciones van en español, aunque
+el razonamiento interno, los nombres de herramientas o los mensajes de
+error estén en inglés. Esto vale también para el texto que se le muestra
+en descripciones de comandos y tarjetas.
+
 ## Ahorro de tokens: usa el grafo ANTES de leer archivos
 
 Para cualquier pregunta sobre el código (dónde está algo, qué llama a qué, qué
