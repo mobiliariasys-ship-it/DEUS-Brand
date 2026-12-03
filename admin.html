@@ -526,6 +526,8 @@
   #cascada .cs-kpis span{font-size:.66rem;letter-spacing:1.3px;text-transform:uppercase;color:#9aa6aa;}
   #cascada .cs-kpis small{display:block;font-size:.72rem;color:#9aa6aa;margin-top:2px;}
   #cascada .cs-nota{font-size:.8rem;color:#9aa6aa;margin-top:10px;line-height:1.45;}
+  /* Correos por momento (ruleta). */
+  .ru-mom{margin-top:16px;}
   /* Pedidos recientes: botón a Starken en cada pedido pagado sin enviar. */
   .ped-starken{display:inline-block;background:#00843d;color:#fff;padding:6px 10px;border-radius:8px;font-weight:700;font-size:.76rem;text-decoration:none;white-space:nowrap;}
   .ped-starken:hover{filter:brightness(1.1);}
@@ -669,8 +671,8 @@
       <button class="nav-i" onclick="irA('sec-canales',this)"><span class="ico">💸</span> Canales</button>
       <button class="nav-i" onclick="irA('sec-conducta',this)"><span class="ico">🧭</span> Conducta</button>
       <button class="nav-i" onclick="irA('sec-convierte',this)"><span class="ico">🎯</span> Convierte</button>
-      <button class="nav-i" onclick="irA('sec-pedidos',this)"><span class="ico">🚚</span> Pedidos</button>
       <button class="nav-i" onclick="irA('sec-negocio',this)"><span class="ico">📦</span> Negocio</button>
+      <button class="nav-i" onclick="irA('sec-pedidos',this)"><span class="ico">🚚</span> Pedidos</button>
       <button class="nav-i" onclick="irA('sec-resenas',this)"><span class="ico">⭐</span> Reseñas</button>
       <button class="nav-i" onclick="irA('sec-chat',this)"><span class="ico">💬</span> Chat</button>
       <button class="nav-i" onclick="irA('sec-ventas',this)"><span class="ico">💳</span> Ventas</button>
@@ -832,6 +834,16 @@
       <div class="ru-dia">
         <div class="ru-dia-h"><span>📧 Correos nuevos por día · últimos 30 días <small style="color:#f2c14e;font-weight:600">— arriba: % de las visitas que dejó su correo</small></span><span class="pill" id="ru-dia-total"></span></div>
         <div class="chart-container"><canvas id="chartCorreos" width="820" height="200"></canvas></div>
+      </div>
+      <!-- Correos por momento (pedido del dueño, 3-dic-2026: "medir por momento"):
+           qué momento abrió la ruleta en cada correo NUEVO. "La vieron" sale de
+           la conducta (sesiones, una vez por sesión) y "Dejaron su correo" de la
+           lista de la ruleta, donde el servidor guarda el momento con el correo. -->
+      <div class="ru-mom">
+        <div class="ru-dia-h"><span>📍 Correos por momento · últimos 14 días</span><span class="pill" id="ru-mom-nota"></span></div>
+        <div class="scroll"><table id="t-ru-mom" class="ru-rank"><thead><tr><th>Momento</th><th>La vieron</th><th>Correos</th><th>%</th></tr></thead><tbody></tbody></table></div>
+        <div class="ru-gen-nota">«2ª» es la segunda oportunidad: sale una sola vez a quien la cerró sin girar. «La vieron» cuenta sesiones; el % es correos ÷ sesiones que la vieron.</div>
+        <div class="empty" id="ru-mom-empty" style="display:none">Se empezó a medir el 3-dic: la tabla se llena con los próximos correos.</div>
       </div>
       <!-- Qué premio convierte mejor: de los que lo ganaron, cuántos compraron. -->
       <div class="ru-mejor" id="ru-mejor"></div>
@@ -1129,16 +1141,6 @@
 
     <!-- Operación del día a día. -->
     <div class="grupo-h">📦 Operación · stock, pedidos y clientes</div>
-    <!-- Pedidos recientes, de vuelta y con su botón a Starken (pedido del dueño,
-         2-dic-2026). El botón sale en los pagados que todavía no se envían y
-         hace lo mismo que el del correo del pedido: abre Starken con los datos,
-         y el marcador "DEUS → Starken" los pone en el formulario. -->
-    <section id="sec-pedidos" class="plegable cerrada">
-      <div class="sec-h"><h2>🚚 Pedidos recientes</h2><div class="sec-h-acc"><span class="pill" id="ped-por-enviar"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-pedidos')">Mostrar ▾</button></div></div>
-      <div class="scroll"><table id="t-pedidos"><thead><tr><th>Cliente</th><th>Estado</th><th>Fecha</th><th>Comuna</th><th>Color</th><th>Total</th></tr></thead><tbody></tbody></table></div>
-      <div class="empty" id="pedidos-empty" style="display:none">Sin pedidos recientes.</div>
-      <p class="hint">«📦 Starken» abre Starken con los datos del pedido: ahí toca el marcador «DEUS → Starken» en cada paso, igual que desde el correo. ¿Primera vez? Instálalo en <a href="/starken.html" target="_blank" rel="noopener">deusbrand.cl/starken.html</a>.</p>
-    </section>
     <!-- Negocio: ticket promedio, stock, medios de pago y cuándo compran -->
     <section id="sec-negocio" class="plegable cerrada">
       <div class="sec-h"><h2>📦 Negocio · stock, pagos y horarios</h2><div class="sec-h-acc"><span class="pill" id="neg-ticket"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-negocio')">Mostrar ▾</button></div></div>
@@ -1160,6 +1162,16 @@
       <div id="neg-horas"></div>
       <h3 class="cond-h" style="margin-top:18px">📅 Qué día compran</h3>
       <div id="neg-dias"></div>
+    </section>
+    <!-- Pedidos recientes, de vuelta y con su botón a Starken (pedido del dueño,
+         2-dic-2026). El botón sale en los pagados que todavía no se envían y
+         hace lo mismo que el del correo del pedido: abre Starken con los datos,
+         y el marcador "DEUS → Starken" los pone en el formulario. -->
+    <section id="sec-pedidos" class="plegable cerrada">
+      <div class="sec-h"><h2>🚚 Pedidos recientes</h2><div class="sec-h-acc"><span class="pill" id="ped-por-enviar"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-pedidos')">Mostrar ▾</button></div></div>
+      <div class="scroll"><table id="t-pedidos"><thead><tr><th>Cliente</th><th>Estado</th><th>Fecha</th><th>Comuna</th><th>Color</th><th>Total</th></tr></thead><tbody></tbody></table></div>
+      <div class="empty" id="pedidos-empty" style="display:none">Sin pedidos recientes.</div>
+      <p class="hint">«📦 Starken» abre Starken con los datos del pedido: ahí toca el marcador «DEUS → Starken» en cada paso, igual que desde el correo. ¿Primera vez? Instálalo en <a href="/starken.html" target="_blank" rel="noopener">deusbrand.cl/starken.html</a>.</p>
     </section>
 
     <section id="sec-resenas" class="plegable cerrada">
@@ -2277,6 +2289,60 @@
     cont.innerHTML = html;
   }
 
+  // ── Correos por momento de la ruleta (3-dic-2026) ──
+  // Nombres cortos: en el celular la tabla cabe sin deslizar. "2ª" = la
+  // segunda oportunidad (sale una vez a quien la cerró sin girar).
+  var RU_MOMENTOS = [
+    ['inicio', 'Sola a los 3 s'], ['pestana', 'Pestaña del costado'], ['cupon', 'Cupón del checkout'],
+    ['checkout', '2ª: cerró el checkout'], ['interes', '2ª: 60 s y vio el precio'],
+    ['vuelta', '2ª: volvió otro rato'], ['salida', '2ª: iba a cerrar (PC)']
+  ];
+  var ULT_CONDUCTA_DIA = null; // conductaPorDia de las métricas (lo deja pintarTodo)
+  // Para cada momento, en los últimos `dias` días: sesiones que vieron la
+  // ruleta así (conducta) y correos NUEVOS que la dejaron así (lista de la
+  // ruleta: cada correo cuenta una vez, el día que lo dejó por primera vez,
+  // sin los códigos generados a mano). `hoy` (AAAA-MM-DD) solo lo pasan los tests.
+  function correosPorMomento(personas, conductaPorDia, dias, hoy){
+    var diaChile = function(ms){ return new Date(ms).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    var fin = hoy || diaChile(Date.now());
+    var base = Date.UTC(+fin.slice(0,4), +fin.slice(5,7)-1, +fin.slice(8,10), 12);
+    var enVentana = {};
+    for (var i = 0; i < dias; i++) enVentana[new Date(base - i*86400000).toISOString().slice(0,10)] = true;
+    var primera = {};
+    (personas||[]).forEach(function(p){
+      if (!p || p.manual || !p.fecha) return;
+      var k = String(p.email||'').toLowerCase(); if (!k) return;
+      if (!primera[k] || p.fecha < primera[k].fecha) primera[k] = p;
+    });
+    var correos = {};
+    Object.keys(primera).forEach(function(k){
+      var p = primera[k];
+      if (!enVentana[diaChile(Date.parse(p.fecha))]) return;
+      var o = p.origen || 'sin-dato';
+      correos[o] = (correos[o]||0) + 1;
+    });
+    var vistas = {};
+    Object.keys(enVentana).forEach(function(f){
+      var c = (conductaPorDia||{})[f] || {};
+      RU_MOMENTOS.forEach(function(m){ vistas[m[0]] = (vistas[m[0]]||0) + (Number(c['accion:ruleta-vista-' + m[0]])||0); });
+    });
+    var filas = RU_MOMENTOS.map(function(m){
+      var v = vistas[m[0]]||0, n = correos[m[0]]||0;
+      return { id: m[0], nombre: m[1], vistas: v, correos: n, pct: v ? n / v * 100 : null };
+    }).filter(function(f){ return f.vistas || f.correos; });
+    filas.sort(function(a, b){ return b.correos - a.correos; });
+    return { filas: filas, sinDato: correos['sin-dato'] || 0 };
+  }
+  function pintarCorreosMomento(){
+    if (!document.getElementById('t-ru-mom') || !ruleta) return;
+    var r = correosPorMomento(ruleta.personas, ULT_CONDUCTA_DIA, 14);
+    rows('#t-ru-mom', r.filas, function(f){
+      return '<td>' + esc(f.nombre) + '</td><td>' + num0(f.vistas) + '</td><td>' + num0(f.correos) + '</td><td>' + (f.pct != null ? fmtPct(f.pct, 1) : '—') + '</td>';
+    }, 'ru-mom-empty');
+    var nota = document.getElementById('ru-mom-nota');
+    if (nota) { nota.textContent = r.sinDato ? r.sinDato + ' de antes de medir' : ''; nota.style.display = r.sinDato ? '' : 'none'; }
+  }
+
   // ── Pedidos recientes con su botón a Starken (2-dic-2026) ──
   // El servidor ya dice si cada pedido está pagado o enviado y trae el link a
   // Starken solo para los pagados sin enviar (services/pedidos-panel.js).
@@ -2389,6 +2455,7 @@
     document.getElementById('s-vent-tot-m').textContent=money(d.ventas.total.monto);
     document.getElementById('s-tickets').textContent=d.ticketsTotal+(d.ticketsTotal===1?' ticket':' tickets');
     pintarPedidos(d.pedidos);
+    ULT_CONDUCTA_DIA = d.conductaPorDia || null;
     // Las 4 conversiones (hoy / semana / mes / histórica). Antes esto era un
     // textContent que habría borrado el detalle "n de N" de cada tarjeta.
     pintarConversiones(d);
@@ -2899,6 +2966,7 @@
     document.getElementById('ru-dia-total').textContent = txtHoy + ' · ' + en30 + ' en 30 días' +
       (pc.total != null ? ' · ' + pct1(pc.total) + ' de ' + num0(pc.visitas) + ' visitas' : '');
     dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea, pctArriba: true, todasCifras: true } : { todasCifras: true });
+    pintarCorreosMomento();
     // Tarjeta de arriba: correos de hoy y su variación contra ayer a esta hora.
     var ch = correosHoyVsAyer(pers), vC = document.getElementById('s-correos-hoy'), mC = document.getElementById('s-correos-hoy-m');
     correosHoyN = ch.hoy;

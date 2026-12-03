@@ -131,6 +131,6 @@ test('junto al código del checkout va el cuadrado con la ruleta, que la abre', 
   const fila = HTML.slice(HTML.indexOf('<div class="rlc-fila">'), HTML.indexOf('id="rlc-btn"'));
   assert.ok(fila.includes('class="rlc-rueda" onclick="ruletaDesdeCupon()"'));
   assert.ok(fila.indexOf('rlc-rueda') < fila.indexOf('id="rlc-in"'), 'va al lado del campo del código');
-  assert.ok(funcion('ruletaDesdeCupon').includes('abrirRuleta()'));
+  assert.ok(funcion('ruletaDesdeCupon').includes("abrirRuleta('cupon')"), 'la abre, anotando que fue desde el cupón');
   assert.match(HTML, /\.rlc-rueda\{[^}]*width:46px;height:46px;/, 'cuadrado, del alto del campo');
 });

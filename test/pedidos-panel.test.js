@@ -74,12 +74,13 @@ const extraer = nombre => {
   }
 };
 
-test('la sección vuelve plegada, primera de Operación, con atajo en el menú', () => {
+test('la sección vuelve donde estaba (después de Negocio), plegada, con su enlace abajo en el menú', () => {
   const pos = s => HTML.indexOf(s);
   assert.match(HTML, /<section id="sec-pedidos" class="plegable cerrada">/);
-  assert.ok(pos('<div class="grupo-h">📦 Operación') < pos('<section id="sec-pedidos"'));
-  assert.ok(pos('<section id="sec-pedidos"') < pos('<section id="sec-negocio"'));
-  assert.ok(HTML.includes("irA('sec-pedidos',this)"), 'atajo "Pedidos" en el menú');
+  assert.ok(pos('<section id="sec-negocio"') < pos('<section id="sec-pedidos"'));
+  assert.ok(pos('<section id="sec-pedidos"') < pos('<section id="sec-resenas"'));
+  assert.ok(pos("irA('sec-negocio',this)") < pos("irA('sec-pedidos',this)"), 'el enlace "🚚 Pedidos" va después de "Negocio", como antes');
+  assert.ok(pos("irA('sec-pedidos',this)") < pos("irA('sec-resenas',this)"));
   assert.ok(HTML.includes('pintarPedidos(d.pedidos);'));
   assert.ok(HTML.includes('href="/starken.html"'), 'dónde instalar el marcador');
 });

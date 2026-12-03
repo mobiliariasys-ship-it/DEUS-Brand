@@ -475,7 +475,8 @@ app.post('/ruleta/girar', async (req, res) => {
   if (giroNuevoIp.lleno(ip)) return res.status(429).json({ error: 'Ya giraste varias veces. Intenta más tarde.' });
   if (giroNuevoTodos.lleno('todos')) return res.status(429).json({ error: 'Mucha gente girando en este momento. Intenta en unos minutos.' });
   try {
-    const r = await ruleta_.servicio().girar(correo_.normalizar(email), { huella: huellaConexion(ip) });
+    const origen = req.body && typeof req.body.origen === 'string' ? req.body.origen.slice(0, 20) : '';
+    const r = await ruleta_.servicio().girar(correo_.normalizar(email), { huella: huellaConexion(ip), origen });
     if (!r.yaGiro) { giroNuevoIp.anotar(ip); giroNuevoTodos.anotar('todos'); }
     // El código viaja SIEMPRE al correo del dueño; si ya había girado, en la
     // pantalla no se muestra (r.publico no lo trae).

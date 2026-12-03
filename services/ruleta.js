@@ -346,6 +346,9 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
   //  reenviar   → si corresponde mandar (o reenviar) el correo ahora
   //  publico.sorteo → el sorteo del mes en el que quedó participando
   // opciones.huella: la huella de la conexión (la arma server.js; nunca la IP).
+  // Desde dónde se abrió la ruleta en el giro (3-dic-2026): se guarda con el
+  // correo nuevo para medir en el panel qué momento trae más correos.
+  const ORIGENES = ['inicio', 'pestana', 'cupon', 'checkout', 'vuelta', 'interes', 'salida'];
   async function girar(email, opciones = {}) {
     await cargar();
     const v = validarCorreo(email);
@@ -378,6 +381,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
     const premio = sortear(aleatorio());
     const codigo = nuevoCodigo(premio.prefijo);
     const reg = { codigo, premio: premio.id, email: v.clave, emailEnvio: v.envio, creado: t, vence: t + VIGENCIA_MS, color: null, usado: null, reserva: null, ultimoEnvio: t };
+    if (ORIGENES.includes(opciones.origen)) reg.origen = opciones.origen;
     estado.codigos[codigo] = reg;
     estado.porCorreo[v.clave] = codigo;
     await guardar();
@@ -711,6 +715,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
           estado: reg.usado ? 'usado' : (par && par.usado) ? 'anulado' : (t > reg.vence ? 'vencido' : 'vigente'),
           orden: reg.usado ? reg.usado.orden : null,
           vence: new Date(reg.vence).toISOString(),
+          origen: reg.origen || null,
         };
       })
       .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));

@@ -27,7 +27,7 @@ test('las secciones van agrupadas y los registros plegados al final', () => {
   // El 2-dic también se sacaron "Pedidos recientes" y el embudo general con su título
   // "Conversión · dónde se cae la venta".
   const orden = ['sec-utilidad', 'sec-ruleta', 'sec-utilmes', 'sec-checkout', 'sec-gastoh', 'sec-ads', 'sec-canales', 'sec-conducta',
-    'sec-convierte', 'sec-pedidos', 'sec-negocio', 'sec-resenas', 'sec-chat', 'sec-ventas', 'sec-sorteo'];
+    'sec-convierte', 'sec-negocio', 'sec-pedidos', 'sec-resenas', 'sec-chat', 'sec-ventas', 'sec-sorteo'];
   const posiciones = orden.map(pos);
   assert.deepStrictEqual(posiciones, posiciones.slice().sort((a, b) => a - b), 'orden de las secciones');
   assert.strictEqual((HTML.match(/<div class="grupo-h">/g) || []).length, 5);

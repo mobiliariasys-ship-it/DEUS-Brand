@@ -218,7 +218,9 @@ function registrarEvento(ev, esOwner) {
   if (esOwner) return;
   const k = String(ev || '').trim().toLowerCase();
   if (!EVENTO_OK.test(k)) return;
-  if (eventos[k] === undefined && Object.keys(eventos).length >= 120) return;
+  // Tope de claves distintas (antes 120): la ruleta suma una vista y un giro
+  // por momento (3-dic-2026) y no puede quedar sin espacio para anotarlos.
+  if (eventos[k] === undefined && Object.keys(eventos).length >= 200) return;
   sumarEvento(k);
   guardar();
 }

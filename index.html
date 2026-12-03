@@ -2278,6 +2278,11 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // el 20-nov: el 55% de las visitas se iba antes y nunca la veía (pedido
   // del dueño: llegar a 100 correos al día).
   var ESPERA_MS = 3000;
+  // Desde dónde se abrió la ruleta esta vez (pedido del dueño, 3-dic-2026:
+  // medir qué momento trae más correos). Va en el evento de la vista, en el
+  // del giro y con el correo al servidor: 'inicio' (sola a los 3 s), 'pestana',
+  // 'cupon' (desde el checkout) o el motivo de la segunda oportunidad.
+  var origenRuleta = '';
   // Premio vencido sin usar: a las 24 h de vencer, el mismo correo puede
   // girar otra vez. Mismo número que REGIRO_MS de services/ruleta.js. La
   // página no lo anuncia: el dueño lo avisará por correo más adelante.
@@ -2633,7 +2638,8 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     correoUsado = correo;
     btn.disabled = true; btn.textContent = 'Girando…'; inp.readOnly = true;
     evento('ruleta-giro');
-    var pedido = fetch(base + '/ruleta/girar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: correo }) })
+    evento('ruleta-giro-' + (origenRuleta || 'pestana'));
+    var pedido = fetch(base + '/ruleta/girar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: correo, origen: origenRuleta || 'pestana' }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.premio) { var e = new Error(d.error || 'error'); e.campo = d.campo; throw e; } return d; }); });
     girar(pedido, function (d) {
       var e = leer(); e.estado = 'giro'; e.email = correo; e.codigo = d.codigo; e.premio = d.premio; e.color = d.color; e.vence = d.vence; e.yaGiro = !!d.yaGiro; e.usado = !!d.usado; e.giroEn = Date.now(); delete e.otro; e.sorteo = d.sorteo ? d.sorteo.mes : null; guardar(e);
@@ -2821,9 +2827,15 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       }
     }, 280);
   }
-  window.abrirRuleta = function () {
+  window.abrirRuleta = function (origen) {
     var e = leer();
-    if (e.estado === 'giro' && e.premio) pantallaPremio(); else pantallaInicio();
+    if (e.estado === 'giro' && e.premio) pantallaPremio();
+    else {
+      // Sin origen (el onclick de la pestaña, o un evento del navegador) = la pestaña.
+      origenRuleta = typeof origen === 'string' && origen ? origen : 'pestana';
+      pantallaInicio();
+      evento('ruleta-vista-' + origenRuleta);
+    }
     evento('ruleta-vista');
   };
   window.addEventListener('resize', ajustarLienzo);
@@ -2931,7 +2943,10 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     } catch (x) { return false; } // sin localStorage no hay cómo saber si ya la vio
     evento('ruleta-vista');
     if (otro) { pantallaOtroLanzamiento(); evento('ruleta-otro-ofrecido'); evento('ruleta-otro-' + (motivo || 'checkout')); }
-    else { pantallaInicio(true); evento('ruleta-segunda'); evento('ruleta-segunda-' + (motivo || 'checkout')); }
+    else {
+      origenRuleta = motivo || 'checkout';
+      pantallaInicio(true); evento('ruleta-segunda'); evento('ruleta-segunda-' + origenRuleta); evento('ruleta-vista-' + origenRuleta);
+    }
     return true;
   };
 
@@ -3021,7 +3036,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       if (leer().estado) { clearInterval(t); return; }
       if (capa || otraVentanaAbierta()) return; // espera a que cierre la otra ventana
       clearInterval(t);
-      window.abrirRuleta();
+      window.abrirRuleta('inicio');
     }, PASO_MS);
   });
   // Premio vencido hace más de 24 h: ese correo ya puede girar de nuevo, así
@@ -4553,7 +4568,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         // (o ver el premio que ya tiene) sin salir del checkout.
         function ruletaDesdeCupon() {
           if (window.deusEvento) window.deusEvento('accion:ruleta-cupon');
-          if (typeof abrirRuleta === 'function') abrirRuleta();
+          if (typeof abrirRuleta === 'function') abrirRuleta('cupon');
         }
         async function aplicarCodigoRuleta(codigo, opciones) {
           opciones = opciones || {};

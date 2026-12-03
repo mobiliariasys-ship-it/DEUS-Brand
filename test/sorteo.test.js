@@ -227,7 +227,8 @@ test('el servidor expone el sorteo y lo protege con la clave del panel', () => {
   assert.ok(i > 0);
   assert.match(src.slice(i, i + 400), /req\.query\.clave \|\| ''\) !== clave/);
   // La IP no se guarda: solo una huella con sal.
-  assert.match(src, /girar\(correo_\.normalizar\(email\), \{ huella: huellaConexion\(ip\) \}\)/);
+  // (Desde el 3-dic-2026 también viaja el momento que abrió la ruleta, no la IP.)
+  assert.match(src, /girar\(correo_\.normalizar\(email\), \{ huella: huellaConexion\(ip\), origen \}\)/);
 });
 
 test('la caja del sorteo (Higgsfield) es liviana, se abre una vez y respeta "reducir movimiento"', () => {
