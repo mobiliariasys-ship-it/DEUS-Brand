@@ -113,6 +113,12 @@ function crearCampana({ load, save, ruleta, enviar, ahora = () => Date.now(), es
     return estado;
   }
   const guardar = () => Promise.resolve(save(ARCHIVO, estado)).catch(e => console.error('[promo] Error guardando:', e.message));
+  // Quienes no lo reciben: los que ya lo recibieron y los que se dieron de
+  // baja de los correos de la ruleta (3-dic-2026, services/baja.js).
+  async function excluidos() {
+    const bajas = ruleta && typeof ruleta.bajas === 'function' ? await ruleta.bajas() : [];
+    return new Set([...Object.keys(estado.enviados), ...bajas]);
+  }
 
   function publico() {
     const yaRecibieron = estado ? Object.keys(estado.enviados).length : 0;
@@ -125,7 +131,7 @@ function crearCampana({ load, save, ruleta, enviar, ahora = () => Date.now(), es
 
   async function vistaPrevia(fuentes) {
     await cargar();
-    const lista = audiencia({ ...fuentes, ahora: ahora(), yaEnviados: new Set(Object.keys(estado.enviados)) });
+    const lista = audiencia({ ...fuentes, ahora: ahora(), yaEnviados: await excluidos() });
     const porOrigen = { ruleta: 0, checkout: 0 };
     for (const p of lista) for (const o of p.origenes) porOrigen[o]++;
     return { ...publico(), total: lista.length, porOrigen };
@@ -165,7 +171,7 @@ function crearCampana({ load, save, ruleta, enviar, ahora = () => Date.now(), es
   async function iniciar(fuentes, { maximo } = {}) {
     await cargar();
     if (trabajo && trabajo.estado === 'enviando') return publico();
-    const lista = audiencia({ ...fuentes, ahora: ahora(), yaEnviados: new Set(Object.keys(estado.enviados)) });
+    const lista = audiencia({ ...fuentes, ahora: ahora(), yaEnviados: await excluidos() });
     const tope = parseInt(maximo, 10);
     const cola = tope > 0 ? lista.slice(0, tope) : lista;
     trabajo = { estado: 'enviando', total: cola.length, enviados: 0, fallidos: 0, motivo: null, inicio: new Date(ahora()).toISOString(), fin: null };

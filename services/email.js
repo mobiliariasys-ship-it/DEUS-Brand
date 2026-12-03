@@ -11,14 +11,15 @@ function destinatario() {
 
 // ── Envío por Resend (HTTPS — funciona en Render) ──
 // `to` opcional: si no se indica, va al dueño (destinatario()).
-function enviarViaResend(subject, html, attachments, to) {
-  return resendDetallado(subject, html, attachments, to).then(r => r.ok);
+function enviarViaResend(subject, html, attachments, to, cabeceras) {
+  return resendDetallado(subject, html, attachments, to, cabeceras).then(r => r.ok);
 }
 
 // Igual que enviarViaResend, pero dice QUÉ respondió Resend ({ ok, status,
 // cuerpo }): el correo 11:11 lo necesita para detenerse cuando se acaba la
 // cuota del día (429) en vez de seguir generando códigos que no llegan.
-function resendDetallado(subject, html, attachments, to) {
+// `cabeceras` opcional: la baja de un clic de los correos de la ruleta (services/baja.js).
+function resendDetallado(subject, html, attachments, to, cabeceras) {
   return new Promise(resolve => {
     const key = process.env.RESEND_API_KEY;
     const dest = to || destinatario();
@@ -30,6 +31,7 @@ function resendDetallado(subject, html, attachments, to) {
       subject,
       html
     };
+    if (cabeceras) body.headers = cabeceras;
     // Reply-To: como wellness@ no tiene bandeja, las respuestas del cliente
     // se dirigen a un buzón real (por defecto, el Gmail del dueño).
     const replyTo = process.env.MAIL_REPLY_TO || process.env.GMAIL_USER;
@@ -78,21 +80,21 @@ function getTransport() {
   });
 }
 
-async function enviarViaGmail(subject, html, to) {
+async function enviarViaGmail(subject, html, to, cabeceras) {
   const t = getTransport();
   if (!t) return false;
   try {
     const replyTo = process.env.MAIL_REPLY_TO || process.env.GMAIL_USER;
-    await t.sendMail({ from: `"DEUS Band" <${process.env.GMAIL_USER}>`, to: to || destinatario(), subject, html, replyTo });
+    await t.sendMail({ from: `"DEUS Band" <${process.env.GMAIL_USER}>`, to: to || destinatario(), subject, html, replyTo, ...(cabeceras ? { headers: cabeceras } : {}) });
     console.log('[email] Enviado vía Gmail');
     return true;
   } catch (e) { console.error('[email] Gmail error', e.message); return false; }
 }
 
 // Intenta Resend primero, luego Gmail. `to` opcional (por defecto, el dueño).
-async function enviarCorreo(subject, html, attachments, to) {
-  if (await enviarViaResend(subject, html, attachments, to)) return true;
-  if (await enviarViaGmail(subject, html, to)) return true;
+async function enviarCorreo(subject, html, attachments, to, cabeceras) {
+  if (await enviarViaResend(subject, html, attachments, to, cabeceras)) return true;
+  if (await enviarViaGmail(subject, html, to, cabeceras)) return true;
   console.log('[email] No se pudo enviar (configura RESEND_API_KEY en Render)');
   return false;
 }
@@ -504,6 +506,17 @@ async function enviarPagoFallido(datos) {
 // Los botones abren deusbrand.cl con el código ya puesto (?premio=CODIGO), así
 // no tiene que copiarlo; con la correa, cada color tiene su botón.
 const SITIO = 'https://deusbrand.cl';
+// Pie de los correos de la ruleta con el link para darse de baja (3-dic-2026).
+// Sin link (falta el secreto) vuelve al "responde BAJA" de antes.
+function pieBaja(email, que) {
+  const l = require('./baja').link(email);
+  return l
+    ? `<br><a href="${l}" style="color:#999;text-decoration:underline">Darte de baja</a> si no quieres recibir más ${que || 'correos de la ruleta'}.`
+    : `<br>Si no quieres recibir más ${que || 'correos como este'}, responde con la palabra BAJA.`;
+}
+// Marca de qué correo vino cada clic (&c=…): la tienda la anota al llegar
+// (accion:correo-<tipo>) y el panel cuenta los clics de cada correo.
+const marca = tipo => '&c=' + tipo;
 async function enviarPremioRuleta(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return false;
@@ -511,7 +524,7 @@ async function enviarPremioRuleta(datos) {
   const { precioBanda } = require('./precio');
   const premio = datos.premio || {};
   const codigo = String(datos.codigo || '');
-  const link = (extra) => `${SITIO}/?premio=${encodeURIComponent(codigo)}${extra || ''}`;
+  const link = (extra) => `${SITIO}/?premio=${encodeURIComponent(codigo)}${extra || ''}${marca('premio')}`;
   const titulo = premio.tipo === 'correa' ? 'Correa extra'
     : premio.tipo === 'tapones' ? 'Tapones de oído'
     : premio.etiqueta;
@@ -567,11 +580,11 @@ async function enviarPremioRuleta(datos) {
         <p style="font-size:12.5px;color:#888;margin:14px 0 0;line-height:1.5">Tu código vence el <b>${vence}</b>. Un solo uso, en una compra hecha con <b>este mismo correo</b>.</p>
       </div>
       <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
-        Recibiste este correo porque giraste la ruleta en deusbrand.cl.<br>DEUS Brand · Santiago, Chile
+        Recibiste este correo porque giraste la ruleta en deusbrand.cl.${pieBaja(email)}<br>DEUS Brand · Santiago, Chile
       </div>
     </div>`;
   const asunto = `🎁 Ganaste en la ruleta DEUS: ${premio.tipo === 'descuento' ? titulo : titulo.toLowerCase()} + envío gratis`;
-  const ok = await enviarCorreo(asunto, html, null, email);
+  const ok = await enviarCorreo(asunto, html, null, email, require('./baja').cabeceras(email));
   console.log(ok ? '[email] Premio de la ruleta enviado: ' + email : '[email] No se pudo enviar el premio de la ruleta: ' + email);
   return ok;
 }
@@ -598,7 +611,7 @@ async function enviarDosPremiosRuleta(datos, email) {
           <div style="font-size:21px;font-weight:bold;color:#111;margin:4px 0">${titulo(p)} + envío gratis</div>
           <div style="font-size:13.5px;color:#555;line-height:1.45;margin:0 0 10px">${detalle}</div>
           <div style="border:2px dashed #d9b46c;background:#fbf6ec;border-radius:8px;padding:8px 10px;margin:0 0 10px;text-align:center"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#888">Código</div><div style="font-size:22px;font-weight:bold;letter-spacing:3px;color:#111;margin-top:2px">${codigo}</div></div>
-          <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">Usar este premio</a>
+          <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}${marca('premio2')}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">Usar este premio</a>
         </td></tr></table>`;
   };
   const html = `
@@ -615,11 +628,11 @@ async function enviarDosPremiosRuleta(datos, email) {
         <p style="font-size:12.5px;color:#888;margin:4px 0 0;line-height:1.5">Los dos vencen el <b>${vence}</b>. Un código por compra, hecha con <b>este mismo correo</b>.</p>
       </div>
       <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
-        Recibiste este correo porque giraste la ruleta en deusbrand.cl.<br>DEUS Brand · Santiago, Chile
+        Recibiste este correo porque giraste la ruleta en deusbrand.cl.${pieBaja(email)}<br>DEUS Brand · Santiago, Chile
       </div>
     </div>`;
   const asunto = `🎁 Tus 2 premios de la ruleta DEUS: elige ${titulo(datos.premio || {})} o ${titulo(datos.otro.premio || {})}`;
-  const ok = await enviarCorreo(asunto, html, null, email);
+  const ok = await enviarCorreo(asunto, html, null, email, require('./baja').cabeceras(email));
   console.log(ok ? '[email] Dos premios de la ruleta enviados: ' + email : '[email] No se pudieron enviar los dos premios de la ruleta: ' + email);
   return ok;
 }
@@ -655,7 +668,7 @@ function asuntoRecordatorioRuleta(codigos, vez, horasQuedan) {
     : `⏰ Tu correa extra vence pronto: te sumamos ${p.pctExtra}% OFF`;
   return `⏰ Tu código DEUS vence pronto: no pierdas tu ${p.etiqueta || 'premio'}`;
 }
-function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan }) {
+function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan, email }) {
   const { precioBanda } = require('./precio');
   const precio = precioBanda();
   const lista = codigos || [];
@@ -677,7 +690,7 @@ function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan }) {
           ${antesTxt}
           <div style="font-size:14px;color:#555;margin:0 0 10px">DEUS Band ${d ? `<s style="color:#999">${money(precio)}</s> <b style="color:#111;font-size:18px">${money(precio - d)}</b>` : `<b style="color:#111;font-size:18px">${money(precio)}</b>`} <span style="font-size:12px;color:#0a7d2c;font-weight:bold">· envío gratis</span></div>
           <div style="border:2px dashed #d9b46c;background:#fbf6ec;border-radius:8px;padding:8px 10px;margin:0 0 10px;text-align:center"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#888">Tu código</div><div style="font-size:22px;font-weight:bold;letter-spacing:3px;color:#111;margin-top:2px">${codigo}</div></div>
-          <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">${p.mejoradoDe || p.pctExtra ? 'Usar mi premio mejorado' : 'Usar mi premio'}</a>
+          <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}${marca(vez === 2 ? 'rec2' : 'rec1')}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">${p.mejoradoDe || p.pctExtra ? 'Usar mi premio mejorado' : 'Usar mi premio'}</a>
         </td></tr></table>`;
   };
   const uno = lista[0] ? textoMejora(lista[0]) : { corto: '' };
@@ -705,14 +718,15 @@ function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan }) {
         <p style="font-size:12.5px;color:#888;margin:4px 0 0;line-height:1.5">${dos ? 'Los dos vencen' : 'Tu código vence'} el <b>${venceTxt}</b>. Un solo uso, en una compra hecha con <b>este mismo correo</b>.</p>
       </div>
       <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
-        Recibiste este correo porque giraste la ruleta en deusbrand.cl.<br>Si no quieres recibir más correos como este, responde con la palabra BAJA.<br>DEUS Brand · Santiago, Chile
+        Recibiste este correo porque giraste la ruleta en deusbrand.cl.${pieBaja(email, 'correos como este')}<br>DEUS Brand · Santiago, Chile
       </div>
     </div>`;
 }
 async function enviarRecordatorioRuleta(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
-  const r = await resendDetallado(asuntoRecordatorioRuleta(datos.codigos, datos.vez, datos.horasQuedan), htmlRecordatorioRuleta(datos), null, email);
+  const r = await resendDetallado(asuntoRecordatorioRuleta(datos.codigos, datos.vez, datos.horasQuedan), htmlRecordatorioRuleta({ ...datos, email }), null, email,
+    require('./baja').cabeceras(email));
   console.log(r.ok ? '[email] Recordatorio de la ruleta enviado: ' + email : '[email] No se pudo enviar el recordatorio de la ruleta: ' + email);
   return r;
 }
@@ -725,11 +739,11 @@ async function enviarRecordatorioRuleta(datos) {
 // Solo por Resend: devuelve { ok, status, cuerpo } para que el envío masivo
 // sepa si se acabó la cuota del día.
 const ASUNTO_1111 = '🪄 ¿Estabas buscando una DEUS Band? Tu 10% del 11:11 ✨ solo por 24 horas';
-function html1111({ codigo, vence }) {
+function html1111({ codigo, vence, email }) {
   const { precioBanda } = require('./precio');
   const precio = precioBanda();
   const descuento = Math.ceil(precio * 10 / 100); // igual que descuentoPremio()
-  const link = `${SITIO}/?premio=${encodeURIComponent(codigo)}`;
+  const link = `${SITIO}/?premio=${encodeURIComponent(codigo)}${marca('promo')}`;
   const fv = new Date(vence);
   const venceTxt = fv.toLocaleDateString('es-CL', { timeZone: 'America/Santiago', weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')
     + ' a las ' + fv.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -766,14 +780,14 @@ function html1111({ codigo, vence }) {
         <p style="font-size:12.5px;color:#888;margin:14px 0 0;line-height:1.5">Tu código vence el <b>${venceTxt}</b>, 24 horas después de este correo. Un solo uso, en una compra hecha con <b>este mismo correo</b>.</p>
       </div>
       <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
-        Recibiste este correo porque dejaste tu correo en deusbrand.cl.<br>Si no quieres recibir más promociones, responde este correo con la palabra BAJA.<br>DEUS Brand · Santiago, Chile
+        Recibiste este correo porque dejaste tu correo en deusbrand.cl.${pieBaja(email, 'promociones')}<br>DEUS Brand · Santiago, Chile
       </div>
     </div>`;
 }
 async function enviarPromo1111(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
-  return resendDetallado(ASUNTO_1111, html1111(datos), null, email);
+  return resendDetallado(ASUNTO_1111, html1111({ ...datos, email }), null, email, require('./baja').cabeceras(email));
 }
 
 // ── Ganador del sorteo mensual de una DEUS Band ───────────────────────────

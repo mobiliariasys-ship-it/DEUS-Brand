@@ -845,6 +845,16 @@
         <div class="ru-gen-nota">«2ª» es la segunda oportunidad: sale una sola vez a quien la cerró sin girar. «La vieron» cuenta sesiones; el % es correos ÷ sesiones que la vieron.</div>
         <div class="empty" id="ru-mom-empty" style="display:none">Se empezó a medir el 3-dic: la tabla se llena con los próximos correos.</div>
       </div>
+      <!-- Los correos de la ruleta, de punta a punta (pedido del dueño, 3-dic-2026):
+           cuántos se mandaron, cuántos hicieron clic (la marca &c= de cada botón,
+           que la tienda anota al llegar) y cuántos compraron con su código después
+           de ese correo (se le cuenta al último correo que recibió antes de comprar). -->
+      <div class="ru-mom">
+        <div class="ru-dia-h"><span>📨 Correos de la ruleta · últimos 14 días</span><span class="pill" id="ru-mail-bajas"></span></div>
+        <div class="scroll"><table id="t-ru-mail" class="ru-rank"><thead><tr><th>Correo</th><th>Enviados</th><th>Clics</th><th>Compras</th></tr></thead><tbody></tbody></table></div>
+        <div class="empty" id="ru-mail-empty" style="display:none">Todavía no hay correos de la ruleta en estos 14 días.</div>
+        <div class="ru-gen-nota">Los clics se cuentan desde el 3-dic. «Compras» son las hechas con el código después de ese correo; cada compra se le cuenta al último correo que recibió antes.</div>
+      </div>
       <!-- Qué premio convierte mejor: de los que lo ganaron, cuántos compraron. -->
       <div class="ru-mejor" id="ru-mejor"></div>
       <div class="scroll"><table id="t-ru-premios" class="ru-rank"><thead><tr><th>Premio</th><th>Ganaron</th><th>Compraron</th><th>Conversión</th><th>Aún pueden comprar</th></tr></thead><tbody></tbody></table></div>
@@ -2343,6 +2353,55 @@
     if (nota) { nota.textContent = r.sinDato ? r.sinDato + ' de antes de medir' : ''; nota.style.display = r.sinDato ? '' : 'none'; }
   }
 
+  // ── Correos de la ruleta de punta a punta (3-dic-2026) ──
+  // `hoy` (AAAA-MM-DD) solo lo pasan los tests.
+  function correosRuletaEmbudo(personas, conductaPorDia, bajasFechas, dias, hoy){
+    var diaChile = function(ms){ return new Date(ms).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    var fin = hoy || diaChile(Date.now());
+    var base = Date.UTC(+fin.slice(0,4), +fin.slice(5,7)-1, +fin.slice(8,10), 12);
+    var enVentana = {};
+    for (var i = 0; i < dias; i++) enVentana[new Date(base - i*86400000).toISOString().slice(0,10)] = true;
+    var dentro = function(iso){ var t = Date.parse(iso); return !isNaN(t) && !!enVentana[diaChile(t)]; };
+    var f = { premio: { enviados:0, clics:0, compras:0 }, rec1: { enviados:0, clics:0, compras:0 }, rec2: { enviados:0, clics:0, compras:0 } };
+    (personas||[]).forEach(function(p){
+      if (!p || p.manual) return;
+      if (dentro(p.fecha)) f.premio.enviados++;
+      var r1 = p.recordatorioResultado === 'enviado' && p.recordatorio ? p.recordatorio : null, r2 = p.recordatorio2 || null;
+      if (r1 && dentro(r1)) f.rec1.enviados++;
+      if (r2 && dentro(r2)) f.rec2.enviados++;
+      if (p.estado === 'usado' && p.usadoEn && dentro(p.usadoEn)) {
+        var t = Date.parse(p.usadoEn);
+        if (r2 && t > Date.parse(r2)) f.rec2.compras++;
+        else if (r1 && t > Date.parse(r1)) f.rec1.compras++;
+        else f.premio.compras++;
+      }
+    });
+    var ev = function(k){ var n = 0; Object.keys(enVentana).forEach(function(d){ n += Number(((conductaPorDia||{})[d]||{})['accion:' + k]) || 0; }); return n; };
+    f.premio.clics = ev('correo-premio') + ev('correo-premio2');
+    f.rec1.clics = ev('correo-rec1');
+    f.rec2.clics = ev('correo-rec2');
+    var bajas = (bajasFechas||[]).filter(function(ms){ return enVentana[diaChile(Number(ms))]; }).length;
+    return {
+      filas: [
+        { id:'premio', nombre:'🎁 Premio (al girar)', d:f.premio },
+        { id:'rec1', nombre:'⏰ Recordatorio (sube a 10%)', d:f.rec1 },
+        { id:'rec2', nombre:'⌛ Último aviso', d:f.rec2 }
+      ].filter(function(x){ return x.d.enviados || x.d.clics || x.d.compras; }),
+      bajas: bajas
+    };
+  }
+  function pintarCorreosRuleta(){
+    if (!document.getElementById('t-ru-mail') || !ruleta) return;
+    var r = correosRuletaEmbudo(ruleta.personas, ULT_CONDUCTA_DIA, ruleta.bajasFechas, 14);
+    var pct = function(n, de){ return de ? ' <small style="color:#9aa6aa">' + fmtPct(n / de * 100, 1) + '</small>' : ''; };
+    rows('#t-ru-mail', r.filas, function(x){
+      return '<td>' + esc(x.nombre) + '</td><td>' + num0(x.d.enviados) + '</td><td>' + num0(x.d.clics) + pct(x.d.clics, x.d.enviados) +
+        '</td><td>' + num0(x.d.compras) + pct(x.d.compras, x.d.enviados) + '</td>';
+    }, 'ru-mail-empty');
+    var b = document.getElementById('ru-mail-bajas');
+    if (b) { b.textContent = r.bajas ? r.bajas + (r.bajas === 1 ? ' se dio de baja' : ' se dieron de baja') : ''; b.style.display = r.bajas ? '' : 'none'; }
+  }
+
   // ── Pedidos recientes con su botón a Starken (2-dic-2026) ──
   // El servidor ya dice si cada pedido está pagado o enviado y trae el link a
   // Starken solo para los pagados sin enviar (services/pedidos-panel.js).
@@ -2967,6 +3026,7 @@
       (pc.total != null ? ' · ' + pct1(pc.total) + ' de ' + num0(pc.visitas) + ' visitas' : '');
     dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea, pctArriba: true, todasCifras: true } : { todasCifras: true });
     pintarCorreosMomento();
+    pintarCorreosRuleta();
     // Tarjeta de arriba: correos de hoy y su variación contra ayer a esta hora.
     var ch = correosHoyVsAyer(pers), vC = document.getElementById('s-correos-hoy'), mC = document.getElementById('s-correos-hoy-m');
     correosHoyN = ch.hoy;

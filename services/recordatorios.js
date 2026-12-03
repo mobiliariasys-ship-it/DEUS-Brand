@@ -27,7 +27,10 @@ const MAX_POR_VUELTA = 30;
 const MAX_FALLOS = 3;               // fallos (sin ser cuota) antes de darlo por perdido
 const PAGANDO_MS = 60 * 60 * 1000;  // empezó a pagar hace menos que esto → se espera
 const PAGADOS = new Set(['approved', 'paid', 'enviado']); // igual que services/promo.js
-const MAX_DIA = Number(process.env.RECORDATORIOS_MAX_DIA) > 0 ? Number(process.env.RECORDATORIOS_MAX_DIA) : 40;
+// 3-dic-2026: el dueño confirmó que Resend es de pago, así que el tope ya no
+// cuida un cupo de 100 al día: queda en 300 solo como freno de seguridad
+// (cada persona recibe dos como máximo; hoy son ~110 al día).
+const MAX_DIA = Number(process.env.RECORDATORIOS_MAX_DIA) > 0 ? Number(process.env.RECORDATORIOS_MAX_DIA) : 300;
 
 // Quiénes ya compraron y quiénes están pagando, por correo normalizado (mismas
 // fuentes que el correo 11:11: tickets de compra, pedidos e intentos de pago).

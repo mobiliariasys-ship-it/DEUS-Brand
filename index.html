@@ -2998,12 +2998,17 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // Llega desde el correo del premio (?premio=CODIGO&color=gris): se aplica
   // el código y se abre el checkout; la ruleta no vuelve a aparecer.
   var qs = new URLSearchParams(location.search), codigoUrl = qs.get('premio'), colorUrl = qs.get('color');
+  // De qué correo vino el clic (&c=, 3-dic-2026): premio, premio2 (los dos
+  // códigos), rec1 (recordatorio), rec2 (último aviso) o promo (correo 11:11).
+  var correoUrl = /^(premio|premio2|rec1|rec2|promo)$/.test(qs.get('c') || '') ? qs.get('c') : '';
   if (codigoUrl) {
     var est = leer(); if (!est.estado) { est.estado = 'visto'; guardar(est); }
     // Se limpia la URL para que recargar la página no vuelva a abrir el checkout.
-    try { qs.delete('premio'); qs.delete('color'); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash); } catch (e) {}
+    try { qs.delete('premio'); qs.delete('color'); qs.delete('c'); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash); } catch (e) {}
     var aplicar = function () {
       setTimeout(function () {
+        // Acá ya existe el anotador de eventos (se define más abajo en la página).
+        if (correoUrl) evento('correo-' + correoUrl);
         var c = (/^(negra|gris)$/.test(colorUrl || '') ? colorUrl : null);
         Promise.resolve(typeof aplicarCodigoRuleta === 'function' ? aplicarCodigoRuleta(codigoUrl, { color: c }) : false)
           .then(function () { if (typeof abrirCheckout === 'function') abrirCheckout(); });

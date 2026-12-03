@@ -541,6 +541,41 @@ app.get('/admin/ruleta', async (req, res) => {
   res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo() });
 });
 
+// ── Darse de baja de los correos de la ruleta (pedido del dueño, 3-dic-2026) ──
+// El link del pie de cada correo abre una página con un botón para confirmar:
+// la baja se hace con POST, porque algunos antivirus de correo abren los links
+// solos y darían de baja a la gente sin que lo pidiera. El "Anular
+// suscripción" de Gmail (cabecera List-Unsubscribe-Post) llega directo por
+// POST. El link lleva firma: no se puede dar de baja a otro cambiándolo.
+const baja_ = require('./services/baja');
+function paginaBaja(titulo, cuerpo) {
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${titulo} · DEUS Band</title><style>body{margin:0;background:#0b0d10;color:#e8ecef;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px}
+.c{max-width:440px;background:#15191e;border:1px solid #262c33;border-radius:16px;padding:28px 24px;text-align:center}h1{font-size:1.35rem;margin:0 0 10px}p{color:#aeb6bd;margin:0 0 18px}
+button{background:#e7cf9c;color:#111;border:0;border-radius:10px;padding:13px 20px;font:700 15px system-ui,sans-serif;cursor:pointer}a{color:#e7cf9c}</style></head>
+<body><div class="c"><h1>${titulo}</h1>${cuerpo}</div></body></html>`;
+}
+const enmascararBaja = e => { const [u, d] = String(e).split('@'); return (u.length <= 2 ? u[0] + '*' : u.slice(0, 2) + '***') + '@' + d; };
+app.get('/ruleta/baja', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const email = baja_.leer(req.query);
+  if (!email) return res.status(400).send(paginaBaja('Este link no es válido', '<p>Si quieres dejar de recibir correos, responde cualquiera de nuestros correos con la palabra BAJA.</p>'));
+  const accion = '/ruleta/baja?e=' + encodeURIComponent(String(req.query.e)) + '&f=' + encodeURIComponent(String(req.query.f));
+  res.send(paginaBaja('¿Dejar de recibir correos?', `<p>No le mandaremos más recordatorios ni promociones de la ruleta a <b>${enmascararBaja(email)}</b>.</p>
+<form method="post" action="${accion}"><button type="submit">Sí, darme de baja</button></form>`));
+});
+app.post('/ruleta/baja', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const email = baja_.leer(req.query);
+  if (!email) return res.status(400).send(paginaBaja('Este link no es válido', '<p>No pudimos darte de baja con este link.</p>'));
+  try {
+    await ruleta_.servicio().darDeBaja(email);
+    res.send(paginaBaja('Listo, te diste de baja', `<p>Ya no te mandaremos más correos de la ruleta a <b>${enmascararBaja(email)}</b>. Si fue un error, igual puedes volver a girar en <a href="https://deusbrand.cl">deusbrand.cl</a>.</p>`));
+  } catch (e) {
+    res.status(500).send(paginaBaja('No se pudo', '<p>Intenta de nuevo en un rato.</p>'));
+  }
+});
+
 // Sorteo mensual de una DEUS Band (ver services/ruleta.js, SORTEO_PLAZO_MS).
 // Para la web: el mes en curso y los últimos ganadores con el correo tapado.
 // La ruleta lo pide al abrirse (de paso despierta al servidor).

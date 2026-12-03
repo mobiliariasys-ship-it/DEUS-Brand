@@ -284,6 +284,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
         estado = (g && g.codigos) ? g : { codigos: {}, porCorreo: {} };
         if (!estado.porCorreo) estado.porCorreo = {};
         if (!estado.sorteo) estado.sorteo = {};
+        if (!estado.bajas) estado.bajas = {};   // correo normalizado → cuándo se dio de baja
         return estado;
       });
     }
@@ -682,7 +683,8 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
     }
     const giros = Object.values(por).reduce((s, x) => s + x.giros, 0);
     const usados = Object.values(por).reduce((s, x) => s + x.usados, 0);
-    return { giros, usados, porPremio: por, manuales, segundos };
+    // Bajas: solo las fechas (para contarlas en el panel), sin los correos.
+    return { giros, usados, porPremio: por, manuales, segundos, bajasFechas: Object.values(estado.bajas) };
   }
 
   // Para el panel (con clave): cada persona que dejó su correo, del más
@@ -714,6 +716,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
           color: reg.color || null,
           estado: reg.usado ? 'usado' : (par && par.usado) ? 'anulado' : (t > reg.vence ? 'vencido' : 'vigente'),
           orden: reg.usado ? reg.usado.orden : null,
+          usadoEn: reg.usado ? reg.usado.fecha || null : null,
           vence: new Date(reg.vence).toISOString(),
           origen: reg.origen || null,
         };
@@ -746,7 +749,8 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
     const t = ahora(), out = [];
     for (const codigo of Object.values(estado.porCorreo)) {
       const reg = tiene(estado.codigos, codigo) ? estado.codigos[codigo] : null;
-      if (!reg || reg.manual || usadoPar(reg) || t > reg.vence) continue;
+      // Quien se dio de baja no recibe más recordatorios (3-dic-2026).
+      if (!reg || reg.manual || usadoPar(reg) || t > reg.vence || tiene(estado.bajas, reg.email)) continue;
       const fila = { codigo: reg.codigo, email: reg.emailEnvio || reg.email, clave: reg.email, vence: reg.vence };
       if (!reg.recordatorio) {
         const par = parDe(reg);
@@ -811,7 +815,18 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
     return true;
   }
 
-  return { girar, otroLanzamiento, validar, elegirColor, premioParaCobro, marcarUsado, gastoPorDia, resumen, lista, generar, generarUnoDeCada,
+  // ── Bajas (3-dic-2026): quien toca "Darte de baja" en un correo de la
+  // ruleta no recibe más recordatorios ni promociones (services/baja.js).
+  async function darDeBaja(email) {
+    await cargar();
+    const v = validarCorreo(email);
+    if (!v.ok) return false;
+    if (!tiene(estado.bajas, v.clave)) { estado.bajas[v.clave] = ahora(); await guardar(); }
+    return true;
+  }
+  async function bajas() { await cargar(); return Object.keys(estado.bajas); }
+
+  return { girar, otroLanzamiento, validar, elegirColor, premioParaCobro, marcarUsado, gastoPorDia, resumen, lista, generar, generarUnoDeCada, darDeBaja, bajas,
     pendientesRecordatorio, prepararRecordatorio, marcarRecordatorio, falloRecordatorio, recordatoriosHoy,
     sortearMes, resumenSorteo, sorteoPublico };
 }
