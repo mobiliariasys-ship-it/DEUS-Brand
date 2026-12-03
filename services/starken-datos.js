@@ -100,16 +100,33 @@ function numeroDepto(detalle) {
   return m ? m[1].toUpperCase() : '';
 }
 
+// Lo que sobra al final del detalle suele ser la comuna o la región repetida
+// ("of 1203 Las Condes", "dpto 56, Santiago", "Quilpué chile"): no es parte de
+// la casa ni del depto, así que se saca. El marcador de starken.html hace lo
+// MISMO con los links de correos viejos (lo cuida test/starken.test.js).
+const normal = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function sinLugar(detalle, comuna, region) {
+  const t = String(detalle || '').replace(/,/g, ' , ').split(/\s+/).filter(Boolean);
+  const r = normal(region).replace(/^region (de |del )?/, '');
+  const fuera = [normal(comuna), r, 'region ' + r, 'region', 'chile'];
+  if (/metropolitana|santiago/.test(r)) fuera.push('metropolitana', 'region metropolitana', 'rm', 'santiago');
+  for (let sigue = true; sigue && t.length;) {
+    sigue = false;
+    if (!normal(t[t.length - 1])) { t.pop(); sigue = true; continue; }
+    for (let n = Math.min(5, t.length); n >= 1; n--) {
+      const x = normal(t.slice(-n).join(' '));
+      if (x && fuera.includes(x)) { t.splice(t.length - n, n); sigue = true; break; }
+    }
+  }
+  return t.join(' ').replace(/\s+,/g, ',').trim();
+}
+
 function datosStarken(pedido) {
   const c = (pedido && pedido.customer) || {};
   const dir = (pedido && pedido.shipping && pedido.shipping.address) || {};
   const { nombre, apellido } = partirNombre(c.name);
-  const { calle, numero } = partirDireccion(dir.address);
-  let { detalle } = partirDireccion(dir.address);
-  // "Av. Los Pinos 2040 Quilpué chile": lo que sobra es la comuna repetida, no un depto.
-  const sinAcentos = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const resto = ' ' + sinAcentos(detalle) + ' ';
-  if (detalle && resto.replace(' ' + sinAcentos(dir.commune) + ' ', ' ').replace(/ chile /g, ' ').trim() === '') detalle = '';
+  const { calle, numero, detalle: resto } = partirDireccion(dir.address);
+  const detalle = sinLugar(resto, dir.commune, regionStarken(dir.region));
   return {
     rut: rutStarken(c.rut),
     nombre,
@@ -122,6 +139,8 @@ function datosStarken(pedido) {
     numero,
     depto: numeroDepto(detalle),
     detalle,
+    // Para avisar en "¿Qué quieres enviar?" si son muchas bandas para el tamaño XS.
+    cantidad: Math.max(0, Number(pedido && pedido.cantidad) || 0),
   };
 }
 
@@ -134,4 +153,4 @@ function linkStarken(pedido) {
   return STARKEN_URL + '#deus=' + b64;
 }
 
-module.exports = { STARKEN_URL, DEPTO_1, DEPTO_2, partirNombre, telefonoStarken, rutStarken, regionStarken, partirDireccion, numeroDepto, datosStarken, linkStarken };
+module.exports = { STARKEN_URL, DEPTO_1, DEPTO_2, partirNombre, telefonoStarken, rutStarken, regionStarken, partirDireccion, sinLugar, numeroDepto, datosStarken, linkStarken };

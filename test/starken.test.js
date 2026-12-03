@@ -75,7 +75,7 @@ test('el link abre la pre-emisión con los datos en el # (no viajan al servidor 
   assert.match(link.split('#deus=')[1], /^[A-Za-z0-9_-]+$/, 'base64url, sin + / =');
   assert.deepStrictEqual(decodificar(link), {
     rut: '12.345.678-K', nombre: 'Camila', apellido: 'Rojas', email: 'cliente@ejemplo.com', telefono: '912345678',
-    region: 'Antofagasta', comuna: 'Antofagasta', calle: 'Av. Ejemplo', numero: '123', depto: '45', detalle: 'depto 45',
+    region: 'Antofagasta', comuna: 'Antofagasta', calle: 'Av. Ejemplo', numero: '123', depto: '45', detalle: 'depto 45', cantidad: 1,
   });
   assert.strictEqual(s.linkStarken({}), '', 'sin datos no hay link');
 });
@@ -117,7 +117,7 @@ test('el marcador de starken.html es JavaScript válido y no toca el paso de ori
   const codigo = html.match(/<script type="text\/plain" id="marcador">([\s\S]*?)<\/script>/)[1];
   assert.doesNotThrow(() => new Function(codigo), 'el marcador tiene un error de sintaxis');
   assert.match(codigo, /desde que lugar envias/, 'reconoce el paso de origen');
-  assert.match(codigo, /if \(el\.value\) \{ yaEstaban\.push/, 'no pisa lo que ya está escrito');
+  assert.match(codigo, /var ya = el\.value;[\s\S]{0,400}if \(ya\) \{ yaEstaban\.push/, 'no pisa lo que ya está escrito');
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(codigo), 'no manda los datos a ninguna parte');
   assert.match(html, /a\.href = 'javascript:' \+ encodeURIComponent\(codigo\)/);
   assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
@@ -181,4 +181,101 @@ test('el marcador usa las casillas de Starken: Numeración, Casa/Departamento, C
   // Las mismas expresiones que services/starken-datos.js para el número de depto (links de correos viejos).
   assert.ok(codigo.includes('var DEPTO_1 = ' + s.DEPTO_1.toString() + ';'), 'DEPTO_1 distinta en el marcador');
   assert.ok(codigo.includes('var DEPTO_2 = ' + s.DEPTO_2.toString() + ';'), 'DEPTO_2 distinta en el marcador');
+});
+
+// 3-dic-2026 (pedido del dueño): el marcador también llena "¿Qué quieres
+// enviar?" (tamaño XS, contenido "tecnologia", valor $50.000), pone el RUT del
+// dueño si el cliente no dio el suyo, y la dirección no se cruza: primero
+// Región → Ciudad → Comuna y recién después Calle, Numeración y Casa/Depto.
+const marcador = () => leer('starken.html').match(/<script type="text\/plain" id="marcador">([\s\S]*?)<\/script>/)[1];
+const instalador = () => leer('starken.html').match(/<\/script>\s*<script>([\s\S]*?)<\/script>/)[1];
+const funcion = (codigo, nombre) => {
+  const i = codigo.search(new RegExp('function ' + nombre + '\\s*\\('));
+  assert.ok(i >= 0, 'falta ' + nombre);
+  let prof = 0;
+  for (let k = codigo.indexOf('{', i); k < codigo.length; k++) {
+    if (codigo[k] === '{') prof++;
+    else if (codigo[k] === '}' && --prof === 0) return codigo.slice(i, k + 1);
+  }
+};
+
+test('lo que sobra al final del detalle (comuna, región, "chile") se saca, igual en el servidor y en el marcador', () => {
+  const enMarcador = new Function(funcion(marcador(), 'norm') + '\n' + funcion(marcador(), 'sinLugar') + '\nreturn sinLugar;')();
+  for (const [det, comuna, region, queda] of [
+    ['of 1203 Las Condes', 'Las Condes', 'Metropolitana', 'of 1203'],
+    ['dpto 56, Santiago', 'Santiago', 'Metropolitana', 'dpto 56'],
+    ['casa 3 providencia santiago', 'Providencia', 'Metropolitana', 'casa 3'],
+    ['Quilpué, Valparaíso', 'Quilpué', 'Región de Valparaíso', ''],
+    ['Quilpué chile', 'Quilpué', 'Valparaíso', ''],
+    ['condominio los andes 2 casa 17 vista mar', 'Coquimbo', 'Coquimbo', 'condominio los andes 2 casa 17 vista mar'],
+    ['depto 45', 'Antofagasta', 'Antofagasta', 'depto 45'],
+  ]) {
+    assert.strictEqual(s.sinLugar(det, comuna, region), queda, det);
+    assert.strictEqual(enMarcador(det, comuna, region), queda, 'marcador: ' + det);
+  }
+  const d = s.datosStarken({ cantidad: 2, customer: { name: 'Diego Fuentes' }, shipping: { address: { region: '13|Metropolitana', commune: 'Las Condes', address: 'Av. Ejemplo 3000 of 1203 Las Condes' } } });
+  assert.deepStrictEqual([d.calle, d.numero, d.depto, d.detalle, d.cantidad], ['Av. Ejemplo', '3000', '1203', 'of 1203', 2]);
+});
+
+test('el RUT del dueño no está en el código: el marcador trae los ajustes vacíos y el instalador los escribe', () => {
+  const html = leer('starken.html');
+  assert.match(marcador(), /var AJUSTES = \{ rut: '', contenido: 'tecnologia', valor: '50000', tamano: 'XS' \};/);
+  // Ningún RUT real en la página (el repo es público): solo el ejemplo del campo.
+  const ruts = html.match(/\b\d{1,2}\.?\d{3}\.?\d{3}-?[\dkK]\b/g) || [];
+  assert.deepStrictEqual([...new Set(ruts)], ['12.345.678-9']);
+  // El instalador escribe los ajustes en el marcador, le saca comentarios y sangrías, y sigue siendo JavaScript válido.
+  const inst = instalador();
+  assert.match(inst, /base\.replace\(\/var AJUSTES = \\\{\[\^\}\]\*\\\};\/, function \(\) \{ return 'var AJUSTES = ' \+ JSON\.stringify\(ajustes\) \+ ';'; \}\)/);
+  assert.match(inst, /\.replace\(\/\\\/\\\*\[\\s\\S\]\*\?\\\*\\\/\/g, ''\)\.replace\(\/\^\\s\+\/gm, ''\)/);
+  const ajustes = { rut: '11.111.111-1', contenido: 'tecnologia', valor: '50000', tamano: 'XS' };
+  const codigo = marcador().trim().replace(/var AJUSTES = \{[^}]*\};/, () => 'var AJUSTES = ' + JSON.stringify(ajustes) + ';')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s+/gm, '');
+  assert.doesNotThrow(() => new Function(codigo), 'el marcador armado tiene un error de sintaxis');
+  assert.ok(codigo.includes('"rut":"11.111.111-1"'));
+  assert.ok(codigo.length < marcador().length * 0.8, 'sin comentarios queda más corto');
+  // El link con "#rut=…" completa el ajuste sin que el RUT pase por el servidor.
+  assert.match(inst, /\/\(\?:\^#\|&\)rut=\(\[0-9kK\.\\-\]\+\)\/\.exec\(location\.hash\)/);
+});
+
+test('el instalador solo acepta un RUT con dígito verificador correcto', () => {
+  const rutValido = new Function(funcion(instalador(), 'rutValido') + '\nreturn rutValido;')();
+  assert.strictEqual(rutValido('111111111'), '11.111.111-1');
+  assert.strictEqual(rutValido('12.345.678-5'), '12.345.678-5');
+  assert.strictEqual(rutValido('6000000k'), '6.000.000-K');
+  assert.strictEqual(rutValido('12.345.678-9'), '', 'dígito verificador malo');
+  assert.strictEqual(rutValido('123'), '');
+  assert.strictEqual(rutValido(''), '');
+});
+
+test('"¿Qué quieres enviar?": tamaño, contenido y valor declarado', () => {
+  const codigo = marcador();
+  const reCampo = k => { const m = new RegExp("\\['" + k + "', (\\/.*\\/)\\]").exec(codigo); assert.ok(m, 'falta la casilla ' + k); return eval(m[1]); };
+  assert.ok(reCampo('contenido').test('contenido declarado'));
+  assert.ok(reCampo('valor').test('valor declarado'));
+  const RE_TALLA = eval(/var RE_TALLA = (\/.*\/);/.exec(codigo)[1]);
+  for (const [t, talla] of [['xs 20x10x10 hasta 0 85kg', 'xs'], ['xs20x10x10hasta 0 85kg', 'xs'], ['s 30x20x15 hasta 3kg', 's'], ['l 60x25x25 hasta 10kg', 'l']]) {
+    assert.strictEqual((RE_TALLA.exec(t) || [])[1], talla, t);
+  }
+  assert.ok(!RE_TALLA.test('personalizado'));
+  // Contenido declarado: Starken acepta solo letras, números y espacios simples.
+  assert.match(codigo, /\.replace\(\/\[\^A-Za-z0-9 \]\+\/g, ' '\)\.replace\(\/\\s\+\/g, ' '\)\.trim\(\)/);
+  // Con 3 o más bandas avisa que revise si caben en el tamaño elegido.
+  assert.match(codigo, /if \(cant >= 3\) faltan\.push\('Tamaño: son ' \+ cant \+ ' bandas/);
+});
+
+test('la dirección no se cruza: listas primero, casillas por su etiqueta y opciones solo de la lista abierta', () => {
+  const codigo = marcador();
+  // La etiqueta manda; el nombre o el texto de ejemplo solo si la etiqueta no dice nada.
+  assert.match(codigo, /var t = pase \? textoOtro\(el\) : textoEtiqueta\(el\);/);
+  // Las opciones se eligen solo dentro de una lista desplegada (antes podía tocar cualquier "li").
+  assert.match(codigo, /if \(!o\.matches\(SEGURAS\) && !o\.closest\(MENUS\)\) return false;/);
+  // …y que no estuvieran ya a la vista antes de abrirla (un menú de la página con "Santiago").
+  assert.match(codigo, /antes = yaAbierta \? \[\] : opciones\(el, \[\]\)/);
+  // Región → Ciudad → Comuna y recién después las casillas de texto.
+  assert.match(codigo, /lugar\('region', function \(\) \{\s*lugar\('ciudad', function \(\) \{\s*comunaConReintento\(terminar\);/);
+  assert.match(funcion(codigo, 'terminar'), /llenarTextos\(\);/);
+  // Si no se pudo elegir, no queda lo escrito en la casilla (como "Las Condes" en Ciudad).
+  assert.match(funcion(codigo, 'cerrar'), /escribir\(el, ''\)/);
+  // Sin saber el paso, pregunta antes de poner una dirección (podría ser "¿Desde qué lugar envías?").
+  assert.match(codigo, /if \(!activo && \(campos\.region \|\| campos\.comuna \|\| campos\.calle\) &&\s*!confirm\(/);
 });
