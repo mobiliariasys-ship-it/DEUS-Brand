@@ -16,9 +16,11 @@ test('debajo de la utilidad diaria va la ruleta, la utilidad por mes, el checkou
   // 10-nov pidió la utilidad por mes debajo de la diaria; el 23-nov, la ruleta
   // ("Gira y gana") justo debajo de la utilidad por mes; y el 2-dic, la utilidad
   // por mes debajo de los correos de la ruleta.
+  // El 3-dic la utilidad diaria pasó arriba, justo debajo del gráfico de
+  // conversión, y la cascada ("De lo vendido a la utilidad") quedó entre ella y la ruleta.
   const ids = [...HTML.matchAll(/<section id="(sec-[a-z]+)"/g)].map(m => m[1]);
   const u = ids.indexOf('sec-utilidad');
-  assert.deepStrictEqual(ids.slice(u, u + 5), ['sec-utilidad', 'sec-ruleta', 'sec-utilmes', 'sec-checkout', 'sec-gastoh']);
+  assert.deepStrictEqual(ids.slice(u, u + 6), ['sec-utilidad', 'sec-cascada', 'sec-ruleta', 'sec-utilmes', 'sec-checkout', 'sec-gastoh']);
 });
 
 test('las secciones van agrupadas y los registros plegados al final', () => {
@@ -108,11 +110,15 @@ test('las tarjetas de arriba van en bento, en el orden de siempre, con el diseñ
   const pos = id => HTML.indexOf(id);
   assert.ok(pos('<div id="alertas-hoy"></div>') < pos('<div class="grid bento">'));
   assert.ok(!HTML.includes('sec-masnum'), 'sin "Más números"');
-  // El embudo de hoy va después de los gráficos y la cascada al principio de "Plata".
-  assert.ok(pos('id="sec-graficos"') < pos('<section id="sec-hoy-embudo">'));
-  assert.ok(pos('<section id="sec-hoy-embudo">') < pos('Plata · cuánto queda'));
-  assert.ok(pos('Plata · cuánto queda') < pos('<section id="sec-cascada">'));
-  assert.ok(pos('<section id="sec-cascada">') < pos('<section id="sec-utilidad">'));
+  // 3-dic-2026 (pedido del dueño): sin el embudo de hoy, y la utilidad diaria
+  // justo debajo del gráfico de conversión, abriendo el grupo "Plata".
+  assert.ok(!HTML.includes('sec-hoy-embudo'), 'sin el embudo de hoy');
+  assert.ok(pos('id="chartConv"') < pos('<section id="sec-utilidad">'));
+  assert.ok(pos('Plata · cuánto queda') < pos('<section id="sec-utilidad">'), 'el título del grupo Plata, arriba de la utilidad');
+  assert.ok(pos('<section id="sec-utilidad">') < pos('<section id="sec-cascada">'));
+  // Entre el gráfico de conversión y la utilidad diaria no hay otra sección.
+  const tramo = HTML.slice(pos('id="chartConv"'), pos('<section id="sec-utilidad">'));
+  assert.ok(!tramo.includes('<section'), 'la utilidad va pegada al gráfico de conversión');
   const tema = tramoTema();
   assert.match(tema, /\.grid\.bento\{grid-template-columns:repeat\(12,minmax\(0,1fr\)\)/);
   assert.match(tema, /\.bento \.stat\.cuarto\{grid-column:span 3;\}/);

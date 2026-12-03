@@ -290,11 +290,11 @@ function montar() {
   return { els, run: c => vm.runInContext(c, ctx) };
 }
 
-test('el panel muestra la sección después del embudo de hoy, con atajo en el menú', () => {
+test('el panel muestra la sección al final (pedido del dueño, 3-dic-2026), con atajo al final del menú', () => {
   const pos = s => HTML.indexOf(s);
-  assert.ok(pos('<section id="sec-hoy-embudo">') < pos('<section id="sec-ia">'));
-  assert.ok(pos('<section id="sec-ia">') < pos('Plata · cuánto queda'));
-  assert.ok(HTML.includes("irA('sec-ia',this)"), 'atajo "IA" en el menú');
+  assert.ok(pos('<section id="sec-sorteo"') < pos('<section id="sec-ia">'), 'después de la última sección');
+  assert.ok(!HTML.slice(pos('<section id="sec-ia">') + 20).includes('<section'), 'es la última');
+  assert.ok(pos("irA('sec-sorteo',this)") < pos("irA('sec-ia',this)"), 'atajo "IA" al final del menú');
   assert.match(HTML, /cargarUtilMensual\(\); cargarIA\(\);/, 'carga el último análisis al abrir el panel');
 });
 

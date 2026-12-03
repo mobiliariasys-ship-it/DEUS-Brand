@@ -659,7 +659,6 @@
     <aside class="sidebar">
       <div class="side-logo"><span class="side-mark"></span>DEUS</div>
       <button class="nav-i active" onclick="irA('top',this)"><span class="ico">📊</span> Dashboard</button>
-      <button class="nav-i" onclick="irA('sec-ia',this)"><span class="ico">🤖</span> IA</button>
       <button class="nav-i" onclick="irA('sec-graficos',this)"><span class="ico">📈</span> Gráficos</button>
       <!-- Mismo orden que el panel: utilidad, Ruleta, el resto de Plata, Conversión, Operación y Registros. -->
       <button class="nav-i" onclick="irA('sec-utilidad',this)"><span class="ico">💰</span> Utilidad</button>
@@ -677,6 +676,7 @@
       <button class="nav-i" onclick="irA('sec-chat',this)"><span class="ico">💬</span> Chat</button>
       <button class="nav-i" onclick="irA('sec-ventas',this)"><span class="ico">💳</span> Ventas</button>
       <button class="nav-i" onclick="irA('sec-sorteo',this)"><span class="ico">🎟️</span> Sorteo</button>
+      <button class="nav-i" onclick="irA('sec-ia',this)"><span class="ico">🤖</span> IA</button>
       <div class="nav-sep"></div>
       <button class="nav-i" id="btn-self" onclick="toggleSelf()">Excluir mis vistas</button>
       <button class="nav-i" onclick="salir()"><span class="ico">↩</span> Salir</button>
@@ -769,38 +769,10 @@
     </section>
     </div>
 
-    <!-- Embudo de hoy: de cada 100 visitas de hoy, cuántas dejan su correo,
-         abren el checkout y pagan. Dice dónde se cae la venta HOY. -->
-    <section id="sec-hoy-embudo">
-      <div class="sec-h"><h2>🫗 Embudo de hoy</h2><span class="pill">dónde se cae la venta</span></div>
-      <div id="hoy-embudo"></div>
-    </section>
-
-    <!-- Recomendaciones de la IA (pedido del dueño, 2-dic-2026): Claude lee los
-         números de hoy, de los últimos 30 días, el checkout, la ruleta, la
-         utilidad y los anuncios, y dice qué cambió y qué hacer. Solo se pide al
-         apretar el botón (cuesta plata) y solo viajan números agregados: nada de
-         datos de clientes (services/recomendaciones.js). -->
-    <section id="sec-ia">
-      <div class="sec-h"><h2>🤖 Recomendaciones IA</h2><span class="pill" id="ia-uso"></span></div>
-      <div class="ia-pedir">
-        <input id="ia-pregunta" maxlength="300" placeholder="Opcional: hazle una pregunta" title="Por ejemplo: ¿por qué bajó la conversión esta semana?" onkeydown="if(event.key==='Enter') pedirIA()">
-        <button class="btn" id="ia-btn" onclick="pedirIA()">Analizar ahora</button>
-      </div>
-      <div class="ia-estado" id="ia-estado"></div>
-      <div id="ia-res"></div>
-    </section>
-
     <!-- Plata: utilidad, gasto en ads por hora, Ads Manager y qué canal deja plata. -->
     <div class="grupo-h">💰 Plata · cuánto queda y en qué se va</div>
-    <!-- Cascada (de la opción 3): de lo vendido a la utilidad, con la misma
-         cuenta que "Utilidad diaria" (services/utilidad.js calcularDia). -->
-    <section id="sec-cascada">
-      <div class="sec-h"><h2>💰 De lo vendido a la utilidad</h2><div class="sec-h-acc ctr-rango" id="cas-rango">
-        <button data-cdias="1" onclick="cascadaDias(1)">Hoy</button><button data-cdias="7" class="on" onclick="cascadaDias(7)">7 días</button><button data-cdias="30" onclick="cascadaDias(30)">30 días</button></div></div>
-      <div id="cascada"></div>
-    </section>
-
+    <!-- Utilidad diaria: justo debajo del gráfico de conversión (pedido del
+         dueño, 3-dic-2026), abriendo el grupo Plata. -->
     <section id="sec-utilidad">
       <div class="sec-h"><h2>💰 Utilidad diaria</h2><button class="btn ghost" onclick="cargarUtilidad()">Actualizar</button></div>
       <div class="sec-act" id="util-act"></div>
@@ -820,8 +792,17 @@
       <div class="empty" id="util-off" style="display:none">No se pudo cargar la utilidad.</div>
     </section>
 
-    <!-- Ruleta "Gira y gana": justo debajo de la utilidad diaria (pedido del
-         dueño, 23-nov-2026; desde el 10-nov iba después de todo el grupo Plata). -->
+    <!-- Cascada (de la opción 3): de lo vendido a la utilidad, con la misma
+         cuenta que "Utilidad diaria" (services/utilidad.js calcularDia). -->
+    <section id="sec-cascada">
+      <div class="sec-h"><h2>💰 De lo vendido a la utilidad</h2><div class="sec-h-acc ctr-rango" id="cas-rango">
+        <button data-cdias="1" onclick="cascadaDias(1)">Hoy</button><button data-cdias="7" class="on" onclick="cascadaDias(7)">7 días</button><button data-cdias="30" onclick="cascadaDias(30)">30 días</button></div></div>
+      <div id="cascada"></div>
+    </section>
+
+    <!-- Ruleta "Gira y gana": después de la plata (utilidad diaria y cascada).
+         Pedido del dueño, 23-nov-2026; desde el 3-dic la utilidad diaria va
+         arriba, justo debajo del gráfico de conversión. -->
     <div class="grupo-h">🎡 Ruleta · Gira y gana</div>
     <section id="sec-ruleta">
       <div class="sec-h"><h2>🎡 Ruleta · correos</h2><div class="sec-h-acc"><span class="pill" id="ru-total">0 correos</span><button class="btn ghost" onclick="cargarRuleta()">Actualizar</button></div></div>
@@ -1252,6 +1233,22 @@
       <div class="winner" id="winner"></div>
       <div class="scroll"><table id="t-tickets"><thead><tr><th>N° ticket</th><th>Nombre</th><th>Instagram</th><th>N° orden</th><th>Fecha</th></tr></thead><tbody></tbody></table></div>
       <div class="empty" id="tickets-empty" style="display:none">Aún no hay tickets canjeados.</div>
+    </section>
+
+    <!-- Recomendaciones de la IA (pedido del dueño, 2-dic-2026; al final del
+         panel desde el 3-dic, también pedido suyo): Claude lee los
+         números de hoy, de los últimos 30 días, el checkout, la ruleta, la
+         utilidad y los anuncios, y dice qué cambió y qué hacer. Solo se pide al
+         apretar el botón (cuesta plata) y solo viajan números agregados: nada de
+         datos de clientes (services/recomendaciones.js). -->
+    <section id="sec-ia">
+      <div class="sec-h"><h2>🤖 Recomendaciones IA</h2><span class="pill" id="ia-uso"></span></div>
+      <div class="ia-pedir">
+        <input id="ia-pregunta" maxlength="300" placeholder="Opcional: hazle una pregunta" title="Por ejemplo: ¿por qué bajó la conversión esta semana?" onkeydown="if(event.key==='Enter') pedirIA()">
+        <button class="btn" id="ia-btn" onclick="pedirIA()">Analizar ahora</button>
+      </div>
+      <div class="ia-estado" id="ia-estado"></div>
+      <div id="ia-res"></div>
     </section>
 
 
