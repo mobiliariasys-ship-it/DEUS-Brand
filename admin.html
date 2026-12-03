@@ -3205,14 +3205,6 @@
     catch(e){ prompt('Copia:', t); }
   }
 
-  // Entrar directo a una sección con el link (#sec-pedidos): lo usa el enlace
-  // "🚚 Pedidos DEUS" que el marcador deja abajo a la izquierda en Starken
-  // (3-dic-2026). Va recién pintado el panel, para que la lista ya esté.
-  function irAlHash(){
-    var id = (location.hash || '').slice(1);
-    if (!/^sec-[a-z0-9-]+$/.test(id) || !document.getElementById(id)) return;
-    setTimeout(function(){ irA(id); }, 300);
-  }
   function cargar(primera){
     fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(function(r){
       if(r.status===403||r.status===404){ throw new Error('clave'); }
@@ -3222,7 +3214,6 @@
       pintar(d);
       avisarVentas(d);
       cargarChats();
-      if(primera) irAlHash();
     }).catch(function(e){
       if(e.message==='clave'){ document.getElementById('loginErr').textContent='Clave incorrecta.'; localStorage.removeItem('deus-admin-key'); }
     });

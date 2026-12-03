@@ -40,8 +40,7 @@
   <ol>
     <li><span class="n">1</span><div><b>Instálalo una vez:</b> arrastra este botón a tu barra de marcadores.<br>
       <a class="marcador" id="marcador-link" href="#">📦 DEUS → Starken</a>
-      <small>¿No ves la barra de marcadores? En Chrome: Ctrl + Shift + B (en Mac: Cmd + Shift + B).</small>
-      <small><b>¿Ya lo tenías?</b> Borra el viejo y arrastra este de nuevo: el nuevo deja abajo a la izquierda el enlace <b>🚚 Pedidos DEUS</b>.</small></div></li>
+      <small>¿No ves la barra de marcadores? En Chrome: Ctrl + Shift + B (en Mac: Cmd + Shift + B).</small></div></li>
     <li><span class="n">2</span><div>En el correo <b>"✅ Pago confirmado"</b>, toca <b>📦 Llenar en Starken</b>. Se abre Starken con los datos del pedido.</div></li>
     <li><span class="n">3</span><div>En Starken, toca el marcador <b>DEUS → Starken</b> en <b>"¿A quién quieres enviar?"</b> y otra vez en <b>"¿A dónde quieres enviar?"</b>. Revisa que esté bien y continúa.</div></li>
     <li><span class="n">4</span><div>Después de <b>pagar</b>, en la pantalla <b>"Tu solicitud N° … fue creada"</b>, toca el marcador una vez más y luego <b>📧 Avisar al cliente</b>: le llega su correo con el N° de seguimiento.</div></li>
@@ -50,7 +49,6 @@
     <p>No toca el paso <b>"¿Desde qué lugar envías?"</b> (son tus datos) ni lo que ya hayas escrito.</p>
     <p>Si falta el <b>RUT</b>, es porque el cliente no lo dio al comprar: escríbelo a mano o pídeselo por WhatsApp.</p>
     <p>Arriba de Starken aparece un aviso verde con lo que llenó y lo que falta.</p>
-    <p>Abajo a la izquierda queda <b>🚚 Pedidos DEUS</b>: abre la lista de pedidos de la tienda con el estado de cada uno (pagado, sin pagar, enviado) y su botón <b>📦 Starken</b> para el siguiente.</p>
   </div>
 </main>
 
@@ -70,20 +68,6 @@
     document.body.appendChild(v);
     if (fijo) document.getElementById('deus-cerrar').addEventListener('click', function () { if (v.parentNode) v.parentNode.removeChild(v); });
     else setTimeout(function () { if (v.parentNode) v.parentNode.removeChild(v); }, 9000);
-  }
-  /* Abajo a la izquierda, en cualquier paso y aunque no haya datos: el enlace a los
-     pedidos de la tienda con su estado (pedido del dueño, 3-dic-2026). Abre la lista
-     del panel (deusbrand.cl/admin.html#sec-pedidos). Queda hasta que se recargue. */
-  if (!document.getElementById('deus-pedidos')) {
-    var lp = document.createElement('a');
-    lp.id = 'deus-pedidos';
-    lp.href = 'https://deusbrand.cl/admin.html#sec-pedidos';
-    lp.target = '_blank';
-    lp.rel = 'noopener';
-    lp.textContent = '🚚 Pedidos DEUS';
-    lp.title = 'Los pedidos de la tienda y en qué estado está cada uno';
-    lp.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:2147483647;background:#0a7d2c;color:#fff;font:700 14px/1 system-ui,sans-serif;padding:11px 15px;border-radius:999px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.3)';
-    document.body.appendChild(lp);
   }
   if (m) {
     try {

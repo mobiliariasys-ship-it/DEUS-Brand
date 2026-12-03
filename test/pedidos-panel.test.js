@@ -111,32 +111,3 @@ test('cada pedido muestra su estado y el botón solo si hay link; los nombres va
   assert.ok(!f3.includes('javascript:'), 'un link que no es https no se pone');
   assert.strictEqual(els['ped-por-enviar'].textContent, '1 por enviar');
 });
-
-// ── El enlace "🚚 Pedidos DEUS" abajo a la izquierda en Starken (3-dic-2026) ──
-test('el marcador deja abajo a la izquierda de Starken el enlace a los pedidos, aunque no haya datos', () => {
-  const S = fs.readFileSync(path.join(__dirname, '..', 'starken.html'), 'utf8');
-  const codigo = S.match(/<script type="text\/plain" id="marcador">([\s\S]*?)<\/script>/)[1];
-  assert.ok(codigo.includes("lp.href = 'https://deusbrand.cl/admin.html#sec-pedidos';"));
-  assert.ok(codigo.includes("lp.target = '_blank';"));
-  assert.match(codigo, /lp\.style\.cssText = 'position:fixed;left:14px;bottom:14px;/, 'fijo, abajo a la izquierda');
-  assert.ok(codigo.includes("if (!document.getElementById('deus-pedidos')) {"), 'tocar el marcador dos veces no lo duplica');
-  assert.ok(codigo.indexOf("'deus-pedidos'") < codigo.indexOf('no encontré datos'), 'sale aunque Starken se haya abierto sin datos');
-  assert.ok(S.includes('<b>¿Ya lo tenías?</b> Borra el viejo y arrastra este de nuevo'), 'la página avisa que hay que reinstalarlo');
-});
-
-test('el panel abre directo la sección del link (#sec-pedidos), y nada raro', () => {
-  const llamadas = [];
-  const ctx = vm.createContext({
-    location: { hash: '' },
-    document: { getElementById: id => (['sec-pedidos'].includes(id) ? { id } : null) },
-    setTimeout: f => f(),
-    irA: id => llamadas.push(id)
-  });
-  vm.runInContext(extraer('irAlHash'), ctx);
-  for (const hash of ['#sec-pedidos', '#sec-inexistente', '#javascript:alert(1)', '']) {
-    ctx.location.hash = hash;
-    vm.runInContext('irAlHash()', ctx);
-  }
-  assert.deepStrictEqual(llamadas, ['sec-pedidos']);
-  assert.ok(HTML.includes('      if(primera) irAlHash();'), 'recién pintado el panel la primera vez');
-});
