@@ -29,6 +29,7 @@ const metaAds = require('./services/meta-ads');
 const metricasLectura = require('./services/metricas-lectura');
 const recomendaciones_ = require('./services/recomendaciones');
 const pedidosPanel = require('./services/pedidos-panel');
+const rescate_ = require('./services/rescate');
 const avisosPush = require('./services/avisos-push');
 const resenas = require('./services/resenas');
 
@@ -652,6 +653,23 @@ function fuentesPromo() {
     nombresCompradores: metrics.obtenerTickets().map(t => t.nombre).filter(Boolean),
   }));
 }
+// ── Rescate de la ruleta (3-dic-2026): 10% OFF en dos correos (tarde y 7 h
+// después) a quien se le venció el premio sin recordatorio. Ver
+// services/rescate.js. GET = cuántos son y cómo va; POST /enviar = arranca los
+// primeros correos (los últimos avisos salen solos). Misma clave del panel.
+app.get('/admin/rescate', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await rescate_.rescate().vistaPrevia(await fuentesPromo())); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/admin/rescate/enviar', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await rescate_.rescate().iniciar(await fuentesPromo(), { maximo: req.body && req.body.maximo })); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/admin/promo-1111', async (req, res) => {
   const clave = (process.env.STOCK_KEY || '').trim();
   if (!clave) return res.status(404).json({ error: 'No disponible' });
@@ -1808,5 +1826,7 @@ async function arrancar() {
   // (services/recordatorios.js). Mismas fuentes que el correo 11:11 para saber
   // quién compró o está pagando.
   recordatorios = recordatorios_.iniciar({ fuentes: fuentesPromo });
+  // El último aviso del rescate (7 horas después del primero), solo.
+  rescate_.iniciar(fuentesPromo);
 }
 arrancar();

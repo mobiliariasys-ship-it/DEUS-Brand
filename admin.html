@@ -886,6 +886,20 @@
         <div class="ru-gen-nota">Duran 48 horas y sirven una sola vez. Sin correo, cualquiera puede usarlos; con correo, solo esa persona. No cuentan como giros de la ruleta.</div>
         <div id="ru-gen-res"></div>
       </div>
+      <!-- Rescate (pedido del dueño, 3-dic-2026): a quien se le venció el premio
+           sin recibir recordatorio (hasta el 3-dic había un tope de 40 al día),
+           un 10% OFF nuevo en dos correos: el primero al apretar Enviar (en la
+           tarde) y el último aviso 7 horas después, solo. Ver services/rescate.js. -->
+      <div class="ru-gen" id="rescate">
+        <div class="ru-gen-h">🛟 Rescate · a quienes no les llegó el recordatorio</div>
+        <div class="ru-gen-nota">A quien se le venció el premio sin recibir ningún recordatorio y no compró: un 10% OFF que vale hasta el mediodía siguiente, en dos correos. El primero sale al apretar Enviar y el último aviso, solo, 7 horas después (nunca después de las 21:30), únicamente a quien todavía no compró. Mejor enviarlo entre las 13:00 y las 15:00. Una vez por persona; no les llega a quienes se dieron de baja.</div>
+        <div class="promo-cifra" id="resc-cifra">Calculando a quiénes les llega…</div>
+        <div class="ru-acc">
+          <button class="btn" id="resc-btn" onclick="enviarRescate(this)" disabled>Enviar</button>
+          <button class="btn ghost" onclick="cargarRescate()">Actualizar</button>
+        </div>
+        <div id="resc-res"></div>
+      </div>
       <!-- Correo 11:11 (11-nov-2026): 10% OFF por 24 h a quien dejó su correo
            y no compró. Ver services/promo.js. -->
       <div class="ru-gen" id="promo-1111">
@@ -2380,12 +2394,27 @@
     f.premio.clics = ev('correo-premio') + ev('correo-premio2');
     f.rec1.clics = ev('correo-rec1');
     f.rec2.clics = ev('correo-rec2');
+    // Los envíos del panel (rescate y 11:11): sus códigos salen de esa campaña.
+    var campana = function(nombre, eventos){
+      var d = { enviados:0, clics:0, compras:0 };
+      (personas||[]).forEach(function(p){
+        if (!p || p.campana !== nombre) return;
+        if (dentro(p.fecha)) d.enviados++;
+        if (p.estado === 'usado' && p.usadoEn && dentro(p.usadoEn)) d.compras++;
+      });
+      eventos.forEach(function(k){ d.clics += ev(k); });
+      return d;
+    };
+    f.resc = campana('rescate', ['correo-resc1', 'correo-resc2']);
+    f.promo = campana('11.11', ['correo-promo']);
     var bajas = (bajasFechas||[]).filter(function(ms){ return enVentana[diaChile(Number(ms))]; }).length;
     return {
       filas: [
         { id:'premio', nombre:'🎁 Premio (al girar)', d:f.premio },
         { id:'rec1', nombre:'⏰ Recordatorio (sube a 10%)', d:f.rec1 },
-        { id:'rec2', nombre:'⌛ Último aviso', d:f.rec2 }
+        { id:'rec2', nombre:'⌛ Último aviso', d:f.rec2 },
+        { id:'resc', nombre:'🛟 Rescate (2 correos)', d:f.resc },
+        { id:'promo', nombre:'🪄 Correo 11:11', d:f.promo }
       ].filter(function(x){ return x.d.enviados || x.d.clics || x.d.compras; }),
       bajas: bajas
     };
@@ -2920,6 +2949,7 @@
       .then(function(d){ if(!d || d.error) return; ruleta = d; pintarRuleta(); })
       .catch(function(){});
     cargarPromo1111();
+    cargarRescate();
   }
   function fechaRuleta(iso){
     try { return new Date(iso).toLocaleString('es-CL', { timeZone:'America/Santiago', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false }); }
@@ -3194,6 +3224,47 @@
       out.innerHTML = '<div class="ru-gen-err">No hubo conexión con el servidor. Intenta de nuevo.</div>';
     }).then(function(){ btn.disabled = false; btn.textContent = txt; });
   }
+  // ── Rescate (3-dic-2026) ──
+  var rescTimer = null, rescTotal = 0;
+  function pintarRescate(d){
+    var cifra = document.getElementById('resc-cifra'), btn = document.getElementById('resc-btn'), res = document.getElementById('resc-res');
+    if(!cifra) return;
+    if(!d || d.error){ cifra.textContent = (d && d.error) || 'No se pudo calcular.'; btn.disabled = true; return; }
+    if(typeof d.total === 'number'){
+      rescTotal = d.total;
+      cifra.innerHTML = d.total ? 'Le llegaría a <b>' + d.total + '</b> persona' + (d.total === 1 ? '' : 's') + '.' : 'No queda nadie por rescatar.';
+    }
+    if(d.primeros) cifra.innerHTML += '<br><small>Ya enviados: ' + d.primeros + ' primeros correos y ' + d.segundos + ' últimos avisos' + (d.segundosPendientes ? ' (' + d.segundosPendientes + ' por salir)' : '') + '.</small>';
+    var enviando = d.estado === 'enviando';
+    btn.disabled = enviando || !rescTotal;
+    btn.textContent = enviando ? 'Enviando…' : 'Enviar';
+    if(d.estado === 'enviando' || d.estado === 'listo' || d.estado === 'detenido'){
+      var txt = (enviando ? 'Enviando: ' : (d.estado === 'listo' ? '✅ Listo: ' : '⚠️ Se detuvo: ')) + d.enviados + ' de ' + d.totalEnvio + ' primeros correos' + (d.fallidos ? ' · ' + d.fallidos + ' fallaron' : '') + '. El último aviso sale solo 7 horas después.';
+      res.innerHTML = '<div class="' + (d.estado === 'detenido' ? 'ru-gen-err' : 'promo-ok') + '">' + esc(txt) + (d.motivo ? '<br>' + esc(d.motivo) : '') + '</div>';
+    }
+    clearTimeout(rescTimer);
+    if(enviando) rescTimer = setTimeout(cargarRescate, 3000);
+  }
+  function cargarRescate(){
+    fetch(BASE+'/admin/rescate?clave='+encodeURIComponent(clave), { cache:'no-store' })
+      .then(function(r){ return r.json(); }).then(pintarRescate)
+      .catch(function(){ pintarRescate({ error: 'No hubo conexión con el servidor.' }); });
+  }
+  function enviarRescate(btn){
+    var n = rescTotal;
+    if(!n || !confirm('¿Enviar el rescate (10% OFF hasta mañana a mediodía) a ' + n + ' persona' + (n === 1 ? '' : 's') + '? El último aviso sale solo 7 horas después. No se puede deshacer.')) return;
+    btn.disabled = true; btn.textContent = 'Enviando…';
+    fetch(BASE+'/admin/rescate/enviar?clave='+encodeURIComponent(clave), {
+      method:'POST', cache:'no-store', headers:{ 'Content-Type':'application/json' }, body: '{}'
+    }).then(function(r){ return r.json(); }).then(function(d){
+      pintarRescate(d);
+      rescTimer = setTimeout(cargarRescate, 2000);
+    }).catch(function(){
+      document.getElementById('resc-res').innerHTML = '<div class="ru-gen-err">No hubo conexión con el servidor. Intenta de nuevo.</div>';
+      btn.disabled = false; btn.textContent = 'Enviar';
+    });
+  }
+
   // ── Correo 11:11 ──
   var promoTimer = null, promoTotal = 0;
   function pintarPromo1111(d){

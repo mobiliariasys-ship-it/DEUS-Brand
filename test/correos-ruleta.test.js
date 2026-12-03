@@ -156,10 +156,10 @@ test('la página de baja: el link solo muestra el botón; la baja se hace con PO
 
 test('la tienda anota de qué correo vino el clic, y limpia la marca de la dirección', () => {
   const H = leer('index.html');
-  assert.ok(H.includes("var correoUrl = /^(premio|premio2|rec1|rec2|promo)$/.test(qs.get('c') || '') ? qs.get('c') : '';"));
+  assert.ok(H.includes("var correoUrl = /^(premio|premio2|rec1|rec2|promo|resc1|resc2)$/.test(qs.get('c') || '') ? qs.get('c') : '';"));
   assert.ok(H.includes("if (correoUrl) evento('correo-' + correoUrl);"));
   assert.ok(H.includes("qs.delete('premio'); qs.delete('color'); qs.delete('c');"));
-  for (const t of ['premio', 'premio2', 'rec1', 'rec2', 'promo']) assert.match('accion:correo-' + t, /^(hito|accion|disp|fuente|co):[a-z0-9_-]{1,24}$/);
+  for (const t of ['premio', 'premio2', 'rec1', 'rec2', 'promo', 'resc1', 'resc2']) assert.match('accion:correo-' + t, /^(hito|accion|disp|fuente|co):[a-z0-9_-]{1,24}$/);
 });
 
 // ── El panel ──

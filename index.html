@@ -2999,8 +2999,9 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // el código y se abre el checkout; la ruleta no vuelve a aparecer.
   var qs = new URLSearchParams(location.search), codigoUrl = qs.get('premio'), colorUrl = qs.get('color');
   // De qué correo vino el clic (&c=, 3-dic-2026): premio, premio2 (los dos
-  // códigos), rec1 (recordatorio), rec2 (último aviso) o promo (correo 11:11).
-  var correoUrl = /^(premio|premio2|rec1|rec2|promo)$/.test(qs.get('c') || '') ? qs.get('c') : '';
+  // códigos), rec1 (recordatorio), rec2 (último aviso), promo (correo 11:11) o
+  // resc1 / resc2 (los dos correos del rescate).
+  var correoUrl = /^(premio|premio2|rec1|rec2|promo|resc1|resc2)$/.test(qs.get('c') || '') ? qs.get('c') : '';
   if (codigoUrl) {
     var est = leer(); if (!est.estado) { est.estado = 'visto'; guardar(est); }
     // Se limpia la URL para que recargar la página no vuelva a abrir el checkout.

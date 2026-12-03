@@ -719,6 +719,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
           usadoEn: reg.usado ? reg.usado.fecha || null : null,
           vence: new Date(reg.vence).toISOString(),
           origen: reg.origen || null,
+          campana: reg.campana || null,
         };
       })
       .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
@@ -847,5 +848,5 @@ module.exports = {
   PREMIOS, VIGENCIA_MS, REGIRO_MS, RESERVA_MS, COLORES_CORREA, MENSAJES, DESECHABLES, LARGO_CODIGO,
   SORTEO_PLAZO_MS, SORTEO_UNA_CADA_MS, mesChile, nombreMes,
   sortear, sortearOtro, premioPorId, normalizarCodigo, validarCorreo, enmascarar, crearServicio, servicio,
-  RECORDATORIO_MS, MEJORA_PCT, partesChile, enHorarioCorreos, momentoRecordatorio, momentoUltimoRecordatorio,
+  RECORDATORIO_MS, MEJORA_PCT, partesChile, instanteChile, enHorarioCorreos, momentoRecordatorio, momentoUltimoRecordatorio,
 };
