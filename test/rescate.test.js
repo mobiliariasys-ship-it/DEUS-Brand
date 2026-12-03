@@ -1,8 +1,8 @@
 'use strict';
 // Rescate de la ruleta (pedido del dueño, 3-dic-2026): a quien se le venció el
-// premio sin recibir ningún recordatorio (el tope de 40 al día dejó a muchos
-// sin él) y no compró, un 10% OFF nuevo en dos correos: en la tarde y el
-// último aviso 7 horas después. Correos inventados.
+// premio sin comprar, un 10% OFF nuevo en dos correos: todos los días a las
+// 14:00 y el último aviso 7 horas después. La primera vuelta le llega a todos
+// los que no lo habían recibido; después, a los del día. Correos inventados.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -23,7 +23,7 @@ function fuentes() {
   return {
     personasRuleta: [
       { email: 'a@ejemplo.cl', fecha: '2026-11-28T15:00:00Z', estado: 'vencido', codigo: 'A1' },                                                   // entra
-      { email: 'b@ejemplo.cl', fecha: '2026-11-27T15:00:00Z', estado: 'vencido', codigo: 'B1', recordatorio: '2026-11-27T20:00:00Z', recordatorioResultado: 'enviado' }, // sí le llegó
+      { email: 'b@ejemplo.cl', fecha: '2026-11-27T15:00:00Z', estado: 'vencido', codigo: 'B1', recordatorio: '2026-11-27T20:00:00Z', recordatorioResultado: 'enviado' }, // tuvo recordatorio y no compró: entra
       { email: 'c@ejemplo.cl', fecha: '2026-12-02T15:00:00Z', estado: 'vigente', codigo: 'C1' },                                                   // vigente
       { email: 'd@ejemplo.cl', fecha: '2026-11-20T15:00:00Z', estado: 'usado', codigo: 'D1' },                                                     // compró
       { email: 'e@ejemplo.cl', fecha: '2026-11-29T15:00:00Z', estado: 'vencido', codigo: 'E1' },                                                   // se dio de baja
@@ -42,10 +42,10 @@ function fuentes() {
   };
 }
 
-test('a quiénes les llega: solo a quien se le venció el premio sin recordatorio y no compró', () => {
+test('a quiénes les llega: a quien se le venció el premio y no compró (tenga o no recordatorio)', () => {
   const lista = r.audiencia(fuentes(), { bajas: ['e@ejemplo.cl'], ahora: AHORA });
-  assert.deepStrictEqual(lista.map(p => p.email), ['k@ejemplo.cl', 'a@ejemplo.cl'], 'los más recientes primero');
-  assert.deepStrictEqual(r.audiencia(fuentes(), { bajas: ['e@ejemplo.cl'], yaRescatados: ['a@ejemplo.cl'], ahora: AHORA }).map(p => p.email), ['k@ejemplo.cl'], 'una vez por persona');
+  assert.deepStrictEqual(lista.map(p => p.email), ['k@ejemplo.cl', 'a@ejemplo.cl', 'b@ejemplo.cl'], 'los más recientes primero');
+  assert.deepStrictEqual(r.audiencia(fuentes(), { bajas: ['e@ejemplo.cl'], yaRescatados: ['a@ejemplo.cl'], ahora: AHORA }).map(p => p.email), ['k@ejemplo.cl', 'b@ejemplo.cl'], 'una vez por persona');
 });
 
 test('los horarios: el último aviso 7 horas después, nunca después de las 21:30; el código vence al mediodía siguiente', () => {
@@ -75,10 +75,10 @@ function campana({ compraLuego = false } = {}) {
 
 test('el envío: primero en la tarde con su 10% nuevo, y el último aviso solo a quien no compró', async () => {
   const k = campana();
-  assert.strictEqual((await k.c.vistaPrevia(k.f)).total, 2);
+  assert.strictEqual((await k.c.vistaPrevia(k.f)).total, 3);
   await k.c.iniciar(k.f);
   await new Promise(res => setImmediate(res));
-  assert.deepStrictEqual(k.enviados.map(e => [e.email, e.vez]), [['k@ejemplo.cl', 1], ['a@ejemplo.cl', 1]]);
+  assert.deepStrictEqual(k.enviados.map(e => [e.email, e.vez]), [['k@ejemplo.cl', 1], ['a@ejemplo.cl', 1], ['b@ejemplo.cl', 1]]);
   const cod = Object.values(k.codigos)[0];
   assert.strictEqual(cod.premio, 'p10');
   assert.strictEqual(cod.campana, 'rescate');
@@ -86,21 +86,54 @@ test('el envío: primero en la tarde con su 10% nuevo, y el último aviso solo a
   // Antes de la hora no sale nada.
   k.avanzar(3 * 3600 * 1000);
   assert.strictEqual(await k.c.revisarSegundos(k.f), 0);
-  // "a" compró en la tarde: el último aviso le llega solo a "k".
+  // "a" compró en la tarde: el último aviso les llega solo a "k" y a "b".
   k.compra();
   k.avanzar(4 * 3600 * 1000); // 22:00 > 21:30
-  assert.strictEqual(await k.c.revisarSegundos(k.f), 1);
-  assert.deepStrictEqual(k.enviados.slice(2).map(e => [e.email, e.vez]), [['k@ejemplo.cl', 2]]);
+  assert.strictEqual(await k.c.revisarSegundos(k.f), 2);
+  assert.deepStrictEqual(k.enviados.slice(3).map(e => [e.email, e.vez]), [['k@ejemplo.cl', 2], ['b@ejemplo.cl', 2]]);
   assert.strictEqual(await k.c.revisarSegundos(k.f), 0, 'no se repite');
   const est = await k.c.estado();
-  assert.deepStrictEqual([est.primeros, est.segundos, est.segundosPendientes], [2, 1, 0]);
+  assert.deepStrictEqual([est.primeros, est.segundos, est.segundosPendientes], [3, 2, 0]);
   // Volver a apretar Enviar no le escribe de nuevo a "a" ni a "k". Solo queda
   // "g": hace 7 horas estaba pagando (por eso se esperó) y no compró.
   const otra = await k.c.vistaPrevia(k.f);
   assert.strictEqual(otra.total, 1);
   await k.c.iniciar(k.f);
   await new Promise(res => setImmediate(res));
-  assert.deepStrictEqual(k.enviados.slice(3).map(e => [e.email, e.vez]), [['g@ejemplo.cl', 1]]);
+  assert.deepStrictEqual(k.enviados.slice(5).map(e => [e.email, e.vez]), [['g@ejemplo.cl', 1]]);
+});
+
+test('la vuelta diaria: sola a las 14:00, una vez por día; la primera a todos y después a los del día', async () => {
+  let t = chile(3, 13) + 50 * 60 * 1000; // 13:50
+  const enviados = [];
+  const f = { personasRuleta: [
+    { email: 'a@ejemplo.cl', fecha: '2026-11-20T15:00:00Z', estado: 'vencido', codigo: 'A1' },
+    { email: 'b@ejemplo.cl', fecha: '2026-11-25T15:00:00Z', estado: 'vencido', codigo: 'B1' },
+    { email: 'c@ejemplo.cl', fecha: '2026-12-02T15:00:00Z', estado: 'vigente', codigo: 'C1' } // giró ayer: vigente
+  ], pedidos: [], intentos: [], correosCompradores: [] };
+  let n = 0;
+  const c = r.crearRescate({
+    load: async () => null, save: async () => {},
+    ruleta: { bajas: async () => [], generar: async (p, o) => ({ codigo: 'RESC-' + (++n), vence: new Date(t + o.vigenciaMs).toISOString() }) },
+    enviar: async d => { enviados.push(d.email + ':' + d.vez); return { ok: true }; },
+    ahora: () => t, esperar: async () => {}
+  });
+  const vuelta = async () => { const r1 = await c.revisarDiario(f); await new Promise(res => setImmediate(res)); return r1; };
+  assert.strictEqual(await vuelta(), false, 'a las 13:50 todavía no');
+  t = chile(3, 14) + 5 * 60 * 1000;
+  assert.strictEqual(await vuelta(), true, 'a las 14:05 sí');
+  assert.deepStrictEqual(enviados, ['b@ejemplo.cl:1', 'a@ejemplo.cl:1'], 'la primera vez, a todos los que no lo habían recibido');
+  t += 25 * 60 * 1000;
+  assert.strictEqual(await vuelta(), false, 'una sola vez por día');
+  // Al día siguiente a "c" ya se le venció el premio: le llega solo a él.
+  f.personasRuleta[2].estado = 'vencido';
+  t = chile(4, 14) + 5 * 60 * 1000;
+  assert.strictEqual(await vuelta(), true);
+  assert.deepStrictEqual(enviados.slice(2), ['c@ejemplo.cl:1'], 'desde el segundo día, solo los del día');
+  // Si el servidor estuvo dormido hasta las 17:00, ese día no sale (sale al otro, a las 14:00).
+  t = chile(5, 17);
+  assert.strictEqual(await vuelta(), false);
+  assert.strictEqual((await c.estado()).ultimoDiario, '2026-12-04');
 });
 
 test('los dos correos: botón con el descuento aplicado y su marca, precio con el 10% y link de baja', () => {
@@ -123,7 +156,8 @@ test('servidor y panel: rutas con la clave, el último aviso sale solo y el bot�
     assert.ok(i > 0, ruta);
     assert.ok(S.slice(i, i + 120).includes('if (!clavePanelOk(req, res)) return;'), ruta + ' pide la clave');
   }
-  assert.ok(S.includes('rescate_.iniciar(fuentesPromo);'), 'revisa los últimos avisos cada 10 minutos');
+  assert.ok(S.includes('rescate_.iniciar(fuentesPromo);'), 'la vuelta diaria y los últimos avisos, cada 10 minutos');
+  assert.match(leer('services', 'rescate.js'), /await rescate\(\)\.revisarDiario\(f\); await rescate\(\)\.revisarSegundos\(f\);/);
   const P = leer('admin.html');
   assert.ok(P.indexOf('id="rescate"') < P.indexOf('id="promo-1111"'), 'antes del correo 11:11');
   assert.ok(P.includes('    cargarRescate();\n'));

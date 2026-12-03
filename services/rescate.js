@@ -1,13 +1,16 @@
 'use strict';
-// Rescate de la ruleta (pedido del dueño, 3-dic-2026): hasta ese día los
-// recordatorios tenían un tope de 40 al día y a la mayoría se le venció el
-// premio sin recibir ninguno. A quienes se les venció SIN recordatorio y no
-// compraron les llegan dos correos con un 10% OFF nuevo:
-//  1) en la tarde, cuando el dueño aprieta "Enviar" en el panel;
+// Rescate de la ruleta (pedido del dueño, 3-dic-2026): a quien se le venció el
+// premio sin comprar le llegan dos correos con un 10% OFF nuevo:
+//  1) en la tarde: solo, todos los días a las 14:00 (o cuando el dueño aprieta
+//     "Enviar" en el panel);
 //  2) 7 horas después, a quien todavía no compró: el último aviso, en la noche,
 //     que es cuando más se compra desde el celular. Nunca después de las 22:00:
 //     si la 7ª hora cae más tarde, sale a las 21:30; si el primero salió muy
 //     tarde, el último aviso sale al otro día a las 10:00.
+// La primera vuelta (el 3-dic) le llega a todos los que no compraron y no lo
+// habían recibido; desde ahí, cada día, a los del día: a quienes se les venció
+// el premio ese día (antes tuvieron sus dos recordatorios). A quien giró ese
+// mismo día no: su premio sigue vigente.
 // El código (10% OFF, solo para su correo) vence al mediodía del día
 // siguiente: la noche para decidirse y la mañana para quien abre tarde.
 //
@@ -25,6 +28,9 @@ const MINIMO_ENTRE_MS = 3 * 60 * 60 * 1000;
 const PAUSA_MS = 600;                     // Resend acepta 2 por segundo
 const MAX_FALLOS_SEGUIDOS = 3;
 const DIA_MS = 24 * 60 * 60 * 1000;
+const HORA_DIARIA = 14;          // la vuelta diaria sale a las 14:00 de Chile…
+const HASTA_HORA = 16;           // …o hasta las 16:00 si el servidor estaba dormido (si no, al otro día)
+const diaChile = t => { const p = partesChile(t); return `${p.y}-${String(p.mo).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`; };
 
 // Mediodía del día siguiente (hora de Chile): cuándo vence el código.
 function venceRescate(t) {
@@ -62,7 +68,6 @@ function audiencia(fuentes = {}, { bajas = [], yaRescatados = [], ahora = Date.n
     const u = g.ultimo;
     if (!u || g.compro || g.vigente || compraron.has(g.clave) || fuera.has(g.clave)) continue;
     if (u.estado !== 'vencido') continue;                   // 'anulado' = usó el otro código del par
-    if (u.recordatorioResultado === 'enviado') continue;    // a este sí le llegó el recordatorio
     lista.push({ email: g.email, clave: g.clave, fecha: u.fecha });
   }
   return lista.sort((a, b) => (a.fecha < b.fecha ? 1 : -1)); // los más recientes primero
@@ -82,7 +87,8 @@ function crearRescate({ load, save, ruleta, enviar, ahora = () => Date.now(), es
 
   function publico() {
     const filas = Object.values(estado ? estado.enviados : {});
-    const base = { primeros: filas.length, segundos: filas.filter(f => f.t2).length, segundosPendientes: filas.filter(f => !f.t2 && !f.sinSegundo).length };
+    const base = { primeros: filas.length, segundos: filas.filter(f => f.t2).length, segundosPendientes: filas.filter(f => !f.t2 && !f.sinSegundo).length,
+      ultimoDiario: (estado && estado.ultimoDiario) || null };
     if (!trabajo) return { estado: 'sin-envio', ...base };
     const { total, enviados, fallidos, motivo, inicio, fin } = trabajo;
     return { estado: trabajo.estado, totalEnvio: total, enviados, fallidos, motivo, inicio, fin, ...base };
@@ -153,8 +159,21 @@ function crearRescate({ load, save, ruleta, enviar, ahora = () => Date.now(), es
     return n;
   }
 
+  // La vuelta diaria (3-dic-2026): a las 14:00, sola, una vez por día.
+  async function revisarDiario(fuentes) {
+    await cargar();
+    const t = ahora(), h = partesChile(t).h, hoy = diaChile(t);
+    if (h < HORA_DIARIA || h >= HASTA_HORA || estado.ultimoDiario === hoy) return false;
+    if (trabajo && trabajo.estado === 'enviando') return false;
+    estado.ultimoDiario = hoy;
+    await guardar();
+    await iniciar(fuentes);
+    console.log('[rescate] Vuelta diaria:', trabajo ? trabajo.total : 0, 'correos');
+    return true;
+  }
+
   async function estadoActual() { await cargar(); return publico(); }
-  return { vistaPrevia, iniciar, revisarSegundos, estado: estadoActual };
+  return { vistaPrevia, iniciar, revisarSegundos, revisarDiario, estado: estadoActual };
 }
 
 let unico = null;
@@ -166,11 +185,13 @@ function rescate() {
   }
   return unico;
 }
-// Revisa cada 10 minutos si a alguien le toca el último aviso.
+// Cada 10 minutos: la vuelta diaria (a las 14:00) y los últimos avisos que tocan.
 function iniciar(fuentes) {
-  const vuelta = () => Promise.resolve(fuentes()).then(f => rescate().revisarSegundos(f)).catch(e => console.error('[rescate]', e.message));
+  const vuelta = () => Promise.resolve(fuentes())
+    .then(async f => { await rescate().revisarDiario(f); await rescate().revisarSegundos(f); })
+    .catch(e => console.error('[rescate]', e.message));
   setTimeout(vuelta, 90 * 1000).unref();
   setInterval(vuelta, 10 * 60 * 1000).unref();
 }
 
-module.exports = { audiencia, crearRescate, rescate, iniciar, venceRescate, momentoSegundo, CAMPANA, PREMIO, SEGUNDO_MS };
+module.exports = { audiencia, crearRescate, rescate, iniciar, venceRescate, momentoSegundo, CAMPANA, PREMIO, SEGUNDO_MS, HORA_DIARIA };
