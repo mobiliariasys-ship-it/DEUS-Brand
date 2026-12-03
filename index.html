@@ -4837,9 +4837,10 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           qtyDialogColor = null;
         }
         function getMaxQty(color) {
-          // Tope alineado con el backend (acepta hasta 10 por pedido).
+          // Tope alineado con el backend (acepta hasta 15 por pedido desde el
+          // 3-dic-2026, pedido del dueño; ver MAX_UNIDADES en services/colores.js).
           // Ojo: no limitar por el contador de escasez — bloqueaba comprar 2+.
-          return 10;
+          return 15;
         }
         function aumentarQty() {
           const input = document.getElementById('qty-input');

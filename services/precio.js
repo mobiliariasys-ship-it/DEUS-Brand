@@ -69,7 +69,8 @@ function normalizarCorreas(correas) {
 // escrito a mano en seis. Copias asi son las que terminan cobrando distinto
 // segun la pasarela por la que entro el cliente. Las tres llaman a esta.
 function calcularMonto({ cantidad, tapones, correas, soloTapones, shippingCost, premio } = {}) {
-  const qty = Math.max(1, Math.min(10, parseInt(cantidad) || 1));
+  // Tope por pedido: el mismo de services/colores.js (15 desde el 3-dic-2026).
+  const qty = Math.max(1, Math.min(require('./colores').MAX_UNIDADES, parseInt(cantidad) || 1));
   const envio = Math.max(0, Number(shippingCost) || 0);
   // Las correas son extras de la banda: en una compra de solo tapones no van.
   const pares = soloTapones ? [] : normalizarCorreas(correas);

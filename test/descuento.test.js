@@ -74,7 +74,7 @@ test('alcanza a los tapones agregados y a la compra de solo tapones', () => {
 test('la cantidad sigue acotada entre 1 y 10', () => {
   assert.strictEqual(m({ cantidad: 0 }).qty, 1);
   assert.strictEqual(m({ cantidad: -5 }).qty, 1);
-  assert.strictEqual(m({ cantidad: 99 }).qty, 10);
+  assert.strictEqual(m({ cantidad: 99 }).qty, 15);
   assert.strictEqual(m({ cantidad: 'tres' }).qty, 1);
 });
 

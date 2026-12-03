@@ -44,7 +44,7 @@ test('los tapones agregados y la compra de solo tapones usan precios distintos',
 test('la cantidad queda acotada entre 1 y 10', () => {
   assert.strictEqual(m({ cantidad: 0 }).qty, 1);
   assert.strictEqual(m({ cantidad: -5 }).qty, 1);
-  assert.strictEqual(m({ cantidad: 99 }).qty, 10);
+  assert.strictEqual(m({ cantidad: 99 }).qty, 15);
   assert.strictEqual(m({ cantidad: 'tres' }).qty, 1);
 });
 

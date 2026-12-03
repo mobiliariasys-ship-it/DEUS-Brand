@@ -29,7 +29,8 @@ test('un color inventado no llega al pedido', () => {
   assert.deepStrictEqual(C.normalizar(['<script>', null, 7], 3, 'negra'), ['negra', 'negra', 'negra']);
 });
 
-test('respeta el tope de 10 por pedido que aceptan las rutas de pago', () => {
+test('respeta el tope de 15 por pedido que aceptan las rutas de pago', () => {
+  assert.strictEqual(C.MAX_UNIDADES, 15);
   assert.strictEqual(C.normalizar([], 99, 'negra').length, C.MAX_UNIDADES);
   assert.strictEqual(C.normalizar([], 0, 'negra').length, 1);
   assert.strictEqual(C.normalizar([], -3, 'negra').length, 1);

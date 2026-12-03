@@ -13,7 +13,7 @@ const COLORES = ['negra', 'gris', 'rosada'];
 // Plural para el desglose: la banda es femenina, así que '2 negras + 1 gris'.
 // Sin esto salía '2 negra + 1 gris' en el correo de despacho.
 const PLURAL = { negra: 'negras', gris: 'grises', rosada: 'rosadas' };
-const MAX_UNIDADES = 10;   // mismo tope que aceptan las rutas de pago
+const MAX_UNIDADES = 15;   // mismo tope que aceptan las rutas de pago (15 desde el 3-dic-2026, pedido del dueño)
 
 // Devuelve exactamente `cantidad` colores válidos. Lo que no calce — colores
 // inventados, arreglo más corto que la cantidad, huecos — cae al color base,
