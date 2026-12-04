@@ -2,7 +2,7 @@
 // IA DEUS, el chat del panel (pedido del dueño, 4-dic-2026). Cuida que:
 //  - a la IA solo le lleguen números (nada de datos de clientes);
 //  - conteste en orden aunque el dueño escriba mientras piensa;
-//  - se retroalimente: memoria, seguimientos que se cierran como lección, 👍/👎;
+//  - se retroalimente: memoria, seguimientos que se cierran como lección, estrellas (1 a 3);
 //  - las acciones sobre Meta solo se ejecuten con el OK del dueño, una vez;
 //  - las revisiones solas salgan a su hora, una vez, con aviso al celular;
 //  - no gaste de más (tope diario) y el panel muestre su texto sin HTML.
@@ -75,6 +75,7 @@ function armar({ respuestas = [], t = H1305, ...extra } = {}) {
     juntarDatos: async () => { lecturas++; return datosTienda(reloj.t); },
     ejecutarAccion: async acc => { ejecutadas.push(acc); },
     avisar: async av => { avisos.push(av); },
+    horaLectura: null,   // la lectura diaria de internet tiene sus pruebas (ia-lectora.test.js)
     ...extra
   });
   return { asis, reloj, st, ia, ejecutadas, avisos, lecturas: () => lecturas };
@@ -119,7 +120,7 @@ test('el dueño escribe, la IA lee los números, guarda lo que aprendió y conte
   const [p1, p2] = h.ia.pedidos;
   assert.strictEqual(p1.model, a.MODELO);
   assert.deepStrictEqual(p1.system[0].cache_control, { type: 'ephemeral' }, 'las instrucciones van al caché');
-  assert.deepStrictEqual(p1.tools.map(x => x.name), a.HERRAMIENTAS.map(x => x.name));
+  assert.deepStrictEqual(p1.tools.map(x => x.name), a.HERRAMIENTAS.concat(a.herramientasWeb('chat')).map(x => x.name), 'sus herramientas y las de internet');
   const final = p1.messages[p1.messages.length - 1];
   assert.strictEqual(final.role, 'user');
   assert.match(final.content[0].text, /^\[Contexto del panel/);
@@ -191,19 +192,52 @@ test('se retroalimenta: el seguimiento vencido se revisa y su resultado queda co
   assert.match(st.memoria.at(-1).texto, /^Aprendido \(07-12\): «Subir el premio de la ruleta a 10%» funcionó\. El uso subió de 4% a 9%\.$/);
 });
 
-test('los 👍/👎 del dueño le llegan a la IA en el turno siguiente', async () => {
+test('las estrellas del dueño (1 a 3) le llegan a la IA en el turno siguiente', async () => {
   const h = armar({ respuestas: [texto('Te recomiendo subir el presupuesto.'), texto('Ok, otro enfoque.')] });
   await h.asis.mensaje('¿qué hago?');
   await h.asis.esperar();
   const id = ultimoMsg(await h.asis.estado()).id;
-  let st = await h.asis.valorar(id, 'mal');
-  assert.strictEqual(ultimoMsg(st).valor, 'mal');
+  let st = await h.asis.valorar(id, 1);
+  assert.strictEqual(ultimoMsg(st).valor, 1);
   await h.asis.mensaje('otra idea');
   await h.asis.esperar();
-  assert.match(h.ia.pedidos[1].messages.at(-1).content[0].text, /👎 «Te recomiendo subir el presupuesto\.»/);
-  st = await h.asis.valorar(id, 'mal');
-  assert.strictEqual(st.mensajes.find(m => m.id === id).valor, undefined, 'apretar de nuevo lo quita');
-  await assert.rejects(h.asis.valorar(1, 'bien'), /No encuentro ese mensaje/, 'solo se valoran mensajes de la IA');
+  assert.match(h.ia.pedidos[1].messages.at(-1).content[0].text, /de 1 a 3 estrellas\):\n⭐ «Te recomiendo subir el presupuesto\.»/);
+  st = await h.asis.valorar(id, '2');
+  assert.strictEqual(st.mensajes.find(m => m.id === id).valor, 2, 'se puede cambiar');
+  st = await h.asis.valorar(id, 2);
+  assert.strictEqual(st.mensajes.find(m => m.id === id).valor, undefined, 'apretar la misma de nuevo la quita');
+  st = await h.asis.valorar(id, 7);
+  assert.strictEqual(st.mensajes.find(m => m.id === id).valor, undefined, 'solo de 1 a 3');
+  await assert.rejects(h.asis.valorar(1, 3), /No encuentro ese mensaje/, 'solo se califican mensajes de la IA');
+});
+
+test('lo de 3 estrellas queda como guía permanente: le llega en cada turno, aunque el mensaje salga del chat, y el dueño lo puede quitar', async () => {
+  const h = armar({ respuestas: [texto('**Tus ventas caen los martes** porque Meta gasta de noche: mueve el presupuesto a la tarde.'), texto('Siguiendo esa línea…')] });
+  await h.asis.mensaje('¿por qué vendo menos los martes?');
+  await h.asis.esperar();
+  const id = ultimoMsg(await h.asis.estado()).id;
+  let st = await h.asis.valorar(id, 3);
+  assert.deepStrictEqual(st.joyas.map(j => [j.msgId, j.tipo, j.texto]), [[id, 'chat', 'Tus ventas caen los martes porque Meta gasta de noche: mueve el presupuesto a la tarde.']]);
+  // Aunque la conversación se borre, la guía sigue.
+  await h.asis.mensaje('¿y ahora?');
+  await h.asis.esperar();
+  const ctx = h.ia.pedidos[1].messages.at(-1).content[0].text;
+  assert.match(ctx, /Lo que el dueño calificó con ⭐⭐⭐ \(muy inteligente\)\. Esta es tu vara: guíate por esto[^\n]*\n- \[04-12, chat\] «Tus ventas caen los martes/);
+  assert.ok(!/estrellas\):\n⭐⭐⭐/.test(ctx), 'no se repite en la lista de calificaciones recientes');
+  // Quitarle las 3 estrellas lo saca de la guía; olvidarlo desde el panel también le quita la calificación.
+  st = await h.asis.valorar(id, 2);
+  assert.strictEqual(st.joyas.length, 0);
+  st = await h.asis.valorar(id, 3);
+  st = await h.asis.borrarMemoria(st.joyas[0].id);
+  assert.strictEqual(st.joyas.length, 0);
+  assert.strictEqual(st.mensajes.find(m => m.id === id).valor, undefined);
+});
+
+test('las calificaciones viejas (👍/👎) pasan a estrellas', async () => {
+  const h = armar();
+  await h.st.save('asistente.json', { mensajes: [{ id: 1, rol: 'ia', texto: 'a', fecha: '2026-12-04T10:00:00Z', valor: 'bien' }, { id: 2, rol: 'ia', texto: 'b', fecha: '2026-12-04T10:00:00Z', valor: 'mal' }, { id: 3, rol: 'ia', texto: 'c', fecha: '2026-12-04T10:00:00Z', valor: 'raro' }] });
+  const st = await h.asis.estado();
+  assert.deepStrictEqual(st.mensajes.map(m => m.valor), [2, 1, undefined]);
 });
 
 async function conPropuesta(input, extra) {
@@ -455,14 +489,15 @@ test('lo que escribe la IA se muestra como texto: solo se permite la negrita', (
   };
   const ctx = vm.createContext({});
   vm.runInContext([HTML.match(/var IA_ICONO_ACC = \{[^}]*\};/)[0], HTML.match(/var IA_ESTADO_ACC = \{[^}]*\};/)[0],
-    ...['esc', 'formatoIA', 'diaCL', 'horaIA', 'accionHtmlIA', 'msgHtmlIA'].map(extraer)].join('\n'), ctx);
+    ...['esc', 'formatoIA', 'diaCL', 'horaIA', 'accionHtmlIA', 'fuentesHtmlIA', 'estrellasHtmlIA', 'msgHtmlIA'].map(extraer)].join('\n'), ctx);
   const html = vm.runInContext(`msgHtmlIA({ id: 7, rol: 'ia', texto: '**Ojo** <img src=x onerror=alert(1)>', fecha: new Date().toISOString(),
     accion: { id: 8, tipo: 'pausar_campana', texto: '<b>x</b>', motivo: '<script>', estado: 'propuesta' } })`, ctx);
   assert.ok(html.includes('<b>Ojo</b>'), 'la negrita sí');
   assert.ok(!html.includes('<img') && !html.includes('<script>') && !html.includes('<b>x</b>'), 'todo lo demás escapado');
   assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
   assert.match(html, /onclick="decidirIA\(8,'aprobar',this\)">Hacerlo<\/button>/);
-  assert.match(html, /onclick="valorarIA\(7,'bien'\)"/);
+  for (const n of [1, 2, 3]) assert.ok(html.includes('onclick="valorarIA(7,' + n + ')"'), 'estrella ' + n);
+  assert.match(html, /title="3 estrellas: Súper inteligente: que se guíe por esto">★<\/button>/);
   const dueno = vm.runInContext(`msgHtmlIA({ id: 9, rol: 'dueno', texto: '**no** <i>', fecha: new Date().toISOString() })`, ctx);
   assert.ok(dueno.includes('**no** &lt;i&gt;'), 'lo del dueño va tal cual, sin formato');
 });

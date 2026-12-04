@@ -606,7 +606,23 @@
   .ia-meta button{background:none;border:none;cursor:pointer;padding:0 2px;font-size:.8rem;opacity:.4;filter:grayscale(1);transition:opacity .15s;}
   .ia-meta button:hover{opacity:.85;}
   .ia-meta button.on{opacity:1;filter:none;}
+  /* Calificación de 1 a 3 estrellas (al pasar el mouse se iluminan hasta la que apuntas). */
+  .ia-estrellas{display:inline-flex;gap:1px;}
+  .ia-meta .ia-estrellas button{opacity:1;filter:none;color:#5d6578;font-size:.95rem;line-height:1;padding:2px 3px;}
+  .ia-meta .ia-estrellas button.on{color:#f2c94c;}
+  @media (hover:hover){
+    .ia-meta .ia-estrellas:hover button{color:#f2c94c;}
+    .ia-meta .ia-estrellas button:hover ~ button{color:#5d6578;}
+  }
   .ia-rev-tag{color:#7fd8f2;font-weight:700;letter-spacing:.3px;}
+  .ia-msg.bot.idea{border-left:3px solid #f2c94c;}
+  .ia-idea-t{font-size:.64rem;letter-spacing:.6px;text-transform:uppercase;color:#f2c94c;font-weight:700;margin-bottom:3px;white-space:normal;}
+  .ia-idea-h{font-weight:700;color:#f1f2f3;margin-bottom:4px;white-space:normal;}
+  .ia-idea-e{font-size:.72rem;margin-top:6px;font-weight:700;color:#74c18e;white-space:normal;}
+  .ia-fuentes{margin-top:7px;font-size:.7rem;color:#8a93a6;white-space:normal;overflow-wrap:anywhere;}
+  .ia-fuentes a{color:#7fd8f2;text-decoration:none;}
+  .ia-fuentes a:hover{text-decoration:underline;}
+  .ia-mem small{display:block;color:#8a93a6;font-size:.68rem;margin-top:2px;}
   .ia-acc{margin-top:9px;padding:9px 11px;border-radius:10px;background:#232730;border:1px solid #3a4150;white-space:normal;}
   .ia-acc-t{font-weight:700;font-size:.8rem;color:#f1f2f3;}
   .ia-acc-m{font-size:.74rem;color:#aab1bf;margin-top:3px;}
@@ -1350,7 +1366,7 @@
          <div class="ia-t">IA DEUS</div>
          <div class="ia-s" id="ia-sub">Tu socio · revisa la tienda todo el día</div>
        </div>
-       <button class="ia-hbtn" id="ia-mem-btn" onclick="verMemoriaIA()" aria-expanded="false" title="Lo que la IA aprendió y lo que tiene por revisar">🧠 <span id="ia-nmem">0</span></button>
+       <button class="ia-hbtn" id="ia-mem-btn" onclick="verMemoriaIA()" aria-expanded="false" title="Lo que la IA aprendió, lo que leyó en internet, sus ideas y lo que tiene por revisar">🧠 <span id="ia-nmem">0</span></button>
        <button class="ia-close" onclick="cerrarIA()" aria-label="Cerrar chat">&times;</button>
      </div>
      <div class="ia-mem" id="ia-mem" hidden></div>
@@ -2625,6 +2641,8 @@
     var hs = (st.horas || []).map(function(x){ return x + ':00'; });
     return 'Hola 👋 Soy **IA DEUS**, tu socio dentro del panel.\n' +
       (hs.length ? 'Reviso la tienda sola a las ' + hs.join(', ') + ' y te escribo lo importante (con el aviso de ventas activado, también te llega al celular).\n' : '') +
+      (st.horaLectura != null ? 'Cada día a las ' + st.horaLectura + ':00 leo internet (Meta Ads, la competencia, ideas para vender más) y te traigo lo útil, con ideas para tu tienda.\n' : '') +
+      'Califica lo que te digo de 1 a 3 ★: lo de 3 estrellas me queda como guía para lo que te recomiende después.\n' +
       'Pregúntame lo que quieras: cómo va el día, qué hacer con los anuncios, por qué bajó la conversión… Guardo lo que aprendo de ti y de la tienda, y reviso si lo que te recomiendo funciona.';
   }
   function accionHtmlIA(a){
@@ -2639,16 +2657,44 @@
     }
     return h + '</div>';
   }
+  // Las páginas que leyó la IA: solo enlaces http(s), con el dominio a la vista.
+  function fuentesHtmlIA(fs){
+    var ok = (fs || []).filter(function(f){ return f && /^https?:\/\//i.test(String(f.url || '')); });
+    if (!ok.length) return '';
+    return '<div class="ia-fuentes">📚 ' + ok.map(function(f){
+      var u = String(f.url), dom = u.replace(/^https?:\/\//i, '').split(/[\/?#]/)[0].replace(/^www\./, '');
+      return '<a href="' + esc(u).replace(/"/g, '%22') + '" target="_blank" rel="noopener noreferrer nofollow" title="' + esc(f.titulo || dom).replace(/"/g, '&quot;') + '">' + esc(dom) + '</a>';
+    }).join(' · ') + '</div>';
+  }
+  // De 1 a 3 estrellas. 3 = "súper inteligente": la IA lo guarda como guía.
+  function estrellasHtmlIA(id, valor, esIdea){
+    var T = esIdea ? ['No me interesa', 'Me interesa', '¡Me encanta! Que traiga más así'] : ['No me sirvió', 'Útil', 'Súper inteligente: que se guíe por esto'];
+    var h = '<span class="ia-estrellas" role="group" aria-label="Califica de 1 a 3 estrellas">';
+    for (var n = 1; n <= 3; n++) {
+      var t = n + (n === 1 ? ' estrella: ' : ' estrellas: ') + T[n - 1];
+      h += '<button class="' + (Number(valor) >= n ? 'on' : '') + '" onclick="valorarIA(' + Number(id) + ',' + n + ')" aria-label="' + t + '" title="' + t + '">★</button>';
+    }
+    return h + '</span>';
+  }
   function msgHtmlIA(m){
     if (m.rol === 'aviso') return '<div class="ia-msg aviso">' + esc(m.texto) + '</div>';
     if (m.rol === 'dueno') return '<div class="ia-msg yo">' + esc(m.texto) + '<div class="ia-meta">' + esc(horaIA(m.fecha)) + '</div></div>';
-    var id = Number(m.id);
-    return '<div class="ia-msg bot' + (m.tipo === 'revision' || m.tipo === 'evento' ? ' rev' : '') + '">' + formatoIA(m.texto) +
+    var id = Number(m.id), idea = m.idea;
+    var cab = '', pie = '';
+    if (idea) {
+      var est = (IA.st && IA.st.ideas || []).filter(function(i){ return i.id === idea.id; })[0];
+      cab = '<div class="ia-idea-t">' + (idea.tipo === 'mejorar_existente' ? '🛠 Mejorar lo que tienes' : '💡 Idea nueva') + ' · esfuerzo ' + esc(idea.esfuerzo || 'medio') + '</div>' +
+        '<div class="ia-idea-h">' + esc(idea.titulo) + '</div>';
+      pie = (idea.impacto ? '<div class="ia-acc-m">📈 ' + esc(idea.impacto) + '</div>' : '') +
+        (idea.fuente ? '<div class="ia-acc-m">📚 ' + esc(idea.fuente) + '</div>' : '') +
+        (est && est.estado === 'hecha' ? '<div class="ia-idea-e">✅ La hiciste: la IA mide si funcionó</div>' : '');
+    }
+    var tag = m.informe ? '📋 Mejoras de hoy' : m.tipo === 'revision' ? 'Revisión sola' : m.tipo === 'evento' ? '👀 Lo vi en vivo' : m.tipo === 'lectura' ? '📚 Lo que leí hoy' : '';
+    return '<div class="ia-msg bot' + (idea ? ' idea' : m.tipo === 'revision' || m.tipo === 'evento' || m.tipo === 'lectura' ? ' rev' : '') + '">' + cab + formatoIA(m.texto) + pie +
+      fuentesHtmlIA(m.fuentes) +
       (m.accion ? accionHtmlIA(m.accion) : '') +
-      '<div class="ia-meta">' + (m.informe ? '<span class="ia-rev-tag">📋 Mejoras de hoy</span>' : m.tipo === 'revision' ? '<span class="ia-rev-tag">Revisión sola</span>' : m.tipo === 'evento' ? '<span class="ia-rev-tag">👀 Lo vi en vivo</span>' : '') +
-      '<span>' + esc(horaIA(m.fecha)) + '</span>' +
-      '<button class="' + (m.valor === 'bien' ? 'on' : '') + '" onclick="valorarIA(' + id + ',\'bien\')" aria-label="Me sirvió" title="Me sirvió: la IA lo tiene en cuenta">👍</button>' +
-      '<button class="' + (m.valor === 'mal' ? 'on' : '') + '" onclick="valorarIA(' + id + ',\'mal\')" aria-label="No me sirvió" title="No me sirvió: la IA cambia el enfoque">👎</button></div></div>';
+      '<div class="ia-meta">' + (tag ? '<span class="ia-rev-tag">' + tag + '</span>' : '') +
+      '<span>' + esc(horaIA(m.fecha)) + '</span>' + estrellasHtmlIA(id, m.valor, !!idea) + '</div></div>';
   }
   function pintarMemIA(){
     var el = document.getElementById('ia-mem');
@@ -2657,6 +2703,28 @@
     if (!st.memoria.length) h += '<p>Todavía nada. Cuéntale cosas de la tienda o de cómo te gusta trabajar: las va guardando sola.</p>';
     else h += '<ul>' + st.memoria.slice().reverse().map(function(m){
       return '<li><span>' + esc(m.texto) + '</span><button onclick="borrarMemIA(' + Number(m.id) + ')" aria-label="Olvidar esta nota" title="Olvidar">×</button></li>';
+    }).join('') + '</ul>';
+    var bib = st.biblioteca || [], ideas = st.ideas || [], plan = st.planLectura || [];
+    var TEMA = { meta: 'Meta Ads', web: 'Tienda', competencia: 'Competencia', clientes: 'Clientes', tendencias: 'Tendencias', otro: 'Otro' };
+    var EST = function(i){ return i.estado === 'hecha' ? '✅ hecha' : i.estado === 'descartada' ? '★ descartada' : i.estado === 'le_gusta' ? (i.estrellas === 3 ? '★★★ te encantó' : '★★ te interesó') : 'esperando tus ★'; };
+    var joyas = st.joyas || [];
+    h += '<h4>★★★ Lo que calificaste con 3 estrellas (' + joyas.length + ')</h4>';
+    if (!joyas.length) h += '<p>Cuando algo de la IA te parezca súper inteligente, dale 3 estrellas: queda acá y se guía por eso para lo que te recomiende después.</p>';
+    else h += '<ul>' + joyas.map(function(j){
+      return '<li><span>' + esc(j.texto.length > 220 ? j.texto.slice(0, 220) + '…' : j.texto) + '</span><button onclick="borrarMemIA(' + Number(j.id) + ')" aria-label="Que deje de guiarse por esto" title="Que deje de guiarse por esto">×</button></li>';
+    }).join('') + '</ul>';
+    h += '<h4>📚 Lo que leyó en internet (' + bib.length + ')</h4>';
+    if (!bib.length) h += '<p>' + (st.horaLectura != null ? 'Cada día a las ' + st.horaLectura + ':00 lee sobre un tema (Meta Ads, competencia, ideas para vender más…) y guarda acá lo útil.' : 'La lectura diaria está apagada.') + '</p>';
+    else h += '<ul>' + bib.map(function(b){
+      return '<li><span>' + esc(b.texto) + '<small>' + esc(TEMA[b.tema] || b.tema) + ' · ' + esc(b.fuente) + '</small></span><button onclick="borrarMemIA(' + Number(b.id) + ')" aria-label="Olvidar esto" title="Olvidar">×</button></li>';
+    }).join('') + '</ul>';
+    if (plan.length) h += '<p>📖 Lo próximo que va a leer: ' + plan.map(esc).join(' · ') + '</p>';
+    if (st.web && st.web.error) h += '<p>⚠ Internet en pausa: la API rechazó la búsqueda web (' + esc(st.web.error) + '). Revisa que esté activada en la consola de Anthropic.</p>';
+    else if (st.web && st.web.configurada) h += '<p>🌐 Búsquedas web hoy: ' + Number(st.web.busquedasHoy || 0) + ' de ' + Number(st.web.maxBusquedas || 0) + '.</p>';
+    h += '<h4>💡 Sus ideas (' + ideas.length + ')</h4>';
+    if (!ideas.length) h += '<p>Cuando encuentre algo que puedas hacer (como fue la ruleta), te lo deja como tarjeta en el chat. Califícala de 1 a 3 ★: así aprende qué ideas te sirven.</p>';
+    else h += '<ul>' + ideas.slice(0, 15).map(function(i){
+      return '<li><span>' + esc(i.titulo) + '<small>' + (i.tipo === 'mejorar_existente' ? 'Mejorar lo que tienes' : 'Idea nueva') + ' · ' + esc(EST(i)) + '</small></span></li>';
     }).join('') + '</ul>';
     h += '<h4>🔎 Por revisar si funcionó (' + st.seguimientos.length + ')</h4>';
     if (!st.seguimientos.length) h += '<p>Nada agendado. Cuando te recomiende un cambio, lo agenda para revisar después si funcionó.</p>';
@@ -2677,7 +2745,7 @@
     if (body) {
       var html = st.mensajes.length ? '' : '<div class="ia-msg bot">' + formatoIA(bienvenidaIA(st)) + '</div>';
       st.mensajes.forEach(function(m){ html += msgHtmlIA(m); });
-      if (pensando) html += '<div class="ia-typing"><i></i><i></i><i></i><span>' + (st.haciendo === 'revision' ? 'Revisando la tienda…' : 'Pensando…') + '</span></div>';
+      if (pensando) html += '<div class="ia-typing"><i></i><i></i><i></i><span>' + (st.haciendo === 'revision' ? 'Revisando la tienda…' : st.haciendo === 'lectura' ? 'Leyendo internet…' : 'Pensando…') + '</span></div>';
       if (html !== IA.html) {
         var cerca = body.scrollHeight - body.scrollTop - body.clientHeight < 90;
         body.innerHTML = html; IA.html = html;
@@ -2685,11 +2753,11 @@
       }
     }
     var sub = document.getElementById('ia-sub');
-    if (sub) sub.textContent = pensando ? (st.haciendo === 'revision' ? 'Revisando la tienda…' : st.haciendo === 'evento' ? 'Mirando lo que pasó en la tienda…' : 'Escribiendo…')
+    if (sub) sub.textContent = pensando ? (st.haciendo === 'revision' ? 'Revisando la tienda…' : st.haciendo === 'evento' ? 'Mirando lo que pasó en la tienda…' : st.haciendo === 'lectura' ? 'Leyendo internet…' : 'Escribiendo…')
       : '👀 En vivo · ' + (st.novedadesPorMirar ? st.novedadesPorMirar + (st.novedadesPorMirar === 1 ? ' novedad' : ' novedades') + ' por mirar' : (st.ultimaRevision ? 'revisó ' + haceIA(st.ultimaRevision) : 'tu socio')) + (st.proximaRevision ? ' · próxima ' + st.proximaRevision : '');
     var dot = document.getElementById('ia-dot'); if (dot) dot.classList.toggle('pensando', pensando);
     var fab = document.getElementById('ia-fab'); if (fab) fab.classList.toggle('pensando', pensando);
-    var nm = document.getElementById('ia-nmem'); if (nm) nm.textContent = st.memoria.length;
+    var nm = document.getElementById('ia-nmem'); if (nm) nm.textContent = st.memoria.length + (st.biblioteca ? st.biblioteca.length : 0);
     var sug = document.getElementById('ia-sug'); if (sug) sug.style.display = pensando ? 'none' : '';
     var pie = document.getElementById('ia-pie');
     if (pie) pie.textContent = 'Hoy ' + (st.usadosHoy || 0) + ' de ' + st.maxDia + ' turnos · ' + (st.aprendidos || 0) + (st.aprendidos === 1 ? ' lección aprendida' : ' lecciones aprendidas');

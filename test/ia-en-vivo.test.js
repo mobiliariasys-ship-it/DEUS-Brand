@@ -175,6 +175,7 @@ function armar({ respuestas = [], t = H1305, ...extra } = {}) {
     },
     juntarDatos: async () => a.armarDatos({ resumen: { hoy: { visitas: 50 }, stock: 10 }, ahoraMs: reloj.t }),
     avisar: async av => { avisos.push(av); },
+    horaLectura: null,
     ...extra
   });
   return { asis, reloj, st, pedidos, avisos };
