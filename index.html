@@ -1533,7 +1533,9 @@ body.sb-on .wa-float{bottom:82px;}
 .checkout-modal .co-prod img{background:#323844;border-color:#414857;}
 .checkout-modal .rescue-bar{background:#132a1b;border-color:#285838;}
 @keyframes slideUp{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
-.checkout-close{position:absolute;top:14px;right:16px;background:none;border:none;color:#778199;font-size:1.6rem;line-height:1;cursor:pointer;font-family:'DM Sans',sans-serif;}
+/* Se ve igual que antes (la ✕ queda en el mismo lugar), pero con padding: más
+   fácil de tocar con el dedo, que en el celular es la forma de cerrar. */
+.checkout-close{position:absolute;top:4px;right:6px;padding:10px;z-index:2;background:none;border:none;color:#778199;font-size:1.6rem;line-height:1;cursor:pointer;font-family:'DM Sans',sans-serif;-webkit-tap-highlight-color:transparent;}
 .checkout-close:hover{color:#fff;}
 .checkout-head{padding:26px 28px 18px;border-bottom:1px solid var(--border);}
 .checkout-title{font-family:'Bebas Neue',sans-serif;font-size:1.9rem;letter-spacing:2px;}
@@ -3418,7 +3420,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       <div class="join-line"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#acd9f0" stroke-width="1.7"><path d="M12 21s-6.55-4.27-9.2-7.4C.83 11.3 1.2 8.2 3.4 6.74c1.94-1.28 4.36-.74 5.62.98L12 11.3l2.98-3.58c1.26-1.72 3.68-2.26 5.62-.98 2.2 1.46 2.57 4.56.6 6.86C18.55 16.73 12 21 12 21z"/></svg><span>Únete a <b>+1.000 usuarios</b> que ya mejoran su rendimiento sin distracciones cada día.</span></div>
 
       <!-- ── CHECKOUT (paso 2): se abre al hacer clic en Comprar ── -->
-      <div class="checkout-overlay" id="checkout-overlay" onclick="if(event.target===this)cerrarCheckout()">
+      <div class="checkout-overlay" id="checkout-overlay" onclick="toqueFondoCheckout(event)">
         <div class="checkout-modal">
           <button class="checkout-close" onclick="cerrarCheckout()" aria-label="Cerrar">&times;</button>
           <div class="rescue-bar" id="rescue-bar">
@@ -4266,6 +4268,16 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         // 0,24 s) y recién ahí se oculta.
         var cierreCheckout = null;
         var CIERRE_CHECKOUT_MS = 240;
+        // Tocar el fondo oscuro alrededor del checkout: en el PC cuenta como
+        // cerrar (primero sale la barra de WhatsApp). En el celular ya no
+        // (pedido del dueño, 4-dic-2026): al bajar con el pulgar en el borde se
+        // tocaba sin querer y el checkout saltaba arriba con la barra de
+        // WhatsApp. Ahí se cierra con la ✕.
+        function toqueFondoCheckout(e) {
+          if (!e || e.target !== e.currentTarget) return;
+          try { if (window.matchMedia && matchMedia('(hover: none), (pointer: coarse)').matches) return; } catch (x) {}
+          cerrarCheckout();
+        }
         function cerrarCheckout() {
           const overlay = document.getElementById('checkout-overlay');
           if (!overlay.classList.contains('show') || overlay.classList.contains('cerrando')) return;

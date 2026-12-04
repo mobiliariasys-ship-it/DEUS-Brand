@@ -47,3 +47,27 @@ test('las listas de región y comuna se cierran al salir del campo, no al tocarl
   // Tocar la lista no saca el foco del campo (si no, se cerraría antes de elegir).
   assert.match(HTML, /listEl\.onmousedown = e => e\.preventDefault\(\);/);
 });
+
+test('en el celular, tocar el borde oscuro no cierra el checkout (en el PC sí)', () => {
+  assert.match(HTML, /<div class="checkout-overlay" id="checkout-overlay" onclick="toqueFondoCheckout\(event\)">/);
+  const i = HTML.indexOf('function toqueFondoCheckout(');
+  let prof = 0, fin = -1;
+  for (let k = HTML.indexOf('{', i); k < HTML.length; k++) {
+    if (HTML[k] === '{') prof++;
+    else if (HTML[k] === '}' && --prof === 0) { fin = k + 1; break; }
+  }
+  const correr = (tactil, mismoElemento) => {
+    let cerro = 0;
+    const ctx = vm.createContext({ window: {}, cerrarCheckout: () => cerro++ });
+    ctx.window.matchMedia = ctx.matchMedia = () => ({ matches: tactil });
+    vm.runInContext(HTML.slice(i, fin), ctx);
+    const fondo = {};
+    ctx.toqueFondoCheckout({ target: mismoElemento ? fondo : {}, currentTarget: fondo });
+    return cerro;
+  };
+  assert.strictEqual(correr(true, true), 0, 'celular: el borde no cierra');
+  assert.strictEqual(correr(false, true), 1, 'PC: clic afuera cierra');
+  assert.strictEqual(correr(false, false), 0, 'clic dentro del checkout no cierra');
+  // La ✕ (la forma de cerrar en el celular) tiene zona de toque grande.
+  assert.match(HTML, /\.checkout-close\{position:absolute;top:4px;right:6px;padding:10px;/);
+});
