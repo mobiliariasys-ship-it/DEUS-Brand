@@ -9,7 +9,7 @@ const flowRoutes = require('./routes/flow');
 const equipoRoutes = require('./routes/equipo');
 const chatRoutes = require('./routes/chat');
 const atletas = require('./services/atletas');
-const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, diagnostico } = require('./services/email');
+const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, alFrenoGmail } = require('./services/email');
 const colores_ = require('./services/colores');
 const correo_ = require('./services/correo');
 const ruleta_ = require('./services/ruleta');
@@ -19,15 +19,27 @@ const recordatorios_ = require('./services/recordatorios');
 let recordatorios = null; // se arranca en arrancar(), con los datos ya cargados
 const utilidad_ = require('./services/utilidad');
 const devoluciones_ = require('./services/devoluciones');
-const { getStock, decrementStock, setStock } = require('./services/stock');
+const publicidadML_ = require('./services/publicidad-ml');
+const { getStock, decrementStock, setStock, fijarStock, marcarSinContar, sinContar: stockSinContar } = require('./services/stock');
 const metrics = require('./services/metrics');
 const persist = require('./services/persist');
 const { programarRecuperacion, marcarPagadoPorEmail } = require('./services/recovery');
 const metaCapi = require('./services/meta-capi');
 const metaAds = require('./services/meta-ads');
 const metricasLectura = require('./services/metricas-lectura');
+const recomendaciones_ = require('./services/recomendaciones');
+const asistente_ = require('./services/asistente');
+const chatLog = require('./services/chat-log');
+const pedidosPanel = require('./services/pedidos-panel');
+const buscarPedido_ = require('./services/buscar-pedido');
+const rescate_ = require('./services/rescate');
 const avisosPush = require('./services/avisos-push');
 const resenas = require('./services/resenas');
+const usoPanel_ = require('./services/uso-panel');
+const impuestos_ = require('./services/impuestos');
+const actividad_ = require('./services/actividad');
+const correos_ = require('./services/correos');
+const seguridad_ = require('./services/seguridad');
 
 // Precio AUTORITATIVO: es el que se cobra, con stock y en modo reserva. El
 // sitio lo lee de /stock y muestra exactamente esto, así no puede pasar que la
@@ -86,6 +98,13 @@ app.use((req, res, next) => {
   next();
 });
 
+// ── Vigilancia de seguridad (services/seguridad.js, 4-dic-2026) ──────────
+// Va antes que todo lo demás: corta a las conexiones bloqueadas, cuenta los
+// robots que buscan fallas, las órdenes de pago en ráfaga y los errores 5xx, y
+// le avisa a la IA DEUS lo que vale la pena (ver más abajo, alAlerta).
+const seguridad = seguridad_.servicio();
+app.use(seguridad.middleware({ esPrivada: r => RUTA_PRIVADA.test(r) || ARCHIVO_PRIVADO.test(r) || EXT_PRIVADA.test(r) }));
+
 // ── Freno a la fuerza bruta sobre la clave de administración ──────────────
 // Los paneles (/admin/*, /pedidos, /stock/ajustar…) se autentican con ?clave=.
 // Sin freno, un bot puede probar millones de combinaciones hasta acertar.
@@ -102,10 +121,10 @@ setInterval(() => {
   }
 }, BLOQUEO_ADMIN_MS).unref();
 
-function ipDeLaPeticion(req) {
-  const fwd = req.headers['x-forwarded-for'];
-  return (Array.isArray(fwd) ? fwd[0] : (fwd || '').split(',')[0].trim()) || req.ip || 'desconocida';
-}
+// La IP de verdad (CF-Connecting-IP, que pone Cloudflare). Antes se usaba la
+// primera del X-Forwarded-For, que la escribe el que manda la petición: con
+// otra "IP" en cada intento se saltaba este freno (comprobado el 4-dic-2026).
+const ipDeLaPeticion = seguridad_.ipDe;
 
 app.use((req, res, next) => {
   const enviada = req.query.clave;
@@ -118,13 +137,15 @@ app.use((req, res, next) => {
   const reg = intentosAdmin.get(ip);
 
   if (reg && reg.n >= MAX_INTENTOS_ADMIN && ahora - reg.desde < BLOQUEO_ADMIN_MS) {
-    console.warn('[seguridad] IP bloqueada por reintentos de clave:', ip);
+    console.warn('[seguridad] Conexión frenada por reintentos de clave');
+    seguridad.bloqueoClave(req);
     return res.status(429).json({ error: 'Demasiados intentos. Espera 15 minutos.' });
   }
 
   if (String(enviada) !== real) {
     if (!reg || ahora - reg.desde > BLOQUEO_ADMIN_MS) intentosAdmin.set(ip, { desde: ahora, n: 1 });
     else reg.n += 1;
+    if (String(enviada).trim()) seguridad.claveMala(req);
   } else if (reg) {
     intentosAdmin.delete(ip); // acertó: se limpia el contador
   }
@@ -422,9 +443,8 @@ app.post('/crear-preferencia', async (req, res) => {
 //    programa inventando correos), se corta hasta que baje;
 //  - validar códigos: 30 consultas por IP cada 10 min y, si se equivoca 10
 //    veces seguidas, se bloquea (así no se pueden probar códigos al azar).
-// La IP: la que pone Netlify (x-nf-client-connection-ip) o la primera del
-// X-Forwarded-For. Se puede falsear yendo directo a Render, por eso existe
-// el freno general.
+// La IP: ver ipCliente más abajo. Si igual se falseara, para eso existe el
+// freno general.
 function limitador(max, ventanaMs) {
   const m = new Map();
   const vivos = (clave, ahora) => (m.get(clave) || []).filter(t => ahora - t < ventanaMs);
@@ -439,10 +459,17 @@ function limitador(max, ventanaMs) {
     },
   };
 }
-function ipCliente(req) {
-  return String(req.headers['x-nf-client-connection-ip'] || '').trim()
-    || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
-    || req.ip || '';
+// La IP real del visitante (services/seguridad.js: CF-Connecting-IP primero).
+// Antes iba primero x-nf-client-connection-ip, de cuando Netlify estaba
+// adelante; ahora la web sale directo de Render y esa cabecera la puede
+// inventar cualquiera para saltarse los límites.
+const ipCliente = seguridad_.ipDe;
+// Huella de la conexión para el sorteo mensual: sirve para ver si muchos
+// correos participaron desde un mismo lugar, sin guardar la IP. Lleva la clave
+// del panel como sal: sin ella no se puede volver de la huella a la IP.
+function huellaConexion(ip) {
+  if (!ip) return null;
+  return require('crypto').createHash('sha256').update('sorteo|' + (process.env.STOCK_KEY || '') + '|' + ip).digest('hex').slice(0, 16);
 }
 const HORA = 60 * 60 * 1000, DIEZ_MIN = 10 * 60 * 1000;
 const giroNuevoIp = limitador(5, HORA);
@@ -465,7 +492,8 @@ app.post('/ruleta/girar', async (req, res) => {
   if (giroNuevoIp.lleno(ip)) return res.status(429).json({ error: 'Ya giraste varias veces. Intenta más tarde.' });
   if (giroNuevoTodos.lleno('todos')) return res.status(429).json({ error: 'Mucha gente girando en este momento. Intenta en unos minutos.' });
   try {
-    const r = await ruleta_.servicio().girar(correo_.normalizar(email));
+    const origen = req.body && typeof req.body.origen === 'string' ? req.body.origen.slice(0, 20) : '';
+    const r = await ruleta_.servicio().girar(correo_.normalizar(email), { huella: huellaConexion(ip), origen });
     if (!r.yaGiro) { giroNuevoIp.anotar(ip); giroNuevoTodos.anotar('todos'); }
     // El código viaja SIEMPRE al correo del dueño; si ya había girado, en la
     // pantalla no se muestra (r.publico no lo trae).
@@ -527,7 +555,74 @@ app.get('/admin/ruleta', async (req, res) => {
   if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
   res.set('Cache-Control', 'no-store');
   const s = ruleta_.servicio();
-  res.json({ ...(await s.resumen()), personas: await s.lista() });
+  res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo() });
+});
+
+// ── Darse de baja de los correos de la ruleta (pedido del dueño, 3-dic-2026) ──
+// El link del pie de cada correo abre una página con un botón para confirmar:
+// la baja se hace con POST, porque algunos antivirus de correo abren los links
+// solos y darían de baja a la gente sin que lo pidiera. El "Anular
+// suscripción" de Gmail (cabecera List-Unsubscribe-Post) llega directo por
+// POST. El link lleva firma: no se puede dar de baja a otro cambiándolo.
+const baja_ = require('./services/baja');
+function paginaBaja(titulo, cuerpo) {
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${titulo} · DEUS Band</title><style>body{margin:0;background:#0b0d10;color:#e8ecef;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px}
+.c{max-width:440px;background:#15191e;border:1px solid #262c33;border-radius:16px;padding:28px 24px;text-align:center}h1{font-size:1.35rem;margin:0 0 10px}p{color:#aeb6bd;margin:0 0 18px}
+button{background:#e7cf9c;color:#111;border:0;border-radius:10px;padding:13px 20px;font:700 15px system-ui,sans-serif;cursor:pointer}a{color:#e7cf9c}</style></head>
+<body><div class="c"><h1>${titulo}</h1>${cuerpo}</div></body></html>`;
+}
+const enmascararBaja = e => { const [u, d] = String(e).split('@'); return (u.length <= 2 ? u[0] + '*' : u.slice(0, 2) + '***') + '@' + d; };
+app.get('/ruleta/baja', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const email = baja_.leer(req.query);
+  if (!email) return res.status(400).send(paginaBaja('Este link no es válido', '<p>Si quieres dejar de recibir correos, responde cualquiera de nuestros correos con la palabra BAJA.</p>'));
+  const accion = '/ruleta/baja?e=' + encodeURIComponent(String(req.query.e)) + '&f=' + encodeURIComponent(String(req.query.f));
+  res.send(paginaBaja('¿Dejar de recibir correos?', `<p>No le mandaremos más recordatorios ni promociones de la ruleta a <b>${enmascararBaja(email)}</b>.</p>
+<form method="post" action="${accion}"><button type="submit">Sí, darme de baja</button></form>`));
+});
+app.post('/ruleta/baja', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const email = baja_.leer(req.query);
+  if (!email) return res.status(400).send(paginaBaja('Este link no es válido', '<p>No pudimos darte de baja con este link.</p>'));
+  try {
+    await ruleta_.servicio().darDeBaja(email);
+    res.send(paginaBaja('Listo, te diste de baja', `<p>Ya no te mandaremos más correos de la ruleta a <b>${enmascararBaja(email)}</b>. Si fue un error, igual puedes volver a girar en <a href="https://deusbrand.cl">deusbrand.cl</a>.</p>`));
+  } catch (e) {
+    res.status(500).send(paginaBaja('No se pudo', '<p>Intenta de nuevo en un rato.</p>'));
+  }
+});
+
+// Sorteo mensual de una DEUS Band (ver services/ruleta.js, SORTEO_PLAZO_MS).
+// Para la web: el mes en curso y los últimos ganadores con el correo tapado.
+// La ruleta lo pide al abrirse (de paso despierta al servidor).
+app.get('/ruleta/sorteo', async (req, res) => {
+  res.set('Cache-Control', 'public, max-age=300');
+  try { res.json(await ruleta_.servicio().sorteoPublico()); }
+  catch (e) { res.status(500).json({ error: 'No disponible' }); }
+});
+
+// Panel: sortea el ganador de un mes que ya terminó y le manda el correo.
+// { mes: 'AAAA-MM' } elige al ganador (si ya tenía, lo devuelve sin sortear
+// otra vez). Para volver a sortear: { mes, anular: <correo del ganador>,
+// motivo } (no respondió en 7 días, o hizo trampa). Misma clave que /pedidos.
+app.post('/admin/ruleta/sortear', async (req, res) => {
+  const clave = (process.env.STOCK_KEY || '').trim();
+  if (!clave) return res.status(404).json({ error: 'No disponible' });
+  if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
+  res.set('Cache-Control', 'no-store');
+  const { mes, anular, motivo } = req.body || {};
+  try {
+    const s = ruleta_.servicio();
+    const r = await s.sortearMes(mes, { anular, motivo });
+    if (r.nuevo) {
+      enviarGanadorSorteo({ email: r.ganador.email, mes: r.mes, plazo: r.ganador.plazo })
+        .catch(e => console.error('[sorteo] correo al ganador:', e.message));
+    }
+    res.json({ ...r, sorteo: await s.resumenSorteo() });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
 
 // Panel: el dueño genera códigos con el premio que ELIGE (para probar el
@@ -574,6 +669,23 @@ function fuentesPromo() {
     nombresCompradores: metrics.obtenerTickets().map(t => t.nombre).filter(Boolean),
   }));
 }
+// ── Rescate de la ruleta (3-dic-2026): 10% OFF en dos correos (tarde y 7 h
+// después) a quien se le venció el premio sin recordatorio. Ver
+// services/rescate.js. GET = cuántos son y cómo va; POST /enviar = arranca los
+// primeros correos (los últimos avisos salen solos). Misma clave del panel.
+app.get('/admin/rescate', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await rescate_.rescate().vistaPrevia(await fuentesPromo())); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/admin/rescate/enviar', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await rescate_.rescate().iniciar(await fuentesPromo(), { maximo: req.body && req.body.maximo })); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/admin/promo-1111', async (req, res) => {
   const clave = (process.env.STOCK_KEY || '').trim();
   if (!clave) return res.status(404).json({ error: 'No disponible' });
@@ -781,6 +893,8 @@ app.post('/track/checkout', (req, res) => {
 // Conducta del visitante: scroll por secciones, clicks, dispositivo, fuente.
 app.post('/track/event', (req, res) => {
   metrics.registrarEvento(req.body?.ev, !!req.body?.esOwner);
+  // Y el recorrido de esa visita, para la IA DEUS (services/actividad.js).
+  if (!req.body?.esOwner) actividad.registrar(req.body?.sid, req.body?.ev);
   res.sendStatus(204);
 });
 
@@ -788,6 +902,7 @@ app.post('/track/event', (req, res) => {
 // para cruzar qué acción lleva más a comprar (p. ej. girar el 360°).
 app.post('/track/conversion', (req, res) => {
   metrics.registrarConversion(req.body?.acciones, req.body?.orden, !!req.body?.esOwner);
+  if (!req.body?.esOwner) actividad.compra(req.body?.sid);
   res.sendStatus(204);
 });
 
@@ -830,10 +945,8 @@ app.get('/admin/stats', (req, res) => {
   if (!clave) return res.status(404).json({ error: 'No disponible' });
   if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
   const snap = metrics.snapshot();
-  const pedidosRecientes = pedidos.slice(-15).reverse().map(p => ({
-    fecha: p.created_at, nombre: p.customer?.name, comuna: p.shipping?.address?.commune,
-    color: p.color, total: p.total, estado: p.status, id: p.preference_id
-  }));
+  // Los últimos 15, con si están pagados y su botón a Starken (services/pedidos-panel.js).
+  const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)));
   // Agregados sobre TODOS los pedidos (la tabla solo muestra los últimos 15).
   // Color: qué color pedir al reponer, ahora que elegirlo ya no depende de un
   // swipe accidental. Comuna: dónde concentrar el reparto y la publicidad.
@@ -864,7 +977,8 @@ app.get('/admin/stats', (req, res) => {
     pedidosPorComuna: porComuna,
     pedidosTotal: pedidos.length,
     pedidosRecientes45,
-    stock: getStock()
+    stock: getStock(),
+    stockSinContar: stockSinContar()
   });
 });
 
@@ -1211,7 +1325,24 @@ async function utilidadDiaria(diasParam) {
     console.error('[utilidad] Meta no respondió:', adsError);
   }
 
-  const filas = ventas.map(d => utilidad_.calcularDia(d, gasto[d.fecha], compras[d.fecha]));
+  let filas = ventas.map(d => utilidad_.calcularDia(d, gasto[d.fecha], compras[d.fecha]));
+  // Meses con la publicidad de ML anotada por el dueño: se resta lo que de
+  // verdad gastó y no el porcentaje fijo (services/publicidad-ml.js). El total
+  // de ML de cada mes sale del mes completo, aunque la ventana lo corte.
+  let publicidadML = {};
+  try {
+    publicidadML = await publicidadML_.servicio().todos();
+    if (Object.keys(publicidadML).length) {
+      const brutoMes = {};
+      for (const d of metrics.ventasPorDia(400)) {
+        const m = String(d.fecha).slice(0, 7);
+        brutoMes[m] = (brutoMes[m] || 0) + (Number(d.brutoML) || 0);
+      }
+      filas = utilidad_.aplicarPublicidadML(filas, publicidadML, brutoMes);
+    }
+  } catch (e) {
+    console.error('[utilidad] publicidad de ML:', e.message);
+  }
   const tot = utilidad_.totalizar(filas);
 
   // Meta fecha por el huso de la CUENTA publicitaria, y las ventas se agrupan
@@ -1231,7 +1362,8 @@ async function utilidadDiaria(diasParam) {
     dias, desde: desdeIva ? utilidad_.IVA_DESDE : undefined, adsOk, adsError, filas, total: tot,
     diagnostico: { diasMeta: fechasMeta.length, diasQueCalzan: calzan, via, sinArchivadas },
     costos: { banda: utilidad_.COSTO_BANDA, envio: utilidad_.COSTO_ENVIO, pasarela: utilidad_.TASA_PASARELA, iva: utilidad_.IVA,
-              ml: utilidad_.CARGOS_ML }
+              ml: utilidad_.CARGOS_ML },
+    publicidadML
   };
 }
 
@@ -1256,11 +1388,257 @@ app.get('/admin/utilidad-mensual', async (req, res) => {
     const dv = devoluciones_.servicio();
     res.json({
       meses: utilidad_.agruparPorMes(d.filas, await dv.porMes()), mesesRevisados: dv.mesesRevisados(),
-      adsOk: d.adsOk, adsError: d.adsError, diagnostico: d.diagnostico, costos: d.costos
+      adsOk: d.adsOk, adsError: d.adsError, diagnostico: d.diagnostico, costos: d.costos,
+      publicidadML: d.publicidadML
     });
   } catch (e) {
     errorAds(res, e);
   }
+});
+
+// ── Recomendaciones con IA (pedido del dueño, 2-dic-2026) ──
+// El panel junta sus números y Claude los lee como analista: qué cambió y qué
+// hacer. Solo viajan números agregados (ver services/recomendaciones.js): los
+// correos de la ruleta solo se cuentan, nunca se mandan. Netlify corta a los
+// ~26 s y un análisis puede tardar más: el POST lo arranca y responde al tiro,
+// y el panel pregunta con el GET hasta que termina. Misma clave del panel.
+// Lo que leen las recomendaciones y la IA DEUS del chat del panel.
+async function datosTienda() {
+  // Meta puede tardar o no responder: a los 20 s se sigue sin esos datos.
+  const conTope = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+  const ru = ruleta_.servicio();
+  const [utilidad, personas, ruleta, campañas] = await Promise.all([
+    conTope(utilidadDiaria(30).catch(() => null), 20000),
+    ru.lista().catch(() => []),
+    ru.resumen().catch(() => null),
+    conTope(metaAds.listCampaigns()
+      .then(cs => Promise.all(cs.map(async c => ({ ...c, insights: await metaAds.getInsights(c.id).catch(() => null) }))))
+      .catch(() => null), 20000)
+  ]);
+  const resumen = recomendaciones_.armarResumen({
+    snap: metrics.snapshot(), utilidad, personas, ruleta, campañas, stock: getStock(), stockSinContar: stockSinContar(), precio: precioBanda()
+  });
+  return { resumen, campañas };
+}
+async function datosParaRecomendaciones() {
+  return (await datosTienda()).resumen;
+}
+
+app.get('/admin/recomendaciones', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await recomendaciones_.servicio().estado()); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/admin/recomendaciones', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try {
+    res.json(await recomendaciones_.servicio().pedir({
+      juntarDatos: datosParaRecomendaciones,
+      pregunta: req.body && req.body.pregunta
+    }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── IA DEUS: el chat del panel (pedido del dueño, 4-dic-2026) ──
+// Un chat flotante, como el de la tienda, que conversa con el dueño todo el
+// día: contesta con los números a la vista, revisa la tienda sola a las 9, 13,
+// 17 y 21 h (con aviso push) y se retroalimenta con su memoria, sus
+// seguimientos y los 👍/👎 del dueño. Puede PROPONER pausar, activar o cambiar
+// el presupuesto de una campaña de Meta; solo se ejecuta si el dueño aprieta
+// "Hacerlo". A la IA solo le llegan números (ver services/asistente.js).
+// Mismo truco que las recomendaciones contra el corte de ~26 s de Netlify: el
+// POST deja el mensaje y responde al tiro; el panel pregunta con el GET.
+// ── La IA DEUS mira la tienda en vivo (pedido del dueño, 4-dic-2026: "que
+// analice cada movimiento dentro de la web, cada correo que llega, que tenga
+// vida y sea como un socio"). Cada cosa que pasa le llega como «novedad» y
+// ella decide si vale la pena avisarle al dueño (services/asistente.js).
+const actividad = actividad_.crear({ load: persist.load, save: persist.save, alNovedad: n => asistente.novedad(n) });
+const correos = correos_.servicio({ load: persist.load, save: persist.save });
+const plataNov = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
+metrics.alVender((v, resumen) => {
+  actividad.ventaConfirmada();
+  const que = v.soloTapones ? 'tapones'
+    : (v.unidades > 1 ? v.unidades + ' bandas' : '1 banda') + (v.tapones ? ' + tapones' : '') + (v.correas ? ' + correas' : '');
+  const hoy = (resumen && resumen.hoy) || { count: 0, monto: 0 };
+  return asistente.novedad({ tipo: 'venta', texto: 'Venta de ' + plataNov(v.monto) + ': ' + que + (v.metodo ? ' por ' + v.metodo : '') + '. Hoy van ' + hoy.count + ' (' + plataNov(hoy.monto) + ').' });
+});
+chatLog.alEscalar(conv => asistente.novedad({
+  tipo: 'chat', alta: true,
+  texto: 'Un cliente del chat de la web pidió hablar con una persona (' + (Array.isArray(conv.turnos) ? conv.turnos.length : 0) + ' preguntas al bot). Está en la sección Chat del panel y te llegó por correo.'
+}));
+// El Apps Script del Gmail del dueño (automatizacion/gmail-correos-ia.gs).
+app.post('/admin/correos', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try {
+    const nuevos = await correos.agregar(req.body && req.body.correos);
+    if (nuevos.length) {
+      const lista = nuevos.slice(0, 6).map(c => '«' + c.asunto + '» de ' + c.de).join('; ');
+      asistente.novedad({ tipo: 'correo', texto: (nuevos.length === 1 ? 'Llegó 1 correo: ' : 'Llegaron ' + nuevos.length + ' correos: ') + lista + (nuevos.length > 6 ? '…' : '') + ' (detalle con ver_correos)' });
+    }
+    res.json({ ok: true, nuevos: nuevos.length });
+  } catch (e) {
+    console.error('[correos]', e.message);
+    res.status(500).json({ error: 'No se pudo guardar' });
+  }
+});
+
+// Cómo usa el dueño el panel (services/uso-panel.js): lo manda admin.html.
+const usoPanel = usoPanel_.servicio({ load: persist.load, save: persist.save });
+app.post('/admin/uso-panel', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try { res.json(await usoPanel.guardar(req.body && req.body.dispositivo, req.body && req.body.dias, req.body && req.body.nombres)); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+// IVA estimado por mes para la IA (services/impuestos.js). Pide 400 días a
+// Meta, así que se recalcula como mucho cada 6 horas.
+let impuestosCache = { t: 0, v: null };
+async function impuestosParaIA() {
+  if (impuestosCache.v && Date.now() - impuestosCache.t < 6 * 3600000) return impuestosCache.v;
+  const d = await utilidadDiaria('meses');
+  const v = impuestos_.armar(utilidad_.agruparPorMes(d.filas, await devoluciones_.servicio().porMes()));
+  impuestosCache = { t: Date.now(), v };
+  return v;
+}
+
+const asistente = asistente_.crearAsistente({
+  load: persist.load,
+  save: persist.save,
+  juntarDatos: async () => {
+    const conTope = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+    const [d, chats, uso, impuestos, ultimoCorreo] = await Promise.all([
+      datosTienda(),
+      chatLog.listar(200).catch(() => []),
+      usoPanel.resumen().catch(() => null),
+      conTope(impuestosParaIA().catch(e => { console.error('[asistente] impuestos:', e.message); return null; }), 20000),
+      correos.ultimaLlegada().catch(() => null)
+    ]);
+    const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)));
+    return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos, actividad: actividad.resumen(), ultimoCorreo, seguridad: seguridad.resumen() });
+  },
+  leerCorreos: n => correos.recientes(n),
+  // Un pedido puntual cuando el dueño pregunta por un cliente: solo lo que calza.
+  buscarPedidos: async texto => buscarPedido_.buscar(pedidos, texto, { ventasDesde: metrics.ventasDesde }),
+  ejecutarAccion: async a => {
+    if (a.tipo === 'pausar_campana') return metaAds.setStatus(a.campanaId, 'PAUSED');
+    if (a.tipo === 'activar_campana') return metaAds.setStatus(a.campanaId, 'ACTIVE');
+    if (a.tipo === 'cambiar_presupuesto') return metaAds.updateBudget(a.campanaId, { dailyBudget: a.presupuestoDiario });
+    // Queda guardado en la base (services/stock.js): no se pierde con un deploy.
+    if (a.tipo === 'ajustar_stock') return fijarStock(a.unidades);
+    if (a.tipo === 'stock_sin_contar') return marcarSinContar();
+    // Venta fuera de la web: lo mismo que «Agregar venta» del panel (/admin/venta).
+    if (a.tipo === 'cargar_venta') {
+      const orden = String(a.orden || '').trim();
+      if (!orden) throw new Error('falta la orden de la venta');
+      if (metrics.ventaYaRegistrada(orden)) throw new Error('esa venta ya estaba cargada (orden ' + orden + ')');
+      const ml = a.canal === 'Mercado Libre';
+      metrics.registrarVenta({
+        monto: a.monto, fecha: a.fecha + 'T12:00:00-03:00', metodo: a.canal, nombre: '', orden, email: '',
+        unidades: a.unidades, bruto: ml, manual: true
+      });
+      console.log('[asistente] venta cargada por la IA:', orden, a.monto, a.canal);
+      return { orden };
+    }
+    if (a.tipo === 'quitar_venta') {
+      const q = metrics.quitarVentaManual(a.orden);
+      if (!q) throw new Error('ya no está esa venta cargada a mano');
+      return { orden: q.orden };
+    }
+    if (a.tipo === 'anotar_devolucion') {
+      const d = await devoluciones_.servicio().agregar({ fecha: a.fecha, monto: a.monto, nota: a.nota });
+      console.log('[asistente] devolución anotada por la IA:', d.fecha, d.monto);
+      return { id: d.id };
+    }
+    if (a.tipo === 'quitar_devolucion') {
+      const q = await devoluciones_.servicio().quitar(a.id);
+      if (!q) throw new Error('ya no está esa devolución');
+      return { id: a.id };
+    }
+    // Defensa (services/seguridad.js): nunca bloquea al dueño ni una conexión compartida.
+    if (a.tipo === 'bloquear_ip') return seguridad.bloquear(a.conexion, a.horas, a.motivo, 'ia');
+    if (a.tipo === 'desbloquear_ip') return seguridad.desbloquear(a.conexion, 'ia');
+    throw new Error('Acción desconocida');
+  },
+  avisar: aviso => avisosPush.enviar(aviso)
+});
+// Lo que la vigilancia de seguridad considera digno de aviso llega a la IA como
+// novedad (las urgentes la despiertan al tiro).
+seguridad.alAlerta(n => asistente.novedad(n));
+// Un correo de venta que no salió (ni reintentando): aviso al celular del dueño
+// y novedad para la IA. El correo queda en cola y se reintenta solo.
+alFallarVenta(info => {
+  const quien = info.alDueno ? 'Un aviso de venta para ti' : 'Un correo de compra para un cliente';
+  avisosPush.enviar({
+    tipo: 'correo', tag: 'deus-correo-falla',
+    title: '⚠️ ' + quien + ' no salió',
+    body: 'Resend respondió: ' + info.motivo + '. Queda en cola y se reintenta solo cada 10 minutos. Los datos de la venta están en el panel.'
+  }).catch(e => console.error('[push] correo:', e.message));
+  asistente.novedad({ tipo: 'correos', alta: true, texto: quien + ' no salió por Resend (' + info.status + ': ' + info.motivo + '). Quedó en cola (' + info.pendientes + ' pendientes) y se reintenta solo cada 10 minutos. Si se repite, revisar el estado en resend.com.' })
+    .catch(e => console.error('[asistente] correo:', e.message));
+});
+// Freno por Gmail (services/cupo-correos.js): el dueño se entera cuando se pone y cuando se suelta.
+alFrenoGmail(f => {
+  const g = f.gmail || {};
+  const texto = f.activo
+    ? 'Gmail está reteniendo los correos de la tienda (' + g.sinEntregar + ' de los últimos ' + g.total + ' sin entregar). Pausé los recordatorios, el rescate y el carrito abandonado a Gmail para no empeorarlo y que pasen los de las ventas. Se reanudan solos cuando Gmail vuelva a entregar.'
+    : 'Gmail volvió a entregar los correos de la tienda: los recordatorios, el rescate y el carrito abandonado a Gmail salen otra vez.';
+  avisosPush.enviar({ tipo: 'correo', tag: 'deus-freno-gmail', title: f.activo ? '⏸️ Marketing a Gmail en pausa' : '▶️ Marketing a Gmail reanudado', body: texto })
+    .catch(e => console.error('[push] freno:', e.message));
+  asistente.novedad({ tipo: 'correos', alta: !!f.activo, texto }).catch(e => console.error('[asistente] freno:', e.message));
+});
+
+function errorAsistente(res, e) {
+  if (e instanceof asistente_.ErrorAsistente) return res.status(e.status).json({ error: e.message });
+  console.error('[asistente]', e.message);
+  res.status(500).json({ error: 'No se pudo. Prueba de nuevo.' });
+}
+
+// 🛡️ Seguridad en el panel de la IA: el resumen y el botón «Desbloquear».
+app.get('/admin/asistente/seguridad', (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  res.json(seguridad.resumen());
+});
+app.post('/admin/asistente/seguridad/desbloquear', (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try {
+    seguridad.desbloquear(String((req.body && req.body.conexion) || ''), 'dueño');
+    res.json(seguridad.resumen());
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+app.get('/admin/asistente', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await asistente.estado(req.query.v)); } catch (e) { errorAsistente(res, e); }
+});
+
+app.post('/admin/asistente/mensaje', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await asistente.mensaje(req.body && req.body.texto)); } catch (e) { errorAsistente(res, e); }
+});
+
+app.post('/admin/asistente/accion', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await asistente.decidirAccion(req.body && req.body.id, req.body && req.body.decision)); } catch (e) { errorAsistente(res, e); }
+});
+
+app.post('/admin/asistente/valorar', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await asistente.valorar(req.body && req.body.id, req.body && req.body.valor)); } catch (e) { errorAsistente(res, e); }
+});
+
+app.post('/admin/asistente/memoria/borrar', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await asistente.borrarMemoria(req.body && req.body.id)); } catch (e) { errorAsistente(res, e); }
 });
 
 // ── Devoluciones pagadas a clientes (se restan en la utilidad por mes) ──
@@ -1305,6 +1683,36 @@ app.post('/admin/devolucion/quitar', async (req, res) => {
   }
 });
 
+// ── Publicidad de Mercado Libre por mes (services/publicidad-ml.js) ──
+// El dueño anota la inversión del mes y las ventas atribuidas y otras que
+// muestra ML; la utilidad resta esa inversión en vez del porcentaje fijo.
+app.post('/admin/publicidad-ml', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try {
+    const { mes, inversion, atribuidas, otras, sumarIva } = req.body || {};
+    const r = await publicidadML_.servicio().guardar({ mes, inversion, atribuidas, otras, sumarIva });
+    console.log('[admin/publicidad-ml] publicidad de ML anotada:', r.mes, r.inversion);
+    res.json({ ok: true, publicidad: r });
+  } catch (e) {
+    if (e.deUsuario) return res.status(400).json({ error: e.message });
+    console.error('[admin/publicidad-ml]', e.message);
+    res.status(500).json({ error: 'No se pudo guardar la publicidad de ML.' });
+  }
+});
+
+app.post('/admin/publicidad-ml/quitar', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try {
+    const q = await publicidadML_.servicio().quitar(req.body && req.body.mes);
+    if (!q) return res.status(404).json({ error: 'Ese mes no tiene publicidad de ML anotada.' });
+    console.log('[admin/publicidad-ml/quitar] quitada la de', q.mes);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('[admin/publicidad-ml/quitar]', e.message);
+    res.status(500).json({ error: 'No se pudo quitar la publicidad de ML.' });
+  }
+});
+
 // ── Métricas de SOLO LECTURA (METRICAS_KEY) ──────────────────────────────
 // Para analizar la conversión sin la clave admin (ver services/metricas-lectura.js):
 // solo GET y solo números, nunca nombres, correos ni direcciones. La clave va en
@@ -1323,10 +1731,14 @@ function claveMetricasOk(req, res) {
   // La clave llega en X-Metricas-Key o como "Authorization: Bearer <clave>"
   // (el formato por defecto de los secretos de red del entorno de Claude).
   const bearer = /^Bearer\s+(.+)$/i.exec(req.get('authorization') || '');
-  const enviada = req.get('x-metricas-key') || (bearer ? bearer[1].trim() : '');
+  // También METRICAS_KEY: así quedó escrito el secreto de red del entorno.
+  // Se toleran espacios y un "Bearer " delante, por cómo se guarde el secreto.
+  const limpia = v => String(v || '').trim().replace(/^Bearer\s+/i, '').trim();
+  const enviada = limpia(req.get('x-metricas-key') || req.get('metricas_key') || req.get('metricas-key') || (bearer ? bearer[1] : ''));
   if (!metricasLectura.claveValida(enviada, real)) {
     if (!reg || ahora - reg.desde > BLOQUEO_ADMIN_MS) intentosAdmin.set(ip, { desde: ahora, n: 1 });
     else reg.n += 1;
+    if (enviada) seguridad.claveMala(req);
     res.status(403).json({ error: 'Clave incorrecta' });
     return false;
   }
@@ -1342,6 +1754,36 @@ app.get('/admin/metricas', (req, res) => {
 });
 
 // Utilidad día por día: ?dias=7|14|30|iva (igual que en el panel).
+// El panel (solo lectura): cómo lo usa el dueño en cada aparato (secciones,
+// clics y scroll) y los pedidos de diseño que la IA DEUS le deja a Claude Code.
+// Claude Code lo lee antes de tocar admin.html (ver CLAUDE.md).
+app.get('/admin/metricas/panel', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try {
+    res.json({
+      nota: 'Cómo usa el dueño el panel (admin.html), últimos 14 días por aparato, y lo que la IA DEUS pide cambiar en su diseño. Solo cuentas: sin textos ni datos de clientes.',
+      uso: await usoPanel.resumen(),
+      pedidosDeLaIA: await asistente.pedidosDiseno()
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Seguridad (solo lectura, sin IPs): lo mismo que ve la IA.
+app.get('/admin/metricas/seguridad', (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  res.json(seguridad.resumen());
+});
+
+// Correos (solo lectura, sin correos de clientes): cuántos salieron, cómo le
+// fue a cada correo de venta, la cola de reintentos y el dominio en Resend.
+app.get('/admin/metricas/correos', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await saludCorreos()); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/admin/metricas/utilidad', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try {
@@ -1432,8 +1874,15 @@ app.post('/envio/despachado', async (req, res) => {
   }
   enviosNotificados.add(dedupeKey);
 
-  // Si el pedido sigue en memoria, enriquecemos con nombre/color/transportadora.
-  const pedido = pedidos.find(p => (p.customer?.email || '').toLowerCase() === email.toLowerCase());
+  // El pedido de ese cliente (el más nuevo pagado que falta enviar): enriquece
+  // el aviso con nombre/color/transportadora y le deja anotado el N° de
+  // seguimiento, para que el panel y la IA DEUS lo encuentren después (pedido
+  // del dueño, 4-dic-2026). Se anota aunque el correo falle: el envío existe.
+  const pedido = buscarPedido_.pedidoParaEnvio(pedidos, email, metrics.ventasDesde(Date.now() - 60 * 86400000));
+  if (pedido) {
+    pedido.envio = { numero: tracking, empresa: carrier || pedido.shipping?.carrier || '', fecha: new Date().toISOString() };
+    guardarPedidos();
+  }
 
   try {
     const ok = await enviarEnvioDespachado({
@@ -1525,6 +1974,7 @@ app.post('/resenas', async (req, res) => {
       photos: Array.isArray(photos) ? photos.slice(0, 4) : []
     };
     enviarResena(review).catch(e => console.error('[resena] email:', e.message));
+    asistente.novedad({ tipo: 'resena', texto: 'Un cliente mandó una reseña de ' + review.rating + ' estrellas' + (review.photos.length ? ' con fotos' : '') + ': «' + review.comment.slice(0, 160) + '». Llegó a tu correo para aprobarla.' });
     res.json({ ok: true });
   } catch (e) {
     console.error('[resena] Error:', e.message);
@@ -1642,5 +2092,13 @@ async function arrancar() {
   // (services/recordatorios.js). Mismas fuentes que el correo 11:11 para saber
   // quién compró o está pagando.
   recordatorios = recordatorios_.iniciar({ fuentes: fuentesPromo });
+  // El último aviso del rescate (7 horas después del primero), solo.
+  rescate_.iniciar(fuentesPromo);
+  // IA DEUS: sus revisiones solas (9, 13, 17 y 21 h de Chile), con aviso push.
+  asistente.iniciarAgenda();
+  actividad.iniciar();
+  // Revisión de seguridad desde afuera, una vez al día (a los 10 min de arrancar).
+  if (IS_PROD) seguridad.iniciar();
+  if (IS_PROD) iniciarCorreos();
 }
 arrancar();

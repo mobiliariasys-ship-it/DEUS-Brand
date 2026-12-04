@@ -381,7 +381,7 @@ test('el panel ve cuánta gente dejó su correo, los correos y qué pasó con ca
   assert.strictEqual(l.find(x => x.codigo === a.codigo).orden, 'orden-77');
   assert.strictEqual(l.find(x => x.codigo === b.codigo).estado, 'vencido');
   const src = leer('server.js');
-  assert.ok(src.includes("res.json({ ...(await s.resumen()), personas: await s.lista() });"));
+  assert.ok(src.includes("res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo() });"));
   // Los correos son datos personales: el endpoint pide la clave del panel.
   const ep = src.slice(src.indexOf("app.get('/admin/ruleta'"), src.indexOf("app.get('/admin/ruleta'") + 500);
   assert.ok(ep.includes("if ((req.query.clave || '') !== clave) return res.status(403)"));
@@ -444,7 +444,8 @@ test('el correo del premio lleva el código, el envío gratis y el botón que lo
     premio: { id: 'correa', etiqueta: 'Correa extra', tipo: 'correa' }
   }));
   // El color se elige en la web al usar el código, no en el correo.
-  assert.ok(correa.html.includes('https://deusbrand.cl/?premio=CORREA-K7Q2"'));
+  // (3-dic-2026: el botón lleva al final la marca del correo, &c=premio, para contar los clics.)
+  assert.ok(correa.html.includes('https://deusbrand.cl/?premio=CORREA-K7Q2&c=premio"'));
   assert.ok(!correa.html.includes('&color='), 'el correo no debe hacer elegir el color');
   assert.ok(correa.html.includes('el color lo eliges en la web cuando uses tu código'));
 });
@@ -671,7 +672,7 @@ test('el correo del segundo lanzamiento trae los dos códigos, cada uno con su b
   assert.match(m.subject, /elige 7% OFF o Correa extra/);
   for (const c of ['DEUS7-K7Q2AB', 'CORREA-M3P9ZZ']) {
     assert.ok(m.html.includes(c), 'falta ' + c);
-    assert.ok(m.html.includes('https://deusbrand.cl/?premio=' + c + '"'), 'falta el botón de ' + c);
+    assert.ok(m.html.includes('https://deusbrand.cl/?premio=' + c + '&c=premio2"'), 'falta el botón de ' + c);
   }
   assert.ok(m.html.includes('$64.160'), 'el 7% con su precio final');
   assert.ok(m.html.includes('al usar uno, el otro se anula'));

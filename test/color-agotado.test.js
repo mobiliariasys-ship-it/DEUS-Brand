@@ -21,8 +21,8 @@ const extraer = nombre => {
 };
 const tabla = () => JSON.parse(HTML.match(/const AGOTADOS = (\{[^}]*\});/)[1].replace(/(\w+):/g, '"$1":'));
 
-test('el gris está marcado como agotado y el aviso va en la fila de colores', () => {
-  assert.deepStrictEqual(tabla(), { gris: true });
+test('el gris volvió a tener stock (30-nov-2026) y el aviso sigue listo en la fila de colores', () => {
+  assert.deepStrictEqual(tabla(), {});
   // El aviso vive dentro de .colors-row (no en la barra de arriba) y arranca oculto.
   const fila = HTML.slice(HTML.indexOf('<div class="colors-row">'), HTML.indexOf('id="color-mismatch"'));
   assert.ok(fila.includes('<div class="color-agotado" id="color-agotado" style="display:none"></div>'));
@@ -53,7 +53,7 @@ test('un color agotado no se puede elegir, ni en la página ni en el checkout', 
   assert.ok(HTML.includes("(ago ? '' : ' onclick=\"setColorUnidad(' + i + ',\\'' + c + '\\')\"')"));
   assert.ok(extraer('setColorUnidad').includes('AGOTADOS[color]) return;'));
   // El chatbot dice lo mismo que la tienda.
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'services', 'chat.js'), 'utf8'), /la GRIS está agotada y vuelve pronto/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'services', 'chat.js'), 'utf8'), /Los TRES colores tienen stock/);
 });
 
 test('el aviso "Gris agotado" sale solo al mirar el gris, nunca con el negro en pantalla', () => {

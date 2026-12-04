@@ -213,18 +213,19 @@ test('la proyección mensual lleva a 30 días el promedio de los días que se es
   assert.strictEqual(run(h, 'costoDevolucion({ ingresos: 0, unidades: 0 })'), 51990, 'sin ventas en los días mirados, al precio de lista');
 });
 
-test('la tarjeta de arriba muestra la utilidad desde el IVA, o la de los días elegidos en Conversión', async () => {
+test('la tarjeta de arriba muestra la utilidad de hoy (y la histórica en chico), o la de los días elegidos en Conversión', async () => {
   const h = montar();
   const f = h.filas30;
   const plata = n => (n < 0 ? '−' : '') + '$' + Math.round(Math.abs(n)).toLocaleString('es-CL');
   const valor = () => h.els['s-util'].childNodes[0].nodeValue.trim();
 
-  // Sin días elegidos: la histórica desde que los ads van con IVA
+  // Sin días elegidos: la de hoy (el día más nuevo) en grande y la histórica
+  // desde que los ads van con IVA en la nota (pedido del dueño, 2-dic-2026).
   run(h, 'refrescarSel()'); await esperar();
   assert.deepStrictEqual(h.pedidosIva, ['iva'], 'pide la utilidad desde el IVA');
-  assert.strictEqual(h.els['s-util-k'].textContent, 'Utilidad histórica');
-  assert.strictEqual(valor(), plata(u.totalizar(f).utilidad));
-  assert.strictEqual(h.els['s-util-m'].textContent, '30 días · con IVA', 'los días transcurridos, no la fecha');
+  assert.strictEqual(h.els['s-util-k'].textContent, 'Utilidad hoy');
+  assert.strictEqual(valor(), plata(f[f.length - 1].utilidad));
+  assert.strictEqual(h.els['s-util-m'].textContent, 'histórica ' + plata(u.totalizar(f).utilidad) + ' · con IVA');
 
   // Con días elegidos: la de esos días, sin volver a consultar
   h.ctx.CONV_SEL[f[3].fecha] = true; h.ctx.CONV_SEL[f[20].fecha] = true;
@@ -233,11 +234,11 @@ test('la tarjeta de arriba muestra la utilidad desde el IVA, o la de los días e
   assert.strictEqual(h.els['s-util-k'].textContent, 'Utilidad · 2 días elegidos');
   assert.strictEqual(valor(), plata(u.totalizar([f[3], f[20]]).utilidad));
 
-  // Soltar la selección vuelve a la histórica
+  // Soltar la selección vuelve a la de hoy
   h.ctx.CONV_SEL = {};
   run(h, 'refrescarSel()'); await esperar();
-  assert.strictEqual(h.els['s-util-k'].textContent, 'Utilidad histórica');
-  assert.strictEqual(valor(), plata(u.totalizar(f).utilidad));
+  assert.strictEqual(h.els['s-util-k'].textContent, 'Utilidad hoy');
+  assert.strictEqual(valor(), plata(f[f.length - 1].utilidad));
 
   // El panel se refresca cada pocos segundos: no se le pide a Meta en cada refresco
   for (let i = 0; i < 5; i++) { run(h, 'refrescarSel()'); await esperar(); }
@@ -279,7 +280,7 @@ test('arriba de "Utilidad diaria", "Desde el IVA" muestra el histórico día por
   // La misma respuesta llena la tarjeta de arriba, sin otra consulta
   run(h, 'refrescarSel()'); await esperar();
   assert.deepStrictEqual(h.pedidosIva, ['iva']);
-  assert.strictEqual(h.els['s-util-k'].textContent, 'Utilidad histórica');
+  assert.strictEqual(h.els['s-util-k'].textContent, 'Utilidad hoy');
   // Tocar la tarjeta lleva a la sección con el histórico
   assert.match(SRC, /onclick="verUtilHistorica\(\)"/);
 });

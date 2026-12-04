@@ -27,7 +27,10 @@ const MAX_POR_VUELTA = 30;
 const MAX_FALLOS = 3;               // fallos (sin ser cuota) antes de darlo por perdido
 const PAGANDO_MS = 60 * 60 * 1000;  // empezó a pagar hace menos que esto → se espera
 const PAGADOS = new Set(['approved', 'paid', 'enviado']); // igual que services/promo.js
-const MAX_DIA = Number(process.env.RECORDATORIOS_MAX_DIA) > 0 ? Number(process.env.RECORDATORIOS_MAX_DIA) : 40;
+// 3-dic-2026: el dueño confirmó que Resend es de pago, así que el tope ya no
+// cuida un cupo de 100 al día: queda en 300 solo como freno de seguridad
+// (cada persona recibe dos como máximo; hoy son ~110 al día).
+const MAX_DIA = Number(process.env.RECORDATORIOS_MAX_DIA) > 0 ? Number(process.env.RECORDATORIOS_MAX_DIA) : 300;
 
 // Quiénes ya compraron y quiénes están pagando, por correo normalizado (mismas
 // fuentes que el correo 11:11: tickets de compra, pedidos e intentos de pago).
@@ -52,7 +55,7 @@ function esCuota(r) { return /quota/i.test(String(r && r.cuerpo || '')); }
 
 // ruleta: ruleta.servicio() · enviar: email.enviarRecordatorioRuleta ·
 // fuentes: () => Promise<{ correosCompradores, pedidos, intentos }>
-function crearRecordatorios({ ruleta, enviar, fuentes, ahora = () => Date.now(), esperar = ms => new Promise(r => setTimeout(r, ms)), maxDia = MAX_DIA }) {
+function crearRecordatorios({ ruleta, enviar, fuentes, ahora = () => Date.now(), esperar = ms => new Promise(r => setTimeout(r, ms)), maxDia = MAX_DIA, frenadoPara = () => false }) {
   let corriendo = null;
   const ultimo = { vuelta: null, enviados: 0, motivo: null, totalEnviados: 0 };
 
@@ -71,6 +74,8 @@ function crearRecordatorios({ ruleta, enviar, fuentes, ahora = () => Date.now(),
       if (pagando.has(p.clave)) continue;
       const datos = await ruleta.prepararRecordatorio(p.codigo, p.vez);
       if (!datos) continue;
+      // Freno por Gmail (services/cupo-correos.js): espera sin contar falla.
+      if (frenadoPara(datos.email)) continue;
       let r;
       try {
         r = await enviar(datos);
@@ -109,7 +114,7 @@ function crearRecordatorios({ ruleta, enviar, fuentes, ahora = () => Date.now(),
 function iniciar({ fuentes }) {
   const ruleta = require('./ruleta').servicio();
   const { enviarRecordatorioRuleta } = require('./email');
-  const r = crearRecordatorios({ ruleta, enviar: enviarRecordatorioRuleta, fuentes });
+  const r = crearRecordatorios({ ruleta, enviar: enviarRecordatorioRuleta, fuentes, frenadoPara: correo => require('./email').frenadoPara(correo) });
   setTimeout(() => r.revisar(), PRIMERA_MS).unref();
   setInterval(() => r.revisar(), VUELTA_MS).unref();
   return r;

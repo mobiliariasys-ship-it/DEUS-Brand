@@ -1,6 +1,8 @@
 .env
 node_modules/
 stock.json
+stock-ajuste.json
+uso-panel.json
 metrics-data.json
 pedidos.json
 tickets.json
@@ -50,4 +52,17 @@ avisos-push.json
 # Correo 11:11 y pagos empezados en modo archivo: llevan correos y nombres de
 # clientes. El repositorio es público: nunca se suben.
 intentos-pago.json
+pedidos-pasarela.json
 promo-1111.json
+# Último análisis de la IA del panel (modo archivo, sin base de datos).
+recomendaciones.json
+# Conversación, memoria y seguimientos de la IA DEUS del panel (modo archivo):
+# hablan del negocio del dueño. El repositorio es público: nunca se suben.
+asistente.json
+correos-cupo.json
+# Recorridos de las visitas y correos del dueño para la IA DEUS (modo archivo).
+# Los correos traen remitentes y extractos: nunca al repositorio público.
+actividad.json
+correos.json
+# Vigilancia de seguridad: huellas de conexiones y bloqueos (services/seguridad.js).
+seguridad.json

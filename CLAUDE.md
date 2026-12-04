@@ -1,5 +1,13 @@
 # DEUS Band — guía para el asistente
 
+## Idioma: SIEMPRE en español
+
+El dueño pidió (2-dic-2026): **nunca hablarle en inglés**. Todas las
+respuestas, resúmenes, preguntas y explicaciones van en español, aunque
+el razonamiento interno, los nombres de herramientas o los mensajes de
+error estén en inglés. Esto vale también para el texto que se le muestra
+en descripciones de comandos y tarjetas.
+
 ## Ahorro de tokens: usa el grafo ANTES de leer archivos
 
 Para cualquier pregunta sobre el código (dónde está algo, qué llama a qué, qué
@@ -53,6 +61,18 @@ parte de la web, si ves algo que molesta, tapa contenido o se puede hacer más
 cómodo, menciónalo en una línea al final de la respuesta, sin aplicarlo hasta
 que lo apruebe.
 
+## Bitácora de cambios para la IA DEUS (con cada cambio)
+
+La IA DEUS del panel sabe lo que hemos cambiado en la tienda y el panel porque
+lee `services/datos/cambios.json` (va en su prompt del sistema, ver
+`services/asistente.js`). **Con cada cambio que se publique en la web, el panel,
+la ruleta, los correos, los envíos o la IA, agregá una entrada al final**:
+`fecha` (AAAA-MM-DD), `area` (panel, tienda, ruleta, checkout, envios, correos
+o ia), `cambio` (qué cambió, en una o dos frases para el dueño) y, si aplica,
+`mide` (qué número debería moverse). Así la IA cruza cada cambio con los
+números. Repositorio público: nada de nombres, correos, RUT ni teléfonos (lo
+verifica `test/ia-bitacora.test.js`).
+
 ## Cartola de Falabella y devoluciones (todos los meses)
 
 El dueño sube cada mes la cartola de su cuenta corriente de Banco Falabella,
@@ -80,7 +100,9 @@ genérica: nunca nombres, RUT ni números de cuenta (lo verifica
 ## Métricas de la tienda (para analizar la conversión)
 
 Lo normal es que la clave esté como **secreto de red** del entorno (host
-`deusbrand.cl`, cabecera `X-Metricas-Key`): el proxy la agrega solo y basta con
+`deusbrand.cl`, cabecera `X-Metricas-Key`; el servidor acepta también
+`METRICAS_KEY`, con o sin «Bearer » delante, que es como la manda hoy el
+secreto del entorno): el proxy la agrega solo y basta con
 `curl -sS https://deusbrand.cl/admin/metricas` (sin cabecera). Si en cambio la
 sesión tiene la variable `DEUS_METRICAS_KEY`, se leen así (solo lectura, sin
 datos de clientes):
@@ -92,3 +114,44 @@ curl -sS -H "X-Metricas-Key: $DEUS_METRICAS_KEY" https://deusbrand.cl/admin/metr
 ```
 
 Nunca imprimas ni repitas la clave. Detalle en DEPLOY.md.
+
+## Diseño del panel: mirá cómo lo usa el dueño ANTES de tocar admin.html
+
+El dueño pidió (4-dic-2026) que la IA DEUS estudie sus clics y su scroll en el
+celular y en el PC, le recomiende cómo reestructurar el panel y **te mande esa
+información a vos** para optimizar el diseño. El panel mide, por aparato y sin
+datos de clientes, qué secciones usa y su mapa de clics y scroll; la IA deja
+pedidos de diseño concretos. Antes de cambiar el diseño de `admin.html`, leelo
+(solo lectura, misma clave de métricas):
+
+```bash
+curl -sS https://deusbrand.cl/admin/metricas/panel
+```
+
+- `uso.movil` / `uso.pc`: `secciones` (saltos, aperturas, clics, minutos) y
+  `mapa`: controles que más toca (sección>función del botón), zona de la
+  pantalla donde toca, pantallas que baja, vueltas buscando algo, hasta dónde
+  llega, segundos hasta el primer clic, secciones que pasa de largo, a cuáles
+  llega bajando, de cuál pasa a cuál, clics que no hacen nada y clics
+  repetidos de frustración. Con menos de 3 sesiones en un aparato es poco dato.
+- `pedidosDeLaIA.pendientes`: lo que la IA pide cambiar, con el dato que lo
+  respalda. Al hacer uno, la entrada de `cambios.json` dice qué pedido de la
+  IA resolvió (por su título) para que la IA lo cierre.
+
+La seguridad (lo que vigila el servidor, sin IPs) se lee igual:
+`curl -sS https://deusbrand.cl/admin/metricas/seguridad`.
+
+Los correos (por qué un aviso de venta no llegó) se leen igual:
+`curl -sS https://deusbrand.cl/admin/metricas/correos`. Trae `diagnostico` en
+palabras, si cada correo de venta llegó (`entrega`: en Resend «sent» NO es
+«delivered»: Gmail todavía no lo acepta), los registros DKIM/SPF que pide
+Resend y si de verdad están en el DNS (`enDns`), `panorama` (los últimos 100
+correos por estado y por proveedor: Gmail, Microsoft...), la cola de reintentos
+y la prueba al dueño. Sin correos de clientes. Si se configura
+`MAIL_FROM_MARKETING` (un subdominio verificado aparte en Resend), la ruleta y
+las promos salen desde ahí y su reputación no arrastra a los avisos de venta.
+`frenoGmail`: mientras Gmail retenga la mitad o más de los correos, el
+marketing masivo a Gmail (recordatorios, rescate, carrito abandonado) espera
+solo y se reanuda cuando Gmail vuelve a entregar (`FRENO_GMAIL=0` lo apaga).
+Si el Gmail de respaldo conecta (`gmailSmtpDesdeServidor.ok`), los avisos al
+dueño salen por su propio Gmail (`AVISOS_POR_GMAIL=0` lo apaga).

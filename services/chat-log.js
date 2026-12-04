@@ -59,6 +59,10 @@ async function registrar({ id, pregunta, respuesta, ip, ua, ruta }) {
   return conv;
 }
 
+// Quién más se entera cuando un cliente pide una persona (la IA DEUS).
+const alEscalarCbs = [];
+function alEscalar(cb) { if (typeof cb === 'function') alEscalarCbs.push(cb); }
+
 /** Marca que el cliente pidió hablar con una persona (apretó el botón). */
 async function marcarEscalado(id) {
   await cargar();
@@ -68,6 +72,7 @@ async function marcarEscalado(id) {
   conv.ultimo = new Date().toISOString();
   guardar();
   programarAviso(conv, true);
+  for (const cb of alEscalarCbs) { try { cb(conv); } catch (e) { console.error('[chat-log] alEscalar:', e.message); } }
   return conv;
 }
 
@@ -123,4 +128,4 @@ async function listar(limite = 100) {
   return conversaciones.slice(0, limite);
 }
 
-module.exports = { registrar, marcarEscalado, programarAviso, listar };
+module.exports = { registrar, marcarEscalado, programarAviso, listar, alEscalar };

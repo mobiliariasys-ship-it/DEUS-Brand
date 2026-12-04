@@ -9,27 +9,94 @@ function destinatario() {
   return process.env.MAIL_TO || process.env.GMAIL_USER;
 }
 
+// ── Correos de venta primero (pedido del dueño, 4-dic-2026) ──
+// Resend acepta 2 llamadas por segundo. La ruleta, los recordatorios y el
+// rescate mandan en tanda a casi ese ritmo: un correo de venta que caía en ese
+// momento recibía un 429 y se perdía, porque no se reintentaba. Ahora:
+//  · Todas las llamadas a Resend hacen fila, una cada 550 ms como mucho, y los
+//    correos de venta se adelantan a los de marketing.
+//  · Un correo de venta se reintenta al momento (a los 1,5 s, 4 s y 9 s) si
+//    Resend responde 429 por ritmo, un error 5xx o no responde.
+//  · Si igual no sale, queda en cola y se reintenta cada 10 minutos por 3 días
+//    (services/cupo-correos.js), y el dueño recibe un aviso al celular.
+//  · El marketing no sale por el Gmail del dueño ni entra a la cola.
+const cupoCorreos = require('./cupo-correos');
+let cupo = cupoCorreos.servicio();
+let llamarResend = (...a) => llamarResendHttps(...a);
+let getResend = ruta => resendGetHttps(ruta);
+let dormir = ms => new Promise(r => setTimeout(r, ms));
+let gmailEnviar = (...a) => enviarViaGmail(...a);
+let ESPACIO_MS = 550;
+const REINTENTOS_VENTA = [1500, 4000, 9000];
+const filaResend = { venta: [], marketing: [] };
+let ultimaLlamada = 0, atendiendo = false;
+function turnoResend(clase) {
+  return new Promise(resolve => {
+    filaResend[clase === 'marketing' ? 'marketing' : 'venta'].push(resolve);
+    atenderFila();
+  });
+}
+function atenderFila() {
+  if (atendiendo) return;
+  const siguiente = filaResend.venta.shift() || filaResend.marketing.shift();
+  if (!siguiente) return;
+  atendiendo = true;
+  const espera = Math.max(0, ultimaLlamada + ESPACIO_MS - Date.now());
+  const pasar = () => { ultimaLlamada = Date.now(); atendiendo = false; siguiente(); atenderFila(); };
+  if (espera) setTimeout(pasar, espera); else pasar();
+}
+const esTransitorio = r => !!r && !r.ok && !/^Falta /.test(String(r.cuerpo || '')) &&
+  (r.status === 0 || r.status >= 500 || (r.status === 429 && !cupoCorreos.esSinCupo(r)));
+
 // ── Envío por Resend (HTTPS — funciona en Render) ──
 // `to` opcional: si no se indica, va al dueño (destinatario()).
-function enviarViaResend(subject, html, attachments, to) {
-  return resendDetallado(subject, html, attachments, to).then(r => r.ok);
+function enviarViaResend(subject, html, attachments, to, cabeceras, clase) {
+  return resendDetallado(subject, html, attachments, to, cabeceras, clase).then(r => r.ok);
 }
 
 // Igual que enviarViaResend, pero dice QUÉ respondió Resend ({ ok, status,
-// cuerpo }): el correo 11:11 lo necesita para detenerse cuando se acaba la
-// cuota del día (429) en vez de seguir generando códigos que no llegan.
-function resendDetallado(subject, html, attachments, to) {
+// cuerpo, id }). `clase`: 'venta' (por defecto: pedidos, pagos, confirmación
+// y envío) o 'marketing' (ruleta, recordatorios, rescate, 11:11, carrito
+// abandonado). Los de venta pasan primero y se reintentan al momento.
+async function resendDetallado(subject, html, attachments, to, cabeceras, clase = 'venta') {
+  if (!process.env.RESEND_API_KEY) return llamarResend(subject, html, attachments, to, cabeceras); // sin Resend no hay fila ni cupo
+  const marketing = clase === 'marketing' || clase === 'masivo';
+  if (marketing) {
+    const p = await cupo.puedeMarketing(to, clase === 'masivo');
+    if (!p.ok) return { ok: false, status: 429, cuerpo: p.motivo };
+  }
+  let r;
+  for (let i = 0; ; i++) {
+    await turnoResend(clase);
+    r = await llamarResend(subject, html, attachments, to, cabeceras, marketing ? (process.env.MAIL_FROM_MARKETING || undefined) : undefined);
+    if (marketing || !esTransitorio(r) || i >= REINTENTOS_VENTA.length) break;
+    console.warn('[email] Resend respondió ' + r.status + ' a un correo de venta: reintento en ' + REINTENTOS_VENTA[i] / 1000 + ' s');
+    await dormir(REINTENTOS_VENTA[i]);
+  }
+  try { await cupo.registrar(marketing ? 'marketing' : 'venta', r, { alDueno: !to }); } catch (e) { console.error('[email] registrar:', e.message); }
+  return r;
+}
+
+// La llamada a Resend tal cual ({ ok, status, cuerpo, id }): el correo 11:11 y
+// los recordatorios usan el status para detenerse cuando se acaba la cuota del
+// día (429) en vez de seguir generando códigos que no llegan.
+// `cabeceras` opcional: la baja de un clic de los correos de la ruleta (services/baja.js).
+// `from` opcional: MAIL_FROM_MARKETING para la ruleta y las promos, si se
+// configuró un subdominio aparte (así su reputación en Gmail no arrastra a los
+// correos de las ventas).
+function llamarResendHttps(subject, html, attachments, to, cabeceras, from) {
   return new Promise(resolve => {
     const key = process.env.RESEND_API_KEY;
     const dest = to || destinatario();
     if (!key || !dest) return resolve({ ok: false, status: 0, cuerpo: 'Falta RESEND_API_KEY o destinatario' });
 
     const body = {
-      from: process.env.MAIL_FROM || 'DEUS Band <onboarding@resend.dev>',
+      from: from || process.env.MAIL_FROM || 'DEUS Band <onboarding@resend.dev>',
       to: [dest],
       subject,
       html
     };
+    if (cabeceras) body.headers = cabeceras;
     // Reply-To: como wellness@ no tiene bandeja, las respuestas del cliente
     // se dirigen a un buzón real (por defecto, el Gmail del dueño).
     const replyTo = process.env.MAIL_REPLY_TO || process.env.GMAIL_USER;
@@ -52,7 +119,9 @@ function resendDetallado(subject, html, attachments, to) {
       res.on('end', () => {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           console.log('[email] Enviado vía Resend');
-          resolve({ ok: true, status: res.statusCode, cuerpo: '' });
+          let id = '';
+          try { id = String(JSON.parse(raw).id || ''); } catch (e) { /* sin id */ }
+          resolve({ ok: true, status: res.statusCode, cuerpo: '', id });
         } else {
           console.error('[email] Resend error', res.statusCode, raw.substring(0, 250));
           resolve({ ok: false, status: res.statusCode, cuerpo: raw.substring(0, 400) });
@@ -78,23 +147,432 @@ function getTransport() {
   });
 }
 
-async function enviarViaGmail(subject, html, to) {
+async function enviarViaGmail(subject, html, to, cabeceras) {
   const t = getTransport();
   if (!t) return false;
   try {
     const replyTo = process.env.MAIL_REPLY_TO || process.env.GMAIL_USER;
-    await t.sendMail({ from: `"DEUS Band" <${process.env.GMAIL_USER}>`, to: to || destinatario(), subject, html, replyTo });
+    await t.sendMail({ from: `"DEUS Band" <${process.env.GMAIL_USER}>`, to: to || destinatario(), subject, html, replyTo, ...(cabeceras ? { headers: cabeceras } : {}) });
     console.log('[email] Enviado vía Gmail');
     return true;
   } catch (e) { console.error('[email] Gmail error', e.message); return false; }
 }
 
-// Intenta Resend primero, luego Gmail. `to` opcional (por defecto, el dueño).
-async function enviarCorreo(subject, html, attachments, to) {
-  if (await enviarViaResend(subject, html, attachments, to)) return true;
-  if (await enviarViaGmail(subject, html, to)) return true;
+// `to` opcional (por defecto, el dueño). Al cliente: siempre desde DEUS, por
+// Resend. Al dueño: por su propio Gmail si ese camino funciona, si no Resend.
+// `clase`: 'venta' (por defecto), 'marketing' o 'masivo'. Un correo de venta que
+// no sale queda en cola (se reintenta solo) y avisa al dueño.
+async function enviarCorreo(subject, html, attachments, to, cabeceras, clase = 'venta') {
+  // Los avisos al dueño salen por su propio Gmail cuando ese camino funciona
+  // (4-dic-2026: Gmail retenía los correos del dominio y al dueño no le llegaba
+  // ninguna venta; de Gmail a Gmail no hay reputación que cuidar). Si falla, o
+  // el aviso trae fotos, va por Resend como siempre. AVISOS_POR_GMAIL=0 lo apaga.
+  if (!to && clase === 'venta' && !(attachments && attachments.length) && process.env.AVISOS_POR_GMAIL !== '0' &&
+      process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD && (await estadoSmtp()).ok &&
+      await gmailEnviar(subject, html, undefined, cabeceras)) {
+    cupo.ventaPorOtroLado('gmail', true).catch(() => {});
+    return true;
+  }
+  const r = await resendDetallado(subject, html, attachments, to, cabeceras, clase);
+  if (r.ok) return true;
+  if (clase === 'marketing' || clase === 'masivo') return false;
+  // El Gmail del dueño solo le escribe al dueño: a un cliente, nunca (lo pidió
+  // el dueño, 4-dic-2026: lo que recibe el cliente sale siempre de DEUS). Si
+  // Resend falla, el correo del cliente queda en cola y se reintenta por Resend.
+  if (!to && await gmailEnviar(subject, html, undefined, cabeceras)) { cupo.ventaPorOtroLado('gmail', true).catch(() => {}); return true; }
   console.log('[email] No se pudo enviar (configura RESEND_API_KEY en Render)');
+  if (process.env.RESEND_API_KEY && (to || destinatario())) {
+    try {
+      const pendientes = await cupo.encolar({ subject, html, attachments, to, cabeceras });
+      avisarFallaVenta(r, pendientes, !to);
+    } catch (e) { console.error('[email] cola:', e.message); }
+  }
   return false;
+}
+
+// Quién se entera cuando un correo de venta no sale (server.js: aviso al
+// celular del dueño y novedad para la IA). Uno cada 30 minutos como mucho.
+const alFallarVentaCbs = [];
+let ultimoAvisoFalla = 0;
+function alFallarVenta(cb) { if (typeof cb === 'function') alFallarVentaCbs.push(cb); }
+function avisarFallaVenta(r, pendientes, alDueno) {
+  const t = Date.now();
+  if (t - ultimoAvisoFalla < 30 * 60 * 1000) return;
+  ultimoAvisoFalla = t;
+  const e = cupoCorreos.errorPublico(r, t);
+  const info = { pendientes, alDueno, status: e.status, motivo: e.nombre || e.mensaje || 'Resend no respondió' };
+  for (const cb of alFallarVentaCbs) { try { cb(info); } catch (err) { console.error('[email] alFallarVenta:', err.message); } }
+}
+
+// La cola de correos de venta que no salieron: cada 10 minutos, por 3 días.
+// Los del dueño llegan con "⏰ Atrasado" adelante para que se note.
+function reintentarCola() {
+  return cupo.reintentar(async item => {
+    const asunto = item.to ? item.subject : '⏰ Atrasado · ' + item.subject;
+    const r = await resendDetallado(asunto, item.html, item.attachments || null, item.to || undefined, item.cabeceras || undefined, 'venta');
+    if (r.ok) return r;
+    if (!item.to && await gmailEnviar(asunto, item.html, undefined, item.cabeceras || undefined)) return { ok: true }; // al cliente, solo por Resend
+    return r;
+  });
+}
+let timerCola = null;
+function iniciarCorreos() {
+  if (timerCola) return;
+  const vuelta = () => {
+    reintentarCola().catch(e => console.error('[email] cola:', e.message));
+    panoramaEntregas().catch(e => console.error('[email] panorama:', e.message));
+  };
+  timerCola = setInterval(vuelta, 10 * 60 * 1000);
+  if (timerCola.unref) timerCola.unref();
+  const t0 = setTimeout(() => {
+    vuelta();
+    estadoSmtp().catch(() => {});
+    probarCorreoDueno().catch(e => console.error('[email] prueba:', e.message));
+  }, 60 * 1000);
+  if (t0.unref) t0.unref();
+}
+
+// Prueba al arrancar: si en 24 horas no salió ningún correo de venta (y no se
+// probó en el día), le manda al dueño un correo corto y anota qué respondió
+// Resend y, 30 s después, qué pasó con ese correo (entregado, rebotado...).
+async function probarCorreoDueno() {
+  if (!process.env.RESEND_API_KEY || !destinatario()) return null;
+  const antes = await cupo.prueba();
+  if (antes && antes.fecha && Date.now() - Date.parse(antes.fecha) < 24 * 60 * 60 * 1000) return antes;
+  const res = await cupo.resumen();
+  if (res.ultimas24h.ventas > 0) return null;
+  const html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;max-width:560px">' +
+    '<p><b>✅ Los correos de venta te están llegando.</b></p>' +
+    '<p>El servidor de DEUS manda esta prueba cuando pasa un día sin correos de venta (una vez al día como mucho), para confirmar que te llegan los avisos de pedidos y pagos. No hay que hacer nada.</p></div>';
+  const r = await resendDetallado('✅ Prueba: los correos de venta te llegan — DEUS Band', html, null, undefined, undefined, 'venta');
+  let p = await cupo.prueba({ fecha: new Date().toISOString(), aceptadaPorResend: !!r.ok, status: r.status, error: r.ok ? null : cupoCorreos.errorPublico(r, Date.now()), estado: null });
+  if (r.ok && r.id) {
+    await dormir(30 * 1000);
+    await turnoResend('marketing');
+    const g = await getResend('/emails/' + encodeURIComponent(r.id));
+    p = await cupo.prueba({ estado: g.ok ? String((g.json && g.json.last_event) || 'sin dato')
+      : (g.status === 401 || g.status === 403) ? 'la clave de Resend solo permite enviar: el estado se ve en resend.com' : 'Resend no respondió (' + g.status + ')' });
+  }
+  return p;
+}
+
+// Lecturas a la API de Resend (estado del dominio y de un correo).
+function resendGetHttps(ruta) {
+  return new Promise(resolve => {
+    const key = process.env.RESEND_API_KEY;
+    if (!key) return resolve({ ok: false, status: 0, json: null });
+    const req = https.request({ hostname: 'api.resend.com', path: ruta, method: 'GET', headers: { Authorization: `Bearer ${key}` } }, res => {
+      let raw = '';
+      res.on('data', c => raw += c);
+      res.on('end', () => {
+        let json = null;
+        try { json = JSON.parse(raw); } catch (e) { /* no es JSON */ }
+        resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json });
+      });
+    });
+    req.on('error', () => resolve({ ok: false, status: 0, json: null }));
+    req.setTimeout(10000, () => { req.destroy(); resolve({ ok: false, status: 0, json: null }); });
+    req.end();
+  });
+}
+
+// Lo que hay de verdad en el DNS, visto desde Render: cada registro que pide
+// Resend (firma DKIM y SPF/MX del subdominio de envío), el DMARC y quién sirve
+// el dominio. Si un cambio de DNS (p. ej. el paso a Cloudflare) dejó alguno
+// fuera, Gmail retrasa o rechaza los correos aunque Resend diga "Sent".
+let dnsRes = null;
+const resolverDns = () => dnsRes || require('dns').promises;
+function conTope(p, ms) {
+  let t;
+  const tope = new Promise((_, rej) => { t = setTimeout(() => rej(Object.assign(new Error('sin respuesta'), { code: 'ETIMEOUT' })), ms); });
+  return Promise.race([p, tope]).finally(() => clearTimeout(t));
+}
+const normalTxt = v => String(v || '').replace(/["\s]/g, '').toLowerCase();
+const normalHost = v => String(v || '').trim().replace(/\.$/, '').toLowerCase();
+const errorDns = e => (e && (e.code === 'ENOTFOUND' || e.code === 'ENODATA')) ? 'falta' : 'error DNS (' + ((e && (e.code || e.message)) || '?') + ')';
+async function enDns(dom, rec) {
+  const r = resolverDns();
+  const nombre = String(rec.name || '').trim().replace(/\.$/, '');
+  const fqdn = !nombre || nombre === '@' ? dom : (nombre.toLowerCase().endsWith('.' + dom) || nombre.toLowerCase() === dom ? nombre : nombre + '.' + dom);
+  const tipo = String(rec.type || '').toUpperCase();
+  try {
+    if (tipo === 'TXT') {
+      const txt = (await conTope(r.resolveTxt(fqdn), 5000)).map(partes => [].concat(partes).join(''));
+      if (!txt.length) return 'falta';
+      const esperado = normalTxt(rec.value);
+      if (esperado.startsWith('v=spf1')) { // basta con que el SPF incluya lo mismo
+        const incluye = (esperado.match(/include:[^\s~?+]+?(?=include:|[~?+-]all|$)/g) || []);
+        const spf = txt.map(normalTxt).filter(v => v.startsWith('v=spf1'));
+        if (!spf.length) return 'falta';
+        return spf.some(v => incluye.every(i => v.includes(i))) ? 'coincide' : 'distinto';
+      }
+      return txt.some(v => normalTxt(v).includes(esperado)) ? 'coincide' : 'distinto';
+    }
+    if (tipo === 'MX') {
+      const mx = await conTope(r.resolveMx(fqdn), 5000);
+      if (!mx.length) return 'falta';
+      return mx.some(m => rec.parecido ? rec.parecido.test(normalHost(m.exchange)) : normalHost(m.exchange) === normalHost(rec.value)) ? 'coincide' : 'distinto';
+    }
+    if (tipo === 'CNAME') {
+      const c = await conTope(r.resolveCname(fqdn), 5000);
+      if (!c.length) return 'falta';
+      return c.some(v => normalHost(v) === normalHost(rec.value)) ? 'coincide' : 'distinto';
+    }
+    return 'sin revisar';
+  } catch (e) { return errorDns(e); }
+}
+async function dmarcDns(dom) {
+  try {
+    const txt = (await conTope(resolverDns().resolveTxt('_dmarc.' + dom), 5000)).map(p => [].concat(p).join(''));
+    const d = txt.find(v => /^\s*v=DMARC1/i.test(v));
+    if (!d) return 'falta';
+    const p = /(?:^|;)\s*p\s*=\s*([a-z]+)/i.exec(d);
+    return 'p=' + (p ? p[1].toLowerCase() : '?');
+  } catch (e) { return errorDns(e); }
+}
+async function servidoresDns(dom) {
+  try { return (await conTope(resolverDns().resolveNs(dom), 5000)).map(normalHost).sort(); }
+  catch (e) { return errorDns(e); }
+}
+// Los registros de siempre de Resend, por si la clave no deja leer el dominio.
+const REGISTROS_RESEND = [
+  { record: 'DKIM', type: 'TXT', name: 'resend._domainkey', value: 'p=' },
+  { record: 'SPF', type: 'MX', name: 'send', parecido: /amazonses\.com$/ },
+  { record: 'SPF', type: 'TXT', name: 'send', value: 'v=spf1 include:amazonses.com ~all' }
+];
+async function revisarDns(dom, registros) {
+  const lista = registros && registros.length ? registros : REGISTROS_RESEND;
+  const enDnsLista = [];
+  for (const rec of lista) enDnsLista.push(await enDns(dom, rec));
+  return { enDns: enDnsLista, dmarc: await dmarcDns(dom), servidores: await servidoresDns(dom) };
+}
+
+// ¿El dominio del remitente sigue verificado en Resend? (DKIM, SPF, MX). Si
+// un cambio de DNS borró esos registros, Gmail retrasa o rechaza los correos.
+let dominioCache = null, dominioHora = 0;
+const dominioRemitente = () => ((/@([^>\s]+)/.exec(process.env.MAIL_FROM || '') || [])[1] || '').toLowerCase() || null;
+async function estadoDominio() {
+  if (dominioCache && Date.now() - dominioHora < 10 * 60 * 1000) return dominioCache;
+  const dom = dominioRemitente();
+  let out;
+  if (!process.env.RESEND_API_KEY) out = { dominio: dom, nota: 'Falta RESEND_API_KEY' };
+  else {
+    await turnoResend('marketing');
+    const l = await getResend('/domains');
+    let crudos = null;
+    if (!l.ok) {
+      out = { dominio: dom, nota: (l.status === 401 || l.status === 403) ? 'La clave de Resend solo permite enviar: el estado del dominio se ve en resend.com → Domains. Abajo, lo que hay en el DNS.' : 'Resend no respondió (' + l.status + ')' };
+    } else {
+      const d = ((l.json && l.json.data) || []).find(x => String(x.name || '').toLowerCase() === dom);
+      if (!d) out = { dominio: dom, nota: dom ? 'El dominio del remitente no está en la cuenta de Resend' : 'MAIL_FROM no tiene dominio propio (sale desde resend.dev)' };
+      else {
+        await turnoResend('marketing');
+        const det = await getResend('/domains/' + encodeURIComponent(d.id));
+        crudos = det.ok ? ((det.json && det.json.records) || []) : [];
+        out = { dominio: dom, estado: d.status || (det.json && det.json.status) || null, region: d.region || (det.json && det.json.region) || null };
+      }
+    }
+    if (dom) {
+      const usar = crudos && crudos.length ? crudos : REGISTROS_RESEND;
+      const dns = await revisarDns(dom, usar);
+      // Sin el valor de cada registro (está en resend.com → Domains): solo si
+      // Resend lo da por bueno y si de verdad está en el DNS.
+      out.registros = usar.map((x, i) => ({ registro: x.record || null, tipo: x.type || null, nombre: x.name || null, ...(crudos && crudos.length ? { estado: x.status || null } : {}), enDns: dns.enDns[i] }));
+      out.dmarc = dns.dmarc;
+      out.servidoresDns = dns.servidores;
+    }
+  }
+  dominioCache = out;
+  dominioHora = Date.now();
+  return out;
+}
+
+// ¿Llegaron los últimos correos de venta? Resend dice "sent" mientras sigue
+// intentando entregarlo y "delivered" cuando el servidor del destinatario
+// (Gmail) lo aceptó: uno que se queda en "sent" NO ha llegado. (4-dic-2026:
+// los avisos de las ventas quedaban en "sent" y al dueño no le llegaba nada.)
+const estadosEntrega = new Map();
+const ESTADOS_FINALES = new Set(['delivered', 'bounced', 'complained', 'opened', 'clicked', 'failed', 'canceled', 'suppressed']);
+async function revisarEntregas(n = 8) {
+  const estados = {};
+  let sinPermiso = false;
+  if (!process.env.RESEND_API_KEY) return { estados, sinPermiso };
+  for (const v of await cupo.ventasPorRevisar(n)) {
+    const previo = estadosEntrega.get(v.id);
+    if (previo && (ESTADOS_FINALES.has(previo.estado) || Date.now() - previo.t < 2 * 60 * 1000)) { estados[v.id] = previo.estado; continue; }
+    await turnoResend('marketing');
+    const g = await getResend('/emails/' + encodeURIComponent(v.id));
+    if (g.status === 401 || g.status === 403) { sinPermiso = true; break; }
+    const estado = g.ok ? String((g.json && g.json.last_event) || 'sin dato').slice(0, 40) : 'Resend no respondió (' + g.status + ')';
+    estadosEntrega.set(v.id, { estado, t: Date.now() });
+    estados[v.id] = estado;
+  }
+  while (estadosEntrega.size > 50) estadosEntrega.delete(estadosEntrega.keys().next().value);
+  return { estados, sinPermiso };
+}
+
+// Panorama de los últimos 100 correos de la cuenta (ventas y marketing): en
+// qué estado quedó cada uno, cuántos iban al dueño y cómo le va a cada
+// proveedor (Gmail, Microsoft...). Solo cuentas: ni correos ni asuntos.
+let panoramaCache = null, panoramaHora = 0;
+const contar = (o, set) => Object.entries(o || {}).reduce((n, [k, v]) => n + (set.has(k) ? v : 0), 0);
+const ENTREGADOS = new Set(['delivered', 'opened', 'clicked', 'complained']);
+const SIN_ENTREGAR = new Set(['sent', 'delivery_delayed', 'queued']);
+const proveedorDe = cupoCorreos.proveedorDe;
+const fechaResend = v => Date.parse(String(v || '').trim().replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00'));
+async function panoramaEntregas() {
+  if (panoramaCache && Date.now() - panoramaHora < 2 * 60 * 1000) return panoramaCache;
+  if (!process.env.RESEND_API_KEY) return null;
+  await turnoResend('marketing');
+  const g = await getResend('/emails?limit=100');
+  let out;
+  if (!g.ok) out = { nota: 'Resend no dejó listar los correos (' + g.status + ')' };
+  else {
+    const lista = Array.isArray(g.json && g.json.data) ? g.json.data : [];
+    const dueno = String(destinatario() || '').toLowerCase();
+    const sumar = (o, k) => { o[k] = (o[k] || 0) + 1; };
+    const porEstado = {}, alDueno = {}, porProveedor = {};
+    let desde = null, masAntiguoSinEntregar = null;
+    for (const e of lista) {
+      const est = String((e && e.last_event) || 'sin dato').slice(0, 40);
+      const t = fechaResend(e && e.created_at);
+      if (Number.isFinite(t) && (desde === null || t < desde)) desde = t;
+      sumar(porEstado, est);
+      const tos = [].concat((e && e.to) || []).map(x => String(x).toLowerCase());
+      if (dueno && tos.includes(dueno)) sumar(alDueno, est);
+      const prov = proveedorDe(tos[0]);
+      sumar(porProveedor[prov] = porProveedor[prov] || {}, est);
+      if (SIN_ENTREGAR.has(est) && Number.isFinite(t) && Date.now() - t > 10 * 60 * 1000 && (masAntiguoSinEntregar === null || t < masAntiguoSinEntregar)) masAntiguoSinEntregar = t;
+    }
+    out = {
+      revisados: lista.length,
+      desde: desde === null ? null : new Date(desde).toISOString(),
+      porEstado, alDueno, porProveedor,
+      sinEntregarMasAntiguo: masAntiguoSinEntregar === null ? null : new Date(masAntiguoSinEntregar).toISOString()
+    };
+    const gm = porProveedor.gmail || {};
+    try {
+      const f = await cupo.ajustarFreno({ total: Object.values(gm).reduce((a, b) => a + b, 0), sin: contar(gm, SIN_ENTREGAR) });
+      if (f.cambio) avisarFreno(f);
+    } catch (e) { console.error('[email] freno:', e.message); }
+  }
+  panoramaCache = out;
+  panoramaHora = Date.now();
+  return out;
+}
+// Quién se entera cuando el freno por Gmail se pone o se suelta (server.js).
+const alFrenoGmailCbs = [];
+function alFrenoGmail(cb) { if (typeof cb === 'function') alFrenoGmailCbs.push(cb); }
+function avisarFreno(f) {
+  console.log('[email] freno por Gmail:', f.activo ? 'puesto' : 'suelto', JSON.stringify(f.gmail));
+  for (const cb of alFrenoGmailCbs) { try { cb(f); } catch (e) { console.error('[email] alFrenoGmail:', e.message); } }
+}
+// Para el rescate y los recordatorios: ¿el marketing a este correo espera?
+const frenadoPara = correo => cupo.frenoActivo() && proveedorDe(correo) === 'gmail';
+
+// En palabras, qué está pasando con los correos (para el dueño y la IA).
+function diagnosticoCorreos(res, dominio, ent, pan) {
+  const d = [];
+  if (pan && pan.porProveedor) {
+    for (const [prov, est] of Object.entries(pan.porProveedor)) {
+      const total = Object.values(est).reduce((a, b) => a + b, 0);
+      const ok = contar(est, ENTREGADOS), sin = contar(est, SIN_ENTREGAR);
+      if (total >= 5 && sin / total >= 0.5) {
+        d.push('De los últimos ' + total + ' correos a ' + (prov === 'otros' ? 'otros proveedores' : prov === 'gmail' ? 'Gmail' : prov) + ', ' + sin + ' siguen sin entregarse ("Sent" o "Delivery delayed") y solo ' + ok + ' se entregaron: ' +
+          (prov === 'gmail' ? 'Gmail los está reteniendo. No es el cupo de Resend ni el DNS (la firma DKIM y el SPF están bien): es la reputación del dominio en Gmail, que baja cuando se manda mucho correo de promoción o la gente lo marca como spam.' : 'ese proveedor los está reteniendo.'));
+      }
+    }
+    const dOk = contar(pan.alDueno, ENTREGADOS), dSin = contar(pan.alDueno, SIN_ENTREGAR);
+    if (dSin) d.push('Al dueño: ' + dSin + ' correo(s) sin entregar y ' + dOk + ' entregado(s) entre los últimos ' + pan.revisados + '.');
+  }
+  // Solo los que firman y autorizan el envío (DKIM y SPF); los de recibir
+  // correo o de seguimiento de clics son opcionales.
+  const malos = ((dominio && dominio.registros) || []).filter(r => /^(DKIM|SPF)$/i.test(r.registro || '') && r.enDns && r.enDns !== 'coincide' && r.enDns !== 'sin revisar');
+  for (const r of malos) {
+    d.push((r.enDns === 'falta' ? 'Falta en el DNS' : 'Está distinto en el DNS') + ' el registro ' + [r.registro, r.tipo, r.nombre].filter(Boolean).join(' ') +
+      ' que pide Resend: sin él Gmail retrasa o rechaza los correos aunque Resend diga "Sent". Cópialo tal cual desde resend.com → Domains al DNS del dominio (en Cloudflare, como "DNS only").');
+  }
+  if (dominio && dominio.estado && dominio.estado !== 'verified') d.push('El dominio ' + dominio.dominio + ' no está verificado en Resend (estado: ' + dominio.estado + ').');
+  if (dominio && dominio.dmarc === 'falta') d.push('Falta el registro DMARC: Gmail lo pide y sin él confía menos en el dominio. En Cloudflare → DNS, agrega un TXT de nombre _dmarc con el valor v=DMARC1; p=none; (no cambia nada de lo que se manda).');
+  const ventas = (res.ultimosCorreosDeVenta || []).filter(v => v.entrega);
+  const hace = v => (Date.now() - Date.parse(v.fecha)) / 60000;
+  const trabados = ventas.filter(v => (v.entrega === 'sent' || v.entrega === 'delivery_delayed' || v.entrega === 'queued') && hace(v) > 10);
+  const rebotes = ventas.filter(v => v.entrega === 'bounced' || v.entrega === 'suppressed' || v.entrega === 'failed');
+  if (trabados.length) {
+    const alDueno = trabados.filter(v => v.dueno).length;
+    d.push(trabados.length + ' de los últimos ' + ventas.length + ' correos de venta llevan más de 10 minutos sin entregarse (' + alDueno + ' al dueño): Resend los aceptó ("Sent") pero el servidor del destinatario (Gmail) no los recibe todavía.');
+  }
+  if (rebotes.length) d.push(rebotes.length + ' correo(s) de venta rebotaron o Resend no los mandó (' + rebotes.filter(v => v.dueno).length + ' al dueño). Si es el del dueño, revisa en resend.com → Suppressions que su correo no esté bloqueado.');
+  if (ent && ent.sinPermiso) d.push('La clave de Resend solo permite enviar: el estado de cada correo (Sent/Delivered) se ve en resend.com → Emails.');
+  if (res.colaVentas && res.colaVentas.pendientes) d.push(res.colaVentas.pendientes + ' correo(s) de venta en cola: se reintentan solos cada 10 minutos.');
+  if (!d.length && ventas.length && ventas.every(v => ESTADOS_FINALES.has(v.entrega) && !rebotes.includes(v))) d.push('Los últimos correos de venta se entregaron bien.');
+  return d;
+}
+
+// ¿El respaldo por el Gmail del dueño funciona desde el servidor? (Render
+// suele bloquear SMTP.) Se prueba la conexión sin mandar nada, cada 30 min.
+let smtpCache = null, smtpHora = 0;
+let verificarSmtp = async () => {
+  const t = getTransport();
+  if (!t) return { ok: false, error: 'sin GMAIL_USER o GMAIL_APP_PASSWORD' };
+  try { await t.verify(); return { ok: true }; }
+  catch (e) { return { ok: false, error: (String(e.code || '') + ' ' + String(e.message || '')).replace(/[^\s@<>"']+@[^\s@<>"']+/g, '[correo]').trim().slice(0, 120) }; }
+  finally { try { t.close(); } catch (e) { /* nada */ } }
+};
+async function estadoSmtp() {
+  if (smtpCache && Date.now() - smtpHora < 30 * 60 * 1000) return smtpCache;
+  smtpCache = { ...(await verificarSmtp()), revisado: new Date().toISOString() };
+  smtpHora = Date.now();
+  return smtpCache;
+}
+let contarPush = async () => { try { const e = await require('./avisos-push').cuantas(); return e; } catch (e) { return null; } };
+
+// Para /admin/metricas/correos: cuentas y estados, sin correos de clientes.
+async function saludCorreos() {
+  const dest = String(destinatario() || '');
+  const panorama = await panoramaEntregas();
+  const ent = await revisarEntregas();
+  const res = await cupo.resumen(ent.estados);
+  const dominio = await estadoDominio();
+  const smtp = (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) ? await estadoSmtp() : null;
+  const push = await contarPush();
+  const diagnostico = diagnosticoCorreos(res, dominio, ent, panorama);
+  if (push === 0) diagnostico.push('El aviso de ventas al celular no está activado en ningún aparato: es el camino que no depende del correo. En el panel, toca «🔔 Activar aviso de ventas» (en iPhone, primero Safari → Compartir → «Agregar a inicio» y abrir el panel desde ese ícono).');
+  if (smtp && !smtp.ok && /EAUTH|535/.test(smtp.error || '')) diagnostico.push('El Gmail de respaldo no entra: Google rechaza la contraseña de aplicación (GMAIL_APP_PASSWORD en Render). Con una nueva (cuenta de Google → Seguridad → Contraseñas de aplicaciones), los avisos al dueño salen por su propio Gmail, que no depende de la reputación del dominio.');
+  return {
+    diagnostico,
+    ...res,
+    panorama,
+    resendConfigurado: !!process.env.RESEND_API_KEY,
+    gmailDeRespaldo: !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD),
+    gmailSmtpDesdeServidor: smtp,
+    avisosAlDuenoPorGmail: !!(smtp && smtp.ok && process.env.AVISOS_POR_GMAIL !== '0'),
+    avisosPushAlDueno: { suscripciones: push },
+    avisosAlDueno: dest ? dest.replace(/^(.{3}).*(@.*)$/, '$1***$2') : null,
+    // Adónde llega lo que responde un cliente a un correo de DEUS (wellness@ no
+    // tiene bandeja): MAIL_REPLY_TO o, si no está, el Gmail del dueño.
+    respuestasDeClientesA: (() => { const r = String(process.env.MAIL_REPLY_TO || process.env.GMAIL_USER || ''); return r ? r.replace(/^(.{3}).*(@.*)$/, '$1***$2') : null; })(),
+    remitente: dominioRemitente() || 'resend.dev',
+    dominio
+  };
+}
+
+// Para tests: reemplaza la red, las esperas y el cupo.
+function _probar(o = {}) {
+  if (o.llamar) llamarResend = o.llamar;
+  if (o.get) getResend = o.get;
+  if (o.dormir) dormir = o.dormir;
+  if (o.cupo) cupo = o.cupo;
+  if (o.espacio !== undefined) ESPACIO_MS = o.espacio;
+  if (o.dns !== undefined) dnsRes = o.dns;
+  if (o.smtp) verificarSmtp = o.smtp;
+  gmailEnviar = o.gmail || ((...a) => enviarViaGmail(...a));
+  contarPush = o.push || (async () => null);
+  smtpCache = null;
+  ultimoAvisoFalla = 0;
+  dominioCache = null;
+  panoramaCache = null;
+  estadosEntrega.clear();
 }
 
 // ── Correo: nueva reseña para aprobar ──
@@ -154,9 +632,56 @@ function filaColor(pedido) {
     : '';
 }
 
+// ── WhatsApp del cliente en los correos al dueño (pedido del dueño, 2-dic-2026) ──
+// El teléfono como lo escribió el cliente → el número para wa.me (código de
+// país, sin + ni espacios). Lo normal en Chile: "+56 9 1234 5678",
+// "912345678" o "9 1234 5678" → 56912345678. Un número de 8 dígitos es un
+// celular antiguo sin el 9. Si ya trae otro código de país, se deja tal cual.
+// Si no parece un teléfono, '' (y el correo no muestra el botón).
+function numeroWhatsApp(telefono) {
+  const n = String(telefono || '').replace(/\D/g, '').replace(/^00/, '');
+  if (n.startsWith('56') && n.length === 11) return n;
+  if (n.length === 9 && n.startsWith('9')) return '56' + n;
+  if (n.length === 8) return '569' + n;
+  if (n.length >= 10 && n.length <= 15 && !n.startsWith('0')) return n;
+  return '';
+}
+// Link wa.me con un mensaje ya escrito (el dueño lo puede cambiar antes de mandarlo).
+function linkWhatsApp(telefono, mensaje) {
+  const n = numeroWhatsApp(telefono);
+  if (!n) return '';
+  return 'https://wa.me/' + n + (mensaje ? '?text=' + encodeURIComponent(mensaje) : '');
+}
+function botonWhatsApp(telefono, mensaje) {
+  const url = linkWhatsApp(telefono, mensaje);
+  return url ? `<p style="margin:14px 0 4px"><a href="${url}" style="background:#25d366;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">💬 Escribirle por WhatsApp</a></p>` : '';
+}
+// El teléfono en la tabla: tocarlo también abre el chat de WhatsApp.
+function telefonoConWhatsApp(telefono, mensaje) {
+  const texto = String(telefono || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  const url = linkWhatsApp(telefono, mensaje);
+  return url ? `<a href="${url}" style="color:#0a7d2c;text-decoration:underline">${texto}</a>` : (texto || '—');
+}
+const primerNombre = nombre => String(nombre || '').trim().split(/\s+/)[0] || '';
+
+// ── Botón "Llenar en Starken" en el correo de pago confirmado (2-dic-2026) ──
+// Abre la pre-emisión de Starken con los datos del pedido en el link; el
+// marcador "DEUS → Starken" (deusbrand.cl/starken.html) los pone en el
+// formulario. Solo si el envío es por Starken. Ver services/starken-datos.js.
+function botonStarken(pedido) {
+  const carrier = String(pedido?.shipping?.carrier || '');
+  if (carrier && !/starken/i.test(carrier)) return '';
+  const url = require('./starken-datos').linkStarken(pedido);
+  if (!url) return '';
+  return `<p style="margin:16px 0 4px"><a href="${url}" style="background:#00843d;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">📦 Llenar en Starken</a></p>
+        <p style="margin:0;font-size:11px;color:#999">Abre Starken y toca el marcador "DEUS → Starken" en cada paso. ¿Primera vez? Instálalo en ${SITIO}/starken.html</p>`;
+}
+
 // ── Correo: nuevo pedido ──
 async function enviarPedidoNuevo(pedido) {
   const dir = pedido.shipping.address || {};
+  const colorWa = pedido.color ? ' ' + String(pedido.color).toLowerCase() : '';
+  const mensajeWa = `Hola ${primerNombre(pedido.customer?.name)}, te escribo de DEUS Band por tu pedido de la DEUS Band${colorWa}.`.replace('Hola ,', 'Hola,');
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #eee">
       ${filaColor(pedido)}
@@ -170,8 +695,9 @@ async function enviarPedidoNuevo(pedido) {
           <tr><td style="padding:6px 0;color:#888">Nombre</td><td style="text-align:right"><b>${pedido.customer?.name || '—'}</b></td></tr>
           <tr><td style="padding:6px 0;color:#888">RUT</td><td style="text-align:right"><b>${pedido.customer?.rut || '—'}</b></td></tr>
           <tr><td style="padding:6px 0;color:#888">Correo</td><td style="text-align:right"><b>${pedido.customer?.email || '—'}</b></td></tr>
-          <tr><td style="padding:6px 0;color:#888">Teléfono</td><td style="text-align:right"><b>${pedido.customer?.phone || '—'}</b></td></tr>
+          <tr><td style="padding:6px 0;color:#888">Teléfono</td><td style="text-align:right"><b>${telefonoConWhatsApp(pedido.customer?.phone, mensajeWa)}</b></td></tr>
         </table>
+        ${botonWhatsApp(pedido.customer?.phone, mensajeWa)}
         <h3 style="margin:20px 0 12px">Producto</h3>
         <p>${pedido.product || 'DEUS Band'} — ${money(pedido.product_price)}</p>
         <p style="margin-top:6px"><b>Color elegido: ${(pedido.color || '—').toUpperCase()}</b></p>
@@ -217,11 +743,23 @@ async function enviarPagoConfirmado(payment, pedido) {
   // pagadas y la correa de tela del premio de la ruleta.
   const correaPremio = CORREA_PREMIO[pedido?.correaPremio] || null;
   const incluir = correas.map(k => CORREAS[k].nombre).concat(correaPremio ? [correaPremio.nombre] : []);
+  const colorWa = pedido?.color ? ' ' + String(pedido.color).toLowerCase() : '';
+  const mensajeWa = `Hola ${primerNombre(c.name)}, te escribo de DEUS Band: tu pago está confirmado y ya estamos preparando el envío de tu DEUS Band${colorWa}.`.replace('Hola ,', 'Hola,');
+  // El pedido se perdió (reinicio del servidor entre el Pagar y la
+  // confirmación, ver services/pedidos-pasarela.js): la plata entró, pero no
+  // hay dirección ni color. Se dice primero y con el correo para escribirle.
+  const faltanDatos = !pedido || !!pedido.sinDatosEnvio;
+  const avisoFaltan = faltanDatos ? `
+      <div style="background:#fff1f0;border-bottom:3px solid #d93025;color:#7a1712;padding:14px 24px;font-size:15px;line-height:1.5">
+        <b>⚠️ FALTAN LOS DATOS DE ENVÍO</b><br>
+        El pago entró, pero el pedido se perdió en un reinicio del servidor: no hay dirección, color ni teléfono.
+        ${correoCliente !== '—' ? `Escríbele a <b>${correoCliente}</b> para pedirle su dirección y el color antes de despachar.` : 'Busca el correo del cliente en Flow o Webpay para pedirle su dirección y el color.'}
+      </div>` : '';
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #eee">
-      ${filaColor(pedido)}
+      ${faltanDatos ? avisoFaltan : filaColor(pedido)}
       <div style="background:#0a7d2c;color:#fff;padding:20px 24px">
-        <h2 style="margin:0">✅ PAGO CONFIRMADO — DESPACHAR</h2>
+        <h2 style="margin:0">✅ PAGO CONFIRMADO — ${faltanDatos ? 'PEDIR DATOS DE ENVÍO' : 'DESPACHAR'}</h2>
       </div>
       ${pedido?.regaloTapones ? '<div style="background:#fff4d6;border-bottom:2px solid #e0a800;color:#5c4400;padding:12px 24px;font-size:15px;font-weight:bold">🎁 REGALO: + TAPONES DE OÍDO GRATIS — INCLUIR EN EL PAQUETE</div>' : ''}
       ${incluir.length ? `<div style="background:#e8f1ff;border-bottom:2px solid #2f6fd6;color:#183a73;padding:12px 24px;font-size:15px;font-weight:bold">➕ INCLUIR EN EL PAQUETE: ${incluir.map(n => n.toUpperCase()).join(' + ')}</div>` : ''}
@@ -231,8 +769,9 @@ async function enviarPagoConfirmado(payment, pedido) {
           ${fila('Nombre', c.name)}
           ${fila('RUT', c.rut)}
           ${fila('Correo', correoCliente)}
-          ${fila('Teléfono', c.phone)}
+          ${c.phone ? fila('Teléfono', telefonoConWhatsApp(c.phone, mensajeWa)) : ''}
         </table>
+        ${botonWhatsApp(c.phone, mensajeWa)}
 
         <h3 style="margin:20px 0 12px">Producto</h3>
         <table style="width:100%;border-collapse:collapse">
@@ -254,6 +793,7 @@ async function enviarPagoConfirmado(payment, pedido) {
           ${fila('Dirección', dir.address)}
           ${fila('Costo envío', (envioCosto === 0) ? 'GRATIS' : (envioCosto ? money(envioCosto) : ''))}
         </table>
+        ${botonStarken(pedido)}
 
         <div style="margin-top:20px;padding-top:16px;border-top:2px solid #0a7d2c;display:flex;justify-content:space-between">
           <b style="font-size:16px">TOTAL PAGADO</b>
@@ -266,7 +806,7 @@ async function enviarPagoConfirmado(payment, pedido) {
   // Asunto único por pago para que Gmail no junte pagos distintos en un mismo hilo
   const refPago = String(payment.id || Date.now()).slice(-8);
   const nombre = c.name ? ` — ${c.name}` : '';
-  await enviarCorreo(`✅ Pago confirmado DEUS Band${incluir.length ? ' + ➕ CORREAS' : ''}${pedido?.regaloTapones ? ' + 🎁 TAPONES GRATIS' : ''}${nombre} (${money(payment.transaction_amount)}) #${refPago}`, html);
+  await enviarCorreo(`${faltanDatos ? '⚠️ FALTAN DATOS DE ENVÍO · ' : ''}✅ Pago confirmado DEUS Band${incluir.length ? ' + ➕ CORREAS' : ''}${pedido?.regaloTapones ? ' + 🎁 TAPONES GRATIS' : ''}${nombre} (${money(payment.transaction_amount)}) #${refPago}`, html);
 }
 
 // ── Correo AL CLIENTE: su compra fue recibida ──
@@ -293,6 +833,9 @@ async function enviarConfirmacionCliente(datos) {
         <h2 style="text-align:center;margin:0 0 20px;font-size:20px;color:#0a7d2c">¡Tu compra fue recibida!</h2>
         <p>Hola <b>${nombre}</b>,</p>
         <p>Recibimos tu compra correctamente y ya estamos preparando tu <b>DEUS Band</b>${correas.length ? ' con tus <b>correas extra</b>' : ''}${datos.regaloTapones ? ' y tus <b>tapones de oído de regalo</b>' : ''}. <b>Pronto haremos tu envío</b>.</p>
+        ${datos.faltanDatos ? `<div style="margin:18px 0 0;background:#fff8e6;border:1px solid #f0d48a;border-radius:10px;padding:14px 16px;color:#5c4400">
+          <b>Para despacharte necesitamos confirmar tus datos.</b><br>Responde este correo con tu dirección (calle, número, comuna y región), tu teléfono y el color de tu DEUS Band. Apenas los tengamos, sale tu envío.
+        </div>` : ''}
         ${datos.regaloTapones ? `<div style="margin:18px 0 0;background:#eef8f1;border:1px solid #b9e0c5;border-radius:10px;padding:14px 16px;text-align:center">
           <div style="font-size:24px;line-height:1;margin-bottom:6px">🎁</div>
           <b style="color:#0a7d2c;font-size:16px">+ Tapones de oído DEUS GRATIS</b>
@@ -412,7 +955,7 @@ async function enviarPagoFallido(datos) {
 
   const esc = s => String(s == null ? '—' : s).replace(/</g, '&lt;');
   const dir = datos.direccion || {};
-  const wa = (c.phone || '').replace(/[^0-9]/g, '');
+  const wa = linkWhatsApp(c.phone);
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #eee">
       <div style="background:#4a1010;color:#fff;padding:20px 24px">
@@ -430,7 +973,7 @@ async function enviarPagoFallido(datos) {
           <tr><td style="padding:6px 0;color:#888">Correo</td><td style="text-align:right"><b>${esc(c.email)}</b></td></tr>
           <tr><td style="padding:6px 0;color:#888">RUT</td><td style="text-align:right">${esc(c.rut)}</td></tr>
         </table>
-        ${wa ? `<p style="margin:16px 0"><a href="https://wa.me/${wa.startsWith('56') ? wa : '56' + wa}" style="background:#25d366;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">Escribirle por WhatsApp</a></p>` : ''}
+        ${wa ? `<p style="margin:16px 0"><a href="${wa}" style="background:#25d366;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">Escribirle por WhatsApp</a></p>` : ''}
         <h3 style="margin:20px 0 12px">Pedido que intentó hacer</h3>
         <table style="width:100%;border-collapse:collapse;font-size:14px">
           <tr><td style="padding:6px 0;color:#888">Producto</td><td style="text-align:right"><b>${esc(datos.producto)}</b></td></tr>
@@ -452,6 +995,17 @@ async function enviarPagoFallido(datos) {
 // Los botones abren deusbrand.cl con el código ya puesto (?premio=CODIGO), así
 // no tiene que copiarlo; con la correa, cada color tiene su botón.
 const SITIO = 'https://deusbrand.cl';
+// Pie de los correos de la ruleta con el link para darse de baja (3-dic-2026).
+// Sin link (falta el secreto) vuelve al "responde BAJA" de antes.
+function pieBaja(email, que) {
+  const l = require('./baja').link(email);
+  return l
+    ? `<br><a href="${l}" style="color:#999;text-decoration:underline">Darte de baja</a> si no quieres recibir más ${que || 'correos de la ruleta'}.`
+    : `<br>Si no quieres recibir más ${que || 'correos como este'}, responde con la palabra BAJA.`;
+}
+// Marca de qué correo vino cada clic (&c=…): la tienda la anota al llegar
+// (accion:correo-<tipo>) y el panel cuenta los clics de cada correo.
+const marca = tipo => '&c=' + tipo;
 async function enviarPremioRuleta(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return false;
@@ -459,7 +1013,7 @@ async function enviarPremioRuleta(datos) {
   const { precioBanda } = require('./precio');
   const premio = datos.premio || {};
   const codigo = String(datos.codigo || '');
-  const link = (extra) => `${SITIO}/?premio=${encodeURIComponent(codigo)}${extra || ''}`;
+  const link = (extra) => `${SITIO}/?premio=${encodeURIComponent(codigo)}${extra || ''}${marca('premio')}`;
   const titulo = premio.tipo === 'correa' ? 'Correa extra'
     : premio.tipo === 'tapones' ? 'Tapones de oído'
     : premio.etiqueta;
@@ -515,11 +1069,11 @@ async function enviarPremioRuleta(datos) {
         <p style="font-size:12.5px;color:#888;margin:14px 0 0;line-height:1.5">Tu código vence el <b>${vence}</b>. Un solo uso, en una compra hecha con <b>este mismo correo</b>.</p>
       </div>
       <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
-        Recibiste este correo porque giraste la ruleta en deusbrand.cl.<br>DEUS Brand · Santiago, Chile
+        Recibiste este correo porque giraste la ruleta en deusbrand.cl.${pieBaja(email)}<br>DEUS Brand · Santiago, Chile
       </div>
     </div>`;
   const asunto = `🎁 Ganaste en la ruleta DEUS: ${premio.tipo === 'descuento' ? titulo : titulo.toLowerCase()} + envío gratis`;
-  const ok = await enviarCorreo(asunto, html, null, email);
+  const ok = await enviarCorreo(asunto, html, null, email, require('./baja').cabeceras(email), 'marketing');
   console.log(ok ? '[email] Premio de la ruleta enviado: ' + email : '[email] No se pudo enviar el premio de la ruleta: ' + email);
   return ok;
 }
@@ -546,7 +1100,7 @@ async function enviarDosPremiosRuleta(datos, email) {
           <div style="font-size:21px;font-weight:bold;color:#111;margin:4px 0">${titulo(p)} + envío gratis</div>
           <div style="font-size:13.5px;color:#555;line-height:1.45;margin:0 0 10px">${detalle}</div>
           <div style="border:2px dashed #d9b46c;background:#fbf6ec;border-radius:8px;padding:8px 10px;margin:0 0 10px;text-align:center"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#888">Código</div><div style="font-size:22px;font-weight:bold;letter-spacing:3px;color:#111;margin-top:2px">${codigo}</div></div>
-          <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">Usar este premio</a>
+          <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}${marca('premio2')}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">Usar este premio</a>
         </td></tr></table>`;
   };
   const html = `
@@ -563,11 +1117,11 @@ async function enviarDosPremiosRuleta(datos, email) {
         <p style="font-size:12.5px;color:#888;margin:4px 0 0;line-height:1.5">Los dos vencen el <b>${vence}</b>. Un código por compra, hecha con <b>este mismo correo</b>.</p>
       </div>
       <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
-        Recibiste este correo porque giraste la ruleta en deusbrand.cl.<br>DEUS Brand · Santiago, Chile
+        Recibiste este correo porque giraste la ruleta en deusbrand.cl.${pieBaja(email)}<br>DEUS Brand · Santiago, Chile
       </div>
     </div>`;
   const asunto = `🎁 Tus 2 premios de la ruleta DEUS: elige ${titulo(datos.premio || {})} o ${titulo(datos.otro.premio || {})}`;
-  const ok = await enviarCorreo(asunto, html, null, email);
+  const ok = await enviarCorreo(asunto, html, null, email, require('./baja').cabeceras(email), 'marketing');
   console.log(ok ? '[email] Dos premios de la ruleta enviados: ' + email : '[email] No se pudieron enviar los dos premios de la ruleta: ' + email);
   return ok;
 }
@@ -603,7 +1157,7 @@ function asuntoRecordatorioRuleta(codigos, vez, horasQuedan) {
     : `⏰ Tu correa extra vence pronto: te sumamos ${p.pctExtra}% OFF`;
   return `⏰ Tu código DEUS vence pronto: no pierdas tu ${p.etiqueta || 'premio'}`;
 }
-function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan }) {
+function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan, email }) {
   const { precioBanda } = require('./precio');
   const precio = precioBanda();
   const lista = codigos || [];
@@ -625,7 +1179,7 @@ function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan }) {
           ${antesTxt}
           <div style="font-size:14px;color:#555;margin:0 0 10px">DEUS Band ${d ? `<s style="color:#999">${money(precio)}</s> <b style="color:#111;font-size:18px">${money(precio - d)}</b>` : `<b style="color:#111;font-size:18px">${money(precio)}</b>`} <span style="font-size:12px;color:#0a7d2c;font-weight:bold">· envío gratis</span></div>
           <div style="border:2px dashed #d9b46c;background:#fbf6ec;border-radius:8px;padding:8px 10px;margin:0 0 10px;text-align:center"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#888">Tu código</div><div style="font-size:22px;font-weight:bold;letter-spacing:3px;color:#111;margin-top:2px">${codigo}</div></div>
-          <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">${p.mejoradoDe || p.pctExtra ? 'Usar mi premio mejorado' : 'Usar mi premio'}</a>
+          <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}${marca(vez === 2 ? 'rec2' : 'rec1')}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">${p.mejoradoDe || p.pctExtra ? 'Usar mi premio mejorado' : 'Usar mi premio'}</a>
         </td></tr></table>`;
   };
   const uno = lista[0] ? textoMejora(lista[0]) : { corto: '' };
@@ -653,14 +1207,15 @@ function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan }) {
         <p style="font-size:12.5px;color:#888;margin:4px 0 0;line-height:1.5">${dos ? 'Los dos vencen' : 'Tu código vence'} el <b>${venceTxt}</b>. Un solo uso, en una compra hecha con <b>este mismo correo</b>.</p>
       </div>
       <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
-        Recibiste este correo porque giraste la ruleta en deusbrand.cl.<br>Si no quieres recibir más correos como este, responde con la palabra BAJA.<br>DEUS Brand · Santiago, Chile
+        Recibiste este correo porque giraste la ruleta en deusbrand.cl.${pieBaja(email, 'correos como este')}<br>DEUS Brand · Santiago, Chile
       </div>
     </div>`;
 }
 async function enviarRecordatorioRuleta(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
-  const r = await resendDetallado(asuntoRecordatorioRuleta(datos.codigos, datos.vez, datos.horasQuedan), htmlRecordatorioRuleta(datos), null, email);
+  const r = await resendDetallado(asuntoRecordatorioRuleta(datos.codigos, datos.vez, datos.horasQuedan), htmlRecordatorioRuleta({ ...datos, email }), null, email,
+    require('./baja').cabeceras(email), 'masivo');
   console.log(r.ok ? '[email] Recordatorio de la ruleta enviado: ' + email : '[email] No se pudo enviar el recordatorio de la ruleta: ' + email);
   return r;
 }
@@ -673,11 +1228,11 @@ async function enviarRecordatorioRuleta(datos) {
 // Solo por Resend: devuelve { ok, status, cuerpo } para que el envío masivo
 // sepa si se acabó la cuota del día.
 const ASUNTO_1111 = '🪄 ¿Estabas buscando una DEUS Band? Tu 10% del 11:11 ✨ solo por 24 horas';
-function html1111({ codigo, vence }) {
+function html1111({ codigo, vence, email }) {
   const { precioBanda } = require('./precio');
   const precio = precioBanda();
   const descuento = Math.ceil(precio * 10 / 100); // igual que descuentoPremio()
-  const link = `${SITIO}/?premio=${encodeURIComponent(codigo)}`;
+  const link = `${SITIO}/?premio=${encodeURIComponent(codigo)}${marca('promo')}`;
   const fv = new Date(vence);
   const venceTxt = fv.toLocaleDateString('es-CL', { timeZone: 'America/Santiago', weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')
     + ' a las ' + fv.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -714,14 +1269,135 @@ function html1111({ codigo, vence }) {
         <p style="font-size:12.5px;color:#888;margin:14px 0 0;line-height:1.5">Tu código vence el <b>${venceTxt}</b>, 24 horas después de este correo. Un solo uso, en una compra hecha con <b>este mismo correo</b>.</p>
       </div>
       <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
-        Recibiste este correo porque dejaste tu correo en deusbrand.cl.<br>Si no quieres recibir más promociones, responde este correo con la palabra BAJA.<br>DEUS Brand · Santiago, Chile
+        Recibiste este correo porque dejaste tu correo en deusbrand.cl.${pieBaja(email, 'promociones')}<br>DEUS Brand · Santiago, Chile
       </div>
     </div>`;
 }
 async function enviarPromo1111(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
-  return resendDetallado(ASUNTO_1111, html1111(datos), null, email);
+  return resendDetallado(ASUNTO_1111, html1111({ ...datos, email }), null, email, require('./baja').cabeceras(email), 'masivo');
 }
 
-module.exports = { enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, diagnostico };
+// ── Rescate de la ruleta (pedido del dueño, 3-dic-2026) ──────────────────────
+// A quien se le venció el premio sin recibir recordatorio: un 10% OFF nuevo en
+// dos correos, en la tarde (vez 1) y el último aviso 7 horas después (vez 2).
+// Ver services/rescate.js. El botón abre la tienda con el descuento aplicado.
+function asuntoRescate(vez, vence, enviado = Date.now()) {
+  const dia = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
+  const cuando = dia(vence) === dia(enviado) ? 'hoy' : 'mañana';
+  return vez === 2
+    ? `⏰ Último aviso: tu 10% OFF en la DEUS Band vence ${cuando} a las 12:00`
+    : `🎁 Te guardamos un 10% OFF en tu DEUS Band (hasta ${cuando} a mediodía)`;
+}
+function htmlRescate({ codigo, vence, email, vez }, enviado = Date.now()) {
+  const { precioBanda } = require('./precio');
+  const precio = precioBanda();
+  const descuento = Math.ceil(precio * 10 / 100); // igual que descuentoPremio()
+  const ultimo = vez === 2;
+  const link = `${SITIO}/?premio=${encodeURIComponent(codigo)}${marca(ultimo ? 'resc2' : 'resc1')}`;
+  const fv = new Date(vence);
+  const dia = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
+  const cuando = dia(fv) === dia(enviado) ? 'hoy' : 'mañana';
+  const horas = Math.max(1, Math.round((fv - enviado) / 3600000));
+  const check = (texto) => `<tr><td style="padding:8px 0;width:30px;vertical-align:middle"><span style="display:inline-block;width:22px;height:22px;border-radius:11px;background:#0a7d2c;color:#ffffff;font-weight:bold;font-size:13px;line-height:22px;text-align:center">✓</span></td><td style="padding:8px 0;font-size:14.5px;color:#333;text-align:left">${texto}</td></tr>`;
+  const aviso = ultimo ? `⏰ Último aviso: quedan ${horas} ${horas === 1 ? 'hora' : 'horas'}` : `🎁 Tu 10% OFF vale hasta ${cuando} a las 12:00`;
+  const titulo = ultimo ? 'Tu 10% OFF está por vencer' : 'Te guardamos un descuento';
+  const lead = ultimo
+    ? `Tu <b>10% de descuento</b> en la DEUS Band vence <b>${cuando} a las 12:00</b>. Después de esa hora el código deja de servir.`
+    : `Hace unos días giraste la ruleta en deusbrand.cl y tu premio venció sin que alcanzaras a usarlo. Para que no te quedes sin nada, te dejamos un <b>10% de descuento</b> en tu DEUS Band hasta <b>${cuando} a las 12:00</b>.`;
+  return `
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${ultimo ? 'Último aviso: tu 10% OFF vence ' + cuando + ' a las 12:00.' : 'Te dejamos un 10% OFF en tu DEUS Band, con envío gratis y 3 cuotas sin interés.'}</div>
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
+      <div style="background:#fff4d6;border-bottom:1px solid #f0d58a;color:#7a5200;padding:11px 16px;text-align:center;font-size:13.5px;font-weight:bold">${aviso}</div>
+      <div style="background:#080808;padding:22px 24px;text-align:center">
+        <img src="${SITIO}/img/logo-email.png" alt="DEUS BRAND" width="190" style="width:190px;max-width:72%;height:auto;display:inline-block;border:0;outline:none;text-decoration:none;">
+      </div>
+      <div style="padding:26px 24px 24px;text-align:center;color:#222">
+        <h1 style="font-size:25px;line-height:1.2;margin:0 0 10px;color:#111">${titulo}</h1>
+        <p style="font-size:15px;color:#444;line-height:1.55;margin:0 0 18px">${lead}</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f7f7;border-radius:10px;margin:0 0 16px"><tr><td style="padding:4px 14px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            ${check('<b>10% de descuento</b> en tu DEUS Band')}
+            ${check('<b>Envío gratis</b> a todo Chile, llega en 1 a 2 días')}
+            ${check('<b>3 cuotas sin interés</b>')}
+          </table>
+        </td></tr></table>
+        <div style="border:2px dashed #d9b46c;background:#fbf6ec;border-radius:10px;padding:12px;margin:0 0 16px">
+          <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#888">Tu código</div>
+          <div style="font-size:27px;font-weight:bold;letter-spacing:4px;color:#111;margin-top:4px">${codigo}</div>
+        </div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eeeeee;border-radius:10px;margin:0 0 18px"><tr>
+          <td style="padding:10px;width:88px"><img src="${SITIO}/img/thumb-negra.webp" alt="DEUS Band" width="78" height="78" style="width:78px;height:78px;border-radius:8px;display:block;border:0"></td>
+          <td style="padding:10px 10px 10px 4px;text-align:left"><b style="font-size:15px;color:#111">DEUS Band</b><br>
+            <s style="color:#999;font-size:13px">${money(precio)}</s> <b style="font-size:20px;color:#111">${money(precio - descuento)}</b><br>
+            <span style="font-size:12px;color:#0a7d2c;font-weight:bold">Envío gratis · 3 cuotas sin interés</span></td>
+        </tr></table>
+        <a href="${link}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.5px;font-size:14px;text-transform:uppercase;border-radius:10px;padding:16px">${ultimo ? 'Usar mi 10% antes de que venza' : 'Usar mi 10% ahora'}</a>
+        <p style="font-size:12.5px;color:#888;margin:14px 0 0;line-height:1.5">El botón abre la tienda con el descuento ya aplicado. Un solo uso, en una compra hecha con <b>este mismo correo</b>.</p>
+      </div>
+      <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
+        Recibiste este correo porque giraste la ruleta en deusbrand.cl.${pieBaja(email, 'correos de la ruleta')}<br>DEUS Brand · Santiago, Chile
+      </div>
+    </div>`;
+}
+async function enviarRescate(datos) {
+  const email = (datos && datos.email || '').trim();
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
+  const vez = datos.vez === 2 ? 2 : 1;
+  const r = await resendDetallado(asuntoRescate(vez, datos.vence), htmlRescate({ ...datos, email, vez }), null, email, require('./baja').cabeceras(email), 'masivo');
+  console.log(r.ok ? `[email] Rescate ${vez} enviado: ${email}` : `[email] No se pudo enviar el rescate ${vez}: ${email}`);
+  return r;
+}
+
+// ── Ganador del sorteo mensual de una DEUS Band ───────────────────────────
+// Lo manda el panel al sortear (POST /admin/ruleta/sortear). El ganador
+// RESPONDE este correo con sus datos (llega al correo de respuesta de la
+// tienda): así se confirma que el correo es suyo antes de despachar. Al dueño
+// le llega una copia para tener el registro.
+async function enviarGanadorSorteo(datos) {
+  const email = (datos && datos.email || '').trim();
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return false;
+  const { nombreMes } = require('./ruleta');
+  const mes = nombreMes(datos.mes);
+  const fp = new Date(datos.plazo);
+  const plazo = fp.toLocaleDateString('es-CL', { timeZone: 'America/Santiago', weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+  const dato = (texto) => `<tr><td style="padding:7px 0;width:26px;vertical-align:top;color:#b0812f;font-weight:bold">•</td><td style="padding:7px 0;font-size:14px;color:#222;text-align:left">${texto}</td></tr>`;
+  const html = `
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
+      <div style="background:#080808;padding:24px;text-align:center">
+        <img src="${SITIO}/img/logo-email.png" alt="DEUS BRAND" width="190" style="width:190px;max-width:72%;height:auto;display:inline-block;border:0;outline:none;text-decoration:none;">
+      </div>
+      <div style="padding:28px 24px 24px;text-align:center;color:#222">
+        <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b0812f;font-weight:bold">Sorteo de ${mes}</div>
+        <h1 style="font-size:25px;line-height:1.2;margin:8px 0 6px;color:#111">¡Ganaste una DEUS Band!</h1>
+        <p style="font-size:14.5px;color:#555;line-height:1.5;margin:0 0 18px">Saliste sorteado entre todas las personas que dejaron su correo en la ruleta de deusbrand.cl en ${mes}. La banda es gratis y te la mandamos con envío gratis.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eeeeee;border-radius:10px;margin:0 0 18px"><tr>
+          <td style="padding:10px;width:88px"><img src="${SITIO}/img/thumb-negra.webp" alt="DEUS Band" width="78" height="78" style="width:78px;height:78px;border-radius:8px;display:block;border:0"></td>
+          <td style="padding:10px 10px 10px 4px;text-align:left"><b style="font-size:15px;color:#111">DEUS Band</b><br><b style="font-size:20px;color:#0a7d2c">GRATIS</b><br><span style="font-size:12px;color:#0a7d2c;font-weight:bold">Envío gratis a todo Chile</span></td>
+        </tr></table>
+        <div style="background:#f7f7f7;border-radius:10px;padding:14px 16px;margin:0 0 16px;text-align:left">
+          <div style="font-size:14px;color:#111;font-weight:bold;margin-bottom:4px">Para mandártela, responde este correo con:</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            ${dato('Tu nombre y apellido')}
+            ${dato('Tu RUT')}
+            ${dato('Dirección de despacho: calle, número, depto, comuna y región')}
+            ${dato('Un teléfono de contacto')}
+            ${dato('El color de banda que quieres')}
+          </table>
+        </div>
+        <p style="font-size:13px;color:#555;line-height:1.5;margin:0">Tienes hasta el <b>${plazo}</b> para responder. Si no alcanzas, sorteamos otro ganador.</p>
+      </div>
+      <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
+        Recibiste este correo porque dejaste tu correo en la ruleta de deusbrand.cl en ${mes}.<br>Bases del sorteo: ${SITIO}/bases-sorteo.html<br>DEUS Brand · Santiago, Chile
+      </div>
+    </div>`;
+  const ok = await enviarCorreo(`🎁 ¡Ganaste una DEUS Band en el sorteo de ${mes}!`, html, null, email);
+  console.log(ok ? '[email] Ganador del sorteo avisado: ' + email : '[email] No se pudo avisar al ganador del sorteo: ' + email);
+  // Copia para el dueño (va a su correo de siempre).
+  enviarCorreo(`🎁 Ganador del sorteo de ${mes}: ${email}`, `<p style="font-family:Arial,sans-serif;font-size:14px">Ganador del sorteo de <b>${mes}</b>: <b>${email.replace(/</g, '&lt;')}</b>.<br>${ok ? 'Ya le llegó el correo para reclamar' : '⚠️ El correo al ganador NO salió: escríbele a mano'}. Tiene hasta el ${plazo} para responder.</p>` + html)
+    .catch(e => console.error('[email] copia del ganador del sorteo:', e.message));
+  return ok;
+}
+
+module.exports = { alFrenoGmail, frenadoPara, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };

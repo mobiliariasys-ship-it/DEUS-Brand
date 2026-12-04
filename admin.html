@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<!-- Instalable en la pantalla de inicio: en iPhone es la única forma de que
+     lleguen los avisos de venta (Safari no los permite en una pestaña). -->
+<link rel="manifest" href="/admin.webmanifest">
+<meta name="theme-color" content="#020609">
+<link rel="apple-touch-icon" href="/img/panel-icono-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DEUS Panel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>DEUS · Panel</title>
 <style>
   :root{
@@ -15,6 +24,8 @@
     --gold:#e7cf9c; --gold-deep:#c19a5b; --silver:#9a9a9a; /* compat JS */
   }
   *{box-sizing:border-box;}
+  /* iPhone agranda la letra sola al poner el celular de lado: se apaga. */
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'DM Sans',system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased;}
   .wrap{width:100%;}
 
@@ -26,6 +37,8 @@
   #login input:focus{border-color:var(--cyan);}
   #login button{width:100%;background:var(--green);color:#0c1a06;border:none;padding:14px;border-radius:11px;font-weight:800;font-size:.9rem;cursor:pointer;letter-spacing:.5px;}
   #login .err{color:#e08080;font-size:.78rem;min-height:1em;margin-top:10px;}
+  #login .login-otra{width:auto;background:none;box-shadow:none;color:var(--muted);font-weight:500;font-size:.78rem;padding:8px 10px;margin-top:6px;text-decoration:underline;letter-spacing:0;}
+  #login .login-otra[hidden],#loginForm[hidden]{display:none;}
 
   /* Shell: sidebar + main */
   .shell{display:flex;min-height:100vh;}
@@ -45,6 +58,16 @@
   .h-title p{margin:5px 0 0;color:var(--muted);font-size:.85rem;}
   .h-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
   .updated{font-size:.64rem;color:var(--faint);letter-spacing:.5px;}
+  /* Atajos a lo más usado (adaptarPanel): se arman solos con el uso. */
+  .atajos{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-8px 0 18px;}
+  .atajos[hidden]{display:none;}
+  .atajos .at-t{font-size:.7rem;color:var(--muted);letter-spacing:.5px;margin-right:2px;}
+  .atajos .at{display:inline-flex;align-items:center;gap:6px;background:rgba(180,244,244,.05);border:1px solid var(--border);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:.78rem;cursor:pointer;font-family:inherit;}
+  .atajos .at:hover{border-color:rgba(63,217,220,.5);}
+  .atajos .at-reset{background:none;border:none;color:var(--faint);font-size:.68rem;text-decoration:underline;cursor:pointer;font-family:inherit;padding:4px;}
+  /* Si la pantalla es más baja que el menú (ventana chica), el menú se
+     desplaza solo, sin arrastrar la página. */
+  .sidebar{overflow-y:auto;overscroll-behavior:contain;}
   .aviso-btn{background:#161616;border:1px solid #2c2c2c;color:#aaa;border-radius:20px;padding:6px 14px;font-size:.72rem;cursor:pointer;font-family:inherit;}
   .aviso-btn:hover{border-color:#444;color:#ddd;}
   .aviso-btn.on{border-color:rgba(143,206,74,.45);color:var(--green);}
@@ -207,6 +230,15 @@
   .ru-gen-cod{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86rem;letter-spacing:.6px;color:#e8e8ee;user-select:all;}
   .ru-gen-c span{flex:1;min-width:150px;font-size:.66rem;color:#8a8a92;}
   .ru-gen-err{margin-top:8px;font-size:.7rem;color:#ff7a7a;}
+  /* Sorteo mensual de una DEUS Band */
+  .ru-so-mes{padding:10px 0;border-top:1px solid var(--border);}
+  .ru-so-mes:first-child{border-top:0;padding-top:2px;}
+  .ru-so-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px;font-size:.78rem;color:#e8e8ee;}
+  .ru-so-top span{font-size:.68rem;color:#8a8a92;}
+  .ru-so-est{font-size:.7rem;color:#8a8a92;}
+  .ru-so-gan{font-size:.78rem;color:#e8e8ee;margin-bottom:8px;}
+  .ru-so-gan b{word-break:break-all;}
+  .ru-so-alerta{display:block;margin-top:5px;font-size:.66rem;color:#f0b35a;}
   .promo-cifra{font-size:.8rem;color:#e8e8ee;margin:10px 0 8px;line-height:1.5;}
   .promo-cifra b{color:#e7cf9c;font-size:1rem;}
   .promo-ok{margin-top:8px;font-size:.72rem;color:#7fd589;line-height:1.5;}
@@ -364,6 +396,15 @@
   .chart-container{width:100%;overflow-x:auto;background:#0b0b0b;border-radius:12px;padding:14px;border:1px solid var(--border-soft);}
   /* Alto fijo: frameBarras dibuja el canvas al tamaño en que se ve. */
   #chartDias,#chartVentas,#chartConv,#chartCorreos{width:100%;height:210px;display:block;min-width:520px;}
+  /* Correos por día: cada día lleva su cifra y su % arriba (pedido del dueño,
+     2-dic-2026: antes salían día por medio porque no cabían). ~40 px por día. */
+  #chartCorreos{min-width:1200px;height:240px;}
+  /* Vistas, ventas y conversión con ese mismo ancho (pedido del dueño,
+     2-dic-2026): caben la cifra de cada día en vistas (antes salían día por
+     medio) y el % de cada día arriba en conversión, y los días de los tres
+     gráficos quedan alineados al deslizarlos. */
+  #chartDias,#chartVentas,#chartConv{min-width:1200px;}
+  #chartConv{height:240px;}
   /* minmax(0,1fr): con 1fr la columna no bajaba del ancho de los canvas (820px)
      y en el celular el panel quedaba más ancho que la pantalla. */
   .two-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px;}
@@ -374,11 +415,14 @@
   .graficos section{margin-bottom:0;}
 
   @media(max-width:980px){ .two-col{grid-template-columns:minmax(0,1fr);} }
-  @media(max-width:820px){
+  /* Celular de pie, o de lado (más de 820 px de ancho pero muy bajo): menú
+     horizontal arriba. Antes, con el celular de lado salía el menú de
+     escritorio pegado a la izquierda, sin poder bajar a sus últimos botones. */
+  @media(max-width:820px),(max-height:520px) and (pointer:coarse){
     .shell{flex-direction:column;}
-    .sidebar{width:100%;height:auto;position:static;flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--border-soft);padding:12px;gap:4px;align-items:center;}
+    .sidebar{width:100%;height:auto;position:static;flex-direction:row;overflow-x:auto;overflow-y:hidden;border-right:none;border-bottom:1px solid var(--border-soft);padding:12px;gap:4px;align-items:center;}
     .side-logo{padding:6px 10px;white-space:nowrap;}
-    .nav-i{width:auto;white-space:nowrap;}
+    .nav-i{width:auto;white-space:nowrap;order:var(--orden,50);}
     .nav-sep{display:none;}
     .main{padding:20px 16px 50px;}
     header{flex-direction:column;}
@@ -438,11 +482,11 @@
     background:linear-gradient(180deg,rgba(2,6,9,.42),rgba(2,6,9,.58)),
                url(img/panel-fondo.webp) center / cover no-repeat,
                var(--bg);}
-  @media(min-width:1921px),(min-width:821px) and (min-resolution:1.5dppx){
+  @media(min-width:1921px),(min-width:821px) and (min-height:521px) and (min-resolution:1.5dppx){
     body::before{background:linear-gradient(180deg,rgba(2,6,9,.42),rgba(2,6,9,.58)),
                url(img/panel-fondo-4k.webp) center / cover no-repeat,
                var(--bg);} }
-  @media(max-width:820px){ body::before{background:linear-gradient(180deg,rgba(2,6,9,.5),rgba(2,6,9,.72)),
+  @media(max-width:820px),(max-height:520px) and (pointer:coarse){ body::before{background:linear-gradient(180deg,rgba(2,6,9,.5),rgba(2,6,9,.72)),
     url(img/panel-fondo.webp) 30% center / cover no-repeat,var(--bg);} }
   /* Con la tinta en movimiento, el ::before deja solo el velo y debajo va el
      canvas. */
@@ -472,16 +516,169 @@
      conversión en sus otras ventanas. */
   .grid.bento{grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;}
   .bento .stat{grid-column:span 2;}
-  .bento .stat.hero,.bento .stat.ancha{grid-column:span 4;}
+  .bento .stat.ancha{grid-column:span 4;}
+  .bento .stat.hero{grid-column:span 3;}
   .bento .stat.hero{padding:20px 22px 21px;
     background:radial-gradient(120% 140% at 0% 0%,rgba(23,166,171,.26),rgba(23,166,171,0) 58%),var(--vidrio);
     border-color:rgba(63,217,220,.26);}
   .bento .stat.hero .v{font-size:2.75rem;}
   .bento .stat.hero .k{margin-bottom:16px;}
   .bento .stat.hero .v small{font-size:.86rem;margin-left:4px;}
+  /* Fila 3: las tres conversiones y "Anuncios hoy", de a cuatro. */
+  .bento .stat.cuarto{grid-column:span 3;}
+  /* Diseño de "Hoy, de un vistazo" (2-dic-2026) dentro del bento de siempre:
+     cada número de hoy con su comparación (.t-d) y su tendencia (.t-sp). */
+  .stat .t-d{font-size:.78rem;color:#9aa6aa;margin-top:7px;line-height:1.4;min-height:1.1em;}
+  .stat .t-sp svg{display:block;width:100%;height:30px;margin-top:8px;}
+  .t-up{color:#69c46d;font-weight:700;} .t-down{color:#e07a6a;font-weight:700;}
+  .alerta.verde{background:rgba(105,196,109,.10);border-color:rgba(105,196,109,.4);border-left-color:#69c46d;}
+  .alerta.ambar{background:rgba(242,193,78,.10);border-color:rgba(242,193,78,.4);border-left-color:#f2c14e;}
+  .alerta.verde b{color:#7fd589;} .alerta.ambar b{color:#f2c14e;}
+  #hoy-embudo .he-fila{padding:8px 0;border-top:1px solid rgba(255,255,255,.06);}
+  #hoy-embudo .he-fila:first-child{border-top:0;}
+  #hoy-embudo .he-top{display:flex;justify-content:space-between;font-size:.9rem;}
+  #hoy-embudo .he-top small{color:#9aa6aa;margin-left:4px;}
+  #hoy-embudo .he-barra{height:9px;border-radius:6px;background:rgba(255,255,255,.06);overflow:hidden;margin-top:6px;}
+  #hoy-embudo .he-barra i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#17a6ab,#3fd9dc);}
+  #hoy-embudo .he-nota{font-size:.8rem;color:#9aa6aa;margin-top:8px;}
+  #cascada .cs{display:grid;grid-template-columns:150px 1fr 110px;align-items:center;gap:10px;font-size:.88rem;padding:5px 0;}
+  #cascada .cs .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
+  #cascada .cs .pista{position:relative;height:16px;}
+  #cascada .cs .pista i{position:absolute;top:0;height:16px;border-radius:4px;}
+  #cascada .cs.total{border-top:1px solid rgba(255,255,255,.08);margin-top:4px;padding-top:9px;}
+  #cascada .cs-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px;}
+  #cascada .cs-kpis div{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;padding:10px 12px;}
+  #cascada .cs-kpis b{display:block;font-size:1.25rem;margin-top:3px;}
+  #cascada .cs-kpis span{font-size:.66rem;letter-spacing:1.3px;text-transform:uppercase;color:#9aa6aa;}
+  #cascada .cs-kpis small{display:block;font-size:.72rem;color:#9aa6aa;margin-top:2px;}
+  #cascada .cs-nota{font-size:.8rem;color:#9aa6aa;margin-top:10px;line-height:1.45;}
+  /* Correos por momento (ruleta). */
+  .ru-mom{margin-top:16px;}
+  /* Pedidos recientes: botón a Starken en cada pedido pagado sin enviar. */
+  .ped-starken{display:inline-block;background:#00843d;color:#fff;padding:6px 10px;border-radius:8px;font-weight:700;font-size:.76rem;text-decoration:none;white-space:nowrap;}
+  .ped-starken:hover{filter:brightness(1.1);}
+  #t-pedidos td{white-space:nowrap;}
+  #sec-pedidos .hint a{color:#3fd9dc;}
+  /* IA DEUS: chat flotante, con el mismo diseño del chat de la tienda (pedido
+     del dueño, 4-dic-2026: "en vez que esté abajo, un chat como el de la web
+     que me converse a lo largo del día"). Reemplaza la sección de
+     recomendaciones del final. */
+  .ia-fab{position:fixed;bottom:20px;right:20px;display:inline-flex;align-items:center;gap:10px;background:#5d626b;color:#f2f3f5;padding:13px 20px;border-radius:16px;border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 24px rgba(0,0,0,.45);z-index:900;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:700;font-size:.82rem;letter-spacing:.4px;transition:transform .15s,box-shadow .2s,background .2s;}
+  .ia-fab:hover{transform:translateY(-2px) scale(1.03);background:#676c75;box-shadow:0 12px 30px rgba(0,0,0,.45);}
+  .ia-fab svg{width:23px;height:23px;flex-shrink:0;}
+  .ia-fab .ia-vivo{position:absolute;top:-3px;left:-3px;width:11px;height:11px;border-radius:50%;background:#46b26a;animation:ia-late 2.4s infinite;}
+  .ia-fab.pensando .ia-vivo{background:#1ec8f0;animation-duration:1s;}
+  @keyframes ia-late{0%{box-shadow:0 0 0 0 rgba(70,178,106,.6);}70%{box-shadow:0 0 0 9px rgba(70,178,106,0);}100%{box-shadow:0 0 0 0 rgba(70,178,106,0);}}
+  .ia-badge{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#e0605a;color:#fff;font-size:.7rem;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #0a0a0a;}
+  .ia-badge[hidden]{display:none;}
+  .ia-panel{position:fixed;bottom:20px;right:20px;width:min(410px,calc(100vw - 32px));height:min(640px,calc(100vh - 40px));background:#242830;border:1px solid #343a47;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.6);z-index:1200;display:none;flex-direction:column;overflow:hidden;font-family:'DM Sans',sans-serif;}
+  .ia-panel.show{display:flex;}
+  .ia-head{display:flex;align-items:center;gap:10px;padding:13px 15px;background:#272b34;border-bottom:1px solid #323844;flex-shrink:0;}
+  .ia-dot{width:8px;height:8px;border-radius:50%;background:#46b26a;flex-shrink:0;box-shadow:0 0 8px rgba(70,178,106,.8);animation:ia-respira 2.4s ease-in-out infinite;}
+  .ia-dot.pensando{background:#1ec8f0;box-shadow:0 0 8px rgba(30,200,240,.8);animation-duration:.9s;}
+  @keyframes ia-respira{50%{opacity:.4;}}
+  .ia-head-t{min-width:0;}
+  .ia-t{font-size:.82rem;font-weight:700;color:#f1f2f3;letter-spacing:.3px;}
+  .ia-s{font-size:.62rem;color:#79839b;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ia-hbtn{margin-left:auto;flex:none;background:#2c313b;border:1px solid #373d4a;color:#c4c7cc;border-radius:9px;padding:5px 9px;font-size:.72rem;cursor:pointer;font-family:inherit;}
+  .ia-hbtn:hover,.ia-hbtn[aria-expanded="true"]{border-color:#46b26a;color:#fff;}
+  .ia-close{flex:none;background:none;border:none;color:#778199;font-size:1.5rem;line-height:1;cursor:pointer;padding:0 2px;font-family:inherit;}
+  .ia-close:hover{color:#fff;}
+  .ia-mem{max-height:46%;overflow-y:auto;padding:12px 15px;background:#1f232a;border-bottom:1px solid #323844;font-size:.74rem;color:#c9ccd2;line-height:1.45;flex-shrink:0;}
+  .ia-mem[hidden]{display:none;}
+  .ia-mem h4{margin:0 0 6px;font-size:.64rem;letter-spacing:1.2px;text-transform:uppercase;color:#8a93a6;}
+  .ia-mem p{margin:0 0 10px;color:#8a93a6;}
+  .ia-mem ul{margin:0 0 12px;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;}
+  .ia-mem li{display:flex;gap:8px;align-items:flex-start;background:#272b34;border-radius:8px;padding:6px 8px;}
+  .ia-mem li span{flex:1;min-width:0;overflow-wrap:anywhere;}
+  .ia-mem li button{background:none;border:none;color:#778199;cursor:pointer;font-size:1rem;line-height:1;padding:0 2px;}
+  .ia-mem li button:hover{color:#e0885a;}
+  .ia-mem .venc{color:#f2c14e;font-weight:700;}
+  .ia-body{flex:1;overflow-y:auto;padding:15px;display:flex;flex-direction:column;gap:11px;}
+  .ia-msg{max-width:88%;padding:9px 13px;border-radius:13px;font-size:.82rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;}
+  .ia-msg.bot{background:#2c313b;color:#e0e1e4;align-self:flex-start;border-bottom-left-radius:4px;}
+  .ia-msg.bot.rev{border-left:3px solid #1ec8f0;}
+  .ia-msg.yo{background:#245033;color:#f0f9f3;align-self:flex-end;border-bottom-right-radius:4px;}
+  .ia-msg.aviso{background:transparent;color:#8a93a6;font-size:.72rem;align-self:center;text-align:center;max-width:100%;padding:2px 8px;}
+  .ia-msg b{color:#fff;}
+  .ia-meta{display:flex;gap:8px;align-items:center;font-size:.62rem;color:#79839b;margin-top:5px;white-space:normal;}
+  .ia-msg.yo .ia-meta{color:#9cc8aa;justify-content:flex-end;}
+  .ia-meta button{background:none;border:none;cursor:pointer;padding:0 2px;font-size:.8rem;opacity:.4;filter:grayscale(1);transition:opacity .15s;}
+  .ia-meta button:hover{opacity:.85;}
+  .ia-meta button.on{opacity:1;filter:none;}
+  /* Calificación de 1 a 3 estrellas (al pasar el mouse se iluminan hasta la que apuntas). */
+  .ia-estrellas{display:inline-flex;gap:1px;}
+  .ia-meta .ia-estrellas button{opacity:1;filter:none;color:#5d6578;font-size:.95rem;line-height:1;padding:2px 3px;}
+  .ia-meta .ia-estrellas button.on{color:#f2c94c;}
+  @media (hover:hover){
+    .ia-meta .ia-estrellas:hover button{color:#f2c94c;}
+    .ia-meta .ia-estrellas button:hover ~ button{color:#5d6578;}
+  }
+  .ia-rev-tag{color:#7fd8f2;font-weight:700;letter-spacing:.3px;}
+  .ia-msg.bot.idea{border-left:3px solid #f2c94c;}
+  .ia-idea-t{font-size:.64rem;letter-spacing:.6px;text-transform:uppercase;color:#f2c94c;font-weight:700;margin-bottom:3px;white-space:normal;}
+  .ia-idea-h{font-weight:700;color:#f1f2f3;margin-bottom:4px;white-space:normal;}
+  .ia-idea-e{font-size:.72rem;margin-top:6px;font-weight:700;color:#74c18e;white-space:normal;}
+  /* Niveles que la IA le pone a sus ideas: 👑 legendaria (morada neón, con brillo), 🥇 gold y 🥈 silver. */
+  .ia-msg.bot.idea.nv-silver{border-left-color:#c3cad6;}
+  .ia-msg.bot.idea.nv-silver .ia-idea-t{color:#c3cad6;}
+  .ia-msg.bot.idea.nv-gold{border-left-color:#f2c94c;background:#302e2a;}
+  .ia-msg.bot.idea.nv-legendaria{position:relative;overflow:hidden;flex-shrink:0;border:1px solid rgba(199,110,255,.75);border-left:3px solid #c04cff;
+    background:linear-gradient(135deg,#2e1250 0%,#221a36 45%,#2e1250 100%);
+    box-shadow:0 0 0 1px rgba(190,90,255,.35),0 0 14px rgba(180,70,255,.55),0 0 34px rgba(150,50,255,.3);}
+  .ia-msg.bot.idea.nv-legendaria::after{content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(110deg,transparent 35%,rgba(230,180,255,.16) 50%,transparent 65%);transform:translateX(-100%);animation:iaBrillo 3.6s ease-in-out infinite;}
+  @keyframes iaBrillo{0%{transform:translateX(-100%)}55%,100%{transform:translateX(100%)}}
+  @media (prefers-reduced-motion:reduce){.ia-msg.bot.idea.nv-legendaria::after{display:none;}}
+  .ia-msg.bot.idea.nv-legendaria .ia-idea-t{color:#dca8ff;font-size:.68rem;text-shadow:0 0 6px rgba(200,100,255,.85),0 0 14px rgba(170,60,255,.5);}
+  .ia-msg.bot.idea.nv-legendaria .ia-idea-h{color:#f6ecff;font-size:.9rem;}
+  .ia-msg.bot.idea.nv-legendaria .ia-nivel-pq{color:#d6b8f5;}
+  .ia-nivel-pq{font-size:.72rem;color:#d9c79a;margin-top:5px;white-space:normal;}
+  .ia-msg.bot.idea.nv-silver .ia-nivel-pq{color:#aab1bf;}
+  .ia-fuentes{margin-top:7px;font-size:.7rem;color:#8a93a6;white-space:normal;overflow-wrap:anywhere;}
+  .ia-fuentes a{color:#7fd8f2;text-decoration:none;}
+  .ia-fuentes a:hover{text-decoration:underline;}
+  .ia-mem small{display:block;color:#8a93a6;font-size:.68rem;margin-top:2px;}
+  .ia-acc{margin-top:9px;padding:9px 11px;border-radius:10px;background:#232730;border:1px solid #3a4150;white-space:normal;}
+  .ia-acc-t{font-weight:700;font-size:.8rem;color:#f1f2f3;}
+  .ia-acc-m{font-size:.74rem;color:#aab1bf;margin-top:3px;}
+  .ia-acc-b{display:flex;gap:7px;margin-top:8px;}
+  .ia-acc-b button{flex:1;border-radius:8px;padding:7px 8px;font-family:inherit;font-weight:700;font-size:.74rem;cursor:pointer;border:1px solid #373d4a;background:#2b303a;color:#c4c7cc;}
+  .ia-acc-b button.si{background:#46b26a;border-color:#46b26a;color:#12301d;}
+  .ia-acc-b button:disabled{opacity:.5;cursor:default;}
+  .ia-acc-e{font-size:.72rem;margin-top:7px;font-weight:700;color:#8a93a6;}
+  .ia-acc.hecha .ia-acc-e{color:#74c18e;} .ia-acc.fallo .ia-acc-e{color:#e0885a;}
+  .ia-typing{display:flex;gap:4px;align-items:center;padding:11px 13px;background:#2c313b;border-radius:13px;border-bottom-left-radius:4px;align-self:flex-start;font-size:.7rem;color:#8a93a6;}
+  .ia-typing i{width:6px;height:6px;border-radius:50%;background:#535c6f;animation:ia-punto 1.3s infinite;}
+  .ia-typing i:nth-child(2){animation-delay:.18s;} .ia-typing i:nth-child(3){animation-delay:.36s;}
+  .ia-typing span{margin-left:6px;}
+  @keyframes ia-punto{0%,60%,100%{opacity:.3;transform:translateY(0);}30%{opacity:1;transform:translateY(-3px);}}
+  .ia-sug{display:flex;flex-wrap:wrap;gap:6px;padding:0 15px 10px;flex-shrink:0;}
+  .ia-sug button{background:#292d37;border:1px solid #373d4a;color:#c4c7cc;font-size:.68rem;padding:6px 11px;border-radius:14px;cursor:pointer;font-family:inherit;transition:border-color .15s,color .15s;}
+  .ia-sug button:hover{border-color:#46b26a;color:#fff;}
+  .ia-foot{border-top:1px solid #323844;padding:10px 12px;flex-shrink:0;background:#252931;}
+  .ia-input-row{display:flex;gap:8px;align-items:flex-end;}
+  .ia-input{flex:1;min-width:0;background:#2b303a;border:1px solid #383e4b;color:#f1f2f3;border-radius:11px;padding:9px 12px;font-family:inherit;font-size:.8rem;resize:none;max-height:110px;line-height:1.4;}
+  .ia-input:focus{outline:none;border-color:#495162;}
+  .ia-send{background:#46b26a;border:none;color:#1d492c;width:36px;height:36px;border-radius:10px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:opacity .15s;}
+  .ia-send:disabled{opacity:.4;cursor:default;}
+  .ia-send svg{width:17px;height:17px;}
+  .ia-pie{font-size:.62rem;color:#6f7890;margin-top:7px;text-align:center;}
+  @media(max-width:600px),(max-height:520px) and (pointer:coarse){
+    .ia-fab{padding:12px 16px;font-size:.76rem;bottom:16px;right:16px;border-radius:14px;}
+    .ia-fab svg{width:22px;height:22px;}
+    .ia-panel{right:16px;bottom:16px;height:calc(100vh - 32px);height:calc(100dvh - 32px);}
+    .ia-input{font-size:16px;}
+  }
+  @media(prefers-reduced-motion:reduce){ .ia-fab .ia-vivo,.ia-dot,.ia-typing i{animation:none;} }
+  @media(max-width:560px){
+    #cascada .cs{grid-template-columns:104px 1fr 92px;font-size:.8rem;gap:7px;}
+    #cascada .cs-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
   @media(max-width:1180px){
     .grid.bento{grid-template-columns:repeat(6,minmax(0,1fr));}
     .bento .stat,.bento .stat.hero,.bento .stat.ancha{grid-column:span 2;}
+    .bento .stat.hero,.bento .stat.cuarto{grid-column:span 3;}
     .bento .stat.hero .v{font-size:2.3rem;}
   }
 
@@ -545,7 +742,7 @@
      vidrio con menos desenfoque: en el celular el blur grande cuesta fluidez. */
   @media(max-width:560px){
     .grid.bento{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
-    .bento .stat,.bento .stat.ancha{grid-column:span 1;}
+    .bento .stat,.bento .stat.ancha,.bento .stat.cuarto{grid-column:span 1;}
     .bento .stat.hero,.bento .stat.ancha:last-child{grid-column:span 2;}
     .bento .stat.hero .v{font-size:2.1rem;}
     .stat{padding:14px 14px 13px;}
@@ -553,7 +750,7 @@
     .stat .v small{display:block;margin-top:4px;font-size:.7rem;}
     .bento .stat.hero .v small{display:inline;margin-top:0;}
   }
-  @media(max-width:820px){
+  @media(max-width:820px),(max-height:520px) and (pointer:coarse){
     section,.stat,.vm-caja{-webkit-backdrop-filter:blur(12px) saturate(130%);backdrop-filter:blur(12px) saturate(130%);}
   }
   /* Si el sistema pide menos transparencias, tarjetas sólidas. */
@@ -569,10 +766,13 @@
   <!-- LOGIN -->
   <div id="login">
     <h1>DEUS · Panel privado</h1>
-    <p>Ingresa tu clave para ver el panel.</p>
-    <input id="key" type="password" placeholder="Clave (STOCK_KEY)" autocomplete="current-password">
-    <button onclick="entrar()">Entrar</button>
+    <p id="loginTxt">Ingresa tu clave para ver el panel.</p>
+    <div id="loginForm">
+      <input id="key" type="password" placeholder="Clave (STOCK_KEY)" autocomplete="current-password">
+      <button onclick="entrar()">Entrar</button>
+    </div>
     <div class="err" id="loginErr"></div>
+    <button type="button" class="login-otra" id="loginOtra" onclick="otraClave()" hidden>Usar otra clave</button>
   </div>
 
   <!-- PANEL -->
@@ -584,13 +784,12 @@
       <button class="nav-i" onclick="irA('sec-graficos',this)"><span class="ico">📈</span> Gráficos</button>
       <!-- Mismo orden que el panel: utilidad, Ruleta, el resto de Plata, Conversión, Operación y Registros. -->
       <button class="nav-i" onclick="irA('sec-utilidad',this)"><span class="ico">💰</span> Utilidad</button>
-      <button class="nav-i" onclick="irA('sec-utilmes',this)"><span class="ico">📅</span> Por mes</button>
       <button class="nav-i" onclick="irA('sec-ruleta',this)"><span class="ico">🎡</span> Ruleta</button>
+      <button class="nav-i" onclick="irA('sec-utilmes',this)"><span class="ico">📅</span> Por mes</button>
       <button class="nav-i" onclick="irA('sec-checkout',this)"><span class="ico">🧾</span> Checkout</button>
       <button class="nav-i" onclick="irA('sec-gastoh',this)"><span class="ico">⏱️</span> Gasto por hora</button>
       <button class="nav-i" onclick="irA('sec-ads',this)"><span class="ico">📣</span> Ads</button>
       <button class="nav-i" onclick="irA('sec-canales',this)"><span class="ico">💸</span> Canales</button>
-      <button class="nav-i" onclick="irA('sec-embudo',this)"><span class="ico">🫗</span> Embudo</button>
       <button class="nav-i" onclick="irA('sec-conducta',this)"><span class="ico">🧭</span> Conducta</button>
       <button class="nav-i" onclick="irA('sec-convierte',this)"><span class="ico">🎯</span> Convierte</button>
       <button class="nav-i" onclick="irA('sec-negocio',this)"><span class="ico">📦</span> Negocio</button>
@@ -599,6 +798,7 @@
       <button class="nav-i" onclick="irA('sec-chat',this)"><span class="ico">💬</span> Chat</button>
       <button class="nav-i" onclick="irA('sec-ventas',this)"><span class="ico">💳</span> Ventas</button>
       <button class="nav-i" onclick="irA('sec-sorteo',this)"><span class="ico">🎟️</span> Sorteo</button>
+      <button class="nav-i" onclick="abrirIA()"><span class="ico">🤖</span> IA DEUS</button>
       <div class="nav-sep"></div>
       <button class="nav-i" id="btn-self" onclick="toggleSelf()">Excluir mis vistas</button>
       <button class="nav-i" onclick="salir()"><span class="ico">↩</span> Salir</button>
@@ -608,33 +808,46 @@
       <div class="h-title"><h1>Dashboard</h1><p>Resumen de tu tienda en tiempo real</p></div>
       <div class="h-actions"><button type="button" class="aviso-btn" id="aviso-btn" onclick="activarAvisoVentas()">🔔 Activar aviso de ventas</button><div class="updated" id="updated">—</div></div>
     </header>
+    <!-- Atajos a lo que más usa el dueño: se arman solos (adaptarPanel). -->
+    <div id="atajos" class="atajos" hidden></div>
 
     <!-- Avisos: solo aparecen si hay algo roto. El chat se cayó una vez y el
          error únicamente se veía en los logs de Render. -->
     <div id="alertas"></div>
 
-    <!-- Tarjetas en "bento": las que más se miran, más grandes. -->
+    <!-- Tarjetas en "bento", en el orden de siempre: el dueño pidió el
+         2-dic-2026 volver a este orden pero con el diseño de "Hoy, de un
+         vistazo": cada número de hoy trae su comparación (ayer a esta hora o
+         promedio de 7 días) y su tendencia de 14 días, y las alertas de hoy van
+         arriba. El embudo de hoy va después de los gráficos y la cascada al
+         principio de "Plata". Los llena el mismo código de siempre (pintarTodo,
+         pintarConversiones, pintarUtilTarjeta) más pintarHoy y pintarHoyUtil. -->
+    <div id="alertas-hoy"></div>
     <div class="grid bento">
-      <!-- Fila 1: la plata y la conversión de hoy, y la utilidad. Utilidad:
-           sin días elegidos en el gráfico de Conversión, la histórica desde
-           que los ads se cuentan con IVA; con días elegidos, la de esos días. -->
-      <div class="stat gold hero"><div class="k">Ventas hoy</div><div class="v" id="s-vent-hoy">0 <small id="s-vent-hoy-m"></small></div></div>
-      <div class="stat gold hero"><div class="k">Conversión hoy</div><div class="v" id="s-conv-hoy">— <small id="s-conv-hoy-d"></small></div></div>
-      <div class="stat hero" style="cursor:pointer" onclick="verUtilHistorica()" title="Ver la utilidad día por día"><div class="k" id="s-util-k">Utilidad histórica</div><div class="v" id="s-util">— <small id="s-util-m"></small></div></div>
+      <!-- Fila 1: la plata y la conversión de hoy, la utilidad y los correos.
+           Utilidad: sin días elegidos en el gráfico de Conversión, la de hoy
+           (con la histórica desde que los ads van con IVA en chico); con días
+           elegidos, la de esos días. -->
+      <div class="stat gold hero"><div class="k">Ventas hoy</div><div class="v" id="s-vent-hoy">0 <small id="s-vent-hoy-m"></small></div><div class="t-d" id="t-vent-d"></div><div class="t-sp" id="t-vent-sp"></div></div>
+      <div class="stat gold hero"><div class="k">Conversión hoy</div><div class="v" id="s-conv-hoy">— <small id="s-conv-hoy-d"></small></div><div class="t-d" id="t-conv-d"></div><div class="t-sp" id="t-conv-sp"></div></div>
+      <div class="stat hero" style="cursor:pointer" onclick="verUtilHistorica()" title="Ver la utilidad día por día"><div class="k" id="s-util-k">Utilidad hoy</div><div class="v" id="s-util">— <small id="s-util-m"></small></div><div class="t-d" id="t-util-d"></div><div class="t-sp" id="t-util-sp"></div></div>
+      <!-- Correos que dejaron hoy en la ruleta y cuánto varía contra ayer a esta
+           misma hora (pedido del dueño, 2-dic-2026). Ver correosHoyVsAyer(). -->
+      <div class="stat hero" style="cursor:pointer" onclick="irA('sec-ruleta')" title="Ver los correos por día"><div class="k">Correos hoy</div><div class="v" id="s-correos-hoy">— <small id="s-correos-pct"></small></div><div class="t-d" id="s-correos-hoy-m"></div><div class="t-sp" id="t-correos-sp"></div></div>
       <!-- Fila 2: tráfico en vivo, ventas y stock. Ventas del periodo = el
            elegido en la barra de abajo (semana, mes, etc.). -->
       <div class="stat live"><div class="k"><span class="dot on"></span>Viendo ahora</div><div class="v" id="s-live">0</div></div>
-      <div class="stat"><div class="k">Visitas hoy</div><div class="v" id="s-vhoy">0</div></div>
+      <div class="stat"><div class="k">Visitas hoy</div><div class="v" id="s-vhoy">0</div><div class="t-d" id="t-vis-d"></div><div class="t-sp" id="t-vis-sp"></div></div>
       <div class="stat"><div class="k">Tiempo promedio <span onclick="resetTiempo()" title="Reiniciar el promedio (limpia tu tiempo)" style="margin-left:auto;cursor:pointer;color:#777;font-size:.8rem">⟳</span></div><div class="v" id="s-tprom">—</div></div>
       <div class="stat gold"><div class="k" id="s-perv-k">Ventas del periodo</div><div class="v" id="s-perv">— <small id="s-perv-m"></small></div></div>
       <div class="stat"><div class="k">Ventas totales</div><div class="v" id="s-vent-tot">0 <small id="s-vent-tot-m"></small></div></div>
       <div class="stat"><div class="k">Stock restante</div><div class="v" id="s-stock">—</div></div>
-      <!-- Fila 3: la conversión en sus otras ventanas, juntas y comparables:
-           es la forma de ver si un cambio movió la aguja (hoy vs. semana vs.
-           mes vs. siempre) sin ir cambiando el filtro. -->
-      <div class="stat gold ancha"><div class="k">Conversión semana</div><div class="v" id="s-conv-sem">— <small id="s-conv-sem-d"></small></div></div>
-      <div class="stat gold ancha"><div class="k">Conversión mes</div><div class="v" id="s-conv-mes">— <small id="s-conv-mes-d"></small></div></div>
-      <div class="stat ancha"><div class="k">Conversión histórica</div><div class="v" id="s-conv">— <small id="s-conv-d"></small></div></div>
+      <!-- Fila 3: la conversión en sus otras ventanas, juntas y comparables
+           (hoy vs. semana vs. mes vs. siempre), y el gasto en anuncios de hoy. -->
+      <div class="stat gold cuarto"><div class="k">Conversión semana</div><div class="v" id="s-conv-sem">— <small id="s-conv-sem-d"></small></div></div>
+      <div class="stat gold cuarto"><div class="k">Conversión mes</div><div class="v" id="s-conv-mes">— <small id="s-conv-mes-d"></small></div></div>
+      <div class="stat cuarto"><div class="k">Conversión histórica</div><div class="v" id="s-conv">— <small id="s-conv-d"></small></div></div>
+      <div class="stat cuarto" style="cursor:pointer" onclick="irA('sec-ads')" title="Ver los anuncios"><div class="k">Anuncios hoy</div><div class="v" id="t-ads">—</div><div class="t-d" id="t-ads-d"></div><div class="t-sp" id="t-ads-sp"></div></div>
     </div>
 
     <!-- Filtro de periodo: aplica a la conducta y las ventas del periodo (el checkout tiene el suyo).
@@ -665,7 +878,7 @@
     <section>
       <div class="sec-h"><h2>📈 Conversión · últimos 30 días</h2><span class="pill" id="chart-conv-total"></span></div>
       <div class="chart-container"><canvas id="chartConv" width="820" height="200"></canvas></div>
-      <p class="hint">Ventas ÷ visitas de cada día. La línea punteada es el promedio real del periodo — es la referencia, no las barras sueltas. Los días en gris tienen muy pocas visitas: ahí el porcentaje es ruido, no señal.</p>
+      <p class="hint">Ventas ÷ visitas de cada día (arriba, el % de cada día). La línea punteada es el promedio real del periodo — es la referencia, no las barras sueltas. Los días en gris tienen muy pocas visitas: ahí el porcentaje es ruido, no señal.</p>
       <!-- Elegir días y sacarles el promedio. Se puede tocar barra por barra o
            usar los atajos; el resultado se recalcula solo. -->
       <div class="sel-bar">
@@ -682,6 +895,8 @@
 
     <!-- Plata: utilidad, gasto en ads por hora, Ads Manager y qué canal deja plata. -->
     <div class="grupo-h">💰 Plata · cuánto queda y en qué se va</div>
+    <!-- Utilidad diaria: justo debajo del gráfico de conversión (pedido del
+         dueño, 3-dic-2026), abriendo el grupo Plata. -->
     <section id="sec-utilidad">
       <div class="sec-h"><h2>💰 Utilidad diaria</h2><button class="btn ghost" onclick="cargarUtilidad()">Actualizar</button></div>
       <div class="sec-act" id="util-act"></div>
@@ -701,20 +916,17 @@
       <div class="empty" id="util-off" style="display:none">No se pudo cargar la utilidad.</div>
     </section>
 
-    <!-- Utilidad por mes (pedido del dueño, 10-nov-2026): los mismos días de la
-         tabla diaria sumados por mes calendario, menos las devoluciones
-         pagadas a clientes. Va justo DEBAJO de la diaria (mismo día: primero
-         la puso arriba y pidió bajarla). -->
-    <section id="sec-utilmes">
-      <div class="sec-h"><h2>📅 Utilidad por mes</h2><button class="btn ghost" onclick="cargarUtilMensual()">Actualizar</button></div>
-      <div class="sec-act" id="utilmes-act"></div>
-      <div class="util-tabla" id="utilmes-tabla"></div>
-      <div class="util-nota" id="utilmes-nota"></div>
-      <div class="empty" id="utilmes-off" style="display:none">No se pudo cargar la utilidad por mes.</div>
+    <!-- Cascada (de la opción 3): de lo vendido a la utilidad, con la misma
+         cuenta que "Utilidad diaria" (services/utilidad.js calcularDia). -->
+    <section id="sec-cascada">
+      <div class="sec-h"><h2>💰 De lo vendido a la utilidad</h2><div class="sec-h-acc ctr-rango" id="cas-rango">
+        <button data-cdias="1" onclick="cascadaDias(1)">Hoy</button><button data-cdias="7" class="on" onclick="cascadaDias(7)">7 días</button><button data-cdias="30" onclick="cascadaDias(30)">30 días</button></div></div>
+      <div id="cascada"></div>
     </section>
 
-    <!-- Ruleta "Gira y gana": justo debajo de la utilidad por mes (pedido del
-         dueño, 23-nov-2026; desde el 10-nov iba después de todo el grupo Plata). -->
+    <!-- Ruleta "Gira y gana": después de la plata (utilidad diaria y cascada).
+         Pedido del dueño, 23-nov-2026; desde el 3-dic la utilidad diaria va
+         arriba, justo debajo del gráfico de conversión. -->
     <div class="grupo-h">🎡 Ruleta · Gira y gana</div>
     <section id="sec-ruleta">
       <div class="sec-h"><h2>🎡 Ruleta · correos</h2><div class="sec-h-acc"><span class="pill" id="ru-total">0 correos</span><button class="btn ghost" onclick="cargarRuleta()">Actualizar</button></div></div>
@@ -725,13 +937,40 @@
            mano ni a quien vuelve a girar, que ya se contó el día que dejó su
            correo por primera vez. -->
       <div class="ru-dia">
-        <div class="ru-dia-h"><span>📧 Correos nuevos por día · últimos 30 días</span><span class="pill" id="ru-dia-total"></span></div>
+        <div class="ru-dia-h"><span>📧 Correos nuevos por día · últimos 30 días <small style="color:#f2c14e;font-weight:600">— arriba: % de las visitas que dejó su correo</small></span><span class="pill" id="ru-dia-total"></span></div>
         <div class="chart-container"><canvas id="chartCorreos" width="820" height="200"></canvas></div>
+      </div>
+      <!-- Correos por momento (pedido del dueño, 3-dic-2026: "medir por momento"):
+           qué momento abrió la ruleta en cada correo NUEVO. "La vieron" sale de
+           la conducta (sesiones, una vez por sesión) y "Dejaron su correo" de la
+           lista de la ruleta, donde el servidor guarda el momento con el correo. -->
+      <div class="ru-mom">
+        <div class="ru-dia-h"><span>📍 Correos por momento · últimos 14 días</span><span class="pill" id="ru-mom-nota"></span></div>
+        <div class="scroll"><table id="t-ru-mom" class="ru-rank"><thead><tr><th>Momento</th><th>La vieron</th><th>Correos</th><th>%</th></tr></thead><tbody></tbody></table></div>
+        <div class="ru-gen-nota">«2ª» es la segunda oportunidad: sale una sola vez a quien la cerró sin girar. «La vieron» cuenta sesiones; el % es correos ÷ sesiones que la vieron.</div>
+        <div class="empty" id="ru-mom-empty" style="display:none">Se empezó a medir el 3-dic: la tabla se llena con los próximos correos.</div>
+      </div>
+      <!-- Los correos de la ruleta, de punta a punta (pedido del dueño, 3-dic-2026):
+           cuántos se mandaron, cuántos hicieron clic (la marca &c= de cada botón,
+           que la tienda anota al llegar) y cuántos compraron con su código después
+           de ese correo (se le cuenta al último correo que recibió antes de comprar). -->
+      <div class="ru-mom">
+        <div class="ru-dia-h"><span>📨 Correos de la ruleta · últimos 14 días</span><span class="pill" id="ru-mail-bajas"></span></div>
+        <div class="scroll"><table id="t-ru-mail" class="ru-rank"><thead><tr><th>Correo</th><th>Enviados</th><th>Clics</th><th>Compras</th></tr></thead><tbody></tbody></table></div>
+        <div class="empty" id="ru-mail-empty" style="display:none">Todavía no hay correos de la ruleta en estos 14 días.</div>
+        <div class="ru-gen-nota">Los clics se cuentan desde el 3-dic. «Compras» son las hechas con el código después de ese correo; cada compra se le cuenta al último correo que recibió antes.</div>
       </div>
       <!-- Qué premio convierte mejor: de los que lo ganaron, cuántos compraron. -->
       <div class="ru-mejor" id="ru-mejor"></div>
       <div class="scroll"><table id="t-ru-premios" class="ru-rank"><thead><tr><th>Premio</th><th>Ganaron</th><th>Compraron</th><th>Conversión</th><th>Aún pueden comprar</th></tr></thead><tbody></tbody></table></div>
       <div class="empty" id="ru-premios-empty" style="display:none">Todavía nadie ha girado la ruleta.</div>
+      <!-- Sorteo mensual (desde el 1-dic-2026): cada correo de la ruleta
+           participa por una DEUS Band gratis en el sorteo de su mes. -->
+      <div class="ru-gen">
+        <div class="ru-gen-h">🎁 Sorteo mensual · 1 DEUS Band gratis</div>
+        <div id="ru-sorteo"></div>
+        <div class="ru-gen-nota">Participan los correos que se dejan en la ruleta durante el mes (uno por persona). Se sortea cuando termina el mes: al sortear, al ganador le llega un correo y tiene 7 días para responder con su nombre, RUT y dirección. Si no responde, o hizo trampa, vuelve a sortear. Bases: deusbrand.cl/bases-sorteo.html</div>
+      </div>
       <div class="ru-gen">
         <div class="ru-gen-h">🎟️ Generar códigos</div>
         <div class="ru-acc">
@@ -751,6 +990,20 @@
         </div>
         <div class="ru-gen-nota">Duran 48 horas y sirven una sola vez. Sin correo, cualquiera puede usarlos; con correo, solo esa persona. No cuentan como giros de la ruleta.</div>
         <div id="ru-gen-res"></div>
+      </div>
+      <!-- Rescate (pedido del dueño, 3-dic-2026): a quien se le venció el premio
+           sin recibir recordatorio (hasta el 3-dic había un tope de 40 al día),
+           un 10% OFF nuevo en dos correos: el primero al apretar Enviar (en la
+           tarde) y el último aviso 7 horas después, solo. Ver services/rescate.js. -->
+      <div class="ru-gen" id="rescate">
+        <div class="ru-gen-h">🛟 Rescate · automático todos los días a las 14:00</div>
+        <div class="ru-gen-nota">A quien se le venció el premio sin comprar: un 10% OFF que vale hasta el mediodía siguiente, en dos correos. El primero sale solo todos los días a las 14:00 y el último aviso 7 horas después (21:00), únicamente a quien todavía no compró. La primera vuelta (3-dic) le llega a todos los que no lo habían recibido; desde ahí, a los del día. Una vez por persona; no les llega a quien se dio de baja ni a quien tiene su premio vigente. «Enviar ahora» adelanta la vuelta.</div>
+        <div class="promo-cifra" id="resc-cifra">Calculando a quiénes les llega…</div>
+        <div class="ru-acc">
+          <button class="btn" id="resc-btn" onclick="enviarRescate(this)" disabled>Enviar ahora</button>
+          <button class="btn ghost" onclick="cargarRescate()">Actualizar</button>
+        </div>
+        <div id="resc-res"></div>
       </div>
       <!-- Correo 11:11 (11-nov-2026): 10% OFF por 24 h a quien dejó su correo
            y no compró. Ver services/promo.js. -->
@@ -782,14 +1035,26 @@
       <div class="empty" id="ruleta-empty" style="display:none">Todavía nadie ha dejado su correo en la ruleta.</div>
     </section>
 
+    <!-- Utilidad por mes (pedido del dueño, 10-nov-2026): los mismos días de la
+         tabla diaria sumados por mes calendario, menos las devoluciones
+         pagadas a clientes. Va DEBAJO de los correos de la ruleta (pedido del
+         dueño, 2-dic-2026; antes iba justo debajo de la diaria). -->
+    <section id="sec-utilmes">
+      <div class="sec-h"><h2>📅 Utilidad por mes</h2><button class="btn ghost" onclick="cargarUtilMensual()">Actualizar</button></div>
+      <div class="sec-act" id="utilmes-act"></div>
+      <div class="util-tabla" id="utilmes-tabla"></div>
+      <div class="util-nota" id="utilmes-nota"></div>
+      <div class="empty" id="utilmes-off" style="display:none">No se pudo cargar la utilidad por mes.</div>
+    </section>
+
     <!-- El resto de Plata (checkout, gasto por hora, ads y canales) sigue
          debajo de la ruleta, con su propio título. -->
     <div class="grupo-h">💸 Plata · checkout, anuncios y canales</div>
     <!-- Embudo DENTRO del checkout: dónde se cae la gente que ya lo abrió.
          Iba justo debajo de la utilidad diaria (pedido del dueño, 30-oct-2026;
          antes iba arriba de todo); desde el 23-nov la ruleta va antes. -->
-    <section id="sec-checkout">
-      <div class="sec-h"><h2>🧾 Dentro del checkout · dónde se caen</h2><span class="pill" id="co-drop"></span></div>
+    <section id="sec-checkout" class="plegable cerrada">
+      <div class="sec-h"><h2>🧾 Dentro del checkout · dónde se caen</h2><div class="sec-h-acc"><span class="pill" id="co-drop"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-checkout')">Mostrar ▾</button></div></div>
       <!-- Filtro propio del checkout: no mueve el periodo del resto del panel. -->
       <div class="rango-bar co-filtros">
         <button class="rango-btn co-rango" data-co="1" onclick="setRangoCheckout(1)">Hoy</button>
@@ -861,8 +1126,27 @@
       </div>
     </div>
 
-    <section id="sec-gastoh">
-      <div class="sec-h"><h2>⏱️ Gasto por hora · en vivo</h2><button class="btn ghost" onclick="cargarGastoHora(true)">Actualizar</button></div>
+    <!-- Publicidad de Mercado Libre del mes: lo que muestra ML en Publicidad →
+         Métricas. La utilidad resta esta inversión en vez del % fijo. -->
+    <div class="vm-fondo" id="pml-fondo" onclick="if(event.target===this)cerrarPublicidadML()">
+      <div class="vm-caja">
+        <h3>Publicidad de Mercado Libre</h3>
+        <div class="vm-dia" id="pml-mes"></div>
+        <div style="font-size:.72rem;color:#cfcfcf;line-height:1.45;margin-bottom:10px">Cópialo de Mercado Libre → Publicidad → Métricas, con el filtro de fechas en <b>este mes</b> (del 1 al último día). Cuentan las ventas atribuidas y las otras: la inversión se reparte entre todas tus ventas de ML del mes.</div>
+        <div class="vm-grid">
+          <div class="vm-campo ancho"><label>Inversión del mes</label><input id="pml-inv" type="text" inputmode="numeric" autocomplete="off" placeholder="665869" oninput="calcPublicidadML()"></div>
+          <div class="vm-campo"><label>Ventas atribuidas</label><input id="pml-at" type="number" min="0" inputmode="numeric" placeholder="28" oninput="calcPublicidadML()"></div>
+          <div class="vm-campo"><label>Otras ventas</label><input id="pml-ot" type="number" min="0" inputmode="numeric" placeholder="22" oninput="calcPublicidadML()"></div>
+          <div class="vm-campo ancho"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input id="pml-iva" type="checkbox" style="width:auto" onchange="calcPublicidadML()"> Sumar 19% de IVA (si ML muestra la inversión sin IVA)</label></div>
+        </div>
+        <div id="pml-calc" style="font-size:.75rem;color:#e7cf9c;line-height:1.5;margin-top:8px"></div>
+        <div class="vm-msg" id="pml-msg"></div>
+        <div class="vm-pie"><button class="btn ghost" id="pml-quitar" onclick="quitarPublicidadML()">Quitar</button><button class="btn ghost" onclick="cerrarPublicidadML()">Cerrar</button><button class="btn" id="pml-ok" onclick="guardarPublicidadML()">Guardar</button></div>
+      </div>
+    </div>
+
+    <section id="sec-gastoh" class="plegable cerrada">
+      <div class="sec-h"><h2>⏱️ Gasto por hora · en vivo</h2><div class="sec-h-acc"><button class="btn ghost solo-abierta" onclick="cargarGastoHora(true)">Actualizar</button><button class="btn ghost plegar-btn" onclick="plegar('sec-gastoh')">Mostrar ▾</button></div></div>
       <div class="sec-act" id="gh-act"></div>
       <div class="util-kpis" id="gh-kpis"></div>
       <div class="ctr-wrap" id="gh-wrap" style="display:none;position:relative;">
@@ -879,8 +1163,8 @@
       <div class="empty" id="gh-off" style="display:none"></div>
     </section>
 
-    <section id="sec-ads">
-      <div class="sec-h"><h2>📣 Ads Manager (Meta) · últimos 7 días, con hoy</h2><button class="btn ghost" onclick="cargarAds()">Actualizar</button></div>
+    <section id="sec-ads" class="plegable cerrada">
+      <div class="sec-h"><h2>📣 Ads Manager (Meta) · últimos 7 días, con hoy</h2><div class="sec-h-acc"><button class="btn ghost solo-abierta" onclick="cargarAds()">Actualizar</button><button class="btn ghost plegar-btn" onclick="plegar('sec-ads')">Mostrar ▾</button></div></div>
       <div class="sec-act" id="ads-act"></div>
       <div class="empty" id="ads-off" style="display:none">Meta Ads no está configurado (falta META_ADS_ACCESS_TOKEN / META_AD_ACCOUNT_ID).</div>
       <div class="empty" id="ads-empty" style="display:none">Sin campañas.</div>
@@ -929,8 +1213,8 @@
     <!-- Conversión por fuente y dispositivo. El dato ya se guardaba (cuando
          alguien compra viaja su sesión entera, incluido fuente: y disp:) pero
          el panel lo descartaba. Es lo que dice DÓNDE poner la plata. -->
-    <section id="sec-canales">
-      <div class="sec-h"><h2>💸 Qué canal deja plata</h2><span class="pill" id="canal-base"></span></div>
+    <section id="sec-canales" class="plegable cerrada">
+      <div class="sec-h"><h2>💸 Qué canal deja plata</h2><div class="sec-h-acc"><span class="pill" id="canal-base"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-canales')">Mostrar ▾</button></div></div>
       <p style="color:#777;font-size:.78rem;margin:0 0 14px">De cada 100 visitas de ese canal, cuántas compraron. Es el dato para decidir dónde invertir en publicidad. <b style="color:#6fd0f5">Respeta el filtro de periodo</b> — compradores y visitantes se cuentan en la misma ventana.</p>
       <div class="cond-grid">
         <div class="cond-col">
@@ -945,19 +1229,10 @@
       <div class="empty" id="canal-empty" style="display:none">Aún sin compras rastreadas por canal.</div>
     </section>
 
-    <!-- Conversión: embudo, conducta y qué lleva a comprar (el checkout va arriba de todo). -->
-    <div class="grupo-h">🫗 Conversión · dónde se cae la venta</div>
-    <section id="sec-embudo">
-      <div class="sec-h"><h2>🫗 Embudo · dónde se caen</h2><span class="pill" id="funnel-conv"></span></div>
-      <div id="funnel">
-        <div class="fn-row"><div class="fn-lbl">👀 Visitas</div><div class="fn-track"><div class="fn-bar" id="fn-vis"></div></div><div class="fn-val" id="fn-vis-v">0</div></div>
-        <div class="fn-row"><div class="fn-lbl">🛒 Abrieron checkout</div><div class="fn-track"><div class="fn-bar" id="fn-co"></div></div><div class="fn-val" id="fn-co-v">0</div></div>
-        <div class="fn-row"><div class="fn-lbl">✅ Pagaron</div><div class="fn-track"><div class="fn-bar" id="fn-pay"></div></div><div class="fn-val" id="fn-pay-v">0</div></div>
-      </div>
-    </section>
-
-    <section id="sec-conducta">
-      <div class="sec-h"><h2>🧭 Conducta del visitante</h2><span class="pill" id="cond-base"></span></div>
+    <!-- Conducta y qué lleva a comprar (plegadas). El título "Conversión · dónde se
+         cae la venta" y el embudo general se sacaron (pedido del dueño, 2-dic-2026). -->
+    <section id="sec-conducta" class="plegable cerrada">
+      <div class="sec-h"><h2>🧭 Conducta del visitante</h2><div class="sec-h-acc"><span class="pill" id="cond-base"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-conducta')">Mostrar ▾</button></div></div>
       <div class="cond-grid">
         <div class="cond-col">
           <h3 class="cond-h">📜 Hasta dónde llegan (scroll)</h3>
@@ -979,8 +1254,8 @@
       <div class="empty" id="cond-empty" style="display:none">Aún no hay datos de conducta. Se llenan con las próximas visitas.</div>
     </section>
 
-    <section id="sec-convierte">
-      <div class="sec-h"><h2>🎯 Qué lleva a comprar</h2><span class="pill" id="conv-base"></span></div>
+    <section id="sec-convierte" class="plegable cerrada">
+      <div class="sec-h"><h2>🎯 Qué lleva a comprar</h2><div class="sec-h-acc"><span class="pill" id="conv-base"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-convierte')">Mostrar ▾</button></div></div>
       <!-- Dos formas de leer lo mismo:
            "Tasa de conversión" = de los que hicieron la acción, cuántos compraron.
            "% de compradores"   = de los que compraron, cuántos hicieron la acción. -->
@@ -996,8 +1271,8 @@
     <!-- Operación del día a día. -->
     <div class="grupo-h">📦 Operación · stock, pedidos y clientes</div>
     <!-- Negocio: ticket promedio, stock, medios de pago y cuándo compran -->
-    <section id="sec-negocio">
-      <div class="sec-h"><h2>📦 Negocio · stock, pagos y horarios</h2><span class="pill" id="neg-ticket"></span></div>
+    <section id="sec-negocio" class="plegable cerrada">
+      <div class="sec-h"><h2>📦 Negocio · stock, pagos y horarios</h2><div class="sec-h-acc"><span class="pill" id="neg-ticket"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-negocio')">Mostrar ▾</button></div></div>
       <div class="cond-grid">
         <div class="cond-col">
           <h3 class="cond-h">🎨 Pedidos por color</h3>
@@ -1017,15 +1292,19 @@
       <h3 class="cond-h" style="margin-top:18px">📅 Qué día compran</h3>
       <div id="neg-dias"></div>
     </section>
-
-    <section id="sec-pedidos">
-      <div class="sec-h"><h2>📦 Pedidos recientes</h2></div>
-      <div class="scroll"><table id="t-pedidos"><thead><tr><th>Fecha</th><th>Cliente</th><th>Comuna</th><th>Color</th><th>Total</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+    <!-- Pedidos recientes, de vuelta y con su botón a Starken (pedido del dueño,
+         2-dic-2026). El botón sale en los pagados que todavía no se envían y
+         hace lo mismo que el del correo del pedido: abre Starken con los datos,
+         y el marcador "DEUS → Starken" los pone en el formulario. -->
+    <section id="sec-pedidos" class="plegable cerrada">
+      <div class="sec-h"><h2>🚚 Pedidos recientes</h2><div class="sec-h-acc"><span class="pill" id="ped-por-enviar"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-pedidos')">Mostrar ▾</button></div></div>
+      <div class="scroll"><table id="t-pedidos"><thead><tr><th>Cliente</th><th>Estado</th><th>Fecha</th><th>Comuna</th><th>Color</th><th>Total</th></tr></thead><tbody></tbody></table></div>
       <div class="empty" id="pedidos-empty" style="display:none">Sin pedidos recientes.</div>
+      <p class="hint">«📦 Starken» abre Starken con los datos del pedido: ahí toca el marcador «DEUS → Starken» en cada paso, igual que desde el correo. ¿Primera vez? Instálalo en <a href="/starken.html" target="_blank" rel="noopener">deusbrand.cl/starken.html</a>.</p>
     </section>
 
-    <section id="sec-resenas">
-      <div class="sec-h"><h2>⭐ Reseñas · subir a la web</h2><span class="pill" id="rp-total"></span></div>
+    <section id="sec-resenas" class="plegable cerrada">
+      <div class="sec-h"><h2>⭐ Reseñas · subir a la web</h2><div class="sec-h-acc"><span class="pill" id="rp-total"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-resenas')">Mostrar ▾</button></div></div>
       <div class="rp-form">
         <div class="vm-grid">
           <div class="vm-campo"><label for="rp-autor">Quién la escribió</label><input id="rp-autor" maxlength="60" placeholder="@usuario o nombre" autocomplete="off"></div>
@@ -1080,19 +1359,62 @@
       <div class="empty" id="tickets-empty" style="display:none">Aún no hay tickets canjeados.</div>
     </section>
 
-    <p style="font-size:.66rem;color:#666;line-height:1.5;margin-top:18px">
-      Las visitas en vivo son en tiempo real. Ventas, pedidos y conducta se guardan en base de datos
-      y sobreviven a los reinicios del servidor; además cada venta y cada ticket también te llegan por correo (respaldo permanente).
-    </p>
-
     </main>
+   </div>
+
+   <!-- IA DEUS (pedido del dueño, 4-dic-2026): reemplaza la sección de
+        recomendaciones que estaba al final. Es un chat flotante como el de la
+        tienda que conversa con el dueño todo el día: contesta con los números
+        a la vista, revisa la tienda sola a las 9, 13, 17 y 21 h (con aviso al
+        celular), recuerda lo que aprende, revisa si sus recomendaciones
+        funcionaron y puede proponer cambios en las campañas de Meta que solo
+        se ejecutan si el dueño aprieta "Hacerlo". Ver services/asistente.js. -->
+   <button class="ia-fab" id="ia-fab" onclick="abrirIA()" aria-label="Abrir IA DEUS, tu asistente">
+     <span class="ia-vivo" aria-hidden="true"></span>
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.6-.7L3 21l1.8-5.1A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>
+     <span>IA DEUS</span>
+     <span class="ia-badge" id="ia-badge" hidden></span>
+   </button>
+   <div class="ia-panel" id="ia-panel" role="dialog" aria-label="IA DEUS">
+     <div class="ia-head">
+       <span class="ia-dot" id="ia-dot"></span>
+       <div class="ia-head-t">
+         <div class="ia-t">IA DEUS</div>
+         <div class="ia-s" id="ia-sub">Tu socio · revisa la tienda todo el día</div>
+       </div>
+       <button class="ia-hbtn" id="ia-mem-btn" onclick="verMemoriaIA()" aria-expanded="false" title="Lo que la IA aprendió, lo que leyó en internet, sus ideas y lo que tiene por revisar">🧠 <span id="ia-nmem">0</span></button>
+       <button class="ia-close" onclick="cerrarIA()" aria-label="Cerrar chat">&times;</button>
+     </div>
+     <div class="ia-mem" id="ia-mem" hidden></div>
+     <div class="ia-body" id="ia-body" aria-live="polite"></div>
+     <div class="ia-sug" id="ia-sug">
+       <button onclick="sugerenciaIA(this)">¿Cómo vamos hoy?</button>
+       <button onclick="sugerenciaIA(this)">¿Qué hago ahora?</button>
+       <button onclick="sugerenciaIA(this)">Revisa los anuncios</button>
+       <button onclick="sugerenciaIA(this)">¿Qué tengo pendiente?</button>
+     </div>
+     <div class="ia-foot">
+       <div class="ia-input-row">
+         <textarea class="ia-input" id="ia-input" rows="1" maxlength="2000" placeholder="Escríbele a tu IA…" aria-label="Escríbele a la IA"></textarea>
+         <button class="ia-send" id="ia-send" onclick="enviarIA()" aria-label="Enviar">
+           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+         </button>
+       </div>
+       <div class="ia-pie" id="ia-pie"></div>
+     </div>
    </div>
   </div>
 </div>
 
 <script>
   var BASE=(location.hostname==='localhost'||location.hostname==='127.0.0.1')?'':'';
-  var clave=localStorage.getItem('deus-admin-key')||'';
+  // La clave queda guardada en este aparato para no pedirla en cada recarga.
+  // localStorage puede fallar (Safari en modo privado, almacenamiento lleno),
+  // así que todo pasa por estas tres funciones, que nunca lanzan error.
+  function leerClave(){ try{ return localStorage.getItem('deus-admin-key')||''; }catch(e){ return ''; } }
+  function guardarClave(k){ try{ localStorage.setItem('deus-admin-key',k); }catch(e){} }
+  function borrarClave(){ try{ localStorage.removeItem('deus-admin-key'); }catch(e){} }
+  var clave=leerClave();
   var tickets=[];
 
   function money(n){ return '$'+(Number(n)||0).toLocaleString('es-CL'); }
@@ -1100,25 +1422,46 @@
   function fecha(s){ try{ return new Date(s).toLocaleString('es-CL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(e){ return '—'; } }
 
   // Navegación del sidebar (scroll a la sección + estado activo)
-  // Secciones plegables (Últimas ventas y Tickets del sorteo): empiezan
-  // cerradas para que el panel muestre primero lo que se mira a diario.
+  // Secciones plegables: empiezan cerradas para que el panel muestre primero
+  // lo que se mira a diario. Desde el 2-dic-2026 (pedido del dueño) también
+  // checkout, gasto por hora, Ads, canales, conducta, qué lleva a comprar,
+  // negocio y reseñas, además de Últimas ventas y Tickets del sorteo.
   // Sin `abrir` alterna; con true/false abre o cierra.
   function plegar(id, abrir){
     var s=document.getElementById(id); if(!s) return;
     var cerrar = abrir===undefined ? !s.classList.contains('cerrada') : !abrir;
     s.classList.toggle('cerrada', cerrar);
     var b=s.querySelector('.plegar-btn'); if(b) b.textContent = cerrar ? 'Mostrar ▾' : 'Ocultar ▴';
+    // Los gráficos que se dibujaron escondidos quedaron de ancho 0: al abrir se redibujan
+    // y, si se deslizan de lado, parten mostrando lo más nuevo.
+    if(!cerrar){ try{ window.dispatchEvent(new Event('resize')); }catch(e){} setTimeout(graficosAlFinal, 60); }
   }
   // Ir desde la barra lateral a una sección plegada la abre.
-  function irA(id, el){ var t=document.getElementById(id); if(t && t.classList.contains('cerrada')) plegar(id, true); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); if(el){ var ns=document.querySelectorAll('.nav-i'); for(var i=0;i<ns.length;i++) ns[i].classList.remove('active'); el.classList.add('active'); } }
+  function irA(id, el){ marcarUso(id,'n'); var t=document.getElementById(id); if(t && t.classList.contains('cerrada')) plegar(id, true); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); if(el){ var ns=document.querySelectorAll('.nav-i'); for(var i=0;i<ns.length;i++) ns[i].classList.remove('active'); el.classList.add('active'); } }
 
   function entrar(){
     var k=document.getElementById('key').value.trim();
     if(!k){ return; }
-    clave=k;
+    clave=k; intentosStats=0;
+    document.getElementById('loginErr').textContent='';
     cargar(true);
   }
-  function salir(){ localStorage.removeItem('deus-admin-key'); location.reload(); }
+  function salir(){ borrarClave(); location.reload(); }
+  // Pantalla de entrada: «conectando» (con clave guardada, sin el campo de
+  // clave, para que no parezca que hay que escribirla) o el formulario.
+  function modoConectando(txt){
+    document.getElementById('loginTxt').textContent=txt;
+    document.getElementById('loginForm').hidden=true;
+    document.getElementById('loginOtra').hidden=false;
+  }
+  function modoClave(err){
+    clearTimeout(reintentoStats);
+    document.getElementById('loginTxt').textContent='Ingresa tu clave para ver el panel.';
+    document.getElementById('loginForm').hidden=false;
+    document.getElementById('loginOtra').hidden=true;
+    document.getElementById('loginErr').textContent=err||'';
+  }
+  function otraClave(){ modoClave(''); var k=document.getElementById('key'); k.value=''; k.focus(); }
 
   // ── Reseñas cargadas desde el panel (services/resenas.js) ──
   // Lo que se publica acá aparece en el carrusel de la web en menos de un minuto.
@@ -1349,6 +1692,7 @@
 
   // Embudo: barras proporcionales a las visitas (la base = 100%) y % de cada paso.
   function pintarEmbudo(e, conv){
+    if(!document.getElementById('funnel')) return; // el embudo general se sacó del panel (2-dic-2026)
     var vis=e.visitas||0, co=e.checkouts||0, pay=e.ventas||0;
     var base=Math.max(vis,1);
     var pct=function(n){ return Math.round(n/base*100); };
@@ -1736,7 +2080,7 @@
         return;
       }
       var n=vts.length;
-      pct.childNodes[0].nodeValue = (vis ? +((n/vis)*100).toFixed(2) : 0) + '% ';
+      pct.childNodes[0].nodeValue = fmtPct(vis ? n/vis*100 : 0, 2) + ' ';
       if(det) det.textContent = n+' de '+vis;
     }
     poner('s-conv-hoy','s-conv-hoy-d', 1);
@@ -1745,7 +2089,7 @@
     // Histórica: la calcula el backend sobre todo el historial.
     var h=document.getElementById('s-conv'), hd=document.getElementById('s-conv-d');
     if(h){
-      h.childNodes[0].nodeValue = (d.conversion!=null?d.conversion:0)+'% ';
+      h.childNodes[0].nodeValue = fmtPct(d.conversion!=null?d.conversion:0, 2) + ' ';
       var nv=(d.ventas&&d.ventas.total&&d.ventas.total.count)||0;
       var vv=(d.embudo&&d.embudo.visitas)||0;
       if(hd) hd.textContent = vv ? (nv+' de '+vv) : '';
@@ -1971,6 +2315,653 @@
     cont.innerHTML=html;
   }
 
+  // ── Hoy, de un vistazo (opción 1 elegida por el dueño, 2-dic-2026) ──
+  // Cada número de hoy con su comparación y su tendencia de 14 días:
+  //  · ventas y visitas: contra AYER A ESTA HORA (el servidor cuenta las
+  //    ventas de ayer hasta esta hora y guarda las visitas por hora desde el
+  //    2-dic; sin esas horas, se muestra el total de ayer sin %).
+  //  · conversión: contra el promedio de los 7 días anteriores (es un %: se
+  //    puede comparar con días completos).
+  //  · utilidad y anuncios: con el promedio de 7 días como referencia, sin %
+  //    (el gasto de Meta llega por día, no por hora).
+  var hoyDatos = null, correosHoyN = null;
+  function fmtPct(n, dec){ return (Number(n)||0).toLocaleString('es-CL', { maximumFractionDigits: dec==null ? 2 : dec }) + '%'; }
+  function ponerHTML(id, html){ var e = document.getElementById(id); if (e) e.innerHTML = html; }
+  // Línea de tendencia (sin ejes): solo la forma de los últimos días.
+  function sparkSVG(arr, color){
+    var v = (arr || []).map(function(x){ return Number(x) || 0; });
+    if (v.length < 2) return '';
+    var w = 200, h = 30, mx = Math.max.apply(null, v), mn = Math.min.apply(null, v), r = (mx - mn) || 1;
+    var d = v.map(function(y, i){ return (i ? 'L' : 'M') + ((i / (v.length - 1)) * (w - 4) + 2).toFixed(1) + ' ' + (h - 3 - (y - mn) / r * (h - 6)).toFixed(1); }).join(' ');
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/></svg>';
+  }
+  // "▲ +25% vs ayer a esta hora": verde si sube, rojo si baja.
+  function deltaHTML(hoy, ref, texto){
+    if (!(ref > 0)) return '';
+    var p = (hoy - ref) / ref * 100, sube = p >= 0;
+    return '<span class="' + (sube ? 't-up' : 't-down') + '">' + (sube ? '▲ +' : '▼ −') + Math.round(Math.abs(p)) + '%</span> ' + texto;
+  }
+  function horaChileAhora(){
+    var a = new Date();
+    return { h: Number(a.toLocaleString('en-US', { timeZone: 'America/Santiago', hour: 'numeric', hourCycle: 'h23' })) % 24,
+             m: Number(a.toLocaleString('en-US', { timeZone: 'America/Santiago', minute: 'numeric' })) || 0 };
+  }
+  // Visitas de ayer hasta esta misma hora: las horas completas más la parte de la hora en curso.
+  function visitasAyerHasta(ayer, h, m){
+    var t = 0; for (var i = 0; i < h; i++) t += Number(ayer[i]) || 0;
+    return t + (Number(ayer[h]) || 0) * m / 60;
+  }
+  // Conversión de los 7 días anteriores a hoy: ventas ÷ visitas sumadas (no promedio de %).
+  function conversion7(dias){
+    var prev = (dias || []).slice(-8, -1), v = 0, vis = 0;
+    prev.forEach(function(x){ v += x.ventas || 0; vis += x.visitas || 0; });
+    return vis ? v / vis * 100 : null;
+  }
+  function pintarHoy(d){
+    hoyDatos = d;
+    var vh = (d.ventas && d.ventas.hoy) || { count: 0 }, va = d.ventas && d.ventas.ayerHastaAhora;
+    ponerHTML('t-vent-d', va ? (va.count > 0 ? deltaHTML(vh.count, va.count, 'vs ayer a esta hora (' + va.count + ')') : 'ayer a esta hora: 0') : '');
+    ponerHTML('t-vent-sp', sparkSVG((d.ventas30 || []).slice(-14).map(function(x){ return x.ventas; }), '#3fd9dc'));
+    var u30 = d.ultimos30 || [], ayer = (d.vistasHora && d.vistasHora.ayer) || [];
+    if (ayer.length) {
+      var hm = horaChileAhora(), ref = visitasAyerHasta(ayer, hm.h, hm.m);
+      ponerHTML('t-vis-d', ref > 0 ? deltaHTML(d.vistasHoy, ref, 'vs ayer a esta hora') : '');
+    } else {
+      var ay = u30.length > 1 ? u30[u30.length - 2].vistas : null;
+      ponerHTML('t-vis-d', ay != null ? 'ayer: ' + num0(ay) + ' en el día' : '');
+    }
+    ponerHTML('t-vis-sp', sparkSVG(u30.slice(-14).map(function(x){ return x.vistas; }), '#3fd9dc'));
+    var c7 = conversion7(CONV_DIAS), cHoy = d.vistasHoy ? vh.count / d.vistasHoy * 100 : null;
+    if (c7 != null && cHoy != null) {
+      var dif = cHoy - c7, sube = dif >= 0;
+      ponerHTML('t-conv-d', '<span class="' + (sube ? 't-up' : 't-down') + '">' + (sube ? '▲ +' : '▼ −') + Math.abs(dif).toLocaleString('es-CL', { maximumFractionDigits: 2 }) + ' pts</span> vs prom. 7 días (' + fmtPct(c7, 2) + ')');
+    } else ponerHTML('t-conv-d', '');
+    ponerHTML('t-conv-sp', sparkSVG((CONV_DIAS || []).slice(-14).map(function(x){ return x.valor; }), '#3fd9dc'));
+    if (correosHoyN != null) ponerHTML('s-correos-pct', d.vistasHoy ? fmtPct(correosHoyN / d.vistasHoy * 100, 1) + ' de las visitas' : '');
+    pintarEmbudoHoy();
+    pintarAlertasHoy();
+  }
+  // Utilidad y anuncios de hoy salen de la misma respuesta que la utilidad diaria.
+  function filasUtil(){
+    var h = utilHist.d; if (!h || !h.filas) return [];
+    return h.filas.slice().sort(function(a, b){ return a.fecha < b.fecha ? -1 : 1; });
+  }
+  function pintarHoyUtil(){
+    var f = filasUtil(); if (!f.length) return;
+    var hoyF = f[f.length - 1], prev = f.slice(-8, -1);
+    var prom = prev.length ? prev.reduce(function(a, x){ return a + (Number(x.utilidad) || 0); }, 0) / prev.length : null;
+    if (!diasElegidosUtil().length) ponerHTML('t-util-d', prom != null ? 'prom. 7 días: ' + (prom < 0 ? '−' : '') + money0(Math.abs(prom)) + ' al día' : '');
+    else ponerHTML('t-util-d', '');
+    ponerHTML('t-util-sp', sparkSVG(f.slice(-14).map(function(x){ return x.utilidad; }), '#69c46d'));
+    var ads = Number(hoyF.ads) || 0, ped = Number(hoyF.pedidos) || 0, ing = Number(hoyF.ingresos) || 0;
+    ponerHTML('t-ads', money0(ads));
+    ponerHTML('t-ads-d', utilHist.d.adsOk === false ? '⚠ sin datos de Meta'
+      : ped ? money0(ads / ped) + ' por venta' + (ads ? ' · ' + (ing / ads).toLocaleString('es-CL', { maximumFractionDigits: 1 }) + 'x retorno' : '')
+      : 'todavía sin ventas hoy');
+    ponerHTML('t-ads-sp', sparkSVG(f.slice(-14).map(function(x){ return x.ads; }), '#8ea3a8'));
+    pintarCascada();
+    pintarAlertasHoy();
+  }
+  // Embudo de hoy: visitas → correos (ruleta) → abrieron el checkout → pagaron.
+  function pintarEmbudoHoy(){
+    var cont = document.getElementById('hoy-embudo'); if (!cont || !hoyDatos) return;
+    var d = hoyDatos, vis = d.vistasHoy || 0;
+    var hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
+    var co = ((d.conductaPorDia || {})[hoy] || {})['co:1abrio'] || 0, pag = (d.ventas && d.ventas.hoy && d.ventas.hoy.count) || 0;
+    var pasos = [['👀 Visitas', vis], ['📧 Dejaron su correo', correosHoyN], ['🛒 Abrieron el checkout', co], ['✅ Pagaron', pag]];
+    var base = Math.max(vis, 1);
+    cont.innerHTML = pasos.filter(function(p){ return p[1] != null; }).map(function(p, i){
+      var pc = p[1] / base * 100;
+      return '<div class="he-fila"><div class="he-top"><span>' + p[0] + '</span><span><b>' + num0(p[1]) + '</b>' + (i ? '<small>· ' + fmtPct(pc, pc < 10 ? 1 : 0) + '</small>' : '') + '</span></div>' +
+        '<div class="he-barra"><i style="width:' + (p[1] ? Math.max(0.6, Math.min(100, pc)) : 0) + '%"></i></div></div>';
+    }).join('') +
+      '<div class="he-nota">' + (co ? 'De los que abrieron el checkout, pagó el <b>' + fmtPct(pag / co * 100, 0) + '</b>.' : 'Todavía nadie abre el checkout hoy.') + '</div>';
+  }
+  // Alertas de hoy: solo lo que pide hacer algo.
+  function pintarAlertasHoy(){
+    var cont = document.getElementById('alertas-hoy'); if (!cont) return;
+    var html = '', d = hoyDatos;
+    if (d && (d.vistasHoy || 0) >= 100) {
+      var c7 = conversion7(CONV_DIAS), cHoy = ((d.ventas && d.ventas.hoy && d.ventas.hoy.count) || 0) / d.vistasHoy * 100;
+      if (c7 != null && c7 > 0) {
+        if (cHoy >= c7) html += '<div class="alerta verde">🟢 La conversión de hoy (<b>' + fmtPct(cHoy, 2) + '</b>) va sobre tu promedio de 7 días (' + fmtPct(c7, 2) + ').</div>';
+        else if (cHoy < c7 * 0.7) html += '<div class="alerta ambar">🟡 La conversión de hoy (<b>' + fmtPct(cHoy, 2) + '</b>) va bajo tu promedio de 7 días (' + fmtPct(c7, 2) + '): revisa los anuncios y el checkout.</div>';
+      }
+    }
+    if (utilHist.d && utilHist.d.adsOk === false) html += '<div class="alerta ambar">🟡 Meta no entregó el gasto de anuncios: la utilidad puede verse más alta de lo que es.</div>';
+    var f = filasUtil(), hm = horaChileAhora();
+    if (f.length && hm.h >= 18 && (Number(f[f.length - 1].utilidad) || 0) < 0) html += '<div class="alerta">🔴 La utilidad de hoy va en negativo a esta hora: el gasto en anuncios va más rápido que las ventas.</div>';
+    cont.innerHTML = html;
+  }
+  // Cascada: de lo vendido a la utilidad en los últimos N días (Hoy, 7 o 30).
+  var CASCADA_DIAS = 7;
+  function cascadaDias(n){
+    CASCADA_DIAS = n;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-cdias]'), function(b){ b.classList.toggle('on', b.getAttribute('data-cdias') === String(n)); });
+    pintarCascada();
+  }
+  window.cascadaDias = cascadaDias;
+  function pintarCascada(){
+    var cont = document.getElementById('cascada'); if (!cont) return;
+    var todas = filasUtil();
+    if (!todas.length) { cont.innerHTML = '<div class="cs-nota">' + esc(utilHist.fallo || 'Calculando…') + '</div>'; return; }
+    var filas = todas.slice(-CASCADA_DIAS), ant = todas.slice(-2 * CASCADA_DIAS, -CASCADA_DIAS);
+    var t = utilDeDias(filas, filas.map(function(x){ return x.fecha; })).total;
+    var ing = t.ingresos || 0, util = t.utilidad || 0, ped = t.pedidos || 0, ads = t.ads || 0;
+    var costos = [['− Bandas', t.costoBandas], ['− Envíos', t.costoEnvios], ['− Pasarela', t.pasarela], ['− Mercado Libre', t.cargosML], ['− Anuncios (con IVA)', ads]];
+    // Lo que no calce con las columnas (ajustes de ML del mes) va aparte: la cascada siempre suma exacto.
+    var otros = Math.round(ing - costos.reduce(function(a, c){ return a + (Number(c[1]) || 0); }, 0) - util);
+    if (otros) costos.push(['− Otros ajustes', otros]);
+    var base = Math.max(ing, 1), pos = ing, html = '';
+    var fila = function(lbl, barra, num, cls){ return '<div class="cs' + (cls ? ' ' + cls : '') + '"><span>' + lbl + '</span><div class="pista">' + barra + '</div><span class="n">' + num + '</span></div>'; };
+    var plata = function(n){ return (n < 0 ? '−' : '') + money0(Math.abs(n)); };
+    html += fila('Vendido', '<i style="left:0;width:100%;background:linear-gradient(90deg,#17a6ab,#3fd9dc)"></i>', money0(ing));
+    costos.forEach(function(c){
+      var v = Number(c[1]) || 0; if (!v) return;
+      pos -= v;
+      var izq = Math.max(0, pos) / base * 100, ancho = Math.min(Math.abs(v) / base * 100, 100);
+      html += fila(c[0], '<i style="left:' + izq.toFixed(2) + '%;width:' + Math.max(0.6, ancho).toFixed(2) + '%;background:rgba(224,122,106,.8)"></i>', '<span class="t-down">' + plata(-v) + '</span>');
+    });
+    html += fila('<b>= Utilidad</b>', '<i style="left:0;width:' + Math.max(0.6, Math.min(Math.abs(util) / base * 100, 100)).toFixed(2) + '%;background:' + (util >= 0 ? 'linear-gradient(90deg,#4fae54,#69c46d)' : 'rgba(224,122,106,.8)') + '"></i>',
+      '<span class="' + (util >= 0 ? 't-up' : 't-down') + '">' + plata(util) + '</span>', 'total');
+    var kp = function(t1, v, sub){ return '<div><span>' + t1 + '</span><b>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
+    html += '<div class="cs-kpis">' +
+      kp('Margen', ing ? fmtPct(util / ing * 100, 1) : '—', 'de lo vendido') +
+      kp('Costo por venta', ped ? money0(ads / ped) : '—', 'anuncios ÷ ventas') +
+      kp('Retorno anuncios', ads ? (ing / ads).toLocaleString('es-CL', { maximumFractionDigits: 1 }) + 'x' : '—', 'vendido por cada $1') +
+      kp('Utilidad por venta', ped ? plata(util / ped) : '—', ped + (ped === 1 ? ' venta' : ' ventas')) + '</div>';
+    var notas = [];
+    if (CASCADA_DIAS > 1 && ant.length === CASCADA_DIAS) {
+      var uAnt = utilDeDias(ant, ant.map(function(x){ return x.fecha; })).total.utilidad || 0;
+      if (uAnt > 0) notas.push('Utilidad ' + deltaHTML(util, uAnt, 'vs los ' + CASCADA_DIAS + ' días anteriores') + '.');
+    }
+    if (t.ruleta > 0) notas.push('Premios de la ruleta: ' + money0(t.ruleta) + ', ya descontados de lo vendido (no se restan dos veces).');
+    if (utilHist.d.adsOk === false) notas.push('⚠ Meta no entregó el gasto de anuncios: la utilidad sale más alta de lo que es.');
+    if (notas.length) html += '<div class="cs-nota">' + notas.join('<br>') + '</div>';
+    cont.innerHTML = html;
+  }
+
+  // ── Correos por momento de la ruleta (3-dic-2026) ──
+  // Nombres cortos: en el celular la tabla cabe sin deslizar. "2ª" = la
+  // segunda oportunidad (sale una vez a quien la cerró sin girar).
+  var RU_MOMENTOS = [
+    ['inicio', 'Sola a los 3 s'], ['pestana', 'Pestaña del costado'], ['cupon', 'Cupón del checkout'],
+    ['checkout', '2ª: cerró el checkout'], ['interes', '2ª: 60 s y vio el precio'],
+    ['vuelta', '2ª: volvió otro rato'], ['salida', '2ª: iba a cerrar (PC)']
+  ];
+  var ULT_CONDUCTA_DIA = null; // conductaPorDia de las métricas (lo deja pintarTodo)
+  // Para cada momento, en los últimos `dias` días: sesiones que vieron la
+  // ruleta así (conducta) y correos NUEVOS que la dejaron así (lista de la
+  // ruleta: cada correo cuenta una vez, el día que lo dejó por primera vez,
+  // sin los códigos generados a mano). `hoy` (AAAA-MM-DD) solo lo pasan los tests.
+  function correosPorMomento(personas, conductaPorDia, dias, hoy){
+    var diaChile = function(ms){ return new Date(ms).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    var fin = hoy || diaChile(Date.now());
+    var base = Date.UTC(+fin.slice(0,4), +fin.slice(5,7)-1, +fin.slice(8,10), 12);
+    var enVentana = {};
+    for (var i = 0; i < dias; i++) enVentana[new Date(base - i*86400000).toISOString().slice(0,10)] = true;
+    var primera = {};
+    (personas||[]).forEach(function(p){
+      if (!p || p.manual || !p.fecha) return;
+      var k = String(p.email||'').toLowerCase(); if (!k) return;
+      if (!primera[k] || p.fecha < primera[k].fecha) primera[k] = p;
+    });
+    var correos = {};
+    Object.keys(primera).forEach(function(k){
+      var p = primera[k];
+      if (!enVentana[diaChile(Date.parse(p.fecha))]) return;
+      var o = p.origen || 'sin-dato';
+      correos[o] = (correos[o]||0) + 1;
+    });
+    var vistas = {};
+    Object.keys(enVentana).forEach(function(f){
+      var c = (conductaPorDia||{})[f] || {};
+      RU_MOMENTOS.forEach(function(m){ vistas[m[0]] = (vistas[m[0]]||0) + (Number(c['accion:ruleta-vista-' + m[0]])||0); });
+    });
+    var filas = RU_MOMENTOS.map(function(m){
+      var v = vistas[m[0]]||0, n = correos[m[0]]||0;
+      return { id: m[0], nombre: m[1], vistas: v, correos: n, pct: v ? n / v * 100 : null };
+    }).filter(function(f){ return f.vistas || f.correos; });
+    filas.sort(function(a, b){ return b.correos - a.correos; });
+    return { filas: filas, sinDato: correos['sin-dato'] || 0 };
+  }
+  function pintarCorreosMomento(){
+    if (!document.getElementById('t-ru-mom') || !ruleta) return;
+    var r = correosPorMomento(ruleta.personas, ULT_CONDUCTA_DIA, 14);
+    rows('#t-ru-mom', r.filas, function(f){
+      return '<td>' + esc(f.nombre) + '</td><td>' + num0(f.vistas) + '</td><td>' + num0(f.correos) + '</td><td>' + (f.pct != null ? fmtPct(f.pct, 1) : '—') + '</td>';
+    }, 'ru-mom-empty');
+    var nota = document.getElementById('ru-mom-nota');
+    if (nota) { nota.textContent = r.sinDato ? r.sinDato + ' de antes de medir' : ''; nota.style.display = r.sinDato ? '' : 'none'; }
+  }
+
+  // ── Correos de la ruleta de punta a punta (3-dic-2026) ──
+  // `hoy` (AAAA-MM-DD) solo lo pasan los tests.
+  function correosRuletaEmbudo(personas, conductaPorDia, bajasFechas, dias, hoy){
+    var diaChile = function(ms){ return new Date(ms).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    var fin = hoy || diaChile(Date.now());
+    var base = Date.UTC(+fin.slice(0,4), +fin.slice(5,7)-1, +fin.slice(8,10), 12);
+    var enVentana = {};
+    for (var i = 0; i < dias; i++) enVentana[new Date(base - i*86400000).toISOString().slice(0,10)] = true;
+    var dentro = function(iso){ var t = Date.parse(iso); return !isNaN(t) && !!enVentana[diaChile(t)]; };
+    var f = { premio: { enviados:0, clics:0, compras:0 }, rec1: { enviados:0, clics:0, compras:0 }, rec2: { enviados:0, clics:0, compras:0 } };
+    (personas||[]).forEach(function(p){
+      if (!p || p.manual) return;
+      if (dentro(p.fecha)) f.premio.enviados++;
+      var r1 = p.recordatorioResultado === 'enviado' && p.recordatorio ? p.recordatorio : null, r2 = p.recordatorio2 || null;
+      if (r1 && dentro(r1)) f.rec1.enviados++;
+      if (r2 && dentro(r2)) f.rec2.enviados++;
+      if (p.estado === 'usado' && p.usadoEn && dentro(p.usadoEn)) {
+        var t = Date.parse(p.usadoEn);
+        if (r2 && t > Date.parse(r2)) f.rec2.compras++;
+        else if (r1 && t > Date.parse(r1)) f.rec1.compras++;
+        else f.premio.compras++;
+      }
+    });
+    var ev = function(k){ var n = 0; Object.keys(enVentana).forEach(function(d){ n += Number(((conductaPorDia||{})[d]||{})['accion:' + k]) || 0; }); return n; };
+    f.premio.clics = ev('correo-premio') + ev('correo-premio2');
+    f.rec1.clics = ev('correo-rec1');
+    f.rec2.clics = ev('correo-rec2');
+    // Los envíos del panel (rescate y 11:11): sus códigos salen de esa campaña.
+    var campana = function(nombre, eventos){
+      var d = { enviados:0, clics:0, compras:0 };
+      (personas||[]).forEach(function(p){
+        if (!p || p.campana !== nombre) return;
+        if (dentro(p.fecha)) d.enviados++;
+        if (p.estado === 'usado' && p.usadoEn && dentro(p.usadoEn)) d.compras++;
+      });
+      eventos.forEach(function(k){ d.clics += ev(k); });
+      return d;
+    };
+    f.resc = campana('rescate', ['correo-resc1', 'correo-resc2']);
+    f.promo = campana('11.11', ['correo-promo']);
+    var bajas = (bajasFechas||[]).filter(function(ms){ return enVentana[diaChile(Number(ms))]; }).length;
+    return {
+      filas: [
+        { id:'premio', nombre:'🎁 Premio (al girar)', d:f.premio },
+        { id:'rec1', nombre:'⏰ Recordatorio (sube a 10%)', d:f.rec1 },
+        { id:'rec2', nombre:'⌛ Último aviso', d:f.rec2 },
+        { id:'resc', nombre:'🛟 Rescate (2 correos)', d:f.resc },
+        { id:'promo', nombre:'🪄 Correo 11:11', d:f.promo }
+      ].filter(function(x){ return x.d.enviados || x.d.clics || x.d.compras; }),
+      bajas: bajas
+    };
+  }
+  function pintarCorreosRuleta(){
+    if (!document.getElementById('t-ru-mail') || !ruleta) return;
+    var r = correosRuletaEmbudo(ruleta.personas, ULT_CONDUCTA_DIA, ruleta.bajasFechas, 14);
+    var pct = function(n, de){ return de ? ' <small style="color:#9aa6aa">' + fmtPct(n / de * 100, 1) + '</small>' : ''; };
+    rows('#t-ru-mail', r.filas, function(x){
+      return '<td>' + esc(x.nombre) + '</td><td>' + num0(x.d.enviados) + '</td><td>' + num0(x.d.clics) + pct(x.d.clics, x.d.enviados) +
+        '</td><td>' + num0(x.d.compras) + pct(x.d.compras, x.d.enviados) + '</td>';
+    }, 'ru-mail-empty');
+    var b = document.getElementById('ru-mail-bajas');
+    if (b) { b.textContent = r.bajas ? r.bajas + (r.bajas === 1 ? ' se dio de baja' : ' se dieron de baja') : ''; b.style.display = r.bajas ? '' : 'none'; }
+  }
+
+  // ── Pedidos recientes con su botón a Starken (2-dic-2026) ──
+  // El servidor ya dice si cada pedido está pagado o enviado y trae el link a
+  // Starken solo para los pagados sin enviar (services/pedidos-panel.js).
+  function pintarPedidos(lista){
+    if (!document.getElementById('t-pedidos')) return;
+    lista = lista || [];
+    var porEnviar = lista.filter(function(p){ return p.pagado && !p.enviado; }).length;
+    var pill = document.getElementById('ped-por-enviar');
+    if (pill) pill.textContent = porEnviar ? porEnviar + ' por enviar' : '';
+    // El estado va al lado del nombre (en el celular la tabla se desliza y
+    // así el botón se ve sin moverla). Un pedido por enviar muestra el botón
+    // en vez de la palabra "Pagado".
+    rows('#t-pedidos', lista, function(p){
+      var link = /^https:\/\//.test(String(p.starken || '')) ? String(p.starken).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
+      var est = link ? '<a class="ped-starken" href="' + link + '" target="_blank" rel="noopener">📦 Starken</a>'
+        : p.enviado ? '🚚 Enviado' : p.pagado ? '✅ Pagado' : (p.estado === 'rejected' ? '✖ Rechazado' : '⏳ Sin pagar');
+      return '<td>' + esc(p.nombre || '—') + '</td><td>' + est + '</td><td>' + fecha(p.fecha) + '</td><td>' + esc(p.comuna || '—') +
+        '</td><td>' + esc(p.color || '—') + '</td><td>' + money(p.total) + '</td>';
+    }, 'pedidos-empty');
+  }
+
+  // ── IA DEUS: el chat del panel (pedido del dueño, 4-dic-2026) ──
+  // La conversación vive en el servidor (services/asistente.js), así sigue
+  // igual en el PC y en el celular. El POST deja el mensaje y responde al tiro
+  // (Netlify corta a los ~26 s); mientras la IA piensa se pregunta cada 2,5 s,
+  // con el chat abierto cada 20 s y cerrado cada minuto (así aparecen solas las
+  // revisiones de la IA). El servidor solo manda todo de nuevo si algo cambió.
+  var IA = { st: null, v: null, abierto: false, timer: null, enviando: false, visto: 0, memAbierta: false, html: '', alBajar: false };
+  try { IA.visto = parseInt(localStorage.getItem('deus-ia-visto'), 10) || 0; } catch(e) {}
+  var IA_ICONO_ACC = { pausar_campana: '⏸️', activar_campana: '▶️', cambiar_presupuesto: '💸', ajustar_stock: '📦', stock_sin_contar: '📦', cargar_venta: '🧾', anotar_devolucion: '↩️', bloquear_ip: '🛡️', desbloquear_ip: '🔓' };
+  var IA_ESTADO_ACC = { ejecutando: '⏳ Ejecutando…', hecha: '✅ Hecho', rechazada: 'Descartada', vencida: 'Venció: pídele una nueva con los números de hoy', fallo: '⚠ No se pudo' };
+
+  // Texto de la IA → HTML seguro: se escapa todo y después solo se permite **negrita**.
+  function formatoIA(t){
+    return esc(t).replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>');
+  }
+  function diaCL(d){ return d.toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }); }
+  function horaIA(iso){
+    try {
+      var d = new Date(iso);
+      if (isNaN(d)) return '';
+      var op = { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false };
+      if (diaCL(d) !== diaCL(new Date())) { op.day = '2-digit'; op.month = '2-digit'; }
+      return d.toLocaleString('es-CL', op);
+    } catch(e){ return ''; }
+  }
+  function haceIA(iso){
+    var min = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    if (isNaN(min)) return '';
+    if (min < 1) return 'recién';
+    if (min < 60) return 'hace ' + min + ' min';
+    var h = Math.floor(min / 60);
+    return h < 24 ? 'hace ' + h + ' h' : 'el ' + horaIA(iso);
+  }
+  function bienvenidaIA(st){
+    var hs = (st.horas || []).map(function(x){ return x + ':00'; });
+    return 'Hola 👋 Soy **IA DEUS**, tu socio dentro del panel.\n' +
+      (hs.length ? 'Reviso la tienda sola a las ' + hs.join(', ') + ' y te escribo lo importante (con el aviso de ventas activado, también te llega al celular).\n' : '') +
+      (st.horaLectura != null ? 'Cada día a las ' + st.horaLectura + ':00 leo internet (Meta Ads, la competencia, ideas para vender más) y te traigo lo útil, con ideas para tu tienda.\n' : '') +
+      'Califica lo que te digo de 1 a 3 ★: lo de 3 estrellas me queda como guía para lo que te recomiende después.\n' +
+      'Si me ordenas un cambio (el stock, pausar una campaña, cargar una venta de Mercado Libre, anotar una devolución), lo hago al tiro y te dejo «Deshacer» por 24 horas.\n' +
+      'Pregúntame lo que quieras: cómo va el día, qué hacer con los anuncios, por qué bajó la conversión… Guardo lo que aprendo de ti y de la tienda, y reviso si lo que te recomiendo funciona.';
+  }
+  function accionHtmlIA(a){
+    var id = Number(a.id);
+    var h = '<div class="ia-acc ' + esc(a.estado) + '"><div class="ia-acc-t">' + (IA_ICONO_ACC[a.tipo] || '📣') + ' ' + esc(a.texto) + '</div>';
+    if (a.motivo) h += '<div class="ia-acc-m">' + esc(a.motivo) + '</div>';
+    if (a.estado === 'propuesta') {
+      h += '<div class="ia-acc-b"><button class="si" onclick="decidirIA(' + id + ',\'aprobar\',this)">Hacerlo</button>' +
+        '<button onclick="decidirIA(' + id + ',\'rechazar\',this)">No, gracias</button></div>';
+    } else {
+      // Lo que el dueño le ordenó en el chat se hace al tiro: queda «Deshacer» por 24 h.
+      var est = a.deshecha ? '↩ Deshecho' : (IA_ESTADO_ACC[a.estado] || a.estado) + (a.estado === 'hecha' && a.directa ? ' · lo pediste tú' : a.estado === 'hecha' && a.defensa ? ' · lo hizo para defender la web' : '');
+      h += '<div class="ia-acc-e">' + esc(est) + (a.estado === 'fallo' && a.error ? ': ' + esc(a.error) : '') + '</div>';
+      if (a.deshacible) h += '<div class="ia-acc-b"><button onclick="deshacerIA(' + id + ',this)">↩ Deshacer</button></div>';
+    }
+    return h + '</div>';
+  }
+  function deshacerIA(id, b){
+    if (!confirm('¿Deshacer este cambio? Queda como estaba antes.')) return;
+    decidirIA(id, 'deshacer', b);
+  }
+  // Las páginas que leyó la IA: solo enlaces http(s), con el dominio a la vista.
+  function fuentesHtmlIA(fs){
+    var ok = (fs || []).filter(function(f){ return f && /^https?:\/\//i.test(String(f.url || '')); });
+    if (!ok.length) return '';
+    return '<div class="ia-fuentes">📚 ' + ok.map(function(f){
+      var u = String(f.url), dom = u.replace(/^https?:\/\//i, '').split(/[\/?#]/)[0].replace(/^www\./, '');
+      return '<a href="' + esc(u).replace(/"/g, '%22') + '" target="_blank" rel="noopener noreferrer nofollow" title="' + esc(f.titulo || dom).replace(/"/g, '&quot;') + '">' + esc(dom) + '</a>';
+    }).join(' · ') + '</div>';
+  }
+  var NIVEL_IA = { legendaria: '👑 Legendaria · hazla o estúdiala sí o sí', gold: '🥇 Gold', silver: '🥈 Silver' };
+  // De 1 a 3 estrellas. 3 = "súper inteligente": la IA lo guarda como guía.
+  function estrellasHtmlIA(id, valor, esIdea){
+    var T = esIdea ? ['No me interesa', 'Me interesa', '¡Me encanta! Que traiga más así'] : ['No me sirvió', 'Útil', 'Súper inteligente: que se guíe por esto'];
+    var h = '<span class="ia-estrellas" role="group" aria-label="Califica de 1 a 3 estrellas">';
+    for (var n = 1; n <= 3; n++) {
+      var t = n + (n === 1 ? ' estrella: ' : ' estrellas: ') + T[n - 1];
+      h += '<button class="' + (Number(valor) >= n ? 'on' : '') + '" onclick="valorarIA(' + Number(id) + ',' + n + ')" aria-label="' + t + '" title="' + t + '">★</button>';
+    }
+    return h + '</span>';
+  }
+  function msgHtmlIA(m){
+    if (m.rol === 'aviso') return '<div class="ia-msg aviso">' + esc(m.texto) + '</div>';
+    if (m.rol === 'dueno') return '<div class="ia-msg yo">' + esc(m.texto) + '<div class="ia-meta">' + esc(horaIA(m.fecha)) + '</div></div>';
+    var id = Number(m.id), idea = m.idea;
+    var cab = '', pie = '';
+    var nivel = idea ? (NIVEL_IA[idea.nivel] ? idea.nivel : 'silver') : '';
+    if (idea) {
+      var est = (IA.st && IA.st.ideas || []).filter(function(i){ return i.id === idea.id; })[0];
+      cab = '<div class="ia-idea-t">' + NIVEL_IA[nivel] + ' · ' + (idea.tipo === 'mejorar_existente' ? '🛠 Mejorar lo que tienes' : '💡 Idea nueva') + ' · esfuerzo ' + esc(idea.esfuerzo || 'medio') + '</div>' +
+        '<div class="ia-idea-h">' + esc(idea.titulo) + '</div>';
+      pie = (idea.porQueNivel ? '<div class="ia-nivel-pq">✦ ' + esc(idea.porQueNivel) + '</div>' : '') +
+        (idea.impacto ? '<div class="ia-acc-m">📈 ' + esc(idea.impacto) + '</div>' : '') +
+        (idea.fuente ? '<div class="ia-acc-m">📚 ' + esc(idea.fuente) + '</div>' : '') +
+        (est && est.estado === 'hecha' ? '<div class="ia-idea-e">✅ La hiciste: la IA mide si funcionó</div>' : '');
+    }
+    var tag = m.informe ? '📋 Mejoras de hoy' : m.tipo === 'revision' ? 'Revisión sola' : m.tipo === 'evento' ? '👀 Lo vi en vivo' : m.tipo === 'lectura' ? '📚 Lo que leí hoy' : '';
+    return '<div class="ia-msg bot' + (idea ? ' idea nv-' + nivel : m.tipo === 'revision' || m.tipo === 'evento' || m.tipo === 'lectura' ? ' rev' : '') + '">' + cab + formatoIA(m.texto) + pie +
+      fuentesHtmlIA(m.fuentes) +
+      (m.accion ? accionHtmlIA(m.accion) : '') +
+      '<div class="ia-meta">' + (tag ? '<span class="ia-rev-tag">' + tag + '</span>' : '') +
+      '<span>' + esc(horaIA(m.fecha)) + '</span>' + estrellasHtmlIA(id, m.valor, !!idea) + '</div></div>';
+  }
+  function pintarMemIA(){
+    var el = document.getElementById('ia-mem');
+    if (!el || !IA.st) return;
+    var st = IA.st, h = '<h4>🧠 Lo que aprendió (' + st.memoria.length + ')</h4>';
+    if (!st.memoria.length) h += '<p>Todavía nada. Cuéntale cosas de la tienda o de cómo te gusta trabajar: las va guardando sola.</p>';
+    else h += '<ul>' + st.memoria.slice().reverse().map(function(m){
+      return '<li><span>' + esc(m.texto) + '</span><button onclick="borrarMemIA(' + Number(m.id) + ')" aria-label="Olvidar esta nota" title="Olvidar">×</button></li>';
+    }).join('') + '</ul>';
+    var bib = st.biblioteca || [], ideas = st.ideas || [], plan = st.planLectura || [];
+    var TEMA = { meta: 'Meta Ads', web: 'Tienda', competencia: 'Competencia', clientes: 'Clientes', tendencias: 'Tendencias', otro: 'Otro' };
+    var EST = function(i){ return i.estado === 'hecha' ? '✅ hecha' : i.estado === 'descartada' ? '★ descartada' : i.estado === 'le_gusta' ? (i.estrellas === 3 ? '★★★ te encantó' : '★★ te interesó') : 'esperando tus ★'; };
+    var joyas = st.joyas || [];
+    h += '<h4>★★★ Lo que calificaste con 3 estrellas (' + joyas.length + ')</h4>';
+    if (!joyas.length) h += '<p>Cuando algo de la IA te parezca súper inteligente, dale 3 estrellas: queda acá y se guía por eso para lo que te recomiende después.</p>';
+    else h += '<ul>' + joyas.map(function(j){
+      return '<li><span>' + esc(j.texto.length > 220 ? j.texto.slice(0, 220) + '…' : j.texto) + '</span><button onclick="borrarMemIA(' + Number(j.id) + ')" aria-label="Que deje de guiarse por esto" title="Que deje de guiarse por esto">×</button></li>';
+    }).join('') + '</ul>';
+    h += '<h4>📚 Lo que leyó en internet (' + bib.length + ')</h4>';
+    if (!bib.length) h += '<p>' + (st.horaLectura != null ? 'Cada día a las ' + st.horaLectura + ':00 lee sobre un tema (Meta Ads, competencia, ideas para vender más…) y guarda acá lo útil.' : 'La lectura diaria está apagada.') + '</p>';
+    else h += '<ul>' + bib.map(function(b){
+      return '<li><span>' + esc(b.texto) + '<small>' + esc(TEMA[b.tema] || b.tema) + ' · ' + esc(b.fuente) + '</small></span><button onclick="borrarMemIA(' + Number(b.id) + ')" aria-label="Olvidar esto" title="Olvidar">×</button></li>';
+    }).join('') + '</ul>';
+    if (plan.length) h += '<p>📖 Lo próximo que va a leer: ' + plan.map(esc).join(' · ') + '</p>';
+    if (st.web && st.web.error) h += '<p>⚠ Internet en pausa: la API rechazó la búsqueda web (' + esc(st.web.error) + '). Revisa que esté activada en la consola de Anthropic.</p>';
+    else if (st.web && st.web.configurada) h += '<p>🌐 Búsquedas web hoy: ' + Number(st.web.busquedasHoy || 0) + ' de ' + Number(st.web.maxBusquedas || 0) + '.</p>';
+    h += '<h4>💡 Sus ideas (' + ideas.length + ')</h4>';
+    if (!ideas.length) h += '<p>Cuando encuentre algo que puedas hacer (como fue la ruleta), te lo deja como tarjeta en el chat. Califícala de 1 a 3 ★: así aprende qué ideas te sirven.</p>';
+    else {
+      var c = st.criterio || {}, INS = { legendaria: '👑', gold: '🥇', silver: '🥈' };
+      h += '<p>Su criterio: ' + ['legendaria', 'gold', 'silver'].map(function(n){
+        var x = c[n] || {};
+        return INS[n] + ' ' + Number(x.total || 0) + (x.calificadas ? ' (tus ★ promedio ' + String(x.promedio).replace('.', ',') + ')' : '');
+      }).join(' · ') + '. Si sus legendarias sacan pocas estrellas, ella misma se vuelve más exigente.</p>';
+      h += '<ul>' + ideas.slice(0, 15).map(function(i){
+        var res = i.resultado === 'si' ? ' · funcionó' : i.resultado === 'no' ? ' · no funcionó' : '';
+        return '<li><span>' + (INS[i.nivel] || '🥈') + ' ' + esc(i.titulo) + '<small>' + (i.tipo === 'mejorar_existente' ? 'Mejorar lo que tienes' : 'Idea nueva') + ' · ' + esc(EST(i)) + res + '</small></span></li>';
+      }).join('') + '</ul>';
+    }
+    var dis = st.disenos || [];
+    h += '<h4>📐 Lo que le pidió a Claude Code para el panel (' + dis.length + ')</h4>';
+    if (!dis.length) h += '<p>Estudia tus clics y tu scroll en el celular y en el PC. Cuando vea algo que se puede ordenar mejor, se lo deja pedido a Claude Code (quien programa el panel), con el dato.</p>';
+    else h += '<ul>' + dis.map(function(p){
+      var ap = p.aparato === 'movil' ? '📱 celular' : p.aparato === 'pc' ? '💻 PC' : '📱💻 los dos';
+      return '<li><span>' + esc(p.titulo) + '<small>' + esc(ap) + ' · ' + esc(p.dato) + '</small></span><button onclick="borrarMemIA(' + Number(p.id) + ')" aria-label="Descartar este pedido" title="Descartar">×</button></li>';
+    }).join('') + '</ul>';
+    h += '<h4>🔎 Por revisar si funcionó (' + st.seguimientos.length + ')</h4>';
+    if (!st.seguimientos.length) h += '<p>Nada agendado. Cuando te recomiende un cambio, lo agenda para revisar después si funcionó.</p>';
+    else h += '<ul>' + st.seguimientos.map(function(s){
+      return '<li><span>' + esc(s.que) + ' <span class="' + (s.vencido ? 'venc' : '') + '">· ' + (s.vencido ? 'toca revisarlo' : 'lo revisa el ' + esc(horaIA(s.revisarDesde))) + '</span></span></li>';
+    }).join('') + '</ul>';
+    // 🛡️ Seguridad: lo que vigila el servidor (se pide al abrir esta sección).
+    var seg = IA.seg;
+    if (seg) {
+      var hoyS = seg.hoy || {}, rev = seg.revisionDiaria || {}, probs = rev.problemas || [], bl = seg.bloqueadasAhora || [];
+      var graves = probs.filter(function(p){ return p && p.grave; }).length;
+      h += '<h4>🛡️ Seguridad de la web</h4><p>' + (graves ? '🔴 ' + graves + (graves === 1 ? ' problema grave' : ' problemas graves') + ' en la última revisión.' :
+        probs.length ? '🟡 ' + probs.length + (probs.length === 1 ? ' cosa' : ' cosas') + ' por mejorar.' : rev.fecha ? '✅ La última revisión salió bien (' + esc(rev.fecha) + ').' : 'La revisión diaria todavía no corre.') +
+        ' Hoy: ' + Number(hoyS.sondas || 0) + ' intentos de robots, ' + Number(hoyS.clavesMalas || 0) + ' claves malas en el panel y ' + Number(hoyS.bloqueosAutomaticos || 0) + ' bloqueos automáticos.</p>';
+      if (probs.length) h += '<ul>' + probs.map(function(p){ return '<li><span>' + (p.grave ? '🔴 ' : '🟡 ') + esc(p.texto) + '</span></li>'; }).join('') + '</ul>';
+      if (bl.length) h += '<p>Bloqueadas ahora:</p><ul>' + bl.map(function(b){
+        var cx = String(b.conexion || '');
+        return '<li><span>' + esc(cx) + ' · ' + esc(b.motivo) + '<small>' + esc(b.por) + ' · hasta el ' + esc(b.hasta) + '</small></span>' +
+          (/^ip#[0-9a-f]{8}$/.test(cx) ? '<button onclick="desbloquearSegIA(\'' + cx + '\',this)" aria-label="Desbloquear esta conexión" title="Desbloquear">🔓</button>' : '') + '</li>';
+      }).join('') + '</ul>';
+      var evs = (seg.ultimosEventos || []).slice(0, 5);
+      if (evs.length) h += '<p>Lo último:</p><ul>' + evs.map(function(e){ return '<li><span>' + esc(e.texto) + '<small>' + esc(e.hora) + '</small></span></li>'; }).join('') + '</ul>';
+    }
+    var bit = st.bitacora || [], AREA = { panel: 'Panel', tienda: 'Tienda', ruleta: 'Ruleta', checkout: 'Checkout', envios: 'Envíos', correos: 'Correos', ia: 'IA DEUS' };
+    if (bit.length) {
+      h += '<h4>🛠️ Lo que sabe que hemos cambiado (' + Number(st.cambiosEnBitacora || bit.length) + ')</h4><p>Lo cruza con los números para ver qué funcionó. Estos son los últimos:</p>';
+      h += '<ul>' + bit.map(function(c){
+        var f = String(c.fecha || '').split('-');
+        return '<li><span>' + esc(c.cambio) + '<small>' + esc(AREA[c.area] || c.area) + ' · ' + esc(f.length === 3 ? f[2] + '-' + f[1] : c.fecha) + '</small></span></li>';
+      }).join('') + '</ul>';
+    }
+    el.innerHTML = h;
+  }
+  function pintarIA(st){
+    if (!st) return;
+    if (st.sinCambios) {
+      if (!IA.st) return;
+      IA.st.estado = st.estado; IA.st.haciendo = st.haciendo;
+    } else { IA.st = st; IA.v = st.version; }
+    st = IA.st;
+    var pensando = st.estado === 'pensando';
+    var body = document.getElementById('ia-body');
+    if (body) {
+      var html = st.mensajes.length ? '' : '<div class="ia-msg bot">' + formatoIA(bienvenidaIA(st)) + '</div>';
+      st.mensajes.forEach(function(m){ html += msgHtmlIA(m); });
+      if (pensando) html += '<div class="ia-typing"><i></i><i></i><i></i><span>' + (st.haciendo === 'revision' ? 'Revisando la tienda…' : st.haciendo === 'lectura' ? 'Leyendo internet…' : 'Pensando…') + '</span></div>';
+      if (html !== IA.html) {
+        var cerca = body.scrollHeight - body.scrollTop - body.clientHeight < 90;
+        body.innerHTML = html; IA.html = html;
+        if (cerca || IA.alBajar) { body.scrollTop = body.scrollHeight; IA.alBajar = false; }
+      }
+    }
+    var sub = document.getElementById('ia-sub');
+    if (sub) sub.textContent = pensando ? (st.haciendo === 'revision' ? 'Revisando la tienda…' : st.haciendo === 'evento' ? 'Mirando lo que pasó en la tienda…' : st.haciendo === 'lectura' ? 'Leyendo internet…' : 'Escribiendo…')
+      : '👀 En vivo · ' + (st.novedadesPorMirar ? st.novedadesPorMirar + (st.novedadesPorMirar === 1 ? ' novedad' : ' novedades') + ' por mirar' : (st.ultimaRevision ? 'revisó ' + haceIA(st.ultimaRevision) : 'tu socio')) + (st.proximaRevision ? ' · próxima ' + st.proximaRevision : '');
+    var dot = document.getElementById('ia-dot'); if (dot) dot.classList.toggle('pensando', pensando);
+    var fab = document.getElementById('ia-fab'); if (fab) fab.classList.toggle('pensando', pensando);
+    var nm = document.getElementById('ia-nmem'); if (nm) nm.textContent = st.memoria.length + (st.biblioteca ? st.biblioteca.length : 0);
+    var sug = document.getElementById('ia-sug'); if (sug) sug.style.display = pensando ? 'none' : '';
+    var pie = document.getElementById('ia-pie');
+    if (pie) pie.textContent = 'Hoy ' + (st.usadosHoy || 0) + ' de ' + st.maxDia + ' turnos · ' + (st.aprendidos || 0) + (st.aprendidos === 1 ? ' lección aprendida' : ' lecciones aprendidas');
+    if (IA.memAbierta) pintarMemIA();
+    // No leídos: mensajes de la IA más nuevos que el último que viste.
+    var maxId = 0, nuevos = 0;
+    st.mensajes.forEach(function(m){ if (m.rol === 'ia') { maxId = Math.max(maxId, m.id); if (m.id > IA.visto) nuevos++; } });
+    if (IA.abierto && maxId > IA.visto) { IA.visto = maxId; nuevos = 0; try { localStorage.setItem('deus-ia-visto', String(maxId)); } catch(e) {} }
+    var badge = document.getElementById('ia-badge');
+    if (badge) { badge.hidden = IA.abierto || !nuevos; badge.textContent = nuevos > 9 ? '9+' : String(nuevos); }
+  }
+  function urlIA(ruta){ return BASE + '/admin/asistente' + (ruta || '') + '?clave=' + encodeURIComponent(clave); }
+  function programarIA(){
+    clearTimeout(IA.timer);
+    var pensando = IA.st && IA.st.estado === 'pensando';
+    var ms = pensando ? 2500 : (IA.abierto ? 20000 : 60000);
+    if (document.hidden && !pensando) ms = 180000;
+    IA.timer = setTimeout(cargarAsistente, ms);
+  }
+  function cargarAsistente(){
+    clearTimeout(IA.timer);
+    fetch(urlIA() + (IA.v != null ? '&v=' + encodeURIComponent(IA.v) : ''))
+      .then(function(r){ if (!r.ok) throw new Error('sin datos'); return r.json(); })
+      .then(pintarIA)
+      .catch(function(){})
+      .then(programarIA);
+  }
+  function postIA(ruta, cuerpo){
+    return fetch(urlIA(ruta), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) })
+      .then(function(r){
+        return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok) throw new Error(j.error || 'No se pudo conectar.'); return j; });
+      });
+  }
+  function avisoLocalIA(texto){
+    var body = document.getElementById('ia-body');
+    if (!body) return;
+    body.insertAdjacentHTML('beforeend', '<div class="ia-msg aviso">' + esc(texto) + '</div>');
+    body.scrollTop = body.scrollHeight;
+    IA.html = '';
+  }
+  function ajustarInputIA(){
+    var inp = document.getElementById('ia-input');
+    if (!inp) return;
+    inp.style.height = 'auto';
+    inp.style.height = Math.min(inp.scrollHeight, 110) + 'px';
+  }
+  function enviarIA(texto){
+    var inp = document.getElementById('ia-input');
+    var tx = String(texto != null ? texto : (inp ? inp.value : '')).trim();
+    if (!tx || IA.enviando) return;
+    IA.enviando = true;
+    var btn = document.getElementById('ia-send');
+    if (btn) btn.disabled = true;
+    if (inp && texto == null) { inp.value = ''; ajustarInputIA(); }
+    // Se muestra al tiro; la respuesta del servidor vuelve a pintar todo.
+    var body = document.getElementById('ia-body');
+    if (body) {
+      body.insertAdjacentHTML('beforeend', msgHtmlIA({ rol: 'dueno', texto: tx, fecha: new Date().toISOString() }) + '<div class="ia-typing"><i></i><i></i><i></i></div>');
+      body.scrollTop = body.scrollHeight;
+      IA.html = '';
+    }
+    IA.alBajar = true;
+    postIA('/mensaje', { texto: tx })
+      .then(pintarIA)
+      .catch(function(e){
+        if (IA.st) pintarIA(Object.assign({}, IA.st, { sinCambios: false }));
+        avisoLocalIA('⚠ ' + e.message);
+        if (inp && !inp.value) { inp.value = tx; ajustarInputIA(); }
+      })
+      .then(function(){ IA.enviando = false; if (btn) btn.disabled = false; programarIA(); });
+  }
+  function sugerenciaIA(b){ enviarIA(b.textContent); }
+  function decidirIA(id, decision, b){
+    var caja = b && b.parentNode;
+    if (caja) Array.prototype.forEach.call(caja.querySelectorAll('button'), function(x){ x.disabled = true; });
+    postIA('/accion', { id: id, decision: decision })
+      .then(pintarIA)
+      .catch(function(e){
+        if (caja) Array.prototype.forEach.call(caja.querySelectorAll('button'), function(x){ x.disabled = false; });
+        avisoLocalIA('⚠ ' + e.message);
+      });
+  }
+  function valorarIA(id, valor){
+    postIA('/valorar', { id: id, valor: valor }).then(pintarIA).catch(function(e){ avisoLocalIA('⚠ ' + e.message); });
+  }
+  function borrarMemIA(id){
+    if (!confirm('¿Que la IA olvide esta nota?')) return;
+    postIA('/memoria/borrar', { id: id }).then(pintarIA).catch(function(e){ avisoLocalIA('⚠ ' + e.message); });
+  }
+  function verMemoriaIA(){
+    IA.memAbierta = !IA.memAbierta;
+    var el = document.getElementById('ia-mem'), b = document.getElementById('ia-mem-btn');
+    if (el) el.hidden = !IA.memAbierta;
+    if (b) b.setAttribute('aria-expanded', IA.memAbierta ? 'true' : 'false');
+    if (IA.memAbierta) { pintarMemIA(); cargarSegIA(); }
+  }
+  function cargarSegIA(){
+    fetch(urlIA('/seguridad')).then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){ if (j) { IA.seg = j; if (IA.memAbierta) pintarMemIA(); } })
+      .catch(function(){});
+  }
+  function desbloquearSegIA(cx, b){
+    if (!confirm('¿Desbloquear la conexión ' + cx + '? Va a poder entrar de nuevo a la web.')) return;
+    if (b) b.disabled = true;
+    postIA('/seguridad/desbloquear', { conexion: cx })
+      .then(function(j){ IA.seg = j; pintarMemIA(); })
+      .catch(function(e){ if (b) b.disabled = false; avisoLocalIA('⚠ ' + e.message); });
+  }
+  function abrirIA(){
+    var p = document.getElementById('ia-panel');
+    if (!p) return;
+    if (!IA.abierto) marcarUso('ia','a');
+    p.classList.add('show');
+    IA.abierto = true;
+    IA.alBajar = true;
+    if (IA.st) pintarIA(Object.assign({}, IA.st, { sinCambios: false }));
+    var body = document.getElementById('ia-body'); if (body) body.scrollTop = body.scrollHeight;
+    // En el celular no se abre el teclado solo: tapa el chat.
+    if (window.matchMedia && window.matchMedia('(min-width:601px)').matches) { var inp = document.getElementById('ia-input'); if (inp) inp.focus(); }
+    cargarAsistente();
+  }
+  function cerrarIA(){
+    var p = document.getElementById('ia-panel');
+    if (p) p.classList.remove('show');
+    IA.abierto = false;
+    programarIA();
+  }
+  (function(){
+    var inp = document.getElementById('ia-input');
+    if (inp) {
+      inp.addEventListener('input', ajustarInputIA);
+      inp.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviarIA(); } });
+    }
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && IA.abierto) cerrarIA(); });
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden && clave && IA.st) cargarAsistente(); });
+  })();
+
   function pintarTodo(d, conducta, visitasBase){
     document.getElementById('s-live').textContent=d.visitantesEnVivo;
     document.getElementById('s-vhoy').textContent=d.vistasHoy;
@@ -1980,6 +2971,8 @@
     document.getElementById('s-vent-tot').childNodes[0].nodeValue=d.ventas.total.count+' ';
     document.getElementById('s-vent-tot-m').textContent=money(d.ventas.total.monto);
     document.getElementById('s-tickets').textContent=d.ticketsTotal+(d.ticketsTotal===1?' ticket':' tickets');
+    pintarPedidos(d.pedidos);
+    ULT_CONDUCTA_DIA = d.conductaPorDia || null;
     // Las 4 conversiones (hoy / semana / mes / histórica). Antes esto era un
     // textContent que habría borrado el detalle "n de N" de cada tarjeta.
     pintarConversiones(d);
@@ -2002,17 +2995,18 @@
     pintarNegocio(d, RANGO_DIAS);
     pintarAlertas(d);
     var st=document.getElementById('s-stock');
-    if(st) st.textContent = (d.stock===undefined||d.stock===null) ? '—' : d.stock;
+    // «Hay · sin contar»: el dueño dijo que hay stock sin dar un número (se lo pidió a la IA).
+    if(st) st.textContent = d.stockSinContar ? 'Hay · sin contar' : (d.stock===undefined||d.stock===null) ? '—' : d.stock;
     var cb=document.getElementById('canal-base');
     if(cb) cb.textContent=nComp+' compras rastreadas'+(hayFiltro()?' en el periodo':'');
     tickets=d.tickets||[];
     rows('#t-tickets',tickets,function(t){ return '<td><b>#'+String(t.numero||0).padStart(4,"0")+'</b></td><td>'+esc(t.nombre||'—')+'</td><td>'+esc(t.instagram||'—')+'</td><td>'+esc(t.orden)+'</td><td>'+fecha(t.fecha)+'</td>'; },'tickets-empty');
     rows('#t-ventas',d.ventas.ultimas||[],function(v){ return '<td>'+fecha(v.fecha)+'</td><td>'+esc(v.nombre||'—')+'</td><td>'+esc(v.metodo)+'</td><td>'+money(v.monto)+'</td>'; },'ventas-empty');
-    rows('#t-pedidos',d.pedidos||[],function(p){ return '<td>'+fecha(p.fecha)+'</td><td>'+esc(p.nombre||'—')+'</td><td>'+esc(p.comuna||'—')+'</td><td>'+esc((p.color||'—'))+'</td><td>'+money(p.total)+'</td><td><span class="pill">'+esc(p.estado||'—')+'</span></td>'; },'pedidos-empty');
+    if(document.getElementById('t-pedidos')) rows('#t-pedidos',d.pedidos||[],function(p){ return '<td>'+fecha(p.fecha)+'</td><td>'+esc(p.nombre||'—')+'</td><td>'+esc(p.comuna||'—')+'</td><td>'+esc((p.color||'—'))+'</td><td>'+money(p.total)+'</td><td><span class="pill">'+esc(p.estado||'—')+'</span></td>'; },'pedidos-empty');
     var u30=d.ultimos30||[];
     var totalVistas=0; u30.forEach(function(x){ totalVistas+=x.vistas; });
     document.getElementById('chart-total').textContent=totalVistas+' vistas en 30 días';
-    dibujarBarras('chartDias', u30.map(function(x){ return { fecha:x.fecha, valor:x.vistas }; }), COLOR_BARRAS);
+    dibujarBarras('chartDias', u30.map(function(x){ return { fecha:x.fecha, valor:x.vistas }; }), COLOR_BARRAS, { todasCifras: true });
     var v30=d.ventas30||[];
     var totalV=0, totalM=0; v30.forEach(function(x){ totalV+=x.ventas; totalM+=x.monto; });
     document.getElementById('chart-ventas-total').textContent=totalV+' ventas · '+money(totalM);
@@ -2035,6 +3029,10 @@
       };
     });
     CONV_DIAS = convDias;
+    pintarHoy(d);
+    // El gráfico de correos usa estas visitas para su línea de %: si la
+    // ruleta cargó antes que las métricas, se repinta ahora que hay visitas.
+    if (typeof ruleta !== 'undefined' && ruleta) pintarRuleta();
     // El promedio se calcula sobre los totales, no promediando los dias: un dia
     // de 3 visitas no puede pesar lo mismo que uno de 700.
     var convProm = totalVistas ? totalV / totalVistas * 100 : 0;
@@ -2044,8 +3042,12 @@
     // donde estan los totales de 30 dias, y se repinta esa seccion con ella.
     CONV_SITIO = convProm;
     if (ULT_CONV) pintarConversion(ULT_CONV.convAcc, ULT_CONV.conducta, ULT_CONV.nComp);
+    // El % de cada día va en un rectángulo arriba de su barra, como en el de
+    // correos (pedido del dueño, 2-dic-2026), con dos decimales: la conversión
+    // diaria anda entre 0,3% y 3% y con uno solo se pierde la diferencia.
     dibujarBarras('chartConv', convDias, COLOR_BARRAS,
-      { ref: convProm, refLbl: 'promedio', sinCifras: true, sel: CONV_SEL, onClick: toggleDiaConv });
+      { ref: convProm, refLbl: 'promedio', sinCifras: true, sel: CONV_SEL, onClick: toggleDiaConv,
+        linea: convDias.map(function(x){ return x.visitas ? x.valor : null; }), pctArriba: true, pctDec: 2 });
     refrescarSel();
     document.getElementById('updated').textContent='Actualizado '+new Date().toLocaleTimeString('es-CL');
   }
@@ -2159,6 +3161,24 @@
       });
     }
     arrancarChart(id);
+    graficosAlFinal();
+  }
+  // Gráficos más anchos que la pantalla (en el celular se deslizan de lado):
+  // parten mostrando lo más nuevo, a la derecha (pedido del dueño, 2-dic-2026:
+  // "para no tener que estar arrastrándolo cada vez que entro"). Una sola vez
+  // por gráfico: si la persona lo arrastra para ver días anteriores, no se le
+  // devuelve. Los que están en secciones plegadas se acomodan al abrirlas.
+  function graficosAlFinal(){
+    Array.prototype.forEach.call(document.querySelectorAll('.chart-container,.ctr-scroll'), function(c){
+      if (c.dataset.alFinal || c.scrollWidth <= c.clientWidth + 2) return;
+      c.scrollLeft = c.scrollWidth; c.dataset.alFinal = '1';
+    });
+  }
+  // Al abrir una sección plegada o al cambiar el tamaño, el gráfico recién
+  // tiene ancho: ahí se acomoda (los de anuncios se dibujan en su propio código).
+  if (window.ResizeObserver) {
+    var obsGraficos = new ResizeObserver(function(){ graficosAlFinal(); });
+    Array.prototype.forEach.call(document.querySelectorAll('.chart-container,.ctr-scroll'), function(c){ obsGraficos.observe(c); });
   }
   // Vuelve a poner en marcha la animacion de un canvas ya dibujado (se usa al
   // cambiar la seleccion, que no cambia los datos pero si como se pintan).
@@ -2175,6 +3195,9 @@
   // del fondo (6,7:1 de contraste sobre el gráfico). Cada gráfico es una sola
   // serie, así que el color no distingue nada: va el mismo en los tres.
   var COLOR_BARRAS='#17a6ab';
+  // La línea de % que va sobre las barras (gráfico de correos): ámbar, para
+  // que no se confunda con las barras.
+  var COLOR_LINEA='#f2c14e';
   function frameBarras(id){
     var st=charts[id], canvas=document.getElementById(id);
     if(!canvas||!st||!st.datos.length){ if(st) st.corriendo=false; return; }
@@ -2188,7 +3211,7 @@
     }
     var ctx=canvas.getContext('2d');
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    var padB=26, padT=22, padX=10;
+    var padB=26, padT=st.opts.pctArriba?50:22, padX=10;
     ctx.clearRect(0,0,w,h);
     // Líneas guía horizontales (estilo dashboard)
     ctx.strokeStyle='rgba(63,217,220,.10)'; ctx.lineWidth=1;
@@ -2246,7 +3269,7 @@
       var puestas=[];
       cifras.slice().sort(function(a,b){ return b.v-a.v; }).forEach(function(c){
         var txt=String(c.v), mw=ctx.measureText(txt).width/2+2;
-        var choca=puestas.some(function(p){ return c.cx-mw < p.der && c.cx+mw > p.izq; });
+        var choca=!st.opts.todasCifras && puestas.some(function(p){ return c.cx-mw < p.der && c.cx+mw > p.izq; });
         if(choca) return;
         puestas.push({ izq:c.cx-mw, der:c.cx+mw });
         ctx.fillText(txt,c.cx,c.y-5);
@@ -2269,6 +3292,67 @@
     }
     ctx.strokeStyle='rgba(63,217,220,.22)'; ctx.beginPath();
     ctx.moveTo(padX,h-padB+.5); ctx.lineTo(w-padX,h-padB+.5); ctx.stroke();
+    // Línea opcional con su propia escala (pedido del dueño, 30-nov-2026: el %
+    // de las visitas que deja su correo, encima de las barras de correos). Los
+    // días sin dato (null) cortan la línea. Cifra solo en el pico y en el
+    // último día con dato, para no tapar las barras. Con pctArriba (2-dic-2026)
+    // la línea no se dibuja: el mismo % va en un rectángulo arriba de cada día.
+    var ln=st.opts.linea;
+    if(ln && ln.length===n){
+      var maxL=0; ln.forEach(function(v){ if(v!=null && v>maxL) maxL=v; });
+      if(maxL>0 && !st.opts.pctArriba){
+        var px=function(i){ return padX+i*(barW+gap)+barW/2; };
+        var py=function(v){ return h-padB-(v/maxL)*(h-padB-padT)*0.92; };
+        ctx.save();
+        ctx.strokeStyle=COLOR_LINEA; ctx.lineWidth=2; ctx.beginPath();
+        var abierto=false;
+        for(var li=0;li<n;li++){
+          if(ln[li]==null){ abierto=false; continue; }
+          if(!abierto){ ctx.moveTo(px(li),py(ln[li])); abierto=true; } else ctx.lineTo(px(li),py(ln[li]));
+        }
+        ctx.stroke();
+        ctx.fillStyle=COLOR_LINEA;
+        var iMax=-1, iUlt=-1;
+        for(var lj=0;lj<n;lj++){
+          if(ln[lj]==null) continue;
+          ctx.beginPath(); ctx.arc(px(lj),py(ln[lj]),2.5,0,Math.PI*2); ctx.fill();
+          if(iMax<0 || ln[lj]>ln[iMax]) iMax=lj;
+          iUlt=lj;
+        }
+        ctx.font='700 11px '+FUENTE_GRAF; ctx.shadowColor='rgba(0,0,0,.8)'; ctx.shadowBlur=3;
+        if(!st.opts.pctArriba) [iMax, iUlt].filter(function(v,k,a){ return v>=0 && a.indexOf(v)===k; }).forEach(function(i){
+          ctx.textAlign = i>n*0.85 ? 'right' : i<n*0.15 ? 'left' : 'center';
+          ctx.fillText(pct1(ln[i]), px(i), Math.max(padT-6, py(ln[i])-8));
+        });
+        ctx.restore();
+      }
+      // El % de cada día en un rectángulo arriba (pedido del dueño, 2-dic-2026).
+      // Los días con muy pocas visitas (sin dato) quedan sin rectángulo.
+      if(st.opts.pctArriba){
+        ctx.save();
+        ctx.font='700 10px '+FUENTE_GRAF; ctx.textAlign='center'; ctx.textBaseline='middle';
+        var altoR=17, yR=6;
+        for(var pi=0;pi<n;pi++){
+          if(ln[pi]==null) continue;
+          // pctDec: siempre esa cantidad de decimales (0,90% y no 0,9%), para que la fila se lea pareja.
+          var tx=st.opts.pctDec ? (Number(ln[pi])||0).toLocaleString('es-CL', { minimumFractionDigits: st.opts.pctDec, maximumFractionDigits: st.opts.pctDec })+'%' : pct1(ln[pi]), cxR=padX+pi*(barW+gap)+barW/2;
+          // Como su barra: tenue si el día tuvo muy pocas visitas, y apagado si
+          // hay días elegidos y este no es uno de ellos.
+          ctx.globalAlpha=(st.datos[pi].tenue?0.45:1)*((!haySel || st.opts.sel[st.datos[pi].fecha])?1:0.35);
+          var anchoR=Math.min(barW+gap-2, ctx.measureText(tx).width+8), xR=cxR-anchoR/2, rr=4;
+          ctx.beginPath();
+          ctx.moveTo(xR+rr,yR); ctx.lineTo(xR+anchoR-rr,yR); ctx.quadraticCurveTo(xR+anchoR,yR,xR+anchoR,yR+rr);
+          ctx.lineTo(xR+anchoR,yR+altoR-rr); ctx.quadraticCurveTo(xR+anchoR,yR+altoR,xR+anchoR-rr,yR+altoR);
+          ctx.lineTo(xR+rr,yR+altoR); ctx.quadraticCurveTo(xR,yR+altoR,xR,yR+altoR-rr);
+          ctx.lineTo(xR,yR+rr); ctx.quadraticCurveTo(xR,yR,xR+rr,yR); ctx.closePath();
+          ctx.fillStyle='rgba(242,193,78,.14)'; ctx.fill();
+          ctx.strokeStyle='rgba(242,193,78,.75)'; ctx.lineWidth=1; ctx.stroke();
+          ctx.fillStyle=COLOR_LINEA; ctx.fillText(tx, cxR, yR+altoR/2+.5);
+        }
+        ctx.globalAlpha=1;
+        ctx.restore();
+      }
+    }
     if(quieto){ st.corriendo=false; return; }
     requestAnimationFrame(function(){ frameBarras(id); });
   }
@@ -2295,6 +3379,7 @@
       .then(function(d){ if(!d || d.error) return; ruleta = d; pintarRuleta(); })
       .catch(function(){});
     cargarPromo1111();
+    cargarRescate();
   }
   function fechaRuleta(iso){
     try { return new Date(iso).toLocaleString('es-CL', { timeZone:'America/Santiago', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false }); }
@@ -2323,6 +3408,49 @@
     }
     return salida;
   }
+  // Tarjeta "Correos hoy" (pedido del dueño, 2-dic-2026): los correos nuevos de
+  // hoy (la misma cuenta que el gráfico: la primera vez de cada correo, sin los
+  // códigos generados a mano) y cuánto varía contra ayer A ESTA MISMA HORA:
+  // contra el día completo de ayer, en la mañana siempre daría una baja.
+  // También el total de ayer completo.
+  function correosHoyVsAyer(personas, ahoraMs){
+    var diaChile = function(ms){ return new Date(ms).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    var ahora = ahoraMs || Date.now(), hoy = diaChile(ahora), ayer = diaChile(ahora - 86400000);
+    var primera = {};
+    (personas||[]).forEach(function(p){
+      if(!p || p.manual || !p.fecha) return;
+      var k = String(p.email||'').toLowerCase(); if(!k) return;
+      var t = Date.parse(p.fecha); if(isNaN(t)) return;
+      if(primera[k] == null || t < primera[k]) primera[k] = t;
+    });
+    var r = { hoy: 0, ayerHastaAhora: 0, ayerTotal: 0, variacion: null };
+    Object.keys(primera).forEach(function(k){
+      var t = primera[k], d = diaChile(t);
+      if (d === hoy) r.hoy++;
+      else if (d === ayer) { r.ayerTotal++; if (t <= ahora - 86400000) r.ayerHastaAhora++; }
+    });
+    if (r.ayerHastaAhora > 0) r.variacion = (r.hoy - r.ayerHastaAhora) / r.ayerHastaAhora * 100;
+    return r;
+  }
+  // Para cada día de `dia` ([{fecha, valor}]): correos ÷ visitas × 100.
+  // `visitasDias` = [{fecha, visitas}]. Días con menos de MIN_VIS visitas van
+  // en null (un correo sobre 4 visitas daría 25% y no dice nada). El total se
+  // saca sumando correos y visitas, no promediando porcentajes.
+  function pctCorreosVisitas(dia, visitasDias){
+    var MIN_VIS = 30, vis = {};
+    (visitasDias || []).forEach(function(x){ vis[x.fecha] = Number(x.visitas) || 0; });
+    var sc = 0, sv = 0, hay = false;
+    var linea = (dia || []).map(function(x){
+      var v = vis[x.fecha];
+      if (v == null) return null;
+      sc += x.valor; sv += v;
+      if (v < MIN_VIS) return null;
+      hay = true;
+      return x.valor / v * 100;
+    });
+    return { linea: linea, hay: hay, hoy: linea.length ? linea[linea.length - 1] : null,
+             total: sv ? sc / sv * 100 : null, visitas: sv };
+  }
   function pintarRuleta(){
     if(!ruleta) return;
     var todos = ruleta.personas || [];
@@ -2349,8 +3477,33 @@
     var dia = correosPorDia(pers, 30);
     var en30 = 0; dia.forEach(function(x){ en30 += x.valor; });
     var hoyN = dia.length ? dia[dia.length-1].valor : 0;
-    document.getElementById('ru-dia-total').textContent = 'hoy ' + hoyN + ' · ' + en30 + ' en 30 días';
-    dibujarBarras('chartCorreos', dia, COLOR_BARRAS);
+    // % de las visitas que deja su correo (pedido del dueño, 30-nov-2026):
+    // correos nuevos ÷ visitas de ese día, con las mismas visitas del gráfico
+    // de conversión (CONV_DIAS). Días con muy pocas visitas no llevan punto.
+    var pc = pctCorreosVisitas(dia, CONV_DIAS);
+    var txtHoy = 'hoy ' + hoyN + (pc.hoy != null ? ' (' + pct1(pc.hoy) + ')' : '');
+    document.getElementById('ru-dia-total').textContent = txtHoy + ' · ' + en30 + ' en 30 días' +
+      (pc.total != null ? ' · ' + pct1(pc.total) + ' de ' + num0(pc.visitas) + ' visitas' : '');
+    dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea, pctArriba: true, todasCifras: true } : { todasCifras: true });
+    pintarCorreosMomento();
+    pintarCorreosRuleta();
+    // Tarjeta de arriba: correos de hoy y su variación contra ayer a esta hora.
+    var ch = correosHoyVsAyer(pers), vC = document.getElementById('s-correos-hoy'), mC = document.getElementById('s-correos-hoy-m');
+    correosHoyN = ch.hoy;
+    var vHoy = hoyDatos ? hoyDatos.vistasHoy : 0;
+    ponerHTML('s-correos-pct', vHoy ? fmtPct(ch.hoy / vHoy * 100, 1) + ' de las visitas' : '');
+    ponerHTML('t-correos-sp', sparkSVG(correosPorDia(pers, 14).map(function(x){ return x.valor; }), '#f2c14e'));
+    pintarEmbudoHoy();
+    if (vC) {
+      vC.childNodes[0].nodeValue = ch.hoy + ' ';
+      if (mC) {
+        var sube = ch.variacion != null && ch.variacion >= 0;
+        // Dos líneas: arriba el % contra ayer a esta hora, abajo los números de ayer.
+        mC.innerHTML = (ch.variacion == null ? 'sin correos ayer a esta hora'
+          : '<b style="color:' + (sube ? '#69c46d' : '#e07a6a') + '">' + (sube ? '▲ +' : '▼ −') + Math.round(Math.abs(ch.variacion)) + '%</b> vs ayer a esta hora') +
+          '<br>ayer: ' + ch.ayerHastaAhora + ' a esta hora · ' + ch.ayerTotal + ' en el día';
+      }
+    }
     document.getElementById('ru-kpis').innerHTML =
       kpi('Dejaron su correo', unicos, '', subCorreo.join(' · ')) +
       kpi('Compraron con su código', usados, usados ? 'bien' : '', (unicos ? Math.round(usados*100/unicos) : 0) + '% de los que giraron') +
@@ -2399,6 +3552,53 @@
         (p.recordatorioResultado === 'enviado' ? ' · 📩 recordatorio ' + fechaRuleta(p.recordatorio) + (p.recordatorio2 ? ' y último aviso ' + fechaRuleta(p.recordatorio2) : '') : p.recordatorioResultado === 'compro' ? ' · ya había comprado' : '') + '</span></td>' +
         '<td>' + est + '</td>';
     }, 'ruleta-empty');
+    pintarSorteo();
+  }
+  // Sorteo mensual: participantes por mes, el botón para sortear cuando el mes
+  // ya terminó y el ganador (con aviso si muchos correos salieron de su misma
+  // conexión). Ver sortearMes() en services/ruleta.js.
+  function pintarSorteo(){
+    var el = document.getElementById('ru-sorteo'); if(!el) return;
+    var meses = (ruleta && ruleta.sorteo) || [];
+    if(!meses.length){ el.innerHTML = '<div class="ru-so-est">Todavía nadie participa. Cada correo que se deje en la ruleta entra al sorteo de su mes.</div>'; return; }
+    var cap = function(s){ s = String(s||''); return s.charAt(0).toUpperCase() + s.slice(1); };
+    var attr = function(s){ return esc(s).replace(/"/g, '&quot;'); };
+    el.innerHTML = meses.map(function(m){
+      var h = '<div class="ru-so-mes"><div class="ru-so-top"><b>' + esc(cap(m.nombre)) + '</b><span>' + m.participantes + (m.participantes===1 ? ' participante' : ' participantes') + '</span></div>';
+      if(!m.cerrado){
+        h += '<div class="ru-so-est">⏳ En curso · se sortea cuando termine el mes</div>';
+      } else if(!m.ganador){
+        h += '<button class="btn" data-mes="' + attr(m.mes) + '" onclick="sortearMesRuleta(this)">🎲 Sortear ' + esc(m.nombre) + '</button>';
+      } else {
+        var g = m.ganador, vencio = Date.now() > Date.parse(g.plazo);
+        h += '<div class="ru-so-gan">🏆 <b>' + esc(g.email) + '</b><span class="ru-cod">Sorteado el ' + fechaRuleta(g.fecha) + ' entre ' + g.candidatos + ' · ' +
+          (vencio ? 'el plazo para responder venció el ' : 'tiene hasta el ') + fechaRuleta(g.plazo) + (vencio ? '' : ' para responder') + '</span>' +
+          (g.mismaConexion > 0 ? '<span class="ru-so-alerta">⚠️ ' + g.mismaConexion + (g.mismaConexion===1 ? ' correo más participó' : ' correos más participaron') + ' desde su misma conexión. Revisa antes de despachar.</span>' : '') +
+          '</div><button class="btn ghost" data-mes="' + attr(m.mes) + '" data-anular="' + attr(g.email) + '" onclick="sortearMesRuleta(this)">Volver a sortear</button>';
+      }
+      if(m.anulados && m.anulados.length){
+        h += '<div class="ru-gen-nota" style="margin-top:6px">Anulados: ' + m.anulados.map(function(a){ return esc(a.email) + ' (' + esc(a.motivo) + ')'; }).join(' · ') + '</div>';
+      }
+      return h + '</div>';
+    }).join('');
+  }
+  function sortearMesRuleta(btn){
+    var mes = btn.getAttribute('data-mes'), anular = btn.getAttribute('data-anular') || '';
+    var body = { mes: mes };
+    if(anular){
+      var motivo = prompt('¿Por qué vuelves a sortear? Queda anotado.\nEj.: no respondió en 7 días, mismo domicilio que otro ganador, correos falsos…', 'No respondió a tiempo');
+      if(motivo === null) return;
+      body.anular = anular; body.motivo = motivo;
+    } else if(!confirm('¿Sortear ahora al ganador? Al ganador le llega el correo al tiro.')) return;
+    var txt = btn.textContent; btn.disabled = true; btn.textContent = 'Sorteando…';
+    fetch(BASE+'/admin/ruleta/sortear?clave='+encodeURIComponent(clave), {
+      method:'POST', cache:'no-store', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body)
+    }).then(function(r){ return r.json(); }).then(function(d){
+      if(!d || d.error){ alert((d && d.error) || 'No se pudo sortear.'); return; }
+      if(ruleta) ruleta.sorteo = d.sorteo;
+      pintarSorteo();
+    }).catch(function(){ alert('No hubo conexión con el servidor. Intenta de nuevo.'); })
+      .then(function(){ btn.disabled = false; btn.textContent = txt; });
   }
   function copiarCorreosRuleta(btn){
     // Sin repetir: quien volvió a girar aparece en dos filas con el mismo correo.
@@ -2454,6 +3654,48 @@
       out.innerHTML = '<div class="ru-gen-err">No hubo conexión con el servidor. Intenta de nuevo.</div>';
     }).then(function(){ btn.disabled = false; btn.textContent = txt; });
   }
+  // ── Rescate (3-dic-2026) ──
+  var rescTimer = null, rescTotal = 0;
+  function pintarRescate(d){
+    var cifra = document.getElementById('resc-cifra'), btn = document.getElementById('resc-btn'), res = document.getElementById('resc-res');
+    if(!cifra) return;
+    if(!d || d.error){ cifra.textContent = (d && d.error) || 'No se pudo calcular.'; btn.disabled = true; return; }
+    if(typeof d.total === 'number'){
+      rescTotal = d.total;
+      cifra.innerHTML = d.total ? 'En la próxima vuelta le llegaría a <b>' + d.total + '</b> persona' + (d.total === 1 ? '' : 's') + '.' : 'No queda nadie por rescatar ahora.';
+    }
+    if(d.primeros) cifra.innerHTML += '<br><small>Ya enviados: ' + d.primeros + ' primeros correos y ' + d.segundos + ' últimos avisos' + (d.segundosPendientes ? ' (' + d.segundosPendientes + ' por salir)' : '') + '.</small>';
+    var enviando = d.estado === 'enviando';
+    btn.disabled = enviando || !rescTotal;
+    btn.textContent = enviando ? 'Enviando…' : 'Enviar ahora';
+    if(d.ultimoDiario) cifra.innerHTML += '<br><small>Última vuelta automática: ' + esc(d.ultimoDiario) + '.</small>';
+    if(d.estado === 'enviando' || d.estado === 'listo' || d.estado === 'detenido'){
+      var txt = (enviando ? 'Enviando: ' : (d.estado === 'listo' ? '✅ Listo: ' : '⚠️ Se detuvo: ')) + d.enviados + ' de ' + d.totalEnvio + ' primeros correos' + (d.fallidos ? ' · ' + d.fallidos + ' fallaron' : '') + '. El último aviso sale solo 7 horas después.';
+      res.innerHTML = '<div class="' + (d.estado === 'detenido' ? 'ru-gen-err' : 'promo-ok') + '">' + esc(txt) + (d.motivo ? '<br>' + esc(d.motivo) : '') + '</div>';
+    }
+    clearTimeout(rescTimer);
+    if(enviando) rescTimer = setTimeout(cargarRescate, 3000);
+  }
+  function cargarRescate(){
+    fetch(BASE+'/admin/rescate?clave='+encodeURIComponent(clave), { cache:'no-store' })
+      .then(function(r){ return r.json(); }).then(pintarRescate)
+      .catch(function(){ pintarRescate({ error: 'No hubo conexión con el servidor.' }); });
+  }
+  function enviarRescate(btn){
+    var n = rescTotal;
+    if(!n || !confirm('¿Enviar el rescate (10% OFF hasta mañana a mediodía) a ' + n + ' persona' + (n === 1 ? '' : 's') + '? El último aviso sale solo 7 horas después. No se puede deshacer.')) return;
+    btn.disabled = true; btn.textContent = 'Enviando…';
+    fetch(BASE+'/admin/rescate/enviar?clave='+encodeURIComponent(clave), {
+      method:'POST', cache:'no-store', headers:{ 'Content-Type':'application/json' }, body: '{}'
+    }).then(function(r){ return r.json(); }).then(function(d){
+      pintarRescate(d);
+      rescTimer = setTimeout(cargarRescate, 2000);
+    }).catch(function(){
+      document.getElementById('resc-res').innerHTML = '<div class="ru-gen-err">No hubo conexión con el servidor. Intenta de nuevo.</div>';
+      btn.disabled = false; btn.textContent = 'Enviar ahora';
+    });
+  }
+
   // ── Correo 11:11 ──
   var promoTimer = null, promoTotal = 0;
   function pintarPromo1111(d){
@@ -2525,17 +3767,44 @@
     catch(e){ prompt('Copia:', t); }
   }
 
+  // Solo el 403 «Clave incorrecta» del propio servidor significa que la clave
+  // está mal. Todo lo demás es pasajero y la clave se conserva: el 404 o el 502
+  // que dan Render y Netlify mientras el servidor despierta o se publica una
+  // versión nueva, un corte de señal, una respuesta a medias. Antes ese 404
+  // borraba la clave guardada y el celular la volvía a pedir al recargar.
+  var panelListo=false, reintentoStats=null, intentosStats=0;
+  function respuestaStats(r){
+    return r.json().catch(function(){ return null; }).then(function(d){
+      var err=d&&d.error;
+      if(r.status===403 && err==='Clave incorrecta') throw new Error('clave');
+      if(r.status===404 && err==='No disponible') throw new Error('sin-clave');
+      if(!r.ok || !d){ var x=new Error('red'); x.detalle=r.status===429?err:''; throw x; }
+      return d;
+    });
+  }
   function cargar(primera){
-    fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(function(r){
-      if(r.status===403||r.status===404){ throw new Error('clave'); }
-      return r.json();
-    }).then(function(d){
-      if(primera){ localStorage.setItem('deus-admin-key',clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); pintarAvisoBtn(); activarPush(); }
+    fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(respuestaStats).then(function(d){
+      intentosStats=0;
+      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
       pintar(d);
       avisarVentas(d);
       cargarChats();
     }).catch(function(e){
-      if(e.message==='clave'){ document.getElementById('loginErr').textContent='Clave incorrecta.'; localStorage.removeItem('deus-admin-key'); }
+      var m=e&&e.message;
+      if(m==='clave'){
+        borrarClave();
+        // Cambiaron la clave con el panel abierto: se vuelve a la entrada.
+        if(panelListo){ location.reload(); return; }
+        clave=''; modoClave('Clave incorrecta.'); return;
+      }
+      if(panelListo) return; // el refresco de cada 5 s lo vuelve a intentar solo
+      if(m==='sin-clave'){ modoClave('El panel no está activado en el servidor (falta STOCK_KEY en Render).'); return; }
+      if(m!=='red'){ console.warn('[panel]', e); }
+      // Servidor dormido o publicando: se reintenta solo, cada vez un poco más tarde.
+      intentosStats++;
+      modoConectando((e&&e.detalle)||'Conectando con el servidor… si estaba dormido tarda hasta un minuto en despertar.');
+      clearTimeout(reintentoStats);
+      reintentoStats=setTimeout(function(){ cargar(true); }, Math.min(15, 2+intentosStats*2)*1000);
     });
   }
 
@@ -2640,7 +3909,12 @@
     }
   }
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.addEventListener('message', function(e){ ventaPorPush(e.data); });
+    navigator.serviceWorker.addEventListener('message', function(e){
+      ventaPorPush(e.data);
+      // Mensaje nuevo de la IA DEUS (o tocaron su aviso): se trae o se abre el chat.
+      if (e.data && e.data.tipo === 'ia') cargarAsistente();
+      if (e.data && e.data.tipo === 'abrir-ia') abrirIA();
+    });
     if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages();
   }
   function b64aBytes(b64){
@@ -2683,9 +3957,24 @@
       avisoVentas.push = false; pintarAvisoBtn(); return false;
     });
   }
+  // En iPhone/iPad, Safari solo deja pedir avisos al panel instalado en la
+  // pantalla de inicio (iOS 16.4+): en una pestaña normal no existe
+  // `Notification`. Antes la campanita se escondía y en el celular no salía.
+  function esIOS(){ return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function esAppInstalada(){ try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
+  function avisoNoSoportado(){
+    if (esIOS() && !esAppInstalada()) return 'En iPhone el aviso de ventas funciona solo con el panel instalado:\n\n1. Abre deusbrand.cl/admin.html en Safari.\n2. Toca Compartir (el cuadrado con la flecha) → «Agregar a inicio».\n3. Abre el panel desde el ícono DEUS que quedó en tu pantalla, entra con tu clave y toca la campanita 🔔.';
+    if (esIOS()) return 'Este iPhone no acepta avisos desde una web. Actualízalo a iOS 16.4 o más nuevo (Ajustes → General → Actualización de software) y vuelve a tocar la campanita.';
+    return 'Este navegador no acepta notificaciones. Abre el panel en Chrome (Android) o Safari (iPhone) y toca la campanita de nuevo.';
+  }
   function pintarAvisoBtn(){
     var b = document.getElementById('aviso-btn'); if (!b) return;
-    if (!('Notification' in window)) { b.style.display = 'none'; return; }
+    if (!('Notification' in window)) {
+      b.classList.remove('on');
+      b.textContent = '🔔 Activar aviso de ventas';
+      b.title = 'Toca para ver cómo activarlo en este teléfono';
+      return;
+    }
     var ok = Notification.permission === 'granted';
     b.classList.toggle('on', ok);
     b.textContent = !ok ? '🔔 Activar aviso de ventas'
@@ -2697,9 +3986,10 @@
   function activarAvisoVentas(){
     // El clic habilita el audio y de paso se escucha cómo suena una venta
     ctxAudio(); sonarVenta();
-    if (!('Notification' in window)) return;
+    if (!('Notification' in window)) { alert(avisoNoSoportado()); return; }
     if (Notification.permission === 'denied') {
-      alert('Las notificaciones están bloqueadas para esta página. Actívalas en el candado de la barra de direcciones → Notificaciones → Permitir, y recarga el panel.');
+      alert(esIOS() ? 'Las notificaciones del panel están bloqueadas. Actívalas en Ajustes → Notificaciones → DEUS Panel, y vuelve a abrir el panel.'
+        : 'Las notificaciones están bloqueadas para esta página. Actívalas en el candado de la barra de direcciones → Notificaciones → Permitir, y recarga el panel.');
       return;
     }
     Notification.requestPermission().then(function(p){
@@ -2860,9 +4150,9 @@
   }
 
   // ── Tarjeta "Utilidad" de arriba (antes "Ticket promedio") ──
-  // Sin días elegidos en el gráfico de Conversión: la utilidad acumulada desde
-  // que los ads se cuentan con IVA (IVA_DESDE en services/utilidad.js). Con días
-  // elegidos: la de esos días. Es la misma cuenta que "Utilidad diaria": suma
+  // Sin días elegidos en el gráfico de Conversión: la utilidad de hoy, con la
+  // acumulada desde que los ads se cuentan con IVA (IVA_DESDE en
+  // services/utilidad.js) en la nota. Con días elegidos: la de esos días. Es la misma cuenta que "Utilidad diaria": suma
   // las filas que el servidor ya calculó día por día.
   // El panel se refresca cada pocos segundos: esto pide a Meta como mucho cada
   // 10 min (o 1 min si la última vez falló), no en cada refresco.
@@ -2895,8 +4185,13 @@
       return { etiqueta: 'Utilidad · ' + u.filas.length + (u.filas.length === 1 ? ' día elegido' : ' días elegidos'),
                utilidad: u.total.utilidad, nota: 'en Conversión', adsOk: hist.adsOk !== false };
     }
-    return { etiqueta: 'Utilidad histórica', utilidad: hist.total ? hist.total.utilidad : utilDeDias(filas, []).total.utilidad,
-             nota: (hist.dias ? hist.dias + (hist.dias === 1 ? ' día' : ' días') + ' · ' : '') + 'con IVA',
+    // Sin días elegidos: la utilidad de HOY en grande (pedido del dueño,
+    // 2-dic-2026: "que en esa parte se vea la utilidad diaria") y la histórica
+    // en la nota. Las filas llegan día por día hasta hoy: hoy es la más nueva.
+    var hoyF = filas.reduce(function(a, x){ return !a || x.fecha > a.fecha ? x : a; }, null);
+    var totalHist = hist.total ? hist.total.utilidad : 0;
+    return { etiqueta: 'Utilidad hoy', utilidad: hoyF ? (Number(hoyF.utilidad) || 0) : 0,
+             nota: 'histórica ' + (totalHist < 0 ? '−' : '') + money0(Math.abs(totalHist)) + ' · con IVA',
              adsOk: hist.adsOk !== false };
   }
   // Tocar la tarjeta: sin días elegidos abre el histórico día por día; con días
@@ -2918,6 +4213,7 @@
       return;
     }
     if (k) k.textContent = r.etiqueta;
+    if (typeof pintarHoyUtil === 'function') pintarHoyUtil();
     v.childNodes[0].nodeValue = (r.utilidad < 0 ? '−' : '') + money0(Math.abs(r.utilidad)) + ' ';
     v.style.color = r.utilidad < 0 ? '#e07a6a' : '#69c46d';
     // Sin el gasto de Meta la utilidad saldría inflada: se avisa en vez de callar.
@@ -2981,6 +4277,8 @@
   }
   function pintarUtilMensual(d){
     var meses = d.meses || [];
+    pubML = d.publicidadML || {};
+    pubMLMeses = meses;
     document.getElementById('utilmes-off').style.display='none';
     // Texto propio (no marcarAct): esta tabla NO se refresca sola cada 5 minutos.
     var hhMes = new Date().toLocaleTimeString('es-CL', { hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'America/Santiago' });
@@ -3021,7 +4319,8 @@
         '<td class="gasto">' + celdaDevol(m) + '</td>' +
         '<td class="util ' + cls + '">' + plata(m.utilidad) + '</td>' +
         '<td class="' + (pct === null ? '' : cls) + '">' + textoPct(pct) + '</td>' +
-        '<td><button class="util-add" title="Ver o agregar devoluciones de ' + nombreMes(m.mes) + '" aria-label="Devoluciones de ' + nombreMes(m.mes) + '" onclick="abrirDevoluciones(\'' + m.mes + '\')">↩</button></td>' +
+        '<td style="white-space:nowrap"><button class="util-add" title="Ver o agregar devoluciones de ' + nombreMes(m.mes) + '" aria-label="Devoluciones de ' + nombreMes(m.mes) + '" onclick="abrirDevoluciones(\'' + m.mes + '\')">↩</button>' +
+          ' <button class="util-add" title="Publicidad de Mercado Libre de ' + nombreMes(m.mes) + (pubML[m.mes] ? ' (anotada)' : ' (sin anotar: usa el % fijo)') + '" aria-label="Publicidad de Mercado Libre de ' + nombreMes(m.mes) + '" onclick="abrirPublicidadML(\'' + m.mes + '\')"' + (pubML[m.mes] ? ' style="color:#69c46d;border-color:#69c46d"' : '') + '>ML</button></td>' +
       '</tr>';
     }).join('');
     document.getElementById('utilmes-tabla').innerHTML =
@@ -3051,9 +4350,82 @@
       (sin.length ? ' Falta la cartola de ' + sin.join(', ') + ': ahí solo cuentan las que agregues a mano.' : '') +
       ' Se restan completas; si la banda volvió y la revendiste, ese mes ganaste ' + money0((d.costos && d.costos.banda) || 17000) + ' más por cada una.' +
       ' El gasto en ads va con IVA en todos los meses.';
+    var conPub = meses.filter(function(m){ return pubML[m.mes]; }).map(function(m){ return corto(m.mes); });
+    if (conML) nota += ' Publicidad de Mercado Libre: ' + (conPub.length ? 'en ' + conPub.join(', ') + ' se resta la inversión real que anotaste con el botón ML; en los demás meses, ' : 'se estima ') +
+      'con el % fijo. Anota la de cada mes con el botón ML.';
     if (!d.adsOk) nota += ' ⚠️ El gasto en ads figura en 0 y la utilidad está inflada. Motivo: ' + (d.adsError || 'Meta no respondió') + '.';
     document.getElementById('utilmes-nota').textContent = nota;
   }
+
+  // ── Publicidad de Mercado Libre por mes (services/publicidad-ml.js) ──
+  // Lo que muestra ML en Publicidad → Métricas: la inversión del mes y las
+  // ventas atribuidas y otras. Se cuentan las dos (decisión del dueño): la
+  // inversión se reparte entre todas las ventas de ML del mes.
+  var pubML = {}, pubMLMeses = [], pmlMes = null;
+  function abrirPublicidadML(mes){
+    pmlMes = mes;
+    var p = pubML[mes] || {};
+    document.getElementById('pml-mes').textContent = nombreMes(mes);
+    document.getElementById('pml-inv').value = p.inversion != null ? p.inversion : '';
+    document.getElementById('pml-at').value = p.atribuidas != null ? p.atribuidas : '';
+    document.getElementById('pml-ot').value = p.otras != null ? p.otras : '';
+    document.getElementById('pml-iva').checked = !!p.sumarIva;
+    document.getElementById('pml-quitar').style.display = pubML[mes] ? '' : 'none';
+    document.getElementById('pml-msg').textContent = '';
+    calcPublicidadML();
+    document.getElementById('pml-fondo').classList.add('on');
+  }
+  function cerrarPublicidadML(){
+    document.getElementById('pml-fondo').classList.remove('on');
+    pmlMes = null;
+  }
+  function calcPublicidadML(){
+    var inv = leerMontoDe('pml-inv');
+    var at = parseInt(document.getElementById('pml-at').value, 10) || 0;
+    var ot = parseInt(document.getElementById('pml-ot').value, 10) || 0;
+    var gasto = Math.round(inv * (document.getElementById('pml-iva').checked ? 1.19 : 1));
+    var m = pubMLMeses.filter(function(x){ return x.mes === pmlMes; })[0];
+    var enPanel = m ? (m.pedidosExternos || 0) : 0;
+    var el = document.getElementById('pml-calc');
+    if (!inv) { el.textContent = ''; return; }
+    var txt = 'Se restan ' + money0(gasto) + ' de publicidad este mes.';
+    if (at + ot) txt += ' Son ' + money0(Math.round(gasto / (at + ot))) + ' por venta (' + (at + ot) + ' ventas: ' + at + ' atribuidas + ' + ot + ' otras).';
+    txt += ' Ventas de ML cargadas en el panel este mes: ' + enPanel + '.';
+    if (at + ot && enPanel !== at + ot) txt += ' ⚠️ No calzan con las de ML: revisa si te falta cargar alguna.';
+    el.textContent = txt;
+  }
+  function guardarPublicidadML(){
+    var msg = document.getElementById('pml-msg');
+    var inv = leerMontoDe('pml-inv');
+    if (!String(document.getElementById('pml-inv').value).trim()) { msg.style.color = '#e07a6a'; msg.textContent = 'Pon la inversión del mes, por ejemplo 665869.'; return; }
+    var btn = document.getElementById('pml-ok'); btn.disabled = true;
+    return fetch(BASE + '/admin/publicidad-ml?clave=' + encodeURIComponent(clave), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mes: pmlMes, inversion: inv,
+        atribuidas: parseInt(document.getElementById('pml-at').value, 10) || 0,
+        otras: parseInt(document.getElementById('pml-ot').value, 10) || 0,
+        sumarIva: document.getElementById('pml-iva').checked })
+    }).then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || 'No se pudo guardar.'); return j; }); })
+      .then(function(){
+        msg.style.color = '#69c46d'; msg.textContent = 'Listo: guardada. La utilidad se recalcula.';
+        cargarUtilMensual(); if (typeof cargarUtilidad === 'function') cargarUtilidad();
+        setTimeout(cerrarPublicidadML, 900);
+      })
+      .catch(function(e){ msg.style.color = '#e07a6a'; msg.textContent = e.message; })
+      .then(function(){ btn.disabled = false; });
+  }
+  function quitarPublicidadML(){
+    if (!pmlMes || !confirm('¿Quitar la publicidad de ML anotada en ' + nombreMes(pmlMes) + '? Ese mes vuelve a usar el % fijo.')) return;
+    var msg = document.getElementById('pml-msg');
+    return fetch(BASE + '/admin/publicidad-ml/quitar?clave=' + encodeURIComponent(clave), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mes: pmlMes })
+    }).then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || 'No se pudo quitar.'); return j; }); })
+      .then(function(){ cargarUtilMensual(); if (typeof cargarUtilidad === 'function') cargarUtilidad(); cerrarPublicidadML(); })
+      .catch(function(e){ msg.style.color = '#e07a6a'; msg.textContent = e.message; });
+  }
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && document.getElementById('pml-fondo').classList.contains('on')) cerrarPublicidadML();
+  });
 
   // ── Devoluciones pagadas a clientes (la utilidad por mes las resta) ──
   // Las de la cartola de Falabella solo se ven; las cargadas a mano se pueden
@@ -4326,8 +5698,248 @@
     },70);
   }
 
+  // ── El panel se adapta solo a cómo lo usa el dueño (pedido del 4-dic-2026:
+  // "que se vaya modificando sola según cómo me muevo, lo que más ocupo y más
+  // clickeo"). En cada aparato se cuenta, por día y por sección: saltos desde
+  // el menú o un atajo (n), aperturas de secciones plegadas (a), clics dentro
+  // (c) y segundos mirándola (v). Con eso:
+  //  1. Arriba aparecen «Lo que más usas»: atajos a las 4 secciones top.
+  //  2. Las secciones plegadas que usa 3 de sus últimos 7 días parten abiertas.
+  //  3. En el celular el menú pone primero lo más usado.
+  // El resumen (solo ids y cuentas) va al servidor para la IA DEUS
+  // (services/uso-panel.js). «Restablecer» lo borra y vuelve a como venía.
+  var USO_CLAVE='deus-uso-panel', USO_DIAS=21, usoSucio=false, usoEnviado=0;
+  var USO=(function(){ try{ var u=JSON.parse(localStorage.getItem(USO_CLAVE)||'null'); if(u&&u.dias&&typeof u.dias==='object') return u; }catch(e){} return {dias:{}}; })();
+  function hoyUso(){ try{ return new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}); }catch(e){ return new Date().toISOString().slice(0,10); } }
+  function diaUso(){
+    var f=hoyUso(), d=USO.dias[f];
+    if(!d){ d=USO.dias[f]={s:{}}; var ks=Object.keys(USO.dias).sort(); while(ks.length>USO_DIAS) delete USO.dias[ks.shift()]; }
+    if(!d.s) d.s={};
+    return d;
+  }
+  function marcarUso(id, campo, n){
+    if(!id || !/^[a-z0-9-]{1,30}$/.test(id)) return;
+    var d=diaUso(), s=d.s[id]||(d.s[id]={}); s[campo]=(s[campo]||0)+(n||1); usoSucio=true;
+  }
+  // Mapa de clics y scroll del día (ver más abajo): m[grupo][clave] += n.
+  function marcarMapa(g, k, n){
+    n = n==null ? 1 : n;
+    if(!k || !(n>0)) return;
+    var d=diaUso(), m=d.m||(d.m={}), o=m[g]||(m[g]={});
+    if(!(k in o) && Object.keys(o).length>=60) return;
+    o[k]=(o[k]||0)+n; usoSucio=true;
+  }
+  function guardarUso(){ if(!usoSucio) return; usoSucio=false; try{ localStorage.setItem(USO_CLAVE, JSON.stringify(USO)); }catch(e){} }
+  function esMovilUso(){ try{ return matchMedia('(max-width:820px),(max-height:520px) and (pointer:coarse)').matches; }catch(e){ return false; } }
+  function enviarUso(){
+    if(!clave || !panelListo) return;
+    usoEnviado=Date.now();
+    try{ fetch(BASE+'/admin/uso-panel?clave='+encodeURIComponent(clave),{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dispositivo:esMovilUso()?'movil':'pc',dias:USO.dias,nombres:nombresUso()})}).catch(function(){}); }catch(e){}
+  }
+  // Totales de los últimos `dias` días con uso. `diasUso` = en cuántos de esos
+  // días se usó de verdad la sección (saltó, la abrió o la miró 20 s o más).
+  function totalesUso(dias){
+    var ks=Object.keys(USO.dias).sort().slice(-dias), t={};
+    for(var i=0;i<ks.length;i++){ var s=USO.dias[ks[i]].s||{};
+      for(var id in s){ var v=s[id], x=t[id]||(t[id]={n:0,a:0,c:0,v:0,diasUso:0});
+        x.n+=v.n||0; x.a+=v.a||0; x.c+=v.c||0; x.v+=v.v||0;
+        if((v.n||0)+(v.a||0)>0 || (v.v||0)>=20) x.diasUso++; } }
+    return t;
+  }
+  function puntajeUso(x){ return x.n*3 + x.a*2 + x.c + x.v/30; }
+  // Los nombres del menú («Pedidos» en vez de sec-pedidos), para que se lea claro.
+  function nombresUso(){
+    var nav=navUso(), o={};
+    for(var id in nav){ var b=nav[id], ico=b.querySelector('.ico'), txt=b.textContent.replace(ico?ico.textContent:'','').replace(/\s+/g,' ').trim().slice(0,30); if(txt) o[id]=txt; }
+    return o;
+  }
+  function navUso(){
+    var m={}, bs=document.querySelectorAll('.sidebar .nav-i');
+    for(var i=0;i<bs.length;i++){ var oc=bs[i].getAttribute('onclick')||'', r=oc.match(/irA\('([a-z0-9-]+)'/);
+      var id=r?r[1]:(oc.indexOf('abrirIA')>=0?'ia':null); if(id) m[id]=bs[i]; }
+    return m;
+  }
+  function adaptarPanel(primera){
+    var nav=navUso(), t=totalesUso(14);
+    var top=Object.keys(t).filter(function(id){ return id!=='top' && nav[id] && puntajeUso(t[id])>=6; })
+      .sort(function(a,b){ return puntajeUso(t[b])-puntajeUso(t[a]); }).slice(0,5);
+    var box=document.getElementById('atajos');
+    if(box){
+      if(top.length>=2){
+        box.innerHTML='<span class="at-t">⚡ Lo que más usas</span>'+top.slice(0,4).map(function(id){
+          var b=nav[id], ico=b.querySelector('.ico'), txt=b.textContent.replace(ico?ico.textContent:'','').trim();
+          return '<button type="button" class="at" data-id="'+id+'">'+(ico?'<span aria-hidden="true">'+esc(ico.textContent)+'</span>':'')+esc(txt)+'</button>';
+        }).join('')+'<button type="button" class="at-reset" onclick="reiniciarUso()" title="El panel vuelve a como venía y empieza a aprender de cero">Restablecer</button>';
+        box.hidden=false;
+      } else box.hidden=true;
+    }
+    for(var k in nav) nav[k].style.removeProperty('--orden');
+    if(nav.top) nav.top.style.setProperty('--orden','1');
+    top.forEach(function(id,i){ nav[id].style.setProperty('--orden', String(2+i)); });
+    if(primera){
+      var t7=totalesUso(7), ps=document.querySelectorAll('section.plegable.cerrada');
+      for(var i=0;i<ps.length;i++){ var x=t7[ps[i].id]; if(x && x.diasUso>=3) plegar(ps[i].id, true); }
+      setTimeout(enviarUso, 20000);
+    }
+  }
+  function reiniciarUso(){
+    if(!confirm('¿Restablecer el panel? Se borran los atajos y lo que aprendió de cómo lo usas en este aparato, y vuelve a empezar de cero.')) return;
+    USO={dias:{}}; try{ localStorage.removeItem(USO_CLAVE); }catch(e){}
+    enviarUso(); setTimeout(function(){ location.reload(); }, 400);
+  }
+  document.getElementById('atajos').addEventListener('click', function(e){
+    var b=e.target.closest && e.target.closest('.at'); if(!b) return;
+    var id=b.getAttribute('data-id'), nav=navUso();
+    if(id==='ia') abrirIA(); else irA(id, nav[id]);
+  });
+  // Clics: abrir una sección plegada cuenta como «a»; los demás clics dentro de
+  // una sección, como «c» (solo se cuenta, no se guarda qué se tocó).
+  document.addEventListener('click', function(e){
+    var p=document.getElementById('panel'); if(!panelListo || !p || p.style.display==='none') return;
+    var t=e.target; if(!t || !t.closest) return;
+    if(t.closest('.ia-panel')){ if(t.closest('button')) marcarUso('ia','c'); return; }
+    var sec=t.closest('section[id],div[id^="sec-"]'); if(!sec) return;
+    if(t.closest('.plegar-btn')){ setTimeout(function(){ if(!sec.classList.contains('cerrada')) marcarUso(sec.id,'a'); }, 0); return; }
+    if(t.closest('button,a,input,select,label,canvas,tr')) marcarUso(sec.id,'c');
+  }, true);
+  // Qué está mirando: cada 5 s, la sección que ocupa el centro de la pantalla.
+  setInterval(function(){
+    var p=document.getElementById('panel');
+    if(!panelListo || !p || p.style.display==='none' || document.visibilityState!=='visible') return;
+    if(IA.abierto){ marcarUso('ia','v',5); }
+    else {
+      var el=document.elementFromPoint(innerWidth/2, innerHeight/2), id=null;
+      while(el && el!==document.body){ if(el.id && /^sec-/.test(el.id)){ id=el.id; break; } if(el.id==='top'){ id='top'; break; } el=el.parentElement; }
+      if(id) marcarUso(id,'v',5);
+    }
+    tickMapa();
+    if(Date.now()-usoEnviado > 10*60*1000) enviarUso();
+  }, 5000);
+  setInterval(guardarUso, 15000);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden'){ finSesUso(); guardarUso(); enviarUso(); } else volverSesUso(); });
+  window.addEventListener('pagehide', function(){ finSesUso(); guardarUso(); });
+
+  // ── Mapa de clics y scroll (pedido del 4-dic-2026: "que la IA estudie mis
+  // movimientos de clics y de scroll para ver dónde más paso en el celular y en
+  // el escritorio, me recomiende cómo reestructurar y te envíe la información a
+  // ti para optimizar el diseño"). Por día y aparato, solo cuentas, nada de
+  // textos ni datos de clientes:
+  //  el      qué control se toca: sección>función del botón (o su id);
+  //  muerto  clics que no tocan nada que responda (esperaba que algo pasara);
+  //  rabia   3 clics o más en el mismo lugar en menos de un segundo;
+  //  tercio  en qué parte de la pantalla toca (arriba, medio, abajo);
+  //  scroll  pantallas bajadas (en décimas) y vueltas: bajar una pantalla o más
+  //          y volver a subir, buscando algo;
+  //  prof    hasta dónde llega en cada visita (décimos de la página);
+  //  ses     visitas, segundos activos, cuánto tarda y cuánto baja antes del primer clic;
+  //  pasa    secciones que pasa de largo (menos de 1,5 s al centro scrolleando);
+  //  llega   secciones a las que llega scrolleando (sin menú) y se queda 5 s;
+  //  ruta    de qué sección pasa a cuál (donde se queda 5 s o más).
+  // Viaja con el resto del uso (services/uso-panel.js): lo leen la IA DEUS y
+  // Claude Code (GET /admin/metricas/panel).
+  var SES={activa:false,inicio:0,px:0,clic:false,oculto:0,prof:false};
+  var SCR={el:null,y:0,dir:0,tramo:0,max:0,px:0,salto:0,ultCentro:0};
+  var CEN={id:null,desde:0,porScroll:false,firme:false,ultimoFirme:null};
+  var RAB={t:0,x:0,y:0,n:0,contado:false};
+  function panelVisibleUso(){ var p=document.getElementById('panel'); return panelListo && p && p.style.display!=='none'; }
+  function raizScroll(){ return document.scrollingElement||document.documentElement; }
+  function fraccionVista(){ var el=SCR.el||raizScroll(); return el && el.scrollHeight ? Math.min(1,(el.scrollTop+el.clientHeight)/el.scrollHeight) : 0; }
+  function iniciarSesUso(){
+    if(SES.activa || !panelVisibleUso()) return;
+    SES={activa:true,inicio:Date.now(),px:0,clic:false,oculto:0,prof:false};
+    SCR.max=fraccionVista(); marcarMapa('ses','n');
+  }
+  function finSesUso(){
+    if(!SES.activa) return;
+    SES.oculto=Date.now();
+    if(!SES.prof){ SES.prof=true; marcarMapa('prof', String(Math.max(0, Math.min(9, Math.floor(SCR.max*10))))); }
+  }
+  // Si vuelve antes de 30 min es la misma visita; si no, una nueva.
+  function volverSesUso(){ if(SES.activa && SES.oculto && Date.now()-SES.oculto>30*60*1000) SES.activa=false; SES.oculto=0; }
+  function secUso(t){
+    if(!t || !t.closest) return null;
+    if(t.closest('.ia-panel')) return 'ia';
+    if(t.closest('#atajos')) return 'atajos';
+    if(t.closest('.sidebar')) return 'menu';
+    var s=t.closest('section[id],div[id^="sec-"]');
+    if(s && /^[a-z0-9-]{1,30}$/.test(s.id)) return s.id;
+    return t.closest('#top') ? 'top' : 'otro';
+  }
+  // El control tocado, por el nombre de su función (onclick) o su id: nunca su texto.
+  function accionUso(t){
+    var el=t.closest('[onclick],button,a,input,select,textarea,summary,label,canvas,tr,[data-id],[role="button"]');
+    if(!el) return null;
+    var oc=el.getAttribute('onclick')||'', m=oc.match(/^\s*(?:return\s+)?([A-Za-z_$][\w$]{0,39})\s*\(/);
+    if(m){ var a=oc.match(/^\s*[\w$]+\(\s*'([a-z0-9-]{1,30})'/); return m[1]+(a && (/^sec-/.test(a[1]) || a[1]==='top' || a[1]==='ia') ? ':'+a[1] : ''); }
+    if(el.id && /^[A-Za-z][\w-]{0,29}$/.test(el.id)) return '#'+el.id;
+    var di=el.getAttribute('data-id'); if(di && /^[a-z0-9-]{1,30}$/.test(di)) return 'atajo:'+di;
+    var tag=el.tagName.toLowerCase();
+    return {tr:'fila',canvas:'grafico',input:'campo',select:'selector',textarea:'campo',a:'enlace',label:'etiqueta',summary:'desplegar',button:'boton'}[tag]||tag;
+  }
+  document.addEventListener('click', function(e){
+    if(!panelVisibleUso()) return;
+    var t=e.target, sec=secUso(t); if(!sec) return;
+    iniciarSesUso();
+    var acc=accionUso(t), ahora=Date.now();
+    if(acc) marcarMapa('el', sec+'>'+acc);
+    else if(!(window.getSelection && String(window.getSelection()))) marcarMapa('muerto', sec);
+    if(e.detail>0){ // con el dedo o el mouse (no con el teclado)
+      var h=innerHeight||1; marcarMapa('tercio', e.clientY<h/3?'arriba':e.clientY<2*h/3?'medio':'abajo');
+      if(ahora-RAB.t<800 && Math.abs(e.clientX-RAB.x)<40 && Math.abs(e.clientY-RAB.y)<40){ RAB.n++; if(RAB.n>=3 && !RAB.contado){ RAB.contado=true; marcarMapa('rabia', sec); } }
+      else { RAB.n=1; RAB.contado=false; RAB.x=e.clientX; RAB.y=e.clientY; }
+      RAB.t=ahora;
+    }
+    if(!SES.clic){ SES.clic=true; marcarMapa('ses','clic1n'); marcarMapa('ses','clic1seg', Math.min(3600, Math.round((ahora-SES.inicio)/1000))); marcarMapa('ses','clic1pant10', Math.round(SES.px/(innerHeight||1)*10)); }
+    // Saltar con el menú o un atajo mueve la página sola: ese scroll no es del dueño.
+    if(t.closest('.sidebar .nav-i,#atajos .at,[onclick*="irA("]')) SCR.salto=ahora;
+  }, true);
+  function idCentroUso(){
+    if(IA.abierto) return 'ia';
+    var el=document.elementFromPoint(innerWidth/2, innerHeight/2);
+    while(el && el!==document.body){ if(el.id && /^sec-/.test(el.id)) return el.id; if(el.id==='top') return 'top'; el=el.parentElement; }
+    return null;
+  }
+  function centroUso(porScroll){
+    var id=idCentroUso(), t=Date.now(); if(!id || id===CEN.id) return;
+    if(CEN.id && CEN.porScroll && porScroll && !CEN.firme && t-CEN.desde<1500 && CEN.id!=='ia') marcarMapa('pasa', CEN.id);
+    CEN={id:id,desde:t,porScroll:!!porScroll && t-SCR.salto>=2000,firme:false,ultimoFirme:CEN.ultimoFirme};
+  }
+  document.addEventListener('scroll', function(e){
+    if(!panelVisibleUso()) return;
+    // Solo el scroll de la página: el menú lateral se mueve solo (marca la
+    // sección en que estás) y el chat de la IA tiene el suyo.
+    var raiz=raizScroll(), el=(e.target===document||e.target===window)?raiz:e.target;
+    if(el!==raiz) return;
+    iniciarSesUso();
+    if(SCR.el!==el){ SCR.el=el; SCR.y=el.scrollTop; return; }
+    var y=el.scrollTop, dy=y-SCR.y; SCR.y=y; if(!dy) return;
+    var f=fraccionVista(); if(f>SCR.max) SCR.max=f;
+    var t=Date.now();
+    if(t-SCR.salto<2000) return;
+    SES.px+=Math.abs(dy); SCR.px+=Math.abs(dy);
+    var dir=dy>0?1:-1;
+    if(dir!==SCR.dir){ if(SCR.dir===1 && SCR.tramo>=innerHeight) marcarMapa('scroll','vueltas'); SCR.dir=dir; SCR.tramo=0; }
+    SCR.tramo+=Math.abs(dy);
+    if(t-SCR.ultCentro>150){ SCR.ultCentro=t; centroUso(true); }
+  }, {capture:true, passive:true});
+  // Cada 5 s (con el panel a la vista): segundos de la visita, pantallas
+  // bajadas y la sección donde se queda (para «llega» y «ruta»).
+  function tickMapa(){
+    iniciarSesUso(); if(!SES.activa) return;
+    marcarMapa('ses','seg',5);
+    var h=innerHeight||1;
+    if(SCR.px>=h/10){ var t10=Math.floor(SCR.px/h*10); marcarMapa('scroll','pant10',t10); SCR.px-=t10*h/10; }
+    centroUso(false);
+    if(CEN.id && !CEN.firme && Date.now()-CEN.desde>=5000){
+      CEN.firme=true;
+      if(CEN.porScroll) marcarMapa('llega', CEN.id);
+      if(CEN.ultimoFirme && CEN.ultimoFirme!==CEN.id) marcarMapa('ruta', CEN.ultimoFirme+'>'+CEN.id);
+      CEN.ultimoFirme=CEN.id;
+    }
+  }
+
   // Auto-login si ya hay clave guardada
-  if(clave){ cargar(true); }
+  if(clave){ modoConectando('Entrando al panel…'); cargar(true); }
   pintarSelf();
   document.getElementById('key').addEventListener('keydown',function(e){ if(e.key==='Enter') entrar(); });
   // Refresco en vivo

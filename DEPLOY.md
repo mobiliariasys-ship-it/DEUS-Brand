@@ -74,3 +74,20 @@ La clave va en la cabecera `X-Metricas-Key`, nunca en la URL:
     curl -H "X-Metricas-Key: $DEUS_METRICAS_KEY" https://deusbrand.cl/admin/metricas
 
 Sin `METRICAS_KEY` en Render las rutas no existen (404).
+
+## IA DEUS del panel: lectura de internet
+
+La IA del panel busca y lee páginas web con las herramientas de búsqueda y
+lectura web de Claude (corren en los servidores de Anthropic, con la misma
+`ANTHROPIC_API_KEY`). Cada día, desde las 11, lee sobre un tema (Meta Ads,
+competencia, ideas para vender más, lo que dice la gente…), guarda lo útil en
+su biblioteca y deja ideas que el dueño califica de 1 a 3 estrellas.
+
+- La búsqueda web tiene que estar permitida en la consola de Anthropic
+  (Settings → Capabilities, `https://platform.claude.com/settings/capabilities`).
+  Si está apagada, la IA contesta igual sin internet y el panel lo avisa en 🧠.
+- Costo: cada búsqueda ~US$0,01, más lo que lee. Tope diario de búsquedas.
+- Variables opcionales en Render:
+  - `ASISTENTE_WEB=no` apaga internet.
+  - `ASISTENTE_MAX_BUSQUEDAS` (40): búsquedas por día.
+  - `ASISTENTE_LECTURA_HORA` (11): hora de la lectura diaria; `no` la apaga.
