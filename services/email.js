@@ -25,6 +25,7 @@ let cupo = cupoCorreos.servicio();
 let llamarResend = (...a) => llamarResendHttps(...a);
 let getResend = ruta => resendGetHttps(ruta);
 let dormir = ms => new Promise(r => setTimeout(r, ms));
+let gmailEnviar = (...a) => enviarViaGmail(...a);
 let ESPACIO_MS = 550;
 const REINTENTOS_VENTA = [1500, 4000, 9000];
 const filaResend = { venta: [], marketing: [] };
@@ -161,10 +162,20 @@ async function enviarViaGmail(subject, html, to, cabeceras) {
 // `clase`: 'venta' (por defecto) o 'marketing'. Un correo de venta que no sale
 // ni por Resend ni por Gmail queda en cola (se reintenta solo) y avisa al dueño.
 async function enviarCorreo(subject, html, attachments, to, cabeceras, clase = 'venta') {
+  // Los avisos al dueño salen por su propio Gmail cuando ese camino funciona
+  // (4-dic-2026: Gmail retenía los correos del dominio y al dueño no le llegaba
+  // ninguna venta; de Gmail a Gmail no hay reputación que cuidar). Si falla, o
+  // el aviso trae fotos, va por Resend como siempre. AVISOS_POR_GMAIL=0 lo apaga.
+  if (!to && clase === 'venta' && !(attachments && attachments.length) && process.env.AVISOS_POR_GMAIL !== '0' &&
+      process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD && (await estadoSmtp()).ok &&
+      await gmailEnviar(subject, html, undefined, cabeceras)) {
+    cupo.ventaPorOtroLado('gmail', true).catch(() => {});
+    return true;
+  }
   const r = await resendDetallado(subject, html, attachments, to, cabeceras, clase);
   if (r.ok) return true;
   if (clase === 'marketing' || clase === 'masivo') return false;
-  if (await enviarViaGmail(subject, html, to, cabeceras)) { cupo.ventaPorOtroLado('gmail', !to).catch(() => {}); return true; }
+  if (await gmailEnviar(subject, html, to, cabeceras)) { cupo.ventaPorOtroLado('gmail', !to).catch(() => {}); return true; }
   console.log('[email] No se pudo enviar (configura RESEND_API_KEY en Render)');
   if (process.env.RESEND_API_KEY && (to || destinatario())) {
     try {
@@ -196,7 +207,7 @@ function reintentarCola() {
     const asunto = item.to ? item.subject : '⏰ Atrasado · ' + item.subject;
     const r = await resendDetallado(asunto, item.html, item.attachments || null, item.to || undefined, item.cabeceras || undefined, 'venta');
     if (r.ok) return r;
-    if (await enviarViaGmail(asunto, item.html, item.to || undefined, item.cabeceras || undefined)) return { ok: true };
+    if (await gmailEnviar(asunto, item.html, item.to || undefined, item.cabeceras || undefined)) return { ok: true };
     return r;
   });
 }
@@ -515,18 +526,24 @@ let contarPush = async () => { try { const e = await require('./avisos-push').cu
 // Para /admin/metricas/correos: cuentas y estados, sin correos de clientes.
 async function saludCorreos() {
   const dest = String(destinatario() || '');
+  const panorama = await panoramaEntregas();
   const ent = await revisarEntregas();
   const res = await cupo.resumen(ent.estados);
   const dominio = await estadoDominio();
-  const panorama = await panoramaEntregas();
+  const smtp = (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) ? await estadoSmtp() : null;
+  const push = await contarPush();
+  const diagnostico = diagnosticoCorreos(res, dominio, ent, panorama);
+  if (push === 0) diagnostico.push('El aviso de ventas al celular no está activado en ningún aparato: es el camino que no depende del correo. En el panel, toca «🔔 Activar aviso de ventas» (en iPhone, primero Safari → Compartir → «Agregar a inicio» y abrir el panel desde ese ícono).');
+  if (smtp && !smtp.ok && /EAUTH|535/.test(smtp.error || '')) diagnostico.push('El Gmail de respaldo no entra: Google rechaza la contraseña de aplicación (GMAIL_APP_PASSWORD en Render). Con una nueva (cuenta de Google → Seguridad → Contraseñas de aplicaciones), los avisos al dueño salen por su propio Gmail, que no depende de la reputación del dominio.');
   return {
-    diagnostico: diagnosticoCorreos(res, dominio, ent, panorama),
+    diagnostico,
     ...res,
     panorama,
     resendConfigurado: !!process.env.RESEND_API_KEY,
     gmailDeRespaldo: !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD),
-    gmailSmtpDesdeServidor: (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) ? await estadoSmtp() : null,
-    avisosPushAlDueno: { suscripciones: await contarPush() },
+    gmailSmtpDesdeServidor: smtp,
+    avisosAlDuenoPorGmail: !!(smtp && smtp.ok && process.env.AVISOS_POR_GMAIL !== '0'),
+    avisosPushAlDueno: { suscripciones: push },
     avisosAlDueno: dest ? dest.replace(/^(.{3}).*(@.*)$/, '$1***$2') : null,
     remitente: dominioRemitente() || 'resend.dev',
     dominio
@@ -542,6 +559,7 @@ function _probar(o = {}) {
   if (o.espacio !== undefined) ESPACIO_MS = o.espacio;
   if (o.dns !== undefined) dnsRes = o.dns;
   if (o.smtp) verificarSmtp = o.smtp;
+  gmailEnviar = o.gmail || ((...a) => enviarViaGmail(...a));
   contarPush = o.push || (async () => null);
   smtpCache = null;
   ultimoAvisoFalla = 0;

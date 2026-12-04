@@ -10,7 +10,7 @@ const RAIZ = path.join(__dirname, '..');
 const email = require('../services/email');
 const { crearCupo, DIA } = require('../services/cupo-correos');
 
-const ENV = ['RESEND_API_KEY', 'MAIL_TO', 'MAIL_FROM', 'MAIL_FROM_MARKETING', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'RESEND_LIMITE_DIA', 'FRENO_GMAIL'];
+const ENV = ['RESEND_API_KEY', 'MAIL_TO', 'MAIL_FROM', 'MAIL_FROM_MARKETING', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'RESEND_LIMITE_DIA', 'FRENO_GMAIL', 'AVISOS_POR_GMAIL'];
 const antes = Object.fromEntries(ENV.map(k => [k, process.env[k]]));
 test.after(() => { for (const k of ENV) { if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k]; } });
 
@@ -352,6 +352,50 @@ test('/admin/metricas/correos dice si el Gmail de respaldo conecta desde el serv
   assert.deepStrictEqual(s.avisosPushAlDueno, { suscripciones: 2 });
   await email.saludCorreos();
   assert.strictEqual(pruebas, 1, 'la conexión se prueba cada 30 minutos, no en cada lectura');
+});
+
+test('los avisos al dueño salen por su propio Gmail cuando ese camino funciona; los del cliente, por Resend', async () => {
+  const { cupo } = preparar();
+  process.env.GMAIL_USER = 'dueno.tienda@example.com';
+  process.env.GMAIL_APP_PASSWORD = 'x';
+  const porGmail = [], porResend = [];
+  let gmailOk = true;
+  const armar = smtp => email._probar({
+    cupo, espacio: 0, dormir: async () => {}, push: async () => 1, smtp,
+    gmail: async (subject, html, to) => { porGmail.push(to || 'dueño'); return gmailOk; },
+    llamar: async (subject, html, adj, to) => { porResend.push(to || 'dueño'); return { ok: true, status: 200, id: 'r' }; }
+  });
+  armar(async () => ({ ok: true }));
+  assert.strictEqual(await email.enviarCorreo('🛒 Nuevo pedido', '<p>x</p>'), true);
+  assert.strictEqual(await email.enviarCorreo('✅ Recibimos tu compra', '<p>x</p>', null, 'cliente@example.com'), true);
+  assert.strictEqual(await email.enviarCorreo('⭐ Nueva reseña', '<p>x</p>', [{ filename: 'a.jpg', content: 'eA==' }]), true);
+  assert.deepStrictEqual([porGmail, porResend], [['dueño'], ['cliente@example.com', 'dueño']], 'la reseña con fotos va por Resend');
+  assert.strictEqual((await email.saludCorreos()).avisosAlDuenoPorGmail, true);
+
+  porGmail.length = porResend.length = 0;
+  gmailOk = false;
+  await email.enviarCorreo('🛒 Nuevo pedido', '<p>x</p>');
+  assert.deepStrictEqual([porGmail, porResend], [['dueño'], ['dueño']], 'si Gmail falla, sale por Resend');
+
+  porGmail.length = porResend.length = 0;
+  gmailOk = true;
+  process.env.AVISOS_POR_GMAIL = '0';
+  await email.enviarCorreo('🛒 Nuevo pedido', '<p>x</p>');
+  delete process.env.AVISOS_POR_GMAIL;
+  assert.deepStrictEqual([porGmail, porResend], [[], ['dueño']], 'AVISOS_POR_GMAIL=0 lo apaga');
+
+  porGmail.length = porResend.length = 0;
+  armar(async () => ({ ok: false, error: 'EAUTH Invalid login: 535-5.7.8 Username and Password not accepted' }));
+  email._probar({ cupo, espacio: 0, dormir: async () => {}, push: async () => 0, get: async () => ({ ok: false, status: 404, json: null }), dns: dnsFalso(NS_OK),
+    smtp: async () => ({ ok: false, error: 'EAUTH Invalid login: 535-5.7.8 Username and Password not accepted' }),
+    gmail: async (subject, html, to) => { porGmail.push(to || 'dueño'); return false; },
+    llamar: async (subject, html, adj, to) => { porResend.push(to || 'dueño'); return { ok: true, status: 200, id: 'r' }; } });
+  await email.enviarCorreo('🛒 Nuevo pedido', '<p>x</p>');
+  assert.deepStrictEqual([porGmail, porResend], [[], ['dueño']], 'con la contraseña rechazada ni lo intenta');
+  const s = await email.saludCorreos();
+  assert.strictEqual(s.avisosAlDuenoPorGmail, false);
+  assert.ok(s.diagnostico.some(d => /contraseña de aplicación/.test(d)));
+  assert.ok(s.diagnostico.some(d => /Activar aviso de ventas/.test(d)), 'sin aparatos con el aviso push, lo dice');
 });
 
 test('la prueba al dueño: solo si en 24 h no salió ningún correo de venta, y anota qué pasó', async () => {

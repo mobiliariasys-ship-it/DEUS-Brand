@@ -153,3 +153,5 @@ las promos salen desde ahí y su reputación no arrastra a los avisos de venta.
 `frenoGmail`: mientras Gmail retenga la mitad o más de los correos, el
 marketing masivo a Gmail (recordatorios, rescate, carrito abandonado) espera
 solo y se reanuda cuando Gmail vuelve a entregar (`FRENO_GMAIL=0` lo apaga).
+Si el Gmail de respaldo conecta (`gmailSmtpDesdeServidor.ok`), los avisos al
+dueño salen por su propio Gmail (`AVISOS_POR_GMAIL=0` lo apaga).
