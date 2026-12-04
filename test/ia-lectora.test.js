@@ -69,8 +69,8 @@ test('cada día lee sobre el tema del día: guarda lo útil, deja ideas en tarje
     { stop_reason: 'tool_use', ...busco(1), content: [
       { type: 'web_fetch_tool_result', tool_use_id: 'srv_2', content: { type: 'web_fetch_result', url: 'https://www.sernac.cl/garantia', content: { type: 'document', title: 'Garantía legal' } } },
       usar('guardar_aprendizaje', { tema: 'tendencias', aprendizaje: 'El próximo CyberDay es a fines de mayo; las marcas inscritas deben confirmar su oferta 3 semanas antes.', fuente: 'cyber.cl (dic-2026)', comoAplica: 'Hay que preparar el pack de 2 bandas en abril.' }),
-      usar('proponer_idea', { titulo: 'Pack pareja para el CyberDay', detalle: 'Ofrecer 2 bandas con 15% de descuento solo esos 3 días.', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'Más unidades por venta.', fuente: 'cyber.cl' }, 'i1'),
-      usar('proponer_idea', { titulo: 'Ruleta con premio de envío gratis', detalle: 'Cambiar el premio más débil de la ruleta por envío gratis.', tipo: 'mejorar_existente', esfuerzo: 'bajo', impacto: 'Más gente que pasa del checkout al pago.' }, 'i2'),
+      usar('proponer_idea', { titulo: 'Pack pareja para el CyberDay', detalle: 'Ofrecer 2 bandas con 15% de descuento solo esos 3 días.', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'Más unidades por venta.', fuente: 'cyber.cl', nivel: 'gold', porQueNivel: 'Fecha fija y el pack sube el ticket.' }, 'i1'),
+      usar('proponer_idea', { titulo: 'Ruleta con premio de envío gratis', detalle: 'Cambiar el premio más débil de la ruleta por envío gratis.', tipo: 'mejorar_existente', esfuerzo: 'bajo', impacto: 'Más gente que pasa del checkout al pago.', nivel: 'silver', porQueNivel: 'Es un experimento.' }, 'i2'),
       usar('planear_lectura', { temas: ['Cómo armar campañas de Meta para el CyberDay', 'Garantías que dan las marcas de smartbands'], motivo: 'Viene el CyberDay.' })
     ] },
     texto('**El CyberDay viene a fines de mayo**: conviene preparar un pack.\nTe dejé 2 ideas.', { content: [
@@ -103,7 +103,7 @@ test('cada día lee sobre el tema del día: guarda lo útil, deja ideas en tarje
   assert.strictEqual(m.tipo, 'lectura');
   assert.strictEqual(m.texto, '**El CyberDay viene a fines de mayo**: conviene preparar un pack.\nTe dejé 2 ideas.');
   assert.deepStrictEqual(m.fuentes, [{ url: 'https://www.sernac.cl/garantia', titulo: 'Garantía legal' }, { url: 'https://www.cyber.cl/', titulo: 'CyberDay' }], 'solo enlaces http(s)');
-  assert.deepStrictEqual(i1.idea, { id: st.ideas[1].id, titulo: 'Pack pareja para el CyberDay', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'Más unidades por venta.', fuente: 'cyber.cl' });
+  assert.deepStrictEqual(i1.idea, { id: st.ideas[1].id, titulo: 'Pack pareja para el CyberDay', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'Más unidades por venta.', fuente: 'cyber.cl', nivel: 'gold', porQueNivel: 'Fecha fija y el pack sube el ticket.' });
   assert.strictEqual(i1.texto, 'Ofrecer 2 bandas con 15% de descuento solo esos 3 días.');
   assert.strictEqual(i2.idea.tipo, 'mejorar_existente');
   assert.deepStrictEqual(st.ideas.map(i => i.estado), ['nueva', 'nueva']);
@@ -162,7 +162,7 @@ test('el dueño califica las ideas con estrellas, la IA lo ve en el turno siguie
       assert.match(ctx, /«Video de unboxing en la ficha» \(mejorar lo que hay\) → ⭐ no le interesó/);
       assert.match(ctx, /- \[04-12, idea\] «Idea «Garantía de 60 días»: Ofrecer devolución en 60 días\.»/, 'la idea de 3 estrellas queda como guía');
       assert.ok(JSON.stringify(p.messages).includes('[Idea #'), 'recuerda las tarjetas que dejó');
-      const idA = Number(/#(\d+) «Garantía de 60 días»/.exec(ctx)[1]);
+      const idA = Number(/#(\d+) 🥈 silver «Garantía de 60 días»/.exec(ctx)[1]);
       return conHerramientas(
         usar('marcar_idea', { id: idA, estado: 'hecha', nota: 'La puso hoy en la ficha.' }),
         usar('proponer_idea', { titulo: 'video de unboxing en la ficha', detalle: 'otra vez', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'x' }, 'c')

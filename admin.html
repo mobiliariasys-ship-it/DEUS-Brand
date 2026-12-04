@@ -619,6 +619,20 @@
   .ia-idea-t{font-size:.64rem;letter-spacing:.6px;text-transform:uppercase;color:#f2c94c;font-weight:700;margin-bottom:3px;white-space:normal;}
   .ia-idea-h{font-weight:700;color:#f1f2f3;margin-bottom:4px;white-space:normal;}
   .ia-idea-e{font-size:.72rem;margin-top:6px;font-weight:700;color:#74c18e;white-space:normal;}
+  /* Niveles que la IA le pone a sus ideas: 👑 legendaria (dorada, con brillo), 🥇 gold y 🥈 silver. */
+  .ia-msg.bot.idea.nv-silver{border-left-color:#c3cad6;}
+  .ia-msg.bot.idea.nv-silver .ia-idea-t{color:#c3cad6;}
+  .ia-msg.bot.idea.nv-gold{border-left-color:#f2c94c;background:#302e2a;}
+  .ia-msg.bot.idea.nv-legendaria{position:relative;overflow:hidden;flex-shrink:0;border:1px solid rgba(255,200,70,.55);border-left:3px solid #ffb300;
+    background:linear-gradient(135deg,#43351a 0%,#2f2a22 45%,#43351a 100%);box-shadow:0 0 0 1px rgba(255,200,70,.18),0 0 22px rgba(255,179,0,.28);}
+  .ia-msg.bot.idea.nv-legendaria::after{content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(110deg,transparent 35%,rgba(255,236,170,.16) 50%,transparent 65%);transform:translateX(-100%);animation:iaBrillo 3.6s ease-in-out infinite;}
+  @keyframes iaBrillo{0%{transform:translateX(-100%)}55%,100%{transform:translateX(100%)}}
+  @media (prefers-reduced-motion:reduce){.ia-msg.bot.idea.nv-legendaria::after{display:none;}}
+  .ia-msg.bot.idea.nv-legendaria .ia-idea-t{color:#ffcf4d;font-size:.68rem;}
+  .ia-msg.bot.idea.nv-legendaria .ia-idea-h{color:#fff3cf;font-size:.9rem;}
+  .ia-nivel-pq{font-size:.72rem;color:#d9c79a;margin-top:5px;white-space:normal;}
+  .ia-msg.bot.idea.nv-silver .ia-nivel-pq{color:#aab1bf;}
   .ia-fuentes{margin-top:7px;font-size:.7rem;color:#8a93a6;white-space:normal;overflow-wrap:anywhere;}
   .ia-fuentes a{color:#7fd8f2;text-decoration:none;}
   .ia-fuentes a:hover{text-decoration:underline;}
@@ -2666,6 +2680,7 @@
       return '<a href="' + esc(u).replace(/"/g, '%22') + '" target="_blank" rel="noopener noreferrer nofollow" title="' + esc(f.titulo || dom).replace(/"/g, '&quot;') + '">' + esc(dom) + '</a>';
     }).join(' · ') + '</div>';
   }
+  var NIVEL_IA = { legendaria: '👑 Legendaria · hazla o estúdiala sí o sí', gold: '🥇 Gold', silver: '🥈 Silver' };
   // De 1 a 3 estrellas. 3 = "súper inteligente": la IA lo guarda como guía.
   function estrellasHtmlIA(id, valor, esIdea){
     var T = esIdea ? ['No me interesa', 'Me interesa', '¡Me encanta! Que traiga más así'] : ['No me sirvió', 'Útil', 'Súper inteligente: que se guíe por esto'];
@@ -2681,16 +2696,18 @@
     if (m.rol === 'dueno') return '<div class="ia-msg yo">' + esc(m.texto) + '<div class="ia-meta">' + esc(horaIA(m.fecha)) + '</div></div>';
     var id = Number(m.id), idea = m.idea;
     var cab = '', pie = '';
+    var nivel = idea ? (NIVEL_IA[idea.nivel] ? idea.nivel : 'silver') : '';
     if (idea) {
       var est = (IA.st && IA.st.ideas || []).filter(function(i){ return i.id === idea.id; })[0];
-      cab = '<div class="ia-idea-t">' + (idea.tipo === 'mejorar_existente' ? '🛠 Mejorar lo que tienes' : '💡 Idea nueva') + ' · esfuerzo ' + esc(idea.esfuerzo || 'medio') + '</div>' +
+      cab = '<div class="ia-idea-t">' + NIVEL_IA[nivel] + ' · ' + (idea.tipo === 'mejorar_existente' ? '🛠 Mejorar lo que tienes' : '💡 Idea nueva') + ' · esfuerzo ' + esc(idea.esfuerzo || 'medio') + '</div>' +
         '<div class="ia-idea-h">' + esc(idea.titulo) + '</div>';
-      pie = (idea.impacto ? '<div class="ia-acc-m">📈 ' + esc(idea.impacto) + '</div>' : '') +
+      pie = (idea.porQueNivel ? '<div class="ia-nivel-pq">✦ ' + esc(idea.porQueNivel) + '</div>' : '') +
+        (idea.impacto ? '<div class="ia-acc-m">📈 ' + esc(idea.impacto) + '</div>' : '') +
         (idea.fuente ? '<div class="ia-acc-m">📚 ' + esc(idea.fuente) + '</div>' : '') +
         (est && est.estado === 'hecha' ? '<div class="ia-idea-e">✅ La hiciste: la IA mide si funcionó</div>' : '');
     }
     var tag = m.informe ? '📋 Mejoras de hoy' : m.tipo === 'revision' ? 'Revisión sola' : m.tipo === 'evento' ? '👀 Lo vi en vivo' : m.tipo === 'lectura' ? '📚 Lo que leí hoy' : '';
-    return '<div class="ia-msg bot' + (idea ? ' idea' : m.tipo === 'revision' || m.tipo === 'evento' || m.tipo === 'lectura' ? ' rev' : '') + '">' + cab + formatoIA(m.texto) + pie +
+    return '<div class="ia-msg bot' + (idea ? ' idea nv-' + nivel : m.tipo === 'revision' || m.tipo === 'evento' || m.tipo === 'lectura' ? ' rev' : '') + '">' + cab + formatoIA(m.texto) + pie +
       fuentesHtmlIA(m.fuentes) +
       (m.accion ? accionHtmlIA(m.accion) : '') +
       '<div class="ia-meta">' + (tag ? '<span class="ia-rev-tag">' + tag + '</span>' : '') +
@@ -2723,9 +2740,17 @@
     else if (st.web && st.web.configurada) h += '<p>🌐 Búsquedas web hoy: ' + Number(st.web.busquedasHoy || 0) + ' de ' + Number(st.web.maxBusquedas || 0) + '.</p>';
     h += '<h4>💡 Sus ideas (' + ideas.length + ')</h4>';
     if (!ideas.length) h += '<p>Cuando encuentre algo que puedas hacer (como fue la ruleta), te lo deja como tarjeta en el chat. Califícala de 1 a 3 ★: así aprende qué ideas te sirven.</p>';
-    else h += '<ul>' + ideas.slice(0, 15).map(function(i){
-      return '<li><span>' + esc(i.titulo) + '<small>' + (i.tipo === 'mejorar_existente' ? 'Mejorar lo que tienes' : 'Idea nueva') + ' · ' + esc(EST(i)) + '</small></span></li>';
-    }).join('') + '</ul>';
+    else {
+      var c = st.criterio || {}, INS = { legendaria: '👑', gold: '🥇', silver: '🥈' };
+      h += '<p>Su criterio: ' + ['legendaria', 'gold', 'silver'].map(function(n){
+        var x = c[n] || {};
+        return INS[n] + ' ' + Number(x.total || 0) + (x.calificadas ? ' (tus ★ promedio ' + String(x.promedio).replace('.', ',') + ')' : '');
+      }).join(' · ') + '. Si sus legendarias sacan pocas estrellas, ella misma se vuelve más exigente.</p>';
+      h += '<ul>' + ideas.slice(0, 15).map(function(i){
+        var res = i.resultado === 'si' ? ' · funcionó' : i.resultado === 'no' ? ' · no funcionó' : '';
+        return '<li><span>' + (INS[i.nivel] || '🥈') + ' ' + esc(i.titulo) + '<small>' + (i.tipo === 'mejorar_existente' ? 'Mejorar lo que tienes' : 'Idea nueva') + ' · ' + esc(EST(i)) + res + '</small></span></li>';
+      }).join('') + '</ul>';
+    }
     h += '<h4>🔎 Por revisar si funcionó (' + st.seguimientos.length + ')</h4>';
     if (!st.seguimientos.length) h += '<p>Nada agendado. Cuando te recomiende un cambio, lo agenda para revisar después si funcionó.</p>';
     else h += '<ul>' + st.seguimientos.map(function(s){

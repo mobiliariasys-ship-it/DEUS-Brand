@@ -89,6 +89,16 @@ const WEB_PAUSA_MS = 6 * HORA_MS;      // si la API rechaza las herramientas web
 const MAX_BIBLIOTECA = 60, BIBLIOTECA_DIAS = 120, BIBLIOTECA_EN_CONTEXTO = 15;
 const MAX_IDEAS = 60, IDEAS_EN_CONTEXTO = 15;
 const TEMAS_BIBLIOTECA = ['meta', 'web', 'competencia', 'clientes', 'tendencias', 'otro'];
+// Niveles que la IA le pone a sus propias recomendaciones (pedido del dueño,
+// 4-dic-2026): 👑 legendaria (nace de algo concreto que leyó, calza con un
+// número de la tienda y "sí o sí hay que hacerla o estudiarla"; máximo una
+// por semana), 🥇 gold y 🥈 silver. Después se compara su nivel con las
+// estrellas del dueño y con lo que pasó de verdad: así calibra su criterio.
+const NIVELES = ['legendaria', 'gold', 'silver'];
+const NIVEL_TXT = { legendaria: '👑 legendaria', gold: '🥇 gold', silver: '🥈 silver' };
+const LEGENDARIA_CADA_MS = 7 * DIA_MS;
+const nivelDe = i => (NIVELES.includes(i && i.nivel) ? i.nivel : 'silver');
+
 // Calificación del dueño, de 1 a 3 estrellas (antes era 👍 = 2 y 👎 = 1).
 // 3 estrellas = "algo súper inteligente": queda como guía de la IA (pedido del dueño, 4-dic-2026).
 const MAX_JOYAS = 15;
@@ -271,7 +281,13 @@ Eres un gran lector: te mantienes al día por el dueño.
 - Puedes leer la tienda misma en https://deusbrand.cl para ver cómo se ve hoy y proponer mejoras concretas.
 - Lo que la tienda ya tiene (para no proponer algo que existe y para mejorarlo): la ruleta «Gira y gana», el raspe de regalo, el chat con IA, el checkout por pasos, las reseñas con fotos, la vista 360° de la banda, promos con cupón y packs, y sorteos.
 - Biblioteca: lo que valga la pena de lo que leíste guárdalo con guardar_aprendizaje (un aprendizaje concreto, su fuente y cómo aplica a DEUS Band). Si algo de tu biblioteca quedó viejo, reemplázalo. Úsala en tus revisiones: cuando un número se mueva, conéctalo con lo que leíste.
-- Ideas: cuando encuentres algo que el dueño pueda hacer —algo nuevo como la ruleta, o cómo mejorar algo que ya tiene—, propónlo con proponer_idea: el dato que lo respalda, el esfuerzo y qué número debería mover. Cada idea sale como tarjeta y el dueño la califica de 1 a 3 estrellas. Aprende de eso: trae más del tipo de ideas con ⭐⭐⭐ y nunca repitas las de ⭐. Si te cuenta que hizo una, márcala con marcar_idea y agenda un seguimiento para medir si funcionó: así se cierra el círculo.
+- Ideas: cuando encuentres algo que el dueño pueda hacer —algo nuevo como la ruleta, o cómo mejorar algo que ya tiene—, propónlo con proponer_idea: el dato que lo respalda, el esfuerzo y qué número debería mover. Toda recomendación concreta que valga la pena (también en tus revisiones e informes) va como tarjeta. Cada idea sale como tarjeta y el dueño la califica de 1 a 3 estrellas.
+- Niveles: tú mismo evalúas cada idea con honestidad y le pones nivel:
+  · 👑 legendaria: nace de una circunstancia específica que leíste (un cambio de Meta, una fecha que viene, un movimiento de la competencia, algo que piden los clientes), un número de la tienda la respalda, mueve fuerte la utilidad o las ventas (o evita una pérdida grande) y tiene su momento: el dueño sí o sí debería hacerla o estudiarla ya. Es rara: máximo una por semana, siempre con su fuente.
+  · 🥇 gold: respaldada por datos (de la tienda o de afuera), impacto claro, vale la pena hacerla pronto.
+  · 🥈 silver: buena para considerar: impacto menor, evidencia más débil o es un experimento.
+  Si no llega a silver, no la propongas. En porQueNivel di qué la pone en ese nivel (la circunstancia, el dato, el impacto).
+- Tu criterio se mide: en el contexto ves cómo le fue a cada nivel (las estrellas del dueño y si funcionaron las que hizo). Si tus legendarias o gold sacan pocas estrellas o no funcionan, estás inflando el nivel: sé más exigente. Si tus silver sacan 3 estrellas, te estás quedando corto. Aprende de eso: trae más del tipo de ideas con ⭐⭐⭐ y nunca repitas las de ⭐. Si te cuenta que hizo una, márcala con marcar_idea y agenda un seguimiento para medir si funcionó: así se cierra el círculo.
 - Lectura diaria: un turno al día es solo para leer ("[Lectura del día]"). Al terminar, deja planeado con planear_lectura qué conviene leer las próximas veces, según lo que le gustó al dueño, lo que descartó y lo que muestran los números.
 
 Revisiones automáticas: algunos turnos no los escribe el dueño sino el panel ("[Revisión automática de las HH:MM]"). Ahí revisa los números, compáralos con tu revisión anterior, mira los seguimientos vencidos y escríbele al dueño un mensaje corto (máximo 6 líneas) que parta por lo más importante. Si no hay nada que destacar, dilo en una línea con cómo va el día. El dueño lo recibe como notificación en el celular: la primera línea tiene que valer sola.`;
@@ -310,7 +326,8 @@ const HERRAMIENTAS = [
       properties: {
         que: { type: 'string', description: 'Qué se cambió (o se va a cambiar), en una línea.' },
         comoMedir: { type: 'string', description: 'Qué número mirar y contra qué compararlo.' },
-        revisarEnHoras: { type: 'integer', description: 'En cuántas horas revisarlo (de 2 a 336).' }
+        revisarEnHoras: { type: 'integer', description: 'En cuántas horas revisarlo (de 2 a 336).' },
+        ideaId: { type: 'integer', description: 'Si mide una de tus ideas, su #id: el resultado cuenta para tu criterio. 0 si no.' }
       },
       required: ['que', 'comoMedir', 'revisarEnHoras'],
       additionalProperties: false
@@ -357,7 +374,7 @@ const HERRAMIENTAS = [
   },
   {
     name: 'proponer_idea',
-    description: 'Le propone al dueño una idea para vender más o gastar menos: algo nuevo para la tienda (como fue la ruleta) o cómo mejorar algo que ya tiene. Sale como tarjeta aparte bajo tu mensaje y el dueño la califica de 1 a 3 estrellas. Máximo 3 por mensaje; no repitas ideas que ya propusiste.',
+    description: 'Le propone al dueño una idea para vender más o gastar menos: algo nuevo para la tienda (como fue la ruleta) o cómo mejorar algo que ya tiene. Sale como tarjeta aparte bajo tu mensaje y el dueño la califica de 1 a 3 estrellas. Máximo 3 por mensaje; no repitas ideas que ya propusiste. Ponle tu nivel honesto: legendaria, gold o silver.',
     input_schema: {
       type: 'object',
       properties: {
@@ -366,9 +383,11 @@ const HERRAMIENTAS = [
         tipo: { type: 'string', enum: ['nueva', 'mejorar_existente'] },
         esfuerzo: { type: 'string', enum: ['bajo', 'medio', 'alto'] },
         impacto: { type: 'string', description: 'Qué número debería mover y cuánto esperas, en una frase.' },
-        fuente: { type: 'string', description: 'De dónde sale (un sitio que leíste o los números de la tienda).' }
+        fuente: { type: 'string', description: 'De dónde sale (un sitio que leíste o los números de la tienda). Obligatoria en las legendarias.' },
+        nivel: { type: 'string', enum: NIVELES, description: 'Tu evaluación honesta: legendaria (rara, máximo una por semana: hay que hacerla o estudiarla sí o sí), gold o silver.' },
+        porQueNivel: { type: 'string', description: 'Qué la pone en ese nivel, en una frase: la circunstancia que leíste, el dato de la tienda y el impacto.' }
       },
-      required: ['titulo', 'detalle', 'tipo', 'esfuerzo', 'impacto'],
+      required: ['titulo', 'detalle', 'tipo', 'esfuerzo', 'impacto', 'nivel', 'porQueNivel'],
       additionalProperties: false
     }
   },
@@ -575,6 +594,23 @@ function crearAsistente({
       if (b.type === 'web_fetch_tool_result' && b.content && b.content.type === 'web_fetch_result') agregar(b.content.url, b.content.content && b.content.content.title);
     }
   }
+  // Por nivel: cuántas, qué estrellas les puso el dueño, cuántas hizo y si funcionaron.
+  function criterio() {
+    const out = {};
+    for (const n of NIVELES) {
+      const xs = g.ideas.filter(i => nivelDe(i) === n);
+      const cal = xs.filter(i => i.estrellas);
+      out[n] = {
+        total: xs.length,
+        calificadas: cal.length,
+        promedio: cal.length ? Math.round(cal.reduce((a, i) => a + i.estrellas, 0) / cal.length * 10) / 10 : null,
+        hechas: xs.filter(i => i.estado === 'hecha').length,
+        funcionaron: xs.filter(i => i.resultado === 'si').length,
+        noFuncionaron: xs.filter(i => i.resultado === 'no').length
+      };
+    }
+    return out;
+  }
   function podarBiblioteca(t) {
     const limite = t - BIBLIOTECA_DIAS * DIA_MS;
     g.biblioteca = g.biblioteca.filter(b => Date.parse(b.fecha) >= limite).slice(-MAX_BIBLIOTECA);
@@ -629,6 +665,8 @@ function crearAsistente({
       if (g.seguimientos.filter(s => s.estado === 'abierto').length >= MAX_SEGUIMIENTOS) throw new Error('Ya hay ' + MAX_SEGUIMIENTOS + ' seguimientos abiertos: cierra alguno antes.');
       const horasR = Math.min(336, Math.max(2, Math.round(num(input.revisarEnHoras) || 48)));
       const s = { id: nuevoId(), que, comoMedir, fecha: iso(t), revisarDesde: iso(t + horasR * HORA_MS), estado: 'abierto' };
+      const idea = num(input.ideaId) && g.ideas.find(i => i.id === num(input.ideaId));
+      if (idea) s.ideaId = idea.id;
       g.seguimientos.push(s);
       cambio();
       return { ok: true, id: s.id, revisarDesde: fechaHora(s.revisarDesde) };
@@ -641,6 +679,9 @@ function crearAsistente({
       s.funciono = funciono;
       s.resultado = corto(input.resultado, 300);
       s.cerrado = iso(t);
+      // Si medía una idea, su resultado cuenta para el criterio de niveles.
+      const idea = s.ideaId && g.ideas.find(i => i.id === s.ideaId);
+      if (idea) idea.resultado = funciono;
       const veredicto = { si: 'funcionó', no: 'no funcionó', no_se_sabe: 'no se pudo saber' }[funciono];
       g.memoria.push({ id: nuevoId(), texto: corto('Aprendido (' + fechaHora(s.cerrado).slice(0, 5) + '): «' + s.que + '» ' + veredicto + '. ' + s.resultado, 300), fecha: s.cerrado });
       if (g.memoria.length > MAX_MEMORIA) g.memoria = g.memoria.slice(-MAX_MEMORIA);
@@ -673,11 +714,18 @@ function crearAsistente({
       if (!titulo || !detalle) throw new Error('Falta el título o el detalle de la idea.');
       const repetida = g.ideas.concat(ctx.ideas).find(i => i.titulo.toLowerCase() === titulo.toLowerCase());
       if (repetida) throw new Error('Ya propusiste esa idea (#' + repetida.id + ', ' + estadoIdea(repetida) + '): no la repitas.');
+      const nivel = NIVELES.includes(input.nivel) ? input.nivel : 'silver';
+      const fuente = corto(input.fuente, 200), porQueNivel = corto(input.porQueNivel, 240);
+      if (nivel === 'legendaria') {
+        if (!fuente || !porQueNivel) throw new Error('Una legendaria necesita su fuente (lo que leíste) y porQueNivel (la circunstancia, el dato y el impacto). Si no los tiene, es gold o silver.');
+        const otra = g.ideas.concat(ctx.ideas).filter(i => nivelDe(i) === 'legendaria' && t - Date.parse(i.fecha) < LEGENDARIA_CADA_MS).pop();
+        if (otra) throw new Error('Ya hubo una legendaria el ' + fechaHora(otra.fecha).slice(0, 5) + ' (#' + otra.id + ' «' + otra.titulo + '»): son máximo una por semana. Si esta no es claramente de ese nivel, márcala gold.');
+      }
       ctx.ideas.push({
         id: nuevoId(), fecha: iso(t), titulo, detalle,
         tipo: input.tipo === 'mejorar_existente' ? 'mejorar_existente' : 'nueva',
         esfuerzo: ['bajo', 'medio', 'alto'].includes(input.esfuerzo) ? input.esfuerzo : 'medio',
-        impacto: corto(input.impacto, 200), fuente: corto(input.fuente, 200), estado: 'nueva'
+        impacto: corto(input.impacto, 200), fuente, nivel, porQueNivel, estado: 'nueva'
       });
       return { ok: true, nota: 'Sale como tarjeta aparte bajo tu mensaje y el dueño la califica de 1 a 3 estrellas. En tu texto basta con nombrarla.' };
     }
@@ -690,7 +738,7 @@ function crearAsistente({
       const nota = corto(input.nota, 200);
       if (nota) i.nota = nota;
       cambio();
-      return { ok: true, nota: i.estado === 'hecha' ? 'Anotada como hecha. Agenda un seguimiento (agendar_seguimiento) para medir si funcionó.' : 'Anotado.' };
+      return { ok: true, nota: i.estado === 'hecha' ? 'Anotada como hecha. Agenda un seguimiento (agendar_seguimiento con ideaId ' + i.id + ') para medir si funcionó: cuenta para tu criterio.' : 'Anotado.' };
     }
     if (nombre === 'planear_lectura') {
       const temas = (Array.isArray(input.temas) ? input.temas : []).map(x => corto(x, 160)).filter(Boolean).slice(0, 5);
@@ -749,7 +797,15 @@ function crearAsistente({
     const ideas = g.ideas.slice(-IDEAS_EN_CONTEXTO);
     if (ideas.length) {
       L.push('Tus ideas y qué dijo el dueño (empuja las que le interesaron; no repitas las descartadas):\n' +
-        ideas.map(i => '#' + i.id + ' «' + i.titulo + '» (' + (i.tipo === 'mejorar_existente' ? 'mejorar lo que hay' : 'nueva') + ') → ' + estadoIdea(i) + (i.nota ? ': ' + i.nota : '')).join('\n'));
+        ideas.map(i => '#' + i.id + ' ' + NIVEL_TXT[nivelDe(i)] + ' «' + i.titulo + '» (' + (i.tipo === 'mejorar_existente' ? 'mejorar lo que hay' : 'nueva') + ') → ' + estadoIdea(i) +
+          (i.resultado ? ' · ' + { si: 'funcionó', no: 'no funcionó', no_se_sabe: 'no se pudo medir' }[i.resultado] : '') + (i.nota ? ': ' + i.nota : '')).join('\n'));
+      const c = criterio();
+      L.push('Cómo le va a tu criterio (tu nivel contra las estrellas del dueño y lo que pasó de verdad):\n' + NIVELES.map(n => {
+        const x = c[n];
+        return NIVEL_TXT[n] + ': ' + x.total + (x.total === 1 ? ' idea' : ' ideas') +
+          (x.calificadas ? ' · ⭐ promedio ' + String(x.promedio).replace('.', ',') + ' de ' + x.calificadas + (x.calificadas === 1 ? ' calificada' : ' calificadas') : ' · sin calificar') +
+          ' · ' + x.hechas + (x.hechas === 1 ? ' hecha' : ' hechas') + (x.funcionaron || x.noFuncionaron ? ' (' + x.funcionaron + ' funcionó, ' + x.noFuncionaron + ' no)' : '');
+      }).join('\n'));
     }
     if (g.planLectura.length) L.push('Tus próximas lecturas (lo que dejaste planeado): ' + g.planLectura.map((x, i) => (i + 1) + ') ' + x).join(' '));
     L.push(!web ? 'Internet: apagado en la configuración (ASISTENTE_WEB).'
@@ -805,7 +861,7 @@ function crearAsistente({
       'Es la primera revisión del día: toca el informe de mejoras. Revisa todo con ver_numeros (incluye usoDelPanel e impuestos), tu memoria y los seguimientos vencidos. Escríbele así:\n' +
       '1) Una línea con cómo terminó ayer (ventas, utilidad, anuncios) contra el promedio de los 7 días.\n' +
       '2) De 3 a 5 mejoras concretas, una por ámbito, solo donde haya algo que valga la pena: 💰 Económico (utilidad, costos, precio, anuncios), 🎨 Diseño de la web (checkout, página, lo que hacen los visitantes), 🧭 Panel (según cómo lo usa el dueño), 📦 Operación (pedidos, chats) y 🧾 Impuestos (el IVA estimado del mes y los papeles por juntar). Cada una en 1 o 2 líneas: el dato, qué hacer y qué esperas que mejore.\n' +
-      'No repitas mejoras que el dueño ya descartó o que fallaron (mira tu memoria). Si alguna la puedes dejar lista con proponer_accion, hazlo. Máximo 14 líneas.';
+      'No repitas mejoras que el dueño ya descartó o que fallaron (mira tu memoria). Si alguna la puedes dejar lista con proponer_accion, hazlo; las demás que valgan la pena, déjalas como tarjeta con proponer_idea y su nivel. Máximo 14 líneas.';
   }
 
   function instruccionLectura(tema) {
@@ -813,7 +869,7 @@ function crearAsistente({
       'Hoy te toca leer sobre: ' + tema + '\n' +
       'Busca y lee (web_search, web_fetch) fuentes recientes y serias, de preferencia de los últimos meses, y mira ver_numeros para conectar lo que leas con la tienda. Después:\n' +
       '1) Guarda en tu biblioteca (guardar_aprendizaje) de 1 a 4 aprendizajes concretos, con su fuente y cómo aplican a DEUS Band. No repitas lo que ya está; reemplaza lo que quedó viejo.\n' +
-      '2) Si encontraste algo que el dueño pueda hacer, propónlo con proponer_idea (máximo 2): algo nuevo como la ruleta o cómo mejorar algo que ya tiene, con el dato que lo respalda.\n' +
+      '2) Si encontraste algo que el dueño pueda hacer, propónlo con proponer_idea (máximo 2): algo nuevo como la ruleta o cómo mejorar algo que ya tiene, con el dato que lo respalda y tu nivel honesto. Si lo que leíste es una circunstancia específica que calza con un número de la tienda y el dueño sí o sí debería hacerla o estudiarla, es legendaria.\n' +
       '3) Deja planeado con planear_lectura qué conviene leer las próximas veces, según lo que el dueño calificó con ⭐⭐⭐, las ideas que descartó y lo que muestran los números.\n' +
       '4) Escríbele un mensaje corto (máximo 6 líneas): lo más útil que leíste y qué significa para su tienda, nombrando los sitios. La primera línea tiene que valer sola: le llega como notificación.';
   }
@@ -973,20 +1029,27 @@ function crearAsistente({
     let prev = m.id;
     for (const a of ctx.acciones.slice(1)) prev = insertar({ id: nuevoId(), rol: 'ia', texto: 'Y esta otra:', fecha: iso(fin), accion: a }, prev).id;
     for (const idea of ctx.ideas) {
-      const im = insertar({ id: nuevoId(), rol: 'ia', texto: idea.detalle, fecha: iso(fin), idea: { id: idea.id, titulo: idea.titulo, tipo: idea.tipo, esfuerzo: idea.esfuerzo, impacto: idea.impacto, fuente: idea.fuente } }, prev);
+      const im = insertar({ id: nuevoId(), rol: 'ia', texto: idea.detalle, fecha: iso(fin), idea: { id: idea.id, titulo: idea.titulo, tipo: idea.tipo, esfuerzo: idea.esfuerzo, impacto: idea.impacto, fuente: idea.fuente, nivel: idea.nivel, porQueNivel: idea.porQueNivel } }, prev);
       prev = im.id;
       idea.msgId = im.id;
       g.ideas.push(idea);
     }
     if (g.ideas.length > MAX_IDEAS) g.ideas = g.ideas.slice(-MAX_IDEAS);
+    // Una legendaria siempre llega al celular, con su propio aviso (en vez del de la revisión o la lectura).
+    const legendaria = ctx.ideas.find(i => i.nivel === 'legendaria');
+    if (legendaria) {
+      Promise.resolve()
+        .then(() => avisar({ tipo: 'ia', title: '👑 IA DEUS · Recomendación legendaria', body: corto('«' + legendaria.titulo + '» ' + legendaria.detalle, 220), tag: 'deus-ia-' + legendaria.msgId, url: '/admin.html#ia' }))
+        .catch(e => console.error('[asistente] aviso push:', e.message));
+    }
     if (tipo === 'revision') {
       g.ultimaRevision = iso(fin);
       if (ctx.foto) g.ultimaFoto = ctx.foto;
-      Promise.resolve()
+      if (!legendaria) Promise.resolve()
         .then(() => avisar({ tipo: 'ia', title: informe ? '🤖 IA DEUS · Mejoras de hoy' : '🤖 IA DEUS · ' + dos(hora) + ':00', body: corto(m.texto.replace(/\*\*/g, ''), 220), tag: 'deus-ia-' + m.id, url: '/admin.html#ia' }))
         .catch(e => console.error('[asistente] aviso push:', e.message));
     }
-    if (tipo === 'evento' || tipo === 'lectura') {
+    if ((tipo === 'evento' || tipo === 'lectura') && !legendaria) {
       Promise.resolve()
         .then(() => avisar({ tipo: 'ia', title: tipo === 'lectura' ? '📚 IA DEUS · Lo que leí hoy' : '🤖 IA DEUS', body: corto(m.texto.replace(/\*\*/g, ''), 220), tag: 'deus-ia-' + m.id, url: '/admin.html#ia' }))
         .catch(e => console.error('[asistente] aviso push:', e.message));
@@ -1064,7 +1127,8 @@ function crearAsistente({
       ultimaRevision: g.ultimaRevision,
       novedadesPorMirar: g.novedades.length,
       biblioteca: g.biblioteca.slice().reverse().map(b => ({ id: b.id, fecha: b.fecha, tema: b.tema, texto: b.texto, fuente: b.fuente, aplica: b.aplica })),
-      ideas: g.ideas.slice().reverse().map(i => ({ id: i.id, fecha: i.fecha, titulo: i.titulo, tipo: i.tipo, esfuerzo: i.esfuerzo, estado: i.estado, estrellas: i.estrellas || 0 })),
+      ideas: g.ideas.slice().reverse().map(i => ({ id: i.id, fecha: i.fecha, titulo: i.titulo, tipo: i.tipo, esfuerzo: i.esfuerzo, estado: i.estado, estrellas: i.estrellas || 0, nivel: nivelDe(i), resultado: i.resultado || null })),
+      criterio: criterio(),
       joyas: g.joyas.slice().reverse().map(j => ({ id: j.id, msgId: j.msgId, fecha: j.fecha, tipo: j.tipo, texto: j.texto })),
       planLectura: g.planLectura.slice(),
       horaLectura: web ? horaLectura : null,
