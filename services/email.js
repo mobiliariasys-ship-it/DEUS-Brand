@@ -59,9 +59,9 @@ function enviarViaResend(subject, html, attachments, to, cabeceras, clase) {
 // abandonado). Los de venta pasan primero y se reintentan al momento.
 async function resendDetallado(subject, html, attachments, to, cabeceras, clase = 'venta') {
   if (!process.env.RESEND_API_KEY) return llamarResend(subject, html, attachments, to, cabeceras); // sin Resend no hay fila ni cupo
-  const marketing = clase === 'marketing';
+  const marketing = clase === 'marketing' || clase === 'masivo';
   if (marketing) {
-    const p = await cupo.puedeMarketing();
+    const p = await cupo.puedeMarketing(to, clase === 'masivo');
     if (!p.ok) return { ok: false, status: 429, cuerpo: p.motivo };
   }
   let r;
@@ -163,7 +163,7 @@ async function enviarViaGmail(subject, html, to, cabeceras) {
 async function enviarCorreo(subject, html, attachments, to, cabeceras, clase = 'venta') {
   const r = await resendDetallado(subject, html, attachments, to, cabeceras, clase);
   if (r.ok) return true;
-  if (clase === 'marketing') return false;
+  if (clase === 'marketing' || clase === 'masivo') return false;
   if (await enviarViaGmail(subject, html, to, cabeceras)) { cupo.ventaPorOtroLado('gmail', !to).catch(() => {}); return true; }
   console.log('[email] No se pudo enviar (configura RESEND_API_KEY en Render)');
   if (process.env.RESEND_API_KEY && (to || destinatario())) {
@@ -203,10 +203,15 @@ function reintentarCola() {
 let timerCola = null;
 function iniciarCorreos() {
   if (timerCola) return;
-  timerCola = setInterval(() => reintentarCola().catch(e => console.error('[email] cola:', e.message)), 10 * 60 * 1000);
+  const vuelta = () => {
+    reintentarCola().catch(e => console.error('[email] cola:', e.message));
+    panoramaEntregas().catch(e => console.error('[email] panorama:', e.message));
+  };
+  timerCola = setInterval(vuelta, 10 * 60 * 1000);
   if (timerCola.unref) timerCola.unref();
   const t0 = setTimeout(() => {
-    reintentarCola().catch(e => console.error('[email] cola:', e.message));
+    vuelta();
+    estadoSmtp().catch(() => {});
     probarCorreoDueno().catch(e => console.error('[email] prueba:', e.message));
   }, 60 * 1000);
   if (t0.unref) t0.unref();
@@ -395,16 +400,10 @@ async function revisarEntregas(n = 8) {
 // qué estado quedó cada uno, cuántos iban al dueño y cómo le va a cada
 // proveedor (Gmail, Microsoft...). Solo cuentas: ni correos ni asuntos.
 let panoramaCache = null, panoramaHora = 0;
+const contar = (o, set) => Object.entries(o || {}).reduce((n, [k, v]) => n + (set.has(k) ? v : 0), 0);
 const ENTREGADOS = new Set(['delivered', 'opened', 'clicked', 'complained']);
 const SIN_ENTREGAR = new Set(['sent', 'delivery_delayed', 'queued']);
-function proveedorDe(correo) {
-  const d = String(correo || '').toLowerCase().split('@')[1] || '';
-  if (/^(gmail|googlemail)\.com$/.test(d)) return 'gmail';
-  if (/^(hotmail|outlook|live|msn)\.[a-z.]+$/.test(d)) return 'microsoft';
-  if (/^(yahoo|ymail)\.[a-z.]+$/.test(d)) return 'yahoo';
-  if (/^(icloud|me|mac)\.com$/.test(d)) return 'apple';
-  return 'otros';
-}
+const proveedorDe = cupoCorreos.proveedorDe;
 const fechaResend = v => Date.parse(String(v || '').trim().replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00'));
 async function panoramaEntregas() {
   if (panoramaCache && Date.now() - panoramaHora < 2 * 60 * 1000) return panoramaCache;
@@ -436,12 +435,25 @@ async function panoramaEntregas() {
       porEstado, alDueno, porProveedor,
       sinEntregarMasAntiguo: masAntiguoSinEntregar === null ? null : new Date(masAntiguoSinEntregar).toISOString()
     };
+    const gm = porProveedor.gmail || {};
+    try {
+      const f = await cupo.ajustarFreno({ total: Object.values(gm).reduce((a, b) => a + b, 0), sin: contar(gm, SIN_ENTREGAR) });
+      if (f.cambio) avisarFreno(f);
+    } catch (e) { console.error('[email] freno:', e.message); }
   }
   panoramaCache = out;
   panoramaHora = Date.now();
   return out;
 }
-const contar = (o, set) => Object.entries(o || {}).reduce((n, [k, v]) => n + (set.has(k) ? v : 0), 0);
+// Quién se entera cuando el freno por Gmail se pone o se suelta (server.js).
+const alFrenoGmailCbs = [];
+function alFrenoGmail(cb) { if (typeof cb === 'function') alFrenoGmailCbs.push(cb); }
+function avisarFreno(f) {
+  console.log('[email] freno por Gmail:', f.activo ? 'puesto' : 'suelto', JSON.stringify(f.gmail));
+  for (const cb of alFrenoGmailCbs) { try { cb(f); } catch (e) { console.error('[email] alFrenoGmail:', e.message); } }
+}
+// Para el rescate y los recordatorios: ¿el marketing a este correo espera?
+const frenadoPara = correo => cupo.frenoActivo() && proveedorDe(correo) === 'gmail';
 
 // En palabras, qué está pasando con los correos (para el dueño y la IA).
 function diagnosticoCorreos(res, dominio, ent, pan) {
@@ -482,6 +494,24 @@ function diagnosticoCorreos(res, dominio, ent, pan) {
   return d;
 }
 
+// ¿El respaldo por el Gmail del dueño funciona desde el servidor? (Render
+// suele bloquear SMTP.) Se prueba la conexión sin mandar nada, cada 30 min.
+let smtpCache = null, smtpHora = 0;
+let verificarSmtp = async () => {
+  const t = getTransport();
+  if (!t) return { ok: false, error: 'sin GMAIL_USER o GMAIL_APP_PASSWORD' };
+  try { await t.verify(); return { ok: true }; }
+  catch (e) { return { ok: false, error: (String(e.code || '') + ' ' + String(e.message || '')).replace(/[^\s@<>"']+@[^\s@<>"']+/g, '[correo]').trim().slice(0, 120) }; }
+  finally { try { t.close(); } catch (e) { /* nada */ } }
+};
+async function estadoSmtp() {
+  if (smtpCache && Date.now() - smtpHora < 30 * 60 * 1000) return smtpCache;
+  smtpCache = { ...(await verificarSmtp()), revisado: new Date().toISOString() };
+  smtpHora = Date.now();
+  return smtpCache;
+}
+let contarPush = async () => { try { const e = await require('./avisos-push').cuantas(); return e; } catch (e) { return null; } };
+
 // Para /admin/metricas/correos: cuentas y estados, sin correos de clientes.
 async function saludCorreos() {
   const dest = String(destinatario() || '');
@@ -495,6 +525,8 @@ async function saludCorreos() {
     panorama,
     resendConfigurado: !!process.env.RESEND_API_KEY,
     gmailDeRespaldo: !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD),
+    gmailSmtpDesdeServidor: (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) ? await estadoSmtp() : null,
+    avisosPushAlDueno: { suscripciones: await contarPush() },
     avisosAlDueno: dest ? dest.replace(/^(.{3}).*(@.*)$/, '$1***$2') : null,
     remitente: dominioRemitente() || 'resend.dev',
     dominio
@@ -509,6 +541,9 @@ function _probar(o = {}) {
   if (o.cupo) cupo = o.cupo;
   if (o.espacio !== undefined) ESPACIO_MS = o.espacio;
   if (o.dns !== undefined) dnsRes = o.dns;
+  if (o.smtp) verificarSmtp = o.smtp;
+  contarPush = o.push || (async () => null);
+  smtpCache = null;
   ultimoAvisoFalla = 0;
   dominioCache = null;
   panoramaCache = null;
@@ -1155,7 +1190,7 @@ async function enviarRecordatorioRuleta(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
   const r = await resendDetallado(asuntoRecordatorioRuleta(datos.codigos, datos.vez, datos.horasQuedan), htmlRecordatorioRuleta({ ...datos, email }), null, email,
-    require('./baja').cabeceras(email), 'marketing');
+    require('./baja').cabeceras(email), 'masivo');
   console.log(r.ok ? '[email] Recordatorio de la ruleta enviado: ' + email : '[email] No se pudo enviar el recordatorio de la ruleta: ' + email);
   return r;
 }
@@ -1216,7 +1251,7 @@ function html1111({ codigo, vence, email }) {
 async function enviarPromo1111(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
-  return resendDetallado(ASUNTO_1111, html1111({ ...datos, email }), null, email, require('./baja').cabeceras(email), 'marketing');
+  return resendDetallado(ASUNTO_1111, html1111({ ...datos, email }), null, email, require('./baja').cabeceras(email), 'masivo');
 }
 
 // ── Rescate de la ruleta (pedido del dueño, 3-dic-2026) ──────────────────────
@@ -1285,7 +1320,7 @@ async function enviarRescate(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
   const vez = datos.vez === 2 ? 2 : 1;
-  const r = await resendDetallado(asuntoRescate(vez, datos.vence), htmlRescate({ ...datos, email, vez }), null, email, require('./baja').cabeceras(email), 'marketing');
+  const r = await resendDetallado(asuntoRescate(vez, datos.vence), htmlRescate({ ...datos, email, vez }), null, email, require('./baja').cabeceras(email), 'masivo');
   console.log(r.ok ? `[email] Rescate ${vez} enviado: ${email}` : `[email] No se pudo enviar el rescate ${vez}: ${email}`);
   return r;
 }
@@ -1340,4 +1375,4 @@ async function enviarGanadorSorteo(datos) {
   return ok;
 }
 
-module.exports = { enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };
+module.exports = { alFrenoGmail, frenadoPara, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };

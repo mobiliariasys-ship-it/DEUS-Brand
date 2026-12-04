@@ -24,6 +24,25 @@ const VIDA_COLA = 3 * DIA;
 const MAX_COLA = 60;
 const MAX_ADJUNTOS = 1024 * 1024; // fotos de una reseña: si pesan más, se reintenta sin ellas
 
+// Freno por Gmail (4-dic-2026). Ese día Gmail dejó de aceptar casi todos los
+// correos del dominio (88 % quedaba en "Sent"/"Delivery delayed"), con la firma
+// DKIM y el SPF en orden: era reputación, y el marketing masivo la empeora.
+// Mientras Gmail retenga la mitad o más de los últimos correos (con 10 o más
+// de muestra), el marketing MASIVO a Gmail (recordatorios, rescate, 11:11,
+// carrito abandonado) espera; se suelta solo cuando baja del 25 %. Los correos
+// de venta y el premio de la ruleta (lo pidió la persona) siguen saliendo.
+// FRENO_GMAIL=0 lo apaga.
+const FRENO_MIN = 10, FRENO_ON = 0.5, FRENO_OFF = 0.25;
+function proveedorDe(correo) {
+  const d = String(correo || '').toLowerCase().split('@')[1] || '';
+  if (/^(gmail|googlemail)\.com$/.test(d)) return 'gmail';
+  if (/^(hotmail|outlook|live|msn)\.[a-z.]+$/.test(d)) return 'microsoft';
+  if (/^(yahoo|ymail)\.[a-z.]+$/.test(d)) return 'yahoo';
+  if (/^(icloud|me|mac)\.com$/.test(d)) return 'apple';
+  return 'otros';
+}
+const frenoApagado = () => process.env.FRENO_GMAIL === '0';
+
 function numeroEnv(v, porDefecto) {
   if (v === undefined || v === null || String(v).trim() === '') return porDefecto;
   const n = Number(v);
@@ -50,7 +69,7 @@ function crearCupo({
   esperaGuardar = 2000
 } = {}) {
   let st = null, cargando = null, guardarT = null;
-  const vacio = () => ({ envios: [], retenidos: [], sinCupoHasta: 0, ultimoError: null, cola: [], ventas: [], prueba: null });
+  const vacio = () => ({ envios: [], retenidos: [], sinCupoHasta: 0, ultimoError: null, cola: [], ventas: [], prueba: null, freno: null });
   const lista = v => Array.isArray(v) ? v : [];
 
   function cargar() {
@@ -69,6 +88,7 @@ function crearCupo({
             v.cola = lista(d.cola).filter(c => c && c.subject && c.html);
             v.ventas = lista(d.ventas).slice(-20);
             v.prueba = d.prueba || null;
+            v.freno = d.freno && typeof d.freno === 'object' ? d.freno : null;
           }
           st = v;
           return st;
@@ -97,10 +117,15 @@ function crearCupo({
   // ¿Puede salir un correo de marketing? { ok } o { ok:false, motivo } (el
   // motivo dice "quota" para que los envíos en tanda se detengan como cuando
   // Resend se queda sin cupo, y sigan en su próxima vuelta).
-  async function puedeMarketing() {
+  async function puedeMarketing(to, masivo) {
     await cargar();
     const t = ahora();
     podar(t);
+    if (masivo && frenoActivo() && proveedorDe(to) === 'gmail') {
+      st.freno.frenados = (st.freno.frenados || 0) + 1;
+      guardar();
+      return { ok: false, motivo: 'Gmail está reteniendo los correos del dominio (quota): el marketing a Gmail espera para que pasen los de las ventas' };
+    }
     let motivo = '';
     if (st.sinCupoHasta > t) motivo = 'Resend se quedó sin cupo hace poco (quota): el marketing espera para no quitarle correos a las ventas';
     else {
@@ -148,6 +173,31 @@ function crearCupo({
   async function ventasPorRevisar(n = 8) {
     await cargar();
     return st.ventas.filter(v => v && v.ok && v.id).slice(-n).reverse().map(v => ({ ...v }));
+  }
+
+  // ¿Está puesto el freno por Gmail? (sin leer la base: lo último cargado)
+  function frenoActivo() { return !frenoApagado() && !!(st && st.freno && st.freno.activo); }
+  // Con lo que dice el panorama de Resend sobre Gmail ({ total, sin }), pone o
+  // suelta el freno. Devuelve el estado y si cambió.
+  async function ajustarFreno(gmail) {
+    await cargar();
+    const t = ahora();
+    const total = Number(gmail && gmail.total) || 0, sin = Number(gmail && gmail.sin) || 0;
+    const tasa = total ? sin / total : 0;
+    const antes = !!(st.freno && st.freno.activo);
+    let activo = antes;
+    if (frenoApagado()) activo = false;
+    else if (!antes && total >= FRENO_MIN && tasa >= FRENO_ON) activo = true;
+    else if (antes && (total < FRENO_MIN || tasa < FRENO_OFF)) activo = false;
+    st.freno = {
+      activo,
+      desde: activo ? (antes && st.freno.desde ? st.freno.desde : new Date(t).toISOString()) : null,
+      revisado: new Date(t).toISOString(),
+      gmail: { total, sinEntregar: sin },
+      frenados: activo && antes ? (st.freno.frenados || 0) : 0
+    };
+    await guardar(true);
+    return { ...st.freno, cambio: activo !== antes };
   }
 
   // La prueba que hace el servidor al arrancar (ver email.probarCorreoDueno).
@@ -220,11 +270,12 @@ function crearCupo({
       ultimoError: st.ultimoError,
       ultimosCorreosDeVenta: st.ventas.slice(-10).reverse().map(({ id, ...v }) => (id && entregas && entregas[id] ? { ...v, entrega: entregas[id] } : v)),
       pruebaAlDueno: st.prueba,
+      frenoGmail: st.freno ? { ...st.freno, activo: frenoActivo(), ...(frenoApagado() ? { nota: 'apagado con FRENO_GMAIL=0' } : {}) } : null,
       colaVentas: { pendientes: st.cola.length, masAntiguo: masAntiguo ? new Date(masAntiguo).toISOString() : null }
     };
   }
 
-  return { puedeMarketing, registrar, encolar, reintentar, resumen, ventaPorOtroLado, ventasPorRevisar, prueba, _estado: () => st };
+  return { puedeMarketing, registrar, encolar, reintentar, resumen, ventaPorOtroLado, ventasPorRevisar, prueba, frenoActivo, ajustarFreno, _estado: () => st };
 }
 
 let instancia = null;
@@ -236,4 +287,4 @@ function servicio() {
   return instancia;
 }
 
-module.exports = { crearCupo, servicio, esSinCupo, errorPublico, numeroEnv, ARCHIVO, DIA };
+module.exports = { crearCupo, servicio, esSinCupo, errorPublico, numeroEnv, proveedorDe, ARCHIVO, DIA, FRENO_MIN };

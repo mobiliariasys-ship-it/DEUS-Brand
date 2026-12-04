@@ -175,3 +175,29 @@ test('servidor y panel: rutas con la clave, el último aviso sale solo y el bot�
   const res = JSON.parse(vm.runInContext('JSON.stringify(correosRuletaEmbudo(' + JSON.stringify(personas) + ', {"2026-12-03":{"accion:correo-resc1":2,"accion:correo-resc2":1}}, [], 14, "2026-12-03"))', ctx));
   assert.deepStrictEqual(res.filas.find(x => x.id === 'resc').d, { enviados: 2, clics: 3, compras: 1 });
 });
+
+test('freno por Gmail: a Gmail no se le genera código ni correo (queda para otro día); a los demás sí', async () => {
+  const enviados = [], codigos = [];
+  const c = r.crearRescate({
+    load: async () => null, save: async () => {},
+    ruleta: { bajas: async () => [], generar: async (premio, o) => { codigos.push(o.email); return { codigo: 'R' + codigos.length, vence: new Date(AHORA + o.vigenciaMs).toISOString() }; } },
+    enviar: async d => { enviados.push(d.email); return { ok: true }; },
+    ahora: () => AHORA, esperar: async () => {},
+    frenadoPara: correo => /@gmail\.com$/.test(correo)
+  });
+  const f = {
+    personasRuleta: [
+      { email: 'uno@gmail.com', fecha: '2026-11-28T15:00:00Z', estado: 'vencido', codigo: 'U1' },
+      { email: 'dos@ejemplo.cl', fecha: '2026-11-27T15:00:00Z', estado: 'vencido', codigo: 'D1' }
+    ],
+    pedidos: [], intentos: [], correosCompradores: []
+  };
+  await c.iniciar(f);
+  await new Promise(res => setImmediate(res));
+  assert.deepStrictEqual(enviados, ['dos@ejemplo.cl']);
+  assert.deepStrictEqual(codigos, ['dos@ejemplo.cl'], 'sin códigos que nadie va a recibir');
+  const est = await c.estado();
+  assert.strictEqual(est.frenados, 1);
+  assert.match(est.motivo, /Gmail/);
+  assert.strictEqual((await c.vistaPrevia(f)).total, 1, 'el de Gmail sigue en la lista para otro día');
+});

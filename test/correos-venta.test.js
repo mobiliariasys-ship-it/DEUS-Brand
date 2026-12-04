@@ -10,7 +10,7 @@ const RAIZ = path.join(__dirname, '..');
 const email = require('../services/email');
 const { crearCupo, DIA } = require('../services/cupo-correos');
 
-const ENV = ['RESEND_API_KEY', 'MAIL_TO', 'MAIL_FROM', 'MAIL_FROM_MARKETING', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'RESEND_LIMITE_DIA'];
+const ENV = ['RESEND_API_KEY', 'MAIL_TO', 'MAIL_FROM', 'MAIL_FROM_MARKETING', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'RESEND_LIMITE_DIA', 'FRENO_GMAIL'];
 const antes = Object.fromEntries(ENV.map(k => [k, process.env[k]]));
 test.after(() => { for (const k of ENV) { if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k]; } });
 
@@ -287,6 +287,73 @@ test('con MAIL_FROM_MARKETING, la ruleta y las promos salen de otro remitente y 
   assert.match(src, /from: from \|\| process\.env\.MAIL_FROM \|\|/);
 });
 
+test('freno por Gmail: se pone si Gmail retiene la mitad o más, frena solo el marketing masivo a Gmail y se suelta solo', async () => {
+  const a = almacen();
+  const cupo = crearCupo({ load: a.load, save: a.save, esperaGuardar: 0 });
+  assert.strictEqual((await cupo.ajustarFreno({ total: 8, sin: 8 })).activo, false, 'con poca muestra, nada');
+  assert.strictEqual((await cupo.ajustarFreno({ total: 20, sin: 8 })).activo, false, 'un 40 % no lo pone');
+  let f = await cupo.ajustarFreno({ total: 91, sin: 80 });
+  assert.deepStrictEqual([f.activo, f.cambio], [true, true]);
+  const no = await cupo.puedeMarketing('alguien@gmail.com', true);
+  assert.ok(!no.ok);
+  assert.match(no.motivo, /Gmail está reteniendo/);
+  assert.match(no.motivo, /quota/, 'las tandas lo leen como "sin cupo" y siguen en su próxima vuelta');
+  assert.ok((await cupo.puedeMarketing('alguien@hotmail.com', true)).ok, 'a Microsoft sí llega: sale');
+  assert.ok((await cupo.puedeMarketing('alguien@gmail.com', false)).ok, 'el premio de la ruleta (lo pidió la persona) sale igual');
+  f = await cupo.ajustarFreno({ total: 20, sin: 8 });
+  assert.deepStrictEqual([f.activo, f.cambio, f.frenados], [true, false, 1], 'puesto, un 40 % no lo suelta');
+  f = await cupo.ajustarFreno({ total: 20, sin: 4 });
+  assert.deepStrictEqual([f.activo, f.cambio], [false, true], 'bajo el 25 % se suelta');
+  assert.ok((await cupo.puedeMarketing('alguien@gmail.com', true)).ok);
+  process.env.FRENO_GMAIL = '0';
+  try { assert.strictEqual((await cupo.ajustarFreno({ total: 91, sin: 80 })).activo, false, 'FRENO_GMAIL=0 lo apaga'); }
+  finally { delete process.env.FRENO_GMAIL; }
+  await cupo.ajustarFreno({ total: 91, sin: 80 });
+  const tras = crearCupo({ load: a.load, save: a.save, esperaGuardar: 0 });
+  assert.ok(!(await tras.puedeMarketing('x@gmail.com', true)).ok, 'un reinicio no lo suelta');
+});
+
+test('con el freno, el marketing masivo a Gmail no sale; las ventas y el premio sí, y el dueño se entera', async () => {
+  const { cupo } = preparar();
+  const hace = min => new Date(Date.now() - min * 60000).toISOString();
+  const correos = Array.from({ length: 12 }, (_, i) => ({ to: ['c' + i + '@gmail.com'], last_event: i < 10 ? 'delivery_delayed' : 'delivered', created_at: hace(30) }));
+  const llamadas = [];
+  email._probar({
+    cupo, espacio: 0, dormir: async () => {},
+    llamar: async (subject, html, adj, to) => { llamadas.push(to || 'dueño'); return { ok: true, status: 200, id: 'z' }; },
+    get: async ruta => ruta === '/emails?limit=100' ? { ok: true, status: 200, json: { data: correos } } : { ok: false, status: 404, json: null },
+    dns: dnsFalso(NS_OK)
+  });
+  const avisos = [];
+  email.alFrenoGmail(f => avisos.push([f.activo, f.gmail.total, f.gmail.sinEntregar]));
+  await email.saludCorreos();
+  assert.deepStrictEqual(avisos, [[true, 12, 10]]);
+  assert.ok(email.frenadoPara('x@gmail.com'));
+  assert.ok(!email.frenadoPara('x@outlook.com'));
+  assert.strictEqual(await email.enviarCorreo('Te esperamos', '<p>x</p>', null, 'x@gmail.com', undefined, 'masivo'), false);
+  assert.strictEqual(await email.enviarCorreo('🎁 Premio', '<p>x</p>', null, 'x@gmail.com', null, 'marketing'), true);
+  assert.strictEqual(await email.enviarCorreo('🛒 Nuevo pedido', '<p>x</p>'), true);
+  assert.strictEqual(await email.enviarCorreo('Te esperamos', '<p>x</p>', null, 'x@outlook.com', undefined, 'masivo'), true);
+  assert.deepStrictEqual(llamadas, ['x@gmail.com', 'dueño', 'x@outlook.com'], 'el masivo a Gmail ni se intentó');
+  const s = await email.saludCorreos();
+  assert.deepStrictEqual([s.frenoGmail.activo, s.frenoGmail.frenados], [true, 1]);
+  assert.strictEqual((await cupo.resumen()).colaVentas.pendientes, 0, 'lo frenado no entra a la cola de ventas');
+});
+
+test('/admin/metricas/correos dice si el Gmail de respaldo conecta desde el servidor y cuántos avisos push tiene el dueño', async () => {
+  const { cupo } = preparar();
+  process.env.GMAIL_USER = 'dueno.tienda@example.com';
+  process.env.GMAIL_APP_PASSWORD = 'x';
+  let pruebas = 0;
+  email._probar({ cupo, espacio: 0, get: async () => ({ ok: false, status: 404, json: null }), dns: dnsFalso(NS_OK),
+    smtp: async () => { pruebas++; return { ok: false, error: 'ETIMEDOUT Connection timeout' }; }, push: async () => 2 });
+  const s = await email.saludCorreos();
+  assert.deepStrictEqual([s.gmailSmtpDesdeServidor.ok, s.gmailSmtpDesdeServidor.error], [false, 'ETIMEDOUT Connection timeout']);
+  assert.deepStrictEqual(s.avisosPushAlDueno, { suscripciones: 2 });
+  await email.saludCorreos();
+  assert.strictEqual(pruebas, 1, 'la conexión se prueba cada 30 minutos, no en cada lectura');
+});
+
 test('la prueba al dueño: solo si en 24 h no salió ningún correo de venta, y anota qué pasó', async () => {
   const { cupo } = preparar();
   const enviados = [];
@@ -308,8 +375,14 @@ test('cada correo va con su clase: marketing marcado, ventas sin marcar (van pri
   const src = fs.readFileSync(path.join(RAIZ, 'services', 'email.js'), 'utf8');
   const conBaja = src.match(/(?:enviarCorreo|resendDetallado)\([^;]*?require\('\.\/baja'\)\.cabeceras\(email\)[^;]*;/g) || [];
   assert.strictEqual(conBaja.length, 5, 'premio, dos premios, recordatorio, 11:11 y rescate');
-  for (const c of conBaja) assert.match(c, /'marketing'\);$/);
-  assert.match(fs.readFileSync(path.join(RAIZ, 'services', 'recovery.js'), 'utf8'), /pedido\.customer\.email, undefined, 'marketing'\);/);
+  for (const c of conBaja) assert.match(c, /'(marketing|masivo)'\);$/);
+  // masivo: lo que no pidió la persona (recordatorio, 11:11, rescate) — espera con el freno por Gmail
+  assert.strictEqual(conBaja.filter(c => /'masivo'\);$/.test(c)).length, 3);
+  for (const f of ['enviarPremioRuleta', 'enviarDosPremiosRuleta']) {
+    const i = src.indexOf('async function ' + f + '(');
+    assert.match(src.slice(i, src.indexOf('\nasync function ', i + 10)), /'marketing'\);/, f + ': el premio lo pidió la persona, sale igual');
+  }
+  assert.match(fs.readFileSync(path.join(RAIZ, 'services', 'recovery.js'), 'utf8'), /pedido\.customer\.email, undefined, 'masivo'\);/);
   for (const f of ['enviarPedidoNuevo', 'enviarPagoConfirmado', 'enviarConfirmacionCliente', 'enviarEnvioDespachado', 'enviarPagoFallido']) {
     const i = src.indexOf('async function ' + f + '(');
     assert.ok(i > 0, f);
@@ -317,7 +390,11 @@ test('cada correo va con su clase: marketing marcado, ventas sin marcar (van pri
     assert.match(cuerpo, /enviarCorreo\(/);
     assert.ok(!/'marketing'/.test(cuerpo), f + ' es un correo de venta');
   }
+  const rec = fs.readFileSync(path.join(RAIZ, 'services', 'recordatorios.js'), 'utf8');
+  assert.ok(rec.indexOf('if (frenadoPara(datos.email)) continue;') > 0 && rec.indexOf('if (frenadoPara(datos.email)) continue;') < rec.indexOf('r = await enviar(datos);'), 'el recordatorio a Gmail espera sin contar falla');
+  assert.match(fs.readFileSync(path.join(RAIZ, 'services', 'rescate.js'), 'utf8'), /frenadoPara: correo => require\('\.\/email'\)\.frenadoPara\(correo\)/);
   const srv = fs.readFileSync(path.join(RAIZ, 'server.js'), 'utf8');
+  assert.match(srv, /alFrenoGmail\(f => \{/);
   assert.match(srv, /app\.get\('\/admin\/metricas\/correos', async \(req, res\) => \{\n {2}if \(!claveMetricasOk\(req, res\)\) return;/);
   assert.match(srv, /if \(IS_PROD\) iniciarCorreos\(\);/);
   assert.match(srv, /alFallarVenta\(info => \{/);

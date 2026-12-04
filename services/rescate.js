@@ -73,7 +73,7 @@ function audiencia(fuentes = {}, { bajas = [], yaRescatados = [], ahora = Date.n
   return lista.sort((a, b) => (a.fecha < b.fecha ? 1 : -1)); // los más recientes primero
 }
 
-function crearRescate({ load, save, ruleta, enviar, ahora = () => Date.now(), esperar = ms => new Promise(r => setTimeout(r, ms)) }) {
+function crearRescate({ load, save, ruleta, enviar, ahora = () => Date.now(), esperar = ms => new Promise(r => setTimeout(r, ms)), frenadoPara = () => false }) {
   let estado = null, trabajo = null, revisando = false;
   async function cargar() {
     if (!estado) {
@@ -91,7 +91,7 @@ function crearRescate({ load, save, ruleta, enviar, ahora = () => Date.now(), es
       ultimoDiario: (estado && estado.ultimoDiario) || null };
     if (!trabajo) return { estado: 'sin-envio', ...base };
     const { total, enviados, fallidos, motivo, inicio, fin } = trabajo;
-    return { estado: trabajo.estado, totalEnvio: total, enviados, fallidos, motivo, inicio, fin, ...base };
+    return { estado: trabajo.estado, totalEnvio: total, enviados, fallidos, frenados: trabajo.frenados || 0, motivo, inicio, fin, ...base };
   }
 
   async function vistaPrevia(fuentes) {
@@ -103,6 +103,9 @@ function crearRescate({ load, save, ruleta, enviar, ahora = () => Date.now(), es
   async function correr(cola) {
     let seguidos = 0;
     for (const p of cola) {
+      // Freno por Gmail (services/cupo-correos.js): sin código ni correo; queda
+      // para la vuelta de otro día.
+      if (frenadoPara(p.email)) { trabajo.frenados = (trabajo.frenados || 0) + 1; continue; }
       const t1 = ahora(), vence = venceRescate(t1);
       let r;
       try {
@@ -121,6 +124,7 @@ function crearRescate({ load, save, ruleta, enviar, ahora = () => Date.now(), es
       await esperar(PAUSA_MS);
     }
     if (trabajo.estado === 'enviando') trabajo.estado = 'listo';
+    if (trabajo.frenados && !trabajo.motivo) trabajo.motivo = trabajo.frenados + ' a Gmail quedaron para otro día: Gmail está reteniendo los correos de la tienda y el marketing espera para que pasen los de las ventas.';
     trabajo.fin = new Date(ahora()).toISOString();
   }
 
@@ -151,6 +155,7 @@ function crearRescate({ load, save, ruleta, enviar, ahora = () => Date.now(), es
         if (f.t2 || f.sinSegundo || t < Date.parse(f.segundo)) continue;
         if (t > Date.parse(f.vence) - 60 * 60 * 1000 || compraron.has(k) || bajas.has(k) || usados.has(f.codigo)) { f.sinSegundo = true; await guardar(); continue; }
         if (pagando.has(k)) continue;                       // puede estar pagando: se espera a la próxima vuelta
+        if (frenadoPara(f.email)) continue;                 // freno por Gmail: se espera a que vuelva a entregar
         const r = await enviar({ email: f.email, codigo: f.codigo, vence: f.vence, vez: 2 });
         if (r && r.ok) { f.t2 = new Date(ahora()).toISOString(); n++; await guardar(); }
         await esperar(PAUSA_MS);
@@ -181,7 +186,7 @@ function rescate() {
   if (!unico) {
     const persist = require('./persist');
     const { enviarRescate } = require('./email');
-    unico = crearRescate({ load: persist.load, save: persist.save, ruleta: require('./ruleta').servicio(), enviar: enviarRescate });
+    unico = crearRescate({ load: persist.load, save: persist.save, ruleta: require('./ruleta').servicio(), enviar: enviarRescate, frenadoPara: correo => require('./email').frenadoPara(correo) });
   }
   return unico;
 }

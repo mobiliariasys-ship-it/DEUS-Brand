@@ -55,7 +55,7 @@ function esCuota(r) { return /quota/i.test(String(r && r.cuerpo || '')); }
 
 // ruleta: ruleta.servicio() · enviar: email.enviarRecordatorioRuleta ·
 // fuentes: () => Promise<{ correosCompradores, pedidos, intentos }>
-function crearRecordatorios({ ruleta, enviar, fuentes, ahora = () => Date.now(), esperar = ms => new Promise(r => setTimeout(r, ms)), maxDia = MAX_DIA }) {
+function crearRecordatorios({ ruleta, enviar, fuentes, ahora = () => Date.now(), esperar = ms => new Promise(r => setTimeout(r, ms)), maxDia = MAX_DIA, frenadoPara = () => false }) {
   let corriendo = null;
   const ultimo = { vuelta: null, enviados: 0, motivo: null, totalEnviados: 0 };
 
@@ -74,6 +74,8 @@ function crearRecordatorios({ ruleta, enviar, fuentes, ahora = () => Date.now(),
       if (pagando.has(p.clave)) continue;
       const datos = await ruleta.prepararRecordatorio(p.codigo, p.vez);
       if (!datos) continue;
+      // Freno por Gmail (services/cupo-correos.js): espera sin contar falla.
+      if (frenadoPara(datos.email)) continue;
       let r;
       try {
         r = await enviar(datos);
@@ -112,7 +114,7 @@ function crearRecordatorios({ ruleta, enviar, fuentes, ahora = () => Date.now(),
 function iniciar({ fuentes }) {
   const ruleta = require('./ruleta').servicio();
   const { enviarRecordatorioRuleta } = require('./email');
-  const r = crearRecordatorios({ ruleta, enviar: enviarRecordatorioRuleta, fuentes });
+  const r = crearRecordatorios({ ruleta, enviar: enviarRecordatorioRuleta, fuentes, frenadoPara: correo => require('./email').frenadoPara(correo) });
   setTimeout(() => r.revisar(), PRIMERA_MS).unref();
   setInterval(() => r.revisar(), VUELTA_MS).unref();
   return r;

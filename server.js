@@ -9,7 +9,7 @@ const flowRoutes = require('./routes/flow');
 const equipoRoutes = require('./routes/equipo');
 const chatRoutes = require('./routes/chat');
 const atletas = require('./services/atletas');
-const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta } = require('./services/email');
+const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, alFrenoGmail } = require('./services/email');
 const colores_ = require('./services/colores');
 const correo_ = require('./services/correo');
 const ruleta_ = require('./services/ruleta');
@@ -1575,6 +1575,16 @@ alFallarVenta(info => {
   }).catch(e => console.error('[push] correo:', e.message));
   asistente.novedad({ tipo: 'correos', alta: true, texto: quien + ' no salió por Resend (' + info.status + ': ' + info.motivo + '). Quedó en cola (' + info.pendientes + ' pendientes) y se reintenta solo cada 10 minutos. Si se repite, revisar el estado en resend.com.' })
     .catch(e => console.error('[asistente] correo:', e.message));
+});
+// Freno por Gmail (services/cupo-correos.js): el dueño se entera cuando se pone y cuando se suelta.
+alFrenoGmail(f => {
+  const g = f.gmail || {};
+  const texto = f.activo
+    ? 'Gmail está reteniendo los correos de la tienda (' + g.sinEntregar + ' de los últimos ' + g.total + ' sin entregar). Pausé los recordatorios, el rescate y el carrito abandonado a Gmail para no empeorarlo y que pasen los de las ventas. Se reanudan solos cuando Gmail vuelva a entregar.'
+    : 'Gmail volvió a entregar los correos de la tienda: los recordatorios, el rescate y el carrito abandonado a Gmail salen otra vez.';
+  avisosPush.enviar({ tipo: 'correo', tag: 'deus-freno-gmail', title: f.activo ? '⏸️ Marketing a Gmail en pausa' : '▶️ Marketing a Gmail reanudado', body: texto })
+    .catch(e => console.error('[push] freno:', e.message));
+  asistente.novedad({ tipo: 'correos', alta: !!f.activo, texto }).catch(e => console.error('[asistente] freno:', e.message));
 });
 
 function errorAsistente(res, e) {

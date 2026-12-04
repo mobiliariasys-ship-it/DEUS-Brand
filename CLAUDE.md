@@ -150,3 +150,6 @@ correos por estado y por proveedor: Gmail, Microsoft...), la cola de reintentos
 y la prueba al dueño. Sin correos de clientes. Si se configura
 `MAIL_FROM_MARKETING` (un subdominio verificado aparte en Resend), la ruleta y
 las promos salen desde ahí y su reputación no arrastra a los avisos de venta.
+`frenoGmail`: mientras Gmail retenga la mitad o más de los correos, el
+marketing masivo a Gmail (recordatorios, rescate, carrito abandonado) espera
+solo y se reanuda cuando Gmail vuelve a entregar (`FRENO_GMAIL=0` lo apaga).

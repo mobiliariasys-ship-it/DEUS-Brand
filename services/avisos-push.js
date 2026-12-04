@@ -125,7 +125,11 @@ function textoVenta(v, resumen) {
   };
 }
 
+// Cuántos aparatos del dueño reciben el aviso de cada venta (para
+// /admin/metricas/correos: si el correo no llega, este es el otro camino).
+async function cuantas() { return (await cargar()).subs.length; }
+
 // Para tests: vuelve a leer del almacén.
 function _reiniciar() { estado = null; cargando = null; }
 
-module.exports = { clavePublica, suscribir, desuscribir, enviar, textoVenta, validar, _reiniciar };
+module.exports = { clavePublica, suscribir, desuscribir, enviar, textoVenta, validar, cuantas, _reiniciar };
