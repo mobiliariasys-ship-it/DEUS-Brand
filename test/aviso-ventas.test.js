@@ -73,7 +73,10 @@ test('sin permiso de notificaciones no intenta avisar, pero sigue llevando la cu
 });
 
 test('el panel llama al aviso en cada actualización y tiene el botón para activarlo', () => {
-  assert.match(SRC, /pintar\(d\);\s*avisarVentas\(d\);/);
+  // En cada actualización, se repinte o no el panel (con el chat de la IA
+  // abierto no se repinta, pero el aviso de venta sigue).
+  assert.match(SRC, /pintarSiCambio\(d, primera\);\s*avisarVentas\(d\);/);
+  assert.match(SRC, /if \(IA\.abierto && !primera\) \{ statsPendientes = d; avisarVentas\(d\); return; \}/);
   assert.match(SRC, /id="aviso-btn"[^>]*onclick="activarAvisoVentas\(\)"/);
 });
 
