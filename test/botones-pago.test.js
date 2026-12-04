@@ -58,7 +58,8 @@ test('las medidas y los colores de la referencia', () => {
 });
 
 test('la línea de seguridad y los logos de Visa y Mastercard', () => {
-  assert.match(bloque, /<b>Pago 100% seguro<\/b> · no guardamos tu tarjeta/);
+  assert.match(bloque, /<span><b>Pago 100% seguro<\/b><\/span>/);
+  assert.ok(!/no guardamos tu tarjeta/i.test(HTML), "sin «no guardamos tu tarjeta» (al dueño no le gustó)");
   assert.match(bloque, /stroke="#6fbe89"/, 'el candado verde');
   assert.match(HTML, /\.secure-badges\{[^}]*color:#c9ccd3/, 'más claro que antes (#a6a8ae)');
   assert.ok(!HTML.includes('Aceptamos Visa · Mastercard · Redcompra'));
