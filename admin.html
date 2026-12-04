@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="robots" content="noindex, nofollow">
 <!-- Instalable en la pantalla de inicio: en iPhone es la única forma de que
      lleguen los avisos de venta (Safari no los permite en una pestaña). -->
@@ -669,7 +669,14 @@
     .ia-fab svg{width:22px;height:22px;}
     .ia-panel{right:16px;bottom:16px;height:calc(100vh - 32px);height:calc(100dvh - 32px);}
     .ia-input{font-size:16px;}
+    /* Con el chat abierto, la página de atrás no se mueve (ni arrastrando
+       los mensajes hasta el final). */
+    html.ia-abierta body{overflow:hidden;}
+    .ia-body{overscroll-behavior:contain;}
   }
+  /* Con el teclado abierto (clase que pone ajustarTecladoIA), sin las
+     sugerencias ni el pie: queda más espacio para los mensajes. */
+  .ia-panel.teclado .ia-sug,.ia-panel.teclado .ia-pie{display:none;}
   @media(prefers-reduced-motion:reduce){ .ia-fab .ia-vivo,.ia-dot,.ia-typing i{animation:none;} }
   @media(max-width:560px){
     #cascada .cs{grid-template-columns:104px 1fr 92px;font-size:.8rem;gap:7px;}
@@ -750,8 +757,16 @@
     .stat .v small{display:block;margin-top:4px;font-size:.7rem;}
     .bento .stat.hero .v small{display:inline;margin-top:0;}
   }
+  /* En el celular, sin vidrio esmerilado (pedido del dueño, 4-dic-2026): el
+     desenfoque de cada tarjeta trababa la escritura en el chat de la IA y el
+     scroll en el iPhone. Sin desenfoque, el vidrio pasa a ser sólido del mismo
+     tono (con el reflejo); si no, la foto del fondo se vería nítida detrás de
+     los números. Cambiar --vidrio alcanza también a las tarjetas con brillo
+     propio (.stat.hero). */
   @media(max-width:820px),(max-height:520px) and (pointer:coarse){
-    section,.stat,.vm-caja{-webkit-backdrop-filter:blur(12px) saturate(130%);backdrop-filter:blur(12px) saturate(130%);}
+    :root{--vidrio:linear-gradient(118deg,rgba(180,244,244,.075),rgba(180,244,244,0) 40%),linear-gradient(160deg,#0b2226,#040c0f);}
+    section,.stat,#login,.vm-caja,.sidebar{-webkit-backdrop-filter:none;backdrop-filter:none;}
+    .sidebar{background:#050e12;}
   }
   /* Si el sistema pide menos transparencias, tarjetas sólidas. */
   @media(prefers-reduced-transparency:reduce){
@@ -2953,6 +2968,52 @@
       .then(function(j){ IA.seg = j; pintarMemIA(); })
       .catch(function(e){ if (b) b.disabled = false; avisoLocalIA('⚠ ' + e.message); });
   }
+  // iPhone: al abrir el teclado, iOS no achica 100dvh y el teclado tapaba la
+  // cajita y los mensajes (pedido del dueño, 4-dic-2026). Con el chat abierto
+  // en el celular y el teclado arriba, el panel se ajusta a lo que queda
+  // visible (visualViewport): empieza donde empieza la parte visible y mide lo
+  // que queda sobre el teclado. En Android además lo achica el navegador
+  // (interactive-widget en el meta viewport). Al cerrar el teclado o el chat,
+  // vuelve a su CSS.
+  var IA_MOVIL = '(max-width:600px),(max-height:520px) and (pointer:coarse)';
+  var tecladoIA = { raf: 0, alto: 0, altoMax: 0, ancho: 0 };
+  function tecladoAbiertoIA(vv){
+    // El alto sin teclado: el de la ventana (en el iPhone el teclado no lo
+    // achica) o el mayor visto con este ancho (en Android sí lo achica).
+    if (window.innerWidth !== tecladoIA.ancho) { tecladoIA.ancho = window.innerWidth; tecladoIA.altoMax = 0; }
+    tecladoIA.altoMax = Math.max(tecladoIA.altoMax, window.innerHeight);
+    var inp = document.getElementById('ia-input');
+    return !!(vv && inp && document.activeElement === inp && vv.height < tecladoIA.altoMax - 120);
+  }
+  function quitarTecladoIA(){
+    var p = document.getElementById('ia-panel');
+    tecladoIA.alto = 0;
+    if (!p || !p.classList.contains('teclado')) return;
+    ['top', 'height', 'bottom', 'left', 'right', 'width', 'borderRadius'].forEach(function(k){ p.style[k] = ''; });
+    p.classList.remove('teclado');
+  }
+  function ajustarTecladoIA(){
+    tecladoIA.raf = 0;
+    var p = document.getElementById('ia-panel'), vv = window.visualViewport;
+    var movil = !!(window.matchMedia && window.matchMedia(IA_MOVIL).matches);
+    if (!p || !IA.abierto || !movil || !tecladoAbiertoIA(vv)) return quitarTecladoIA();
+    var s = p.style, alto = Math.round(vv.height);
+    s.top = Math.round(vv.offsetTop) + 'px';
+    s.height = alto + 'px';
+    s.bottom = 'auto'; s.left = '0'; s.right = '0'; s.width = '100%'; s.borderRadius = '0';
+    p.classList.add('teclado');
+    // Recién abierto el teclado (o cambió de alto): el último mensaje a la vista.
+    if (alto !== tecladoIA.alto) { tecladoIA.alto = alto; var b = document.getElementById('ia-body'); if (b) b.scrollTop = b.scrollHeight; }
+  }
+  // Como mucho un ajuste por cuadro (el teclado dispara muchos eventos seguidos).
+  function pedirAjusteTecladoIA(){ if (!tecladoIA.raf) tecladoIA.raf = requestAnimationFrame(ajustarTecladoIA); }
+  function escucharTecladoIA(si){
+    var vv = window.visualViewport, inp = document.getElementById('ia-input'), f = si ? 'addEventListener' : 'removeEventListener';
+    if (vv) { vv[f]('resize', pedirAjusteTecladoIA); vv[f]('scroll', pedirAjusteTecladoIA); }
+    if (inp) { inp[f]('focus', pedirAjusteTecladoIA); inp[f]('blur', pedirAjusteTecladoIA); }
+    if (si) pedirAjusteTecladoIA();   // anota el alto de la pantalla antes del teclado
+    else { if (tecladoIA.raf) cancelAnimationFrame(tecladoIA.raf); tecladoIA.raf = 0; quitarTecladoIA(); }
+  }
   function abrirIA(){
     var p = document.getElementById('ia-panel');
     if (!p) return;
@@ -2963,6 +3024,9 @@
     // Sin vidrio esmerilado ni fondo animado mientras se chatea (ver el CSS de
     // html.ia-abierta): así escribir no se traba.
     document.documentElement.classList.add('ia-abierta');
+    // El refresco de cada 5 s queda en pausa (ver el setInterval de cargar).
+    statsConChat = Date.now();
+    escucharTecladoIA(true);
     if (IA.st) pintarIA(Object.assign({}, IA.st, { sinCambios: false }));
     var body = document.getElementById('ia-body'); if (body) body.scrollTop = body.scrollHeight;
     // En el celular no se abre el teclado solo: tapa el chat.
@@ -2973,6 +3037,7 @@
     var p = document.getElementById('ia-panel');
     if (p) p.classList.remove('show');
     IA.abierto = false;
+    escucharTecladoIA(false);
     document.documentElement.classList.remove('ia-abierta');
     // El panel no se repintó mientras el chat estaba abierto (ver cargar()):
     // se pone al día con lo último que llegó.
@@ -3812,7 +3877,7 @@
   // El refresco de cada 5 s trae casi siempre lo mismo: si los datos no
   // cambiaron, no se vuelve a pintar todo el panel. Igual se repinta al
   // minuto, por los textos que dependen de la hora ("hace 3 min").
-  var statsPintado = { txt: '', t: 0 }, statsPendientes = null;
+  var statsPintado = { txt: '', t: 0 }, statsPendientes = null, statsConChat = 0;
   function pintarSiCambio(d, forzar){
     var txt = '';
     try { txt = JSON.stringify(d); } catch(e) {}
@@ -5984,9 +6049,15 @@
   if(clave){ modoConectando('Entrando al panel…'); cargar(true); }
   pintarSelf();
   document.getElementById('key').addEventListener('keydown',function(e){ if(e.key==='Enter') entrar(); });
-  // Refresco en vivo. Con el chat de la IA abierto solo se revisa si hay
-  // ventas nuevas (para el aviso); el panel se repinta al cerrarlo (ver cargar()).
-  setInterval(function(){ if(clave && document.getElementById('panel').style.display!=='none') cargar(false); }, 5000);
+  // Refresco en vivo cada 5 s. Con el chat de la IA abierto queda en pausa
+  // (cada pedido trababa la escritura en el celular, pedido del dueño,
+  // 4-dic-2026): solo una vez por minuto se revisa si hay ventas nuevas (para
+  // el aviso), y el panel se repinta al cerrarlo (ver cargar() y cerrarIA()).
+  setInterval(function(){
+    if(!clave || document.getElementById('panel').style.display==='none') return;
+    if(IA.abierto){ if(Date.now() - statsConChat < 60000) return; statsConChat = Date.now(); }
+    cargar(false);
+  }, 5000);
   // Lo de Meta va aparte y MUCHO más lento: cada una hora se vuelve a pedir
   // el gasto por campaña, el CTR diario y horario, y la utilidad con el gasto
   // real del día (cargarAds() llama a los cuatro). Meta publica con atraso,
