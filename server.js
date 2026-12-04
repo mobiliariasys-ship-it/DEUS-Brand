@@ -31,6 +31,7 @@ const recomendaciones_ = require('./services/recomendaciones');
 const asistente_ = require('./services/asistente');
 const chatLog = require('./services/chat-log');
 const pedidosPanel = require('./services/pedidos-panel');
+const buscarPedido_ = require('./services/buscar-pedido');
 const rescate_ = require('./services/rescate');
 const avisosPush = require('./services/avisos-push');
 const resenas = require('./services/resenas');
@@ -1519,6 +1520,8 @@ const asistente = asistente_.crearAsistente({
     return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos, actividad: actividad.resumen(), ultimoCorreo, seguridad: seguridad.resumen() });
   },
   leerCorreos: n => correos.recientes(n),
+  // Un pedido puntual cuando el dueño pregunta por un cliente: solo lo que calza.
+  buscarPedidos: async texto => buscarPedido_.buscar(pedidos, texto, { ventasDesde: metrics.ventasDesde }),
   ejecutarAccion: async a => {
     if (a.tipo === 'pausar_campana') return metaAds.setStatus(a.campanaId, 'PAUSED');
     if (a.tipo === 'activar_campana') return metaAds.setStatus(a.campanaId, 'ACTIVE');
@@ -1871,8 +1874,15 @@ app.post('/envio/despachado', async (req, res) => {
   }
   enviosNotificados.add(dedupeKey);
 
-  // Si el pedido sigue en memoria, enriquecemos con nombre/color/transportadora.
-  const pedido = pedidos.find(p => (p.customer?.email || '').toLowerCase() === email.toLowerCase());
+  // El pedido de ese cliente (el más nuevo pagado que falta enviar): enriquece
+  // el aviso con nombre/color/transportadora y le deja anotado el N° de
+  // seguimiento, para que el panel y la IA DEUS lo encuentren después (pedido
+  // del dueño, 4-dic-2026). Se anota aunque el correo falle: el envío existe.
+  const pedido = buscarPedido_.pedidoParaEnvio(pedidos, email, metrics.ventasDesde(Date.now() - 60 * 86400000));
+  if (pedido) {
+    pedido.envio = { numero: tracking, empresa: carrier || pedido.shipping?.carrier || '', fecha: new Date().toISOString() };
+    guardarPedidos();
+  }
 
   try {
     const ok = await enviarEnvioDespachado({
