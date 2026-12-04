@@ -100,7 +100,8 @@ genérica: nunca nombres, RUT ni números de cuenta (lo verifica
 ## Métricas de la tienda (para analizar la conversión)
 
 Lo normal es que la clave esté como **secreto de red** del entorno (host
-`deusbrand.cl`, cabecera `X-Metricas-Key`): el proxy la agrega solo y basta con
+`deusbrand.cl`, cabecera `X-Metricas-Key`; el servidor acepta también
+`METRICAS_KEY`): el proxy la agrega solo y basta con
 `curl -sS https://deusbrand.cl/admin/metricas` (sin cabecera). Si en cambio la
 sesión tiene la variable `DEUS_METRICAS_KEY`, se leen así (solo lectura, sin
 datos de clientes):
@@ -112,3 +113,29 @@ curl -sS -H "X-Metricas-Key: $DEUS_METRICAS_KEY" https://deusbrand.cl/admin/metr
 ```
 
 Nunca imprimas ni repitas la clave. Detalle en DEPLOY.md.
+
+## Diseño del panel: mirá cómo lo usa el dueño ANTES de tocar admin.html
+
+El dueño pidió (4-dic-2026) que la IA DEUS estudie sus clics y su scroll en el
+celular y en el PC, le recomiende cómo reestructurar el panel y **te mande esa
+información a vos** para optimizar el diseño. El panel mide, por aparato y sin
+datos de clientes, qué secciones usa y su mapa de clics y scroll; la IA deja
+pedidos de diseño concretos. Antes de cambiar el diseño de `admin.html`, leelo
+(solo lectura, misma clave de métricas):
+
+```bash
+curl -sS https://deusbrand.cl/admin/metricas/panel
+```
+
+- `uso.movil` / `uso.pc`: `secciones` (saltos, aperturas, clics, minutos) y
+  `mapa`: controles que más toca (sección>función del botón), zona de la
+  pantalla donde toca, pantallas que baja, vueltas buscando algo, hasta dónde
+  llega, segundos hasta el primer clic, secciones que pasa de largo, a cuáles
+  llega bajando, de cuál pasa a cuál, clics que no hacen nada y clics
+  repetidos de frustración. Con menos de 3 sesiones en un aparato es poco dato.
+- `pedidosDeLaIA.pendientes`: lo que la IA pide cambiar, con el dato que lo
+  respalda. Al hacer uno, la entrada de `cambios.json` dice qué pedido de la
+  IA resolvió (por su título) para que la IA lo cierre.
+
+La seguridad (lo que vigila el servidor, sin IPs) se lee igual:
+`curl -sS https://deusbrand.cl/admin/metricas/seguridad`.

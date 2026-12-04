@@ -2761,6 +2761,13 @@
         return '<li><span>' + (INS[i.nivel] || '🥈') + ' ' + esc(i.titulo) + '<small>' + (i.tipo === 'mejorar_existente' ? 'Mejorar lo que tienes' : 'Idea nueva') + ' · ' + esc(EST(i)) + res + '</small></span></li>';
       }).join('') + '</ul>';
     }
+    var dis = st.disenos || [];
+    h += '<h4>📐 Lo que le pidió a Claude Code para el panel (' + dis.length + ')</h4>';
+    if (!dis.length) h += '<p>Estudia tus clics y tu scroll en el celular y en el PC. Cuando vea algo que se puede ordenar mejor, se lo deja pedido a Claude Code (quien programa el panel), con el dato.</p>';
+    else h += '<ul>' + dis.map(function(p){
+      var ap = p.aparato === 'movil' ? '📱 celular' : p.aparato === 'pc' ? '💻 PC' : '📱💻 los dos';
+      return '<li><span>' + esc(p.titulo) + '<small>' + esc(ap) + ' · ' + esc(p.dato) + '</small></span><button onclick="borrarMemIA(' + Number(p.id) + ')" aria-label="Descartar este pedido" title="Descartar">×</button></li>';
+    }).join('') + '</ul>';
     h += '<h4>🔎 Por revisar si funcionó (' + st.seguimientos.length + ')</h4>';
     if (!st.seguimientos.length) h += '<p>Nada agendado. Cuando te recomiende un cambio, lo agenda para revisar después si funcionó.</p>';
     else h += '<ul>' + st.seguimientos.map(function(s){
@@ -5704,18 +5711,30 @@
   var USO_CLAVE='deus-uso-panel', USO_DIAS=21, usoSucio=false, usoEnviado=0;
   var USO=(function(){ try{ var u=JSON.parse(localStorage.getItem(USO_CLAVE)||'null'); if(u&&u.dias&&typeof u.dias==='object') return u; }catch(e){} return {dias:{}}; })();
   function hoyUso(){ try{ return new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}); }catch(e){ return new Date().toISOString().slice(0,10); } }
-  function marcarUso(id, campo, n){
-    if(!id || !/^[a-z0-9-]{1,30}$/.test(id)) return;
+  function diaUso(){
     var f=hoyUso(), d=USO.dias[f];
     if(!d){ d=USO.dias[f]={s:{}}; var ks=Object.keys(USO.dias).sort(); while(ks.length>USO_DIAS) delete USO.dias[ks.shift()]; }
-    var s=d.s[id]||(d.s[id]={}); s[campo]=(s[campo]||0)+(n||1); usoSucio=true;
+    if(!d.s) d.s={};
+    return d;
+  }
+  function marcarUso(id, campo, n){
+    if(!id || !/^[a-z0-9-]{1,30}$/.test(id)) return;
+    var d=diaUso(), s=d.s[id]||(d.s[id]={}); s[campo]=(s[campo]||0)+(n||1); usoSucio=true;
+  }
+  // Mapa de clics y scroll del día (ver más abajo): m[grupo][clave] += n.
+  function marcarMapa(g, k, n){
+    n = n==null ? 1 : n;
+    if(!k || !(n>0)) return;
+    var d=diaUso(), m=d.m||(d.m={}), o=m[g]||(m[g]={});
+    if(!(k in o) && Object.keys(o).length>=60) return;
+    o[k]=(o[k]||0)+n; usoSucio=true;
   }
   function guardarUso(){ if(!usoSucio) return; usoSucio=false; try{ localStorage.setItem(USO_CLAVE, JSON.stringify(USO)); }catch(e){} }
   function esMovilUso(){ try{ return matchMedia('(max-width:820px),(max-height:520px) and (pointer:coarse)').matches; }catch(e){ return false; } }
   function enviarUso(){
     if(!clave || !panelListo) return;
     usoEnviado=Date.now();
-    try{ fetch(BASE+'/admin/uso-panel?clave='+encodeURIComponent(clave),{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dispositivo:esMovilUso()?'movil':'pc',dias:USO.dias})}).catch(function(){}); }catch(e){}
+    try{ fetch(BASE+'/admin/uso-panel?clave='+encodeURIComponent(clave),{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dispositivo:esMovilUso()?'movil':'pc',dias:USO.dias,nombres:nombresUso()})}).catch(function(){}); }catch(e){}
   }
   // Totales de los últimos `dias` días con uso. `diasUso` = en cuántos de esos
   // días se usó de verdad la sección (saltó, la abrió o la miró 20 s o más).
@@ -5728,6 +5747,12 @@
     return t;
   }
   function puntajeUso(x){ return x.n*3 + x.a*2 + x.c + x.v/30; }
+  // Los nombres del menú («Pedidos» en vez de sec-pedidos), para que se lea claro.
+  function nombresUso(){
+    var nav=navUso(), o={};
+    for(var id in nav){ var b=nav[id], ico=b.querySelector('.ico'), txt=b.textContent.replace(ico?ico.textContent:'','').replace(/\s+/g,' ').trim().slice(0,30); if(txt) o[id]=txt; }
+    return o;
+  }
   function navUso(){
     var m={}, bs=document.querySelectorAll('.sidebar .nav-i');
     for(var i=0;i<bs.length;i++){ var oc=bs[i].getAttribute('onclick')||'', r=oc.match(/irA\('([a-z0-9-]+)'/);
@@ -5787,11 +5812,131 @@
       while(el && el!==document.body){ if(el.id && /^sec-/.test(el.id)){ id=el.id; break; } if(el.id==='top'){ id='top'; break; } el=el.parentElement; }
       if(id) marcarUso(id,'v',5);
     }
+    tickMapa();
     if(Date.now()-usoEnviado > 10*60*1000) enviarUso();
   }, 5000);
   setInterval(guardarUso, 15000);
-  document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden'){ guardarUso(); enviarUso(); } });
-  window.addEventListener('pagehide', guardarUso);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden'){ finSesUso(); guardarUso(); enviarUso(); } else volverSesUso(); });
+  window.addEventListener('pagehide', function(){ finSesUso(); guardarUso(); });
+
+  // ── Mapa de clics y scroll (pedido del 4-dic-2026: "que la IA estudie mis
+  // movimientos de clics y de scroll para ver dónde más paso en el celular y en
+  // el escritorio, me recomiende cómo reestructurar y te envíe la información a
+  // ti para optimizar el diseño"). Por día y aparato, solo cuentas, nada de
+  // textos ni datos de clientes:
+  //  el      qué control se toca: sección>función del botón (o su id);
+  //  muerto  clics que no tocan nada que responda (esperaba que algo pasara);
+  //  rabia   3 clics o más en el mismo lugar en menos de un segundo;
+  //  tercio  en qué parte de la pantalla toca (arriba, medio, abajo);
+  //  scroll  pantallas bajadas (en décimas) y vueltas: bajar una pantalla o más
+  //          y volver a subir, buscando algo;
+  //  prof    hasta dónde llega en cada visita (décimos de la página);
+  //  ses     visitas, segundos activos, cuánto tarda y cuánto baja antes del primer clic;
+  //  pasa    secciones que pasa de largo (menos de 1,5 s al centro scrolleando);
+  //  llega   secciones a las que llega scrolleando (sin menú) y se queda 5 s;
+  //  ruta    de qué sección pasa a cuál (donde se queda 5 s o más).
+  // Viaja con el resto del uso (services/uso-panel.js): lo leen la IA DEUS y
+  // Claude Code (GET /admin/metricas/panel).
+  var SES={activa:false,inicio:0,px:0,clic:false,oculto:0,prof:false};
+  var SCR={el:null,y:0,dir:0,tramo:0,max:0,px:0,salto:0,ultCentro:0};
+  var CEN={id:null,desde:0,porScroll:false,firme:false,ultimoFirme:null};
+  var RAB={t:0,x:0,y:0,n:0,contado:false};
+  function panelVisibleUso(){ var p=document.getElementById('panel'); return panelListo && p && p.style.display!=='none'; }
+  function raizScroll(){ return document.scrollingElement||document.documentElement; }
+  function fraccionVista(){ var el=SCR.el||raizScroll(); return el && el.scrollHeight ? Math.min(1,(el.scrollTop+el.clientHeight)/el.scrollHeight) : 0; }
+  function iniciarSesUso(){
+    if(SES.activa || !panelVisibleUso()) return;
+    SES={activa:true,inicio:Date.now(),px:0,clic:false,oculto:0,prof:false};
+    SCR.max=fraccionVista(); marcarMapa('ses','n');
+  }
+  function finSesUso(){
+    if(!SES.activa) return;
+    SES.oculto=Date.now();
+    if(!SES.prof){ SES.prof=true; marcarMapa('prof', String(Math.max(0, Math.min(9, Math.floor(SCR.max*10))))); }
+  }
+  // Si vuelve antes de 30 min es la misma visita; si no, una nueva.
+  function volverSesUso(){ if(SES.activa && SES.oculto && Date.now()-SES.oculto>30*60*1000) SES.activa=false; SES.oculto=0; }
+  function secUso(t){
+    if(!t || !t.closest) return null;
+    if(t.closest('.ia-panel')) return 'ia';
+    if(t.closest('#atajos')) return 'atajos';
+    if(t.closest('.sidebar')) return 'menu';
+    var s=t.closest('section[id],div[id^="sec-"]');
+    if(s && /^[a-z0-9-]{1,30}$/.test(s.id)) return s.id;
+    return t.closest('#top') ? 'top' : 'otro';
+  }
+  // El control tocado, por el nombre de su función (onclick) o su id: nunca su texto.
+  function accionUso(t){
+    var el=t.closest('[onclick],button,a,input,select,textarea,summary,label,canvas,tr,[data-id],[role="button"]');
+    if(!el) return null;
+    var oc=el.getAttribute('onclick')||'', m=oc.match(/^\s*(?:return\s+)?([A-Za-z_$][\w$]{0,39})\s*\(/);
+    if(m){ var a=oc.match(/^\s*[\w$]+\(\s*'([a-z0-9-]{1,30})'/); return m[1]+(a && (/^sec-/.test(a[1]) || a[1]==='top' || a[1]==='ia') ? ':'+a[1] : ''); }
+    if(el.id && /^[A-Za-z][\w-]{0,29}$/.test(el.id)) return '#'+el.id;
+    var di=el.getAttribute('data-id'); if(di && /^[a-z0-9-]{1,30}$/.test(di)) return 'atajo:'+di;
+    var tag=el.tagName.toLowerCase();
+    return {tr:'fila',canvas:'grafico',input:'campo',select:'selector',textarea:'campo',a:'enlace',label:'etiqueta',summary:'desplegar',button:'boton'}[tag]||tag;
+  }
+  document.addEventListener('click', function(e){
+    if(!panelVisibleUso()) return;
+    var t=e.target, sec=secUso(t); if(!sec) return;
+    iniciarSesUso();
+    var acc=accionUso(t), ahora=Date.now();
+    if(acc) marcarMapa('el', sec+'>'+acc);
+    else if(!(window.getSelection && String(window.getSelection()))) marcarMapa('muerto', sec);
+    if(e.detail>0){ // con el dedo o el mouse (no con el teclado)
+      var h=innerHeight||1; marcarMapa('tercio', e.clientY<h/3?'arriba':e.clientY<2*h/3?'medio':'abajo');
+      if(ahora-RAB.t<800 && Math.abs(e.clientX-RAB.x)<40 && Math.abs(e.clientY-RAB.y)<40){ RAB.n++; if(RAB.n>=3 && !RAB.contado){ RAB.contado=true; marcarMapa('rabia', sec); } }
+      else { RAB.n=1; RAB.contado=false; RAB.x=e.clientX; RAB.y=e.clientY; }
+      RAB.t=ahora;
+    }
+    if(!SES.clic){ SES.clic=true; marcarMapa('ses','clic1n'); marcarMapa('ses','clic1seg', Math.min(3600, Math.round((ahora-SES.inicio)/1000))); marcarMapa('ses','clic1pant10', Math.round(SES.px/(innerHeight||1)*10)); }
+    // Saltar con el menú o un atajo mueve la página sola: ese scroll no es del dueño.
+    if(t.closest('.sidebar .nav-i,#atajos .at,[onclick*="irA("]')) SCR.salto=ahora;
+  }, true);
+  function idCentroUso(){
+    if(IA.abierto) return 'ia';
+    var el=document.elementFromPoint(innerWidth/2, innerHeight/2);
+    while(el && el!==document.body){ if(el.id && /^sec-/.test(el.id)) return el.id; if(el.id==='top') return 'top'; el=el.parentElement; }
+    return null;
+  }
+  function centroUso(porScroll){
+    var id=idCentroUso(), t=Date.now(); if(!id || id===CEN.id) return;
+    if(CEN.id && CEN.porScroll && porScroll && !CEN.firme && t-CEN.desde<1500 && CEN.id!=='ia') marcarMapa('pasa', CEN.id);
+    CEN={id:id,desde:t,porScroll:!!porScroll && t-SCR.salto>=2000,firme:false,ultimoFirme:CEN.ultimoFirme};
+  }
+  document.addEventListener('scroll', function(e){
+    if(!panelVisibleUso()) return;
+    // Solo el scroll de la página: el menú lateral se mueve solo (marca la
+    // sección en que estás) y el chat de la IA tiene el suyo.
+    var raiz=raizScroll(), el=(e.target===document||e.target===window)?raiz:e.target;
+    if(el!==raiz) return;
+    iniciarSesUso();
+    if(SCR.el!==el){ SCR.el=el; SCR.y=el.scrollTop; return; }
+    var y=el.scrollTop, dy=y-SCR.y; SCR.y=y; if(!dy) return;
+    var f=fraccionVista(); if(f>SCR.max) SCR.max=f;
+    var t=Date.now();
+    if(t-SCR.salto<2000) return;
+    SES.px+=Math.abs(dy); SCR.px+=Math.abs(dy);
+    var dir=dy>0?1:-1;
+    if(dir!==SCR.dir){ if(SCR.dir===1 && SCR.tramo>=innerHeight) marcarMapa('scroll','vueltas'); SCR.dir=dir; SCR.tramo=0; }
+    SCR.tramo+=Math.abs(dy);
+    if(t-SCR.ultCentro>150){ SCR.ultCentro=t; centroUso(true); }
+  }, {capture:true, passive:true});
+  // Cada 5 s (con el panel a la vista): segundos de la visita, pantallas
+  // bajadas y la sección donde se queda (para «llega» y «ruta»).
+  function tickMapa(){
+    iniciarSesUso(); if(!SES.activa) return;
+    marcarMapa('ses','seg',5);
+    var h=innerHeight||1;
+    if(SCR.px>=h/10){ var t10=Math.floor(SCR.px/h*10); marcarMapa('scroll','pant10',t10); SCR.px-=t10*h/10; }
+    centroUso(false);
+    if(CEN.id && !CEN.firme && Date.now()-CEN.desde>=5000){
+      CEN.firme=true;
+      if(CEN.porScroll) marcarMapa('llega', CEN.id);
+      if(CEN.ultimoFirme && CEN.ultimoFirme!==CEN.id) marcarMapa('ruta', CEN.ultimoFirme+'>'+CEN.id);
+      CEN.ultimoFirme=CEN.id;
+    }
+  }
 
   // Auto-login si ya hay clave guardada
   if(clave){ modoConectando('Entrando al panel…'); cargar(true); }

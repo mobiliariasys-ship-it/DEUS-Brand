@@ -1488,7 +1488,7 @@ app.post('/admin/correos', async (req, res) => {
 const usoPanel = usoPanel_.servicio({ load: persist.load, save: persist.save });
 app.post('/admin/uso-panel', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
-  try { res.json(await usoPanel.guardar(req.body && req.body.dispositivo, req.body && req.body.dias)); }
+  try { res.json(await usoPanel.guardar(req.body && req.body.dispositivo, req.body && req.body.dias, req.body && req.body.nombres)); }
   catch (e) { res.status(400).json({ error: e.message }); }
 });
 
@@ -1727,6 +1727,21 @@ app.get('/admin/metricas', (req, res) => {
 });
 
 // Utilidad día por día: ?dias=7|14|30|iva (igual que en el panel).
+// El panel (solo lectura): cómo lo usa el dueño en cada aparato (secciones,
+// clics y scroll) y los pedidos de diseño que la IA DEUS le deja a Claude Code.
+// Claude Code lo lee antes de tocar admin.html (ver CLAUDE.md).
+app.get('/admin/metricas/panel', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try {
+    res.json({
+      nota: 'Cómo usa el dueño el panel (admin.html), últimos 14 días por aparato, y lo que la IA DEUS pide cambiar en su diseño. Solo cuentas: sin textos ni datos de clientes.',
+      uso: await usoPanel.resumen(),
+      pedidosDeLaIA: await asistente.pedidosDiseno()
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // Seguridad (solo lectura, sin IPs): lo mismo que ve la IA.
 app.get('/admin/metricas/seguridad', (req, res) => {
   if (!claveMetricasOk(req, res)) return;

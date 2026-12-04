@@ -89,6 +89,10 @@ const VENTA_DIAS_ATRAS = 60, DEVOLUCION_DIAS_ATRAS = 120;
 // turno menos la lectura diaria. Es temporal (1 a 168 h), queda «Deshacer» y el
 // servidor nunca bloquea al dueño ni una conexión compartida (services/seguridad.js).
 const BLOQUEO_HORAS_MAX = 168;
+// Pedidos de diseño del panel para Claude Code (pedido del dueño, 4-dic-2026:
+// "que la IA estudie mis clics y mi scroll, me recomiende cómo reestructurar y
+// te envíe la información a ti"). Claude Code los lee en GET /admin/metricas/panel.
+const MAX_DISENOS_ABIERTOS = 12, MAX_DISENOS = 40;
 function alTiro(a) {
   if (a.tipo === 'activar_campana') return false;
   if (a.tipo === 'cambiar_presupuesto') return a.presupuestoAntes > 0 && a.presupuestoDiario < a.presupuestoAntes;
@@ -293,8 +297,9 @@ Qué puedes hacer:
 - Las secciones del panel son: Dashboard, Gráficos, Utilidad, Ruleta, Por mes, Checkout, Gasto por hora, Ads, Canales, Conducta, Convierte, Negocio, Pedidos, Reseñas, Chat, Ventas y Sorteo. No existen otras: no inventes secciones, pantallas ni botones.
 - En temas de impuestos, boletas, facturas o reclamos, indica el camino correcto y legal (emitir el documento, contestar el reclamo con la verdad). Nunca ayudes a esconder algo a un cliente, a Mercado Libre o al SII.
 - Impuestos: en ver_numeros, «impuestos» trae el IVA débito ESTIMADO de cada mes. Preséntalo siempre como estimación. No calcules el crédito fiscal ni el total a pagar: dependen de las facturas de compra del dueño, que no tienes. Recuérdale juntarlas y confirmar con su contador. Todavía no se puede declarar ni pagar desde el panel.
-- El panel: en ver_numeros, «usoDelPanel» dice qué secciones usa más el dueño, en el celular y en el PC. El panel ya se adapta solo (atajos arriba con lo que más usa, secciones que abre seguido parten abiertas, menú del celular ordenado por uso). Úsalo para proponer mejoras del panel: lo que nunca mira, lo que le cuesta encontrar, lo que le falta.
-- Los cambios de diseño o de código de la web y del panel no los haces tú: descríbelos claro y concreto (qué cambiar, dónde y por qué, con el dato) para que el dueño se los pida a quien programa la web.
+- El panel: en ver_numeros, «usoDelPanel» trae cómo lo usa el dueño en el celular y en el PC (últimos 14 días): qué secciones usa y su «mapa» de clics y scroll: qué controles toca más, en qué zona de la pantalla toca, cuántas pantallas baja y cuántas veces sube y baja buscando algo, hasta dónde llega, cuánto tarda en su primer clic, qué secciones pasa de largo, a cuáles llega scrolleando, de cuál pasa a cuál, y los clics que no hacen nada o que repite con frustración. El panel ya se adapta solo (atajos arriba con lo que más usa, secciones que abre seguido parten abiertas, menú del celular ordenado por uso).
+- Con eso recomiéndale cómo reestructurar el panel, siempre con el dato y separando celular de PC: subir lo que más usa y aquello a lo que llega bajando muchas pantallas; bajar o plegar lo que pasa de largo; juntar las secciones que mira una después de otra; en el celular, lo que más toca al alcance del pulgar (zona media y baja); un clic que no hace nada es algo que él espera que responda (hazlo tocable); clics repetidos con frustración, algo lento o roto. Con menos de 3 sesiones en un aparato todavía es poco para concluir. Si te lo pide, o en tu primera revisión de los lunes si hay datos nuevos, dale uno o dos cambios concretos, no una lista larga.
+- Los cambios de diseño o de código no los haces tú. Para el panel, déjale el pedido a Claude Code (quien programa la web y el panel) con pedir_cambio_panel: qué cambiar, dónde y el dato de usoDelPanel que lo respalda; Claude Code los lee antes de tocar el panel. Avísale al dueño en una línea qué pediste. Cuando la bitácora muestre que un pedido tuyo se hizo, ciérralo (pedir_cambio_panel con cerrar). Para la tienda, descríbelo claro y concreto (qué cambiar, dónde y por qué, con el dato) para que el dueño se lo pida a quien programa la web.
 
 Tienes vida: miras la tienda en vivo.
 - En ver_numeros, «actividadWeb» trae el recorrido de cada visita reciente (anónima): de dónde llegó, qué miró, hasta qué paso del checkout llegó y si compró. Úsalo para ver patrones: dónde se cae la gente, qué hacen los que compran, qué fuente trae visitas que no compran.
@@ -486,6 +491,23 @@ const HERRAMIENTAS = [
     }
   },
   {
+    name: 'pedir_cambio_panel',
+    description: 'Le deja a Claude Code (quien programa la web y el panel) un pedido concreto para mejorar el diseño del panel, respaldado en cómo lo usa el dueño (usoDelPanel en ver_numeros: secciones, clics y scroll, por aparato). Claude Code lo lee antes de tocar el panel. Para cerrar uno tuyo que ya se hizo o que ya no sirve: cerrar con su id y estado.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        titulo: { type: 'string', description: 'Qué cambiar, en pocas palabras (p. ej. «Subir Pedidos al principio en el celular»).' },
+        detalle: { type: 'string', description: 'Qué cambiar y dónde, concreto: la sección o el botón, a dónde moverlo o cómo debería quedar.' },
+        dato: { type: 'string', description: 'El dato de usoDelPanel que lo respalda (p. ej. «en el celular baja 6 pantallas antes de su primer clic, casi siempre en Pedidos»).' },
+        aparato: { type: 'string', enum: ['movil', 'pc', 'ambos'] },
+        prioridad: { type: 'string', enum: ['alta', 'media', 'baja'] },
+        cerrar: { type: 'integer', description: 'Solo para cerrar un pedido tuyo: su id. Lo demás va vacío.' },
+        estado: { type: 'string', enum: ['hecho', 'descartado'], description: 'Solo al cerrar.' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
     name: 'proponer_accion',
     description: 'Cambia algo real en la tienda: pausar, activar o cambiar el presupuesto diario de una campaña de Meta (el id sale de campañasParaAcciones en ver_numeros); fijar el stock de bandas (ajustar_stock, solo con el número que dio el dueño) o dejarlo como «hay, sin contar» (stock_sin_contar); cargar una venta hecha fuera de la web (cargar_venta), anotar una devolución a un cliente (anotar_devolucion), o bloquear o desbloquear una conexión que ataca la web (bloquear_ip se hace al tiro siempre, para defender; el id sale de «seguridad» en ver_numeros). Con ordenDelDueno: true (solo si el dueño lo ordenó en su mensaje) se hace al tiro y queda «Deshacer»; si no, aparece el botón «Hacerlo» y el dueño decide.',
     input_schema: {
@@ -646,7 +668,7 @@ function crearAsistente({
   function vacio() {
     return { n: 0, version: 0, mensajes: [], memoria: [], seguimientos: [], uso: { dia: '', n: 0 }, revisiones: { dia: '', horas: [] }, ultimaRevision: null, ultimaFoto: null,
       novedades: [], eventos: { dia: '', n: 0 }, ultimoEvento: null,
-      biblioteca: [], ideas: [], planLectura: [], joyas: [], lectura: { dia: '' }, web: { dia: '', busquedas: 0 }, webError: null, webPausaHasta: null };
+      biblioteca: [], ideas: [], planLectura: [], joyas: [], disenos: [], lectura: { dia: '' }, web: { dia: '', busquedas: 0 }, webError: null, webPausaHasta: null };
   }
   async function cargar() {
     if (cargado) return;
@@ -654,7 +676,7 @@ function crearAsistente({
       const d = await load(ARCHIVO, null);
       if (d && typeof d === 'object') g = { ...vacio(), ...d };
     } catch (e) { /* sin historial: parte de cero */ }
-    for (const k of ['mensajes', 'memoria', 'seguimientos', 'novedades', 'biblioteca', 'ideas', 'planLectura', 'joyas']) if (!Array.isArray(g[k])) g[k] = [];
+    for (const k of ['mensajes', 'memoria', 'seguimientos', 'novedades', 'biblioteca', 'ideas', 'planLectura', 'joyas', 'disenos']) if (!Array.isArray(g[k])) g[k] = [];
     // Las calificaciones viejas (👍/👎) pasan a estrellas.
     for (const m of g.mensajes) if (m.valor != null) { const n = estrellas(m.valor); if (n) m.valor = n; else delete m.valor; }
     if (!g.eventos || typeof g.eventos !== 'object') g.eventos = { dia: '', n: 0 };
@@ -863,6 +885,33 @@ function crearAsistente({
       cambio();
       return { ok: true, nota: 'Plan guardado: ' + temas.length + (temas.length === 1 ? ' lectura.' : ' lecturas, en ese orden.') };
     }
+    if (nombre === 'pedir_cambio_panel') {
+      if (input.cerrar) {
+        const p = g.disenos.find(x => x.id === num(input.cerrar));
+        if (!p) throw new Error('No hay un pedido de diseño #' + input.cerrar + '.');
+        if (p.estado !== 'pendiente') throw new Error('Ese pedido ya está cerrado (' + p.estado + ').');
+        p.estado = input.estado === 'descartado' ? 'descartado' : 'hecho';
+        p.cerrado = iso(t);
+        cambio();
+        return { ok: true, nota: 'Pedido #' + p.id + ' cerrado como ' + p.estado + '.' };
+      }
+      if (ctx.disenos >= 2) throw new Error('Máximo 2 pedidos de diseño por mensaje: quédate con los que más mueven.');
+      const titulo = corto(input.titulo, 90), detalle = corto(input.detalle, 500), dato = corto(input.dato, 300);
+      if (!titulo || !detalle || !dato) throw new Error('Falta el título, el detalle o el dato de usoDelPanel que lo respalda.');
+      const abiertos = g.disenos.filter(x => x.estado === 'pendiente');
+      const rep = abiertos.find(x => x.titulo.toLowerCase() === titulo.toLowerCase());
+      if (rep) throw new Error('Ya está pedido (#' + rep.id + '): no lo repitas.');
+      if (abiertos.length >= MAX_DISENOS_ABIERTOS) throw new Error('Ya hay ' + MAX_DISENOS_ABIERTOS + ' pedidos de diseño esperando: cierra los que ya no sirvan antes de pedir otro.');
+      const p = { id: nuevoId(), fecha: iso(t), titulo, detalle, dato, aparato: ['movil', 'pc', 'ambos'].includes(input.aparato) ? input.aparato : 'ambos', prioridad: ['alta', 'media', 'baja'].includes(input.prioridad) ? input.prioridad : 'media', estado: 'pendiente' };
+      g.disenos.push(p);
+      while (g.disenos.length > MAX_DISENOS) {
+        const i = g.disenos.findIndex(x => x.estado !== 'pendiente');
+        g.disenos.splice(i >= 0 ? i : 0, 1);
+      }
+      ctx.disenos = (ctx.disenos || 0) + 1;
+      cambio();
+      return { ok: true, nota: 'Pedido #' + p.id + ' guardado para Claude Code: lo lee antes de tocar el panel. Cuéntale al dueño en una línea qué pediste.' };
+    }
     if (nombre === 'proponer_accion') {
       if (ctx.acciones.length >= 3) throw new Error('Máximo 3 acciones por mensaje.');
       const tipo = input.tipo;
@@ -996,6 +1045,11 @@ function crearAsistente({
       const EST = { propuesta: 'sin decidir', ejecutando: 'ejecutándose', hecha: 'hecha', rechazada: 'el dueño dijo que no', fallo: 'falló', vencida: 'venció sin decidir' };
       L.push('Tus acciones de los últimos 3 días:\n' + acciones.map(a => '#' + a.id + ' ' + describirAccion(a) + ' → ' + (EST[a.estado] || a.estado) + (a.directa ? ' (te lo ordenó el dueño)' : a.defensa ? ' (lo hiciste para defender la web)' : '') +
         (a.decidida ? ' (' + fechaHora(a.decidida) + ')' : '') + (a.error ? ': ' + a.error : '') + (a.deshecha ? ' · el dueño lo deshizo (' + fechaHora(a.deshecha) + ')' : '')).join('\n'));
+    }
+    const disenos = g.disenos.filter(p => p.estado === 'pendiente');
+    if (disenos.length) {
+      L.push('Tus pedidos de diseño del panel para Claude Code, todavía pendientes (no los repitas; ciérralos cuando la bitácora diga que se hicieron):\n' +
+        disenos.map(p => '#' + p.id + ' (' + fechaHora(p.fecha).slice(0, 5) + ', ' + p.aparato + ', ' + p.prioridad + ') «' + p.titulo + '»').join('\n'));
     }
     if (g.joyas.length) {
       L.push('Lo que el dueño calificó con ⭐⭐⭐ (muy inteligente). Esta es tu vara: guíate por esto en tus próximas recomendaciones, ideas y lecturas (el tipo de análisis, el nivel de detalle, los temas):\n' +
@@ -1171,7 +1225,7 @@ function crearAsistente({
       g.uso.n++;
     }
     await persistir();
-    const ctx = { acciones: [], ideas: [], fuentes: [], foto: null, tipo };
+    const ctx = { acciones: [], ideas: [], fuentes: [], foto: null, tipo, disenos: 0 };
     let r;
     try {
       r = await bucle(armarMensajes(tipo, hora, t, tema), ctx, tipo);
@@ -1313,6 +1367,7 @@ function crearAsistente({
       criterio: criterio(),
       joyas: g.joyas.slice().reverse().map(j => ({ id: j.id, msgId: j.msgId, fecha: j.fecha, tipo: j.tipo, texto: j.texto })),
       planLectura: g.planLectura.slice(),
+      disenos: g.disenos.filter(p => p.estado === 'pendiente').reverse().map(p => ({ id: p.id, fecha: p.fecha, titulo: p.titulo, detalle: p.detalle, dato: p.dato, aparato: p.aparato, prioridad: p.prioridad })),
       bitacora: BITACORA.slice(-8).reverse(),
       cambiosEnBitacora: BITACORA.length,
       horaLectura: web ? horaLectura : null,
@@ -1446,6 +1501,8 @@ function crearAsistente({
     // Sirve para las notas de la memoria, lo de la biblioteca y lo de 3
     // estrellas (los #id no se repiten). Olvidar algo de 3 estrellas le quita
     // la calificación al mensaje: ya no es guía.
+    const diseno = g.disenos.find(p => p.id === num(id) && p.estado === 'pendiente');
+    if (diseno) { diseno.estado = 'descartado'; diseno.cerrado = iso(ahora()); diseno.porElDueno = true; cambio(); await persistir(); return foto(); }
     const antes = g.memoria.length + g.biblioteca.length + g.joyas.length;
     const joya = g.joyas.find(j => j.id === num(id));
     if (joya) { const m = g.mensajes.find(x => x.id === joya.msgId); if (m && m.valor === 3) delete m.valor; }
@@ -1526,7 +1583,17 @@ function crearAsistente({
   // Para las pruebas: espera a que termine el turno en curso.
   function esperar() { return enCurso && enCurso.promesa ? enCurso.promesa : Promise.resolve(); }
 
-  return { estado, mensaje, decidirAccion, valorar, borrarMemoria, revisarAgenda, iniciarAgenda, esperar, novedad };
+  // Para Claude Code (GET /admin/metricas/panel): los pedidos de diseño del panel.
+  async function pedidosDiseno() {
+    await cargar();
+    const ver = p => ({ id: p.id, fecha: p.fecha, titulo: p.titulo, detalle: p.detalle, dato: p.dato, aparato: p.aparato, prioridad: p.prioridad, estado: p.estado, cerrado: p.cerrado || undefined });
+    return {
+      pendientes: g.disenos.filter(p => p.estado === 'pendiente').map(ver),
+      cerradosRecientes: g.disenos.filter(p => p.estado !== 'pendiente').slice(-10).reverse().map(ver)
+    };
+  }
+
+  return { estado, mensaje, decidirAccion, valorar, borrarMemoria, revisarAgenda, iniciarAgenda, esperar, novedad, pedidosDiseno };
 }
 
 module.exports = { crearAsistente, armarDatos, fotoDe, leerHoras, leerHoraLectura, herramientasWeb, leerBitacora, textoBitacora, BITACORA, TEMAS_LECTURA, crearMensaje, mensajeDeError, ErrorAsistente, SISTEMA, HERRAMIENTAS, MODELO, MENSAJES };
