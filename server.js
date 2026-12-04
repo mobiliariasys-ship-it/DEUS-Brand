@@ -1707,7 +1707,9 @@ function claveMetricasOk(req, res) {
   // (el formato por defecto de los secretos de red del entorno de Claude).
   const bearer = /^Bearer\s+(.+)$/i.exec(req.get('authorization') || '');
   // También METRICAS_KEY: así quedó escrito el secreto de red del entorno.
-  const enviada = req.get('x-metricas-key') || req.get('metricas_key') || req.get('metricas-key') || (bearer ? bearer[1].trim() : '');
+  // Se toleran espacios y un "Bearer " delante, por cómo se guarde el secreto.
+  const limpia = v => String(v || '').trim().replace(/^Bearer\s+/i, '').trim();
+  const enviada = limpia(req.get('x-metricas-key') || req.get('metricas_key') || req.get('metricas-key') || (bearer ? bearer[1] : ''));
   if (!metricasLectura.claveValida(enviada, real)) {
     if (!reg || ahora - reg.desde > BLOQUEO_ADMIN_MS) intentosAdmin.set(ip, { desde: ahora, n: 1 });
     else reg.n += 1;
@@ -1764,6 +1766,17 @@ app.get('/seguridad/eco-ip', (req, res) => {
   const out = { cabeceras: Object.keys(req.headers).sort(), ipDe: info(seguridad_.ipDe(req)), socket: info(String(req.socket.remoteAddress || '')) };
   for (const n of ['cf-connecting-ip', 'true-client-ip', 'x-real-ip', 'x-forwarded-for', 'x-client-ip', 'x-envoy-external-address', 'cf-connecting-ipv6', 'x-original-forwarded-for']) out[n] = lista(n);
   out.cdnLoop = req.headers['cdn-loop'] || null;
+  // Qué proceso respondió: para ver si Render corre una o varias copias del
+  // servidor (el freno de claves y la vigilancia viven en la memoria de cada una).
+  out.proceso = {
+    segundosEncendido: Math.round(process.uptime()),
+    instancia: process.env.RENDER_INSTANCE_ID ? require('crypto').createHash('sha256').update(process.env.RENDER_INSTANCE_ID).digest('hex').slice(0, 8) : null,
+    commit: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || null,
+    memoriaMB: Math.round(process.memoryUsage().rss / 1048576)
+  };
+  // Forma (nunca el valor) de la clave de métricas que mandó esta misma petición.
+  const km = String(req.get('x-metricas-key') || req.get('metricas_key') || req.get('metricas-key') || '');
+  out.claveMetricasEnviada = km ? { largo: km.length, empiezaConBearer: /^Bearer\s/i.test(km), espaciosAlBorde: km !== km.trim() } : null;
   res.set('Cache-Control', 'no-store').json(out);
 });
 
