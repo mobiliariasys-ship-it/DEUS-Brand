@@ -8,6 +8,7 @@ const colores_ = require('../services/colores');
 const { decrementStock, getStock } = require('../services/stock');
 const { programarRecuperacion, marcarPagado } = require('../services/recovery');
 const intentos_ = require('../services/intentos');
+const pasarela_ = require('../services/pedidos-pasarela');
 const metrics = require('../services/metrics');
 const metaCapi = require('../services/meta-capi');
 
@@ -128,6 +129,9 @@ router.post('/flow/crear', async (req, res) => {
       total: amount, status: 'pending', method: 'Flow'
     };
     pedidosFlow.set(commerceOrder, pedido);
+    // También al almacén durable: si Render se reinicia antes de que Flow
+    // confirme, el pedido no se pierde (services/pedidos-pasarela.js).
+    pasarela_.guardar('flow', commerceOrder, pedido);
     // AddPaymentInfo a Meta desde el SERVIDOR, con el mismo event_id que acaba
     // de emitir el píxel de index.html → Meta deduplica y cuenta uno solo.
     // Acá el evento viaja con el emparejamiento completo (nombre, comuna,
@@ -181,8 +185,13 @@ router.post('/flow/confirmacion', async (req, res) => {
   try {
     const r = await flowReq('GET', '/payment/getStatus', { apiKey: (process.env.FLOW_API_KEY || "").trim(), token });
     const st = r.body;
-    const pedido = pedidosFlow.get(st.commerceOrder);
-    console.log('[flow/confirmacion] ' + st.commerceOrder + ' status=' + st.status);
+    // Memoria → almacén durable → pago empezado → correo de Flow: un reinicio
+    // entre el Pagar y la confirmación ya no deja la venta sin cliente.
+    const { pedido, origen } = await pasarela_.recuperar({
+      registro: pasarela_.registro(), pasarela: 'flow', orden: st.commerceOrder,
+      memoria: pedidosFlow.get(st.commerceOrder), intentos: () => intentos_.registro().todos(), correoPasarela: st.payer
+    });
+    console.log('[flow/confirmacion] ' + st.commerceOrder + ' status=' + st.status + (origen && origen !== 'memoria' ? ' pedido=' + origen : ''));
     if (st.status === 2) {
       // ¿Es un reaviso del MISMO pago? Hay que preguntarlo ANTES de
       // registrar la venta, que es justo el paso que deja la marca. Sin esto,
@@ -192,6 +201,7 @@ router.post('/flow/confirmacion', async (req, res) => {
       if (reaviso) console.log('[flow/confirmacion] ya procesado — no se reenvían correos');
 
       if (pedido) pedido.status = 'paid';
+      pasarela_.marcar('flow', st.commerceOrder, 'paid');
       marcarPagado(st.commerceOrder); // cancela el correo de recuperación
       if (!(pedido && pedido.soloTapones)) decrementStock(st.commerceOrder); // solo tapones no descuenta stock de banda
       // Registra la venta y asigna automáticamente el ticket del sorteo (1 por compra)
@@ -231,9 +241,13 @@ router.post('/flow/confirmacion', async (req, res) => {
         regaloTapones: !!(pedido && pedido.regaloTapones),
         correaPremio: pedido && pedido.correaPremio,
         descuento: pedido && pedido.descuento,
-        codigoPremio: pedido && pedido.codigoPremio
+        codigoPremio: pedido && pedido.codigoPremio,
+        faltanDatos: !pedido || !!pedido.sinDatosEnvio
       }).catch(e => console.error('[email] Confirmación cliente:', e.message));
-    } else if (pedido) pedido.status = 'rejected';
+    } else {
+      if (pedido) pedido.status = 'rejected';
+      if (st.status === 3 || st.status === 4) pasarela_.marcar('flow', st.commerceOrder, 'rejected');
+    }
   } catch (e) { console.error('[flow/confirmacion] Error:', e.message); }
 });
 

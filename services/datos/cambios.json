@@ -25,6 +25,7 @@
     { "fecha": "2026-12-03", "area": "panel", "cambio": "El panel deja de mostrar el embudo de hoy, la utilidad diaria va bajo la conversión y «Pedidos recientes» vuelve con un botón a Starken en cada pedido." },
     { "fecha": "2026-12-04", "area": "ia", "cambio": "Nace IA DEUS como chat flotante del panel: conversa todo el día, revisa la tienda a las 9, 13, 17 y 21, recuerda, mide sus recomendaciones y puede ajustar el stock o las campañas de Meta con el OK del dueño." },
     { "fecha": "2026-12-04", "area": "panel", "cambio": "Panel en el celular sin pedir la clave al recargar, campanita de avisos en iPhone (instalado en la pantalla de inicio) y menú que no se pega de lado; el panel se adapta solo según lo que más usa el dueño." },
-    { "fecha": "2026-12-04", "area": "ia", "cambio": "La IA mira en vivo cada visita y cada correo (script de Gmail), lee internet cada día a las 11, guarda lo útil en su biblioteca, propone ideas con nivel legendaria, gold o silver, y el dueño la califica de 1 a 3 estrellas." }
+    { "fecha": "2026-12-04", "area": "ia", "cambio": "La IA mira en vivo cada visita y cada correo (script de Gmail), lee internet cada día a las 11, guarda lo útil en su biblioteca, propone ideas con nivel legendaria, gold o silver, y el dueño la califica de 1 a 3 estrellas." },
+    { "fecha": "2026-12-04", "area": "checkout", "cambio": "Los pedidos de Flow y Webpay se guardan en la base mientras el cliente paga: un reinicio del servidor ya no deja una venta sin nombre ni dirección. Si igual faltan, el correo «Pago confirmado» lo avisa primero con el correo del cliente, y al cliente se le piden sus datos.", "mide": "ventas sin cliente en «Últimas ventas» (deberían ser cero)" }
   ]
 }

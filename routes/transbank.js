@@ -6,6 +6,7 @@ const colores_ = require('../services/colores');
 const { decrementStock, getStock } = require('../services/stock');
 const { programarRecuperacion, marcarPagado } = require('../services/recovery');
 const intentos_ = require('../services/intentos');
+const pasarela_ = require('../services/pedidos-pasarela');
 const metrics = require('../services/metrics');
 const metaCapi = require('../services/meta-capi');
 
@@ -83,6 +84,9 @@ router.post('/webpay/crear', async (req, res) => {
       method: 'Webpay'
     };
     pedidosWebpay.set(buyOrder, pedido);
+    // También al almacén durable: si Render se reinicia antes de que el
+    // cliente vuelva de Webpay, el pedido no se pierde (services/pedidos-pasarela.js).
+    pasarela_.guardar('webpay', buyOrder, pedido);
     // AddPaymentInfo a Meta desde el SERVIDOR, con el mismo event_id que acaba
     // de emitir el píxel de index.html → Meta deduplica y cuenta uno solo.
     // Acá el evento viaja con el emparejamiento completo (nombre, comuna,
@@ -137,8 +141,15 @@ async function handleRetorno(req, res) {
     const result = await tx.commit(token);
     const aprobado = result.status === 'AUTHORIZED' && result.response_code === 0;
 
-    const pedido = pedidosWebpay.get(result.buy_order);
+    // Memoria → almacén durable → pago empezado: un reinicio entre el Pagar y
+    // la vuelta de Webpay ya no deja la venta sin cliente.
+    const { pedido, origen } = await pasarela_.recuperar({
+      registro: pasarela_.registro(), pasarela: 'webpay', orden: result.buy_order,
+      memoria: pedidosWebpay.get(result.buy_order), intentos: () => intentos_.registro().todos()
+    });
+    if (origen && origen !== 'memoria') console.log('[webpay/retorno] ' + result.buy_order + ' pedido=' + origen);
     if (pedido) pedido.status = aprobado ? 'paid' : 'rejected';
+    pasarela_.marcar('webpay', result.buy_order, aprobado ? 'paid' : 'rejected');
 
     console.log(`[webpay/retorno] ${result.buy_order} — ${result.status} (${result.response_code})`);
 
@@ -189,7 +200,8 @@ async function handleRetorno(req, res) {
         regaloTapones: !!(pedido && pedido.regaloTapones),
         correaPremio: pedido && pedido.correaPremio,
         descuento: pedido && pedido.descuento,
-        codigoPremio: pedido && pedido.codigoPremio
+        codigoPremio: pedido && pedido.codigoPremio,
+        faltanDatos: !pedido || !!pedido.sinDatosEnvio
       }).catch(e => console.error('[email] Confirmación cliente:', e.message));
       return res.redirect(`/success.html?monto=${Number(result.amount) || ''}&orden=${encodeURIComponent(result.buy_order || '')}`);
     }

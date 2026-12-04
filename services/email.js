@@ -269,11 +269,21 @@ async function enviarPagoConfirmado(payment, pedido) {
   const incluir = correas.map(k => CORREAS[k].nombre).concat(correaPremio ? [correaPremio.nombre] : []);
   const colorWa = pedido?.color ? ' ' + String(pedido.color).toLowerCase() : '';
   const mensajeWa = `Hola ${primerNombre(c.name)}, te escribo de DEUS Band: tu pago está confirmado y ya estamos preparando el envío de tu DEUS Band${colorWa}.`.replace('Hola ,', 'Hola,');
+  // El pedido se perdió (reinicio del servidor entre el Pagar y la
+  // confirmación, ver services/pedidos-pasarela.js): la plata entró, pero no
+  // hay dirección ni color. Se dice primero y con el correo para escribirle.
+  const faltanDatos = !pedido || !!pedido.sinDatosEnvio;
+  const avisoFaltan = faltanDatos ? `
+      <div style="background:#fff1f0;border-bottom:3px solid #d93025;color:#7a1712;padding:14px 24px;font-size:15px;line-height:1.5">
+        <b>⚠️ FALTAN LOS DATOS DE ENVÍO</b><br>
+        El pago entró, pero el pedido se perdió en un reinicio del servidor: no hay dirección, color ni teléfono.
+        ${correoCliente !== '—' ? `Escríbele a <b>${correoCliente}</b> para pedirle su dirección y el color antes de despachar.` : 'Busca el correo del cliente en Flow o Webpay para pedirle su dirección y el color.'}
+      </div>` : '';
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #eee">
-      ${filaColor(pedido)}
+      ${faltanDatos ? avisoFaltan : filaColor(pedido)}
       <div style="background:#0a7d2c;color:#fff;padding:20px 24px">
-        <h2 style="margin:0">✅ PAGO CONFIRMADO — DESPACHAR</h2>
+        <h2 style="margin:0">✅ PAGO CONFIRMADO — ${faltanDatos ? 'PEDIR DATOS DE ENVÍO' : 'DESPACHAR'}</h2>
       </div>
       ${pedido?.regaloTapones ? '<div style="background:#fff4d6;border-bottom:2px solid #e0a800;color:#5c4400;padding:12px 24px;font-size:15px;font-weight:bold">🎁 REGALO: + TAPONES DE OÍDO GRATIS — INCLUIR EN EL PAQUETE</div>' : ''}
       ${incluir.length ? `<div style="background:#e8f1ff;border-bottom:2px solid #2f6fd6;color:#183a73;padding:12px 24px;font-size:15px;font-weight:bold">➕ INCLUIR EN EL PAQUETE: ${incluir.map(n => n.toUpperCase()).join(' + ')}</div>` : ''}
@@ -320,7 +330,7 @@ async function enviarPagoConfirmado(payment, pedido) {
   // Asunto único por pago para que Gmail no junte pagos distintos en un mismo hilo
   const refPago = String(payment.id || Date.now()).slice(-8);
   const nombre = c.name ? ` — ${c.name}` : '';
-  await enviarCorreo(`✅ Pago confirmado DEUS Band${incluir.length ? ' + ➕ CORREAS' : ''}${pedido?.regaloTapones ? ' + 🎁 TAPONES GRATIS' : ''}${nombre} (${money(payment.transaction_amount)}) #${refPago}`, html);
+  await enviarCorreo(`${faltanDatos ? '⚠️ FALTAN DATOS DE ENVÍO · ' : ''}✅ Pago confirmado DEUS Band${incluir.length ? ' + ➕ CORREAS' : ''}${pedido?.regaloTapones ? ' + 🎁 TAPONES GRATIS' : ''}${nombre} (${money(payment.transaction_amount)}) #${refPago}`, html);
 }
 
 // ── Correo AL CLIENTE: su compra fue recibida ──
@@ -347,6 +357,9 @@ async function enviarConfirmacionCliente(datos) {
         <h2 style="text-align:center;margin:0 0 20px;font-size:20px;color:#0a7d2c">¡Tu compra fue recibida!</h2>
         <p>Hola <b>${nombre}</b>,</p>
         <p>Recibimos tu compra correctamente y ya estamos preparando tu <b>DEUS Band</b>${correas.length ? ' con tus <b>correas extra</b>' : ''}${datos.regaloTapones ? ' y tus <b>tapones de oído de regalo</b>' : ''}. <b>Pronto haremos tu envío</b>.</p>
+        ${datos.faltanDatos ? `<div style="margin:18px 0 0;background:#fff8e6;border:1px solid #f0d48a;border-radius:10px;padding:14px 16px;color:#5c4400">
+          <b>Para despacharte necesitamos confirmar tus datos.</b><br>Responde este correo con tu dirección (calle, número, comuna y región), tu teléfono y el color de tu DEUS Band. Apenas los tengamos, sale tu envío.
+        </div>` : ''}
         ${datos.regaloTapones ? `<div style="margin:18px 0 0;background:#eef8f1;border:1px solid #b9e0c5;border-radius:10px;padding:14px 16px;text-align:center">
           <div style="font-size:24px;line-height:1;margin-bottom:6px">🎁</div>
           <b style="color:#0a7d2c;font-size:16px">+ Tapones de oído DEUS GRATIS</b>
