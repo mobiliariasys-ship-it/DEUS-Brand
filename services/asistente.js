@@ -59,7 +59,9 @@ const MAX_CERRADOS = 30;
 const MAX_TEXTO = 2000;               // lo que puede escribir el dueño en un mensaje
 const VENCE_ACCION_MS = 24 * HORA_MS; // una propuesta vieja ya no se ejecuta: hay que pedir otra
 const ATRASO_REVISION_H = 2;          // si el servidor despierta tarde, la revisión se hace hasta 2 h después
-const TIPOS_ACCION = ['pausar_campana', 'activar_campana', 'cambiar_presupuesto'];
+const TIPOS_ACCION = ['pausar_campana', 'activar_campana', 'cambiar_presupuesto', 'ajustar_stock'];
+const ACCIONES_CAMPANA = ['pausar_campana', 'activar_campana', 'cambiar_presupuesto'];
+const STOCK_MAX = 5000;
 const PRESUPUESTO_MIN = 1000;
 const PRESUPUESTO_MAX = 2000000;
 
@@ -173,8 +175,11 @@ Cómo te retroalimentas (esto es lo que te hace mejorar cada día):
 - Valoraciones: el dueño puede marcar tus mensajes con 👍 o 👎. Si algo no le sirvió, cambia el enfoque (más corto, más concreto, otro tema).
 
 Qué puedes hacer:
-- Con proponer_accion puedes proponer pausar o activar una campaña de Meta, o cambiarle el presupuesto diario. No se ejecuta: aparece como botón bajo tu mensaje y el dueño decide. Propón solo con un dato que lo respalde y explica el porqué en tu mensaje. Nunca digas que ya lo hiciste.
-- Para todo lo demás (precio, página, checkout, ruleta, stock, envíos, correos), dile qué hacer y en qué sección del panel.
+- Con proponer_accion puedes cambiar cosas de verdad, siempre con un botón «Hacerlo» que aparece bajo tu mensaje y que el dueño toca para aprobar. Hasta que lo toque no está hecho: nunca digas que ya lo hiciste; di que le dejaste el botón.
+  · Campañas de Meta: pausar, activar o cambiar el presupuesto diario. Propón solo con un dato que lo respalde y explica el porqué.
+  · Stock (ajustar_stock): fija el contador de bandas disponibles, el total de todos los colores juntos. Es el «Stock restante» del Dashboard y con él avisas los quiebres. Usa SOLO el número que te dio el dueño (si te da por color, súmalos); si no te dio un número, pregúntaselo, nunca lo inventes ni lo estimes. La web no muestra este número ni deja de vender en 0: los colores agotados se marcan aparte, en el código de la web.
+- Si el dueño te pide algo que no está en proponer_accion, dile con honestidad que eso todavía no lo puedes hacer tú y explícale cómo hacerlo él, en pocos pasos.
+- Las secciones del panel son: Dashboard, Gráficos, Utilidad, Ruleta, Por mes, Checkout, Gasto por hora, Ads, Canales, Conducta, Convierte, Negocio, Pedidos, Reseñas, Chat, Ventas y Sorteo. No existen otras: no inventes secciones, pantallas ni botones.
 - En temas de impuestos, boletas, facturas o reclamos, indica el camino correcto y legal (emitir el documento, contestar el reclamo con la verdad). Nunca ayudes a esconder algo a un cliente, a Mercado Libre o al SII.
 
 Revisiones automáticas: algunos turnos no los escribe el dueño sino el panel ("[Revisión automática de las HH:MM]"). Ahí revisa los números, compáralos con tu revisión anterior, mira los seguimientos vencidos y escríbele al dueño un mensaje corto (máximo 6 líneas) que parta por lo más importante. Si no hay nada que destacar, dilo en una línea con cómo va el día. El dueño lo recibe como notificación en el celular: la primera línea tiene que valer sola.`;
@@ -235,16 +240,17 @@ const HERRAMIENTAS = [
   },
   {
     name: 'proponer_accion',
-    description: 'Propone una acción sobre una campaña de Meta: pausarla, activarla o cambiarle el presupuesto diario. NO se ejecuta: aparece como botón bajo tu mensaje y el dueño decide. Úsala solo con un dato que la respalde y explica el porqué en tu mensaje. El id sale de campañasParaAcciones en ver_numeros.',
+    description: 'Propone un cambio real en la tienda: pausar, activar o cambiar el presupuesto diario de una campaña de Meta (el id sale de campañasParaAcciones en ver_numeros), o fijar el stock de bandas disponibles (ajustar_stock, solo con el número que dio el dueño). NO se ejecuta: aparece como botón «Hacerlo» bajo tu mensaje y el dueño decide.',
     input_schema: {
       type: 'object',
       properties: {
         tipo: { type: 'string', enum: TIPOS_ACCION },
-        campanaId: { type: 'string', description: 'El id de la campaña.' },
+        campanaId: { type: 'string', description: 'Solo para acciones de campaña: el id de la campaña. Vacío en ajustar_stock.' },
         presupuestoDiario: { type: 'integer', description: 'Solo para cambiar_presupuesto: el nuevo presupuesto diario en pesos, sin IVA. 0 en los otros casos.' },
-        motivo: { type: 'string', description: 'Por qué, con el dato que lo respalda, en una frase.' }
+        unidades: { type: 'integer', description: 'Solo para ajustar_stock: el total de bandas disponibles que dijo el dueño (todos los colores juntos). 0 en los otros casos.' },
+        motivo: { type: 'string', description: 'Por qué, en una frase: el dato que lo respalda o lo que pidió el dueño.' }
       },
-      required: ['tipo', 'campanaId', 'motivo'],
+      required: ['tipo', 'motivo'],
       additionalProperties: false
     }
   }
@@ -294,6 +300,7 @@ class ErrorAsistente extends Error {
 }
 
 function describirAccion(a) {
+  if (a.tipo === 'ajustar_stock') return 'Stock de bandas: ' + (a.stockAntes != null ? a.stockAntes + ' → ' : '') + a.unidades + ' unidades';
   const nombre = '«' + (a.campanaNombre || a.campanaId) + '»';
   if (a.tipo === 'pausar_campana') return 'Pausar la campaña ' + nombre;
   if (a.tipo === 'activar_campana') return 'Activar la campaña ' + nombre;
@@ -433,6 +440,15 @@ function crearAsistente({
       const motivo = corto(input.motivo, 300);
       if (!motivo) throw new Error('Falta el motivo.');
       const d = await datos();
+      if (tipo === 'ajustar_stock') {
+        const u = Number(input.unidades);
+        if (!Number.isInteger(u) || u < 0 || u > STOCK_MAX) throw new Error('unidades tiene que ser un número entero entre 0 y ' + STOCK_MAX + '.');
+        const antes = d && Number.isFinite(d.stock) ? d.stock : null;
+        if (antes === u) throw new Error('El stock ya es ' + u + '.');
+        if (ctx.acciones.some(x => x.tipo === 'ajustar_stock')) throw new Error('Ya propusiste un ajuste de stock en este mensaje.');
+        ctx.acciones.push({ id: nuevoId(), tipo, unidades: u, stockAntes: antes, motivo, estado: 'propuesta', fecha: iso(t) });
+        return { ok: true, nota: 'Quedó como botón «Hacerlo» bajo tu mensaje: el dueño decide. No digas que ya está hecho.' };
+      }
       const lista = (d && d.campañasParaAcciones && d.campañasParaAcciones.lista) || [];
       const c = lista.find(x => x.id === String(input.campanaId || '').trim());
       if (!c) throw new Error('No encuentro esa campaña en ver_numeros (campañasParaAcciones). Usa su id exacto.');
@@ -640,7 +656,7 @@ function crearAsistente({
     if (m.valor) o.valor = m.valor;
     if (m.accion) {
       const a = m.accion;
-      o.accion = { id: a.id, tipo: a.tipo, campanaNombre: a.campanaNombre, presupuestoDiario: a.presupuestoDiario, presupuestoAntes: a.presupuestoAntes, motivo: a.motivo, estado: a.estado, error: a.error, texto: describirAccion(a) };
+      o.accion = { id: a.id, tipo: a.tipo, campanaNombre: a.campanaNombre, presupuestoDiario: a.presupuestoDiario, presupuestoAntes: a.presupuestoAntes, unidades: a.unidades, stockAntes: a.stockAntes, motivo: a.motivo, estado: a.estado, error: a.error, texto: describirAccion(a) };
     }
     return o;
   }
@@ -711,13 +727,18 @@ function crearAsistente({
     a.estado = 'ejecutando';   // antes de esperar: un segundo clic no la ejecuta dos veces
     cambio();
     try {
-      await ejecutarAccion({ tipo: a.tipo, campanaId: a.campanaId, presupuestoDiario: a.presupuestoDiario });
+      await ejecutarAccion(a.tipo === 'ajustar_stock' ? { tipo: a.tipo, unidades: a.unidades }
+        : { tipo: a.tipo, campanaId: a.campanaId, presupuestoDiario: a.presupuestoDiario });
       a.estado = 'hecha';
       a.decidida = iso(ahora());
-      cacheDatos = null;   // los números de las campañas cambiaron
-      // El seguimiento queda agendado solo: en 48 h la IA revisa si sirvió.
-      g.seguimientos.push({ id: nuevoId(), que: describirAccion(a) + ' (aprobado por el dueño)', comoMedir: 'Compara gasto, ventas y costo por venta de los días siguientes con los anteriores. Motivo: ' + a.motivo, fecha: a.decidida, revisarDesde: iso(ahora() + 48 * HORA_MS), estado: 'abierto' });
-      insertar({ id: nuevoId(), rol: 'aviso', texto: '✅ Hecho: ' + describirAccion(a) + '. En 48 h reviso si sirvió.', fecha: a.decidida });
+      cacheDatos = null;   // los números cambiaron
+      if (ACCIONES_CAMPANA.includes(a.tipo)) {
+        // El seguimiento queda agendado solo: en 48 h la IA revisa si sirvió.
+        g.seguimientos.push({ id: nuevoId(), que: describirAccion(a) + ' (aprobado por el dueño)', comoMedir: 'Compara gasto, ventas y costo por venta de los días siguientes con los anteriores. Motivo: ' + a.motivo, fecha: a.decidida, revisarDesde: iso(ahora() + 48 * HORA_MS), estado: 'abierto' });
+        insertar({ id: nuevoId(), rol: 'aviso', texto: '✅ Hecho: ' + describirAccion(a) + '. En 48 h reviso si sirvió.', fecha: a.decidida });
+      } else {
+        insertar({ id: nuevoId(), rol: 'aviso', texto: '✅ Hecho: ' + describirAccion(a) + '.', fecha: a.decidida });
+      }
     } catch (e) {
       a.estado = 'fallo';
       a.decidida = iso(ahora());

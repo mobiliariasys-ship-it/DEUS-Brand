@@ -44,7 +44,7 @@ const CAMPAÑAS = [
 ];
 function datosTienda(ahoraMs = H1305) {
   return a.armarDatos({
-    resumen: { hoy: { visitas: 120, ventasWeb: 2, vendidoWeb: 137980, conversionPct: 1.67, gastoAnunciosConIva: 15000, utilidad: 40000 } },
+    resumen: { hoy: { visitas: 120, ventasWeb: 2, vendidoWeb: 137980, conversionPct: 1.67, gastoAnunciosConIva: 15000, utilidad: 40000 }, stock: 0 },
     campañas: CAMPAÑAS, pedidos: PEDIDOS, chats: CHATS, ahoraMs
   });
 }
@@ -256,6 +256,45 @@ test('si Meta falla, la propuesta queda como fallida y se avisa en el chat', asy
   assert.strictEqual(st.mensajes.find(x => x.accion).accion.estado, 'fallo');
   assert.match(ultimoMsg(st).texto, /^⚠ No se pudo: Pausar la campaña «Ventas DEUS» — token vencido$/);
   assert.strictEqual(st.seguimientos.length, 0);
+});
+
+test('la IA puede dejar listo un ajuste de stock: con el OK del dueño queda hecho, sin seguimiento de anuncios', async () => {
+  const h = await conPropuesta({ tipo: 'ajustar_stock', unidades: 20, motivo: 'El dueño dice que tiene 20 bandas en bodega.' });
+  let st = await h.asis.estado();
+  const m = ultimoMsg(st);
+  assert.strictEqual(m.accion.texto, 'Stock de bandas: 0 → 20 unidades');
+  assert.strictEqual(m.accion.estado, 'propuesta');
+  assert.strictEqual(h.ejecutadas.length, 0, 'proponer no cambia el stock');
+  st = await h.asis.decidirAccion(m.accion.id, 'aprobar');
+  assert.deepStrictEqual(h.ejecutadas, [{ tipo: 'ajustar_stock', unidades: 20 }]);
+  assert.strictEqual(ultimoMsg(st).texto, '✅ Hecho: Stock de bandas: 0 → 20 unidades.');
+  assert.strictEqual(st.seguimientos.length, 0);
+});
+
+test('el ajuste de stock solo acepta un número entero razonable y distinto del actual', async () => {
+  const casos = [
+    [{ tipo: 'ajustar_stock', unidades: -1, motivo: 'x' }, /entero entre 0 y 5000/],
+    [{ tipo: 'ajustar_stock', unidades: 5001, motivo: 'x' }, /entero entre 0 y 5000/],
+    [{ tipo: 'ajustar_stock', unidades: 2.5, motivo: 'x' }, /entero entre 0 y 5000/],
+    [{ tipo: 'ajustar_stock', motivo: 'x' }, /entero entre 0 y 5000/],
+    [{ tipo: 'ajustar_stock', unidades: 0, motivo: 'x' }, /ya es 0/]
+  ];
+  for (const [input, error] of casos) {
+    const h = await conPropuesta(input);
+    const res = h.ia.pedidos[1].messages.at(-1).content[0];
+    assert.strictEqual(res.is_error, true, JSON.stringify(input));
+    assert.match(res.content, error);
+    assert.ok(!ultimoMsg(await h.asis.estado()).accion);
+  }
+});
+
+test('las instrucciones listan las secciones reales del panel y prohíben inventar el stock', () => {
+  assert.match(a.SISTEMA, /Las secciones del panel son: Dashboard, Gráficos/);
+  assert.match(a.SISTEMA, /no inventes secciones/);
+  assert.match(a.SISTEMA, /nunca lo inventes ni lo estimes/);
+  const props = a.HERRAMIENTAS.find(x => x.name === 'proponer_accion').input_schema;
+  assert.ok(props.properties.tipo.enum.includes('ajustar_stock'));
+  assert.deepStrictEqual(props.required, ['tipo', 'motivo']);
 });
 
 test('las propuestas se validan contra las campañas reales', async () => {

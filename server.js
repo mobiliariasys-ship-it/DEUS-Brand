@@ -20,7 +20,7 @@ let recordatorios = null; // se arranca en arrancar(), con los datos ya cargados
 const utilidad_ = require('./services/utilidad');
 const devoluciones_ = require('./services/devoluciones');
 const publicidadML_ = require('./services/publicidad-ml');
-const { getStock, decrementStock, setStock } = require('./services/stock');
+const { getStock, decrementStock, setStock, fijarStock } = require('./services/stock');
 const metrics = require('./services/metrics');
 const persist = require('./services/persist');
 const { programarRecuperacion, marcarPagadoPorEmail } = require('./services/recovery');
@@ -1446,6 +1446,8 @@ const asistente = asistente_.crearAsistente({
     if (a.tipo === 'pausar_campana') return metaAds.setStatus(a.campanaId, 'PAUSED');
     if (a.tipo === 'activar_campana') return metaAds.setStatus(a.campanaId, 'ACTIVE');
     if (a.tipo === 'cambiar_presupuesto') return metaAds.updateBudget(a.campanaId, { dailyBudget: a.presupuestoDiario });
+    // Queda guardado en la base (services/stock.js): no se pierde con un deploy.
+    if (a.tipo === 'ajustar_stock') return fijarStock(a.unidades);
     throw new Error('Acción desconocida');
   },
   avisar: aviso => avisosPush.enviar(aviso)

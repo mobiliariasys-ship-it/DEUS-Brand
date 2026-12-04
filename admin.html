@@ -2587,7 +2587,7 @@
   // revisiones de la IA). El servidor solo manda todo de nuevo si algo cambió.
   var IA = { st: null, v: null, abierto: false, timer: null, enviando: false, visto: 0, memAbierta: false, html: '', alBajar: false };
   try { IA.visto = parseInt(localStorage.getItem('deus-ia-visto'), 10) || 0; } catch(e) {}
-  var IA_ICONO_ACC = { pausar_campana: '⏸️', activar_campana: '▶️', cambiar_presupuesto: '💸' };
+  var IA_ICONO_ACC = { pausar_campana: '⏸️', activar_campana: '▶️', cambiar_presupuesto: '💸', ajustar_stock: '📦' };
   var IA_ESTADO_ACC = { ejecutando: '⏳ Ejecutando…', hecha: '✅ Hecho', rechazada: 'Descartada', vencida: 'Venció: pídele una nueva con los números de hoy', fallo: '⚠ No se pudo' };
 
   // Texto de la IA → HTML seguro: se escapa todo y después solo se permite **negrita**.
