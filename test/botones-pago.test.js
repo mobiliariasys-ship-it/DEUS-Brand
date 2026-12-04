@@ -1,0 +1,104 @@
+'use strict';
+// Botones de pago del checkout rediseñados (pedido del dueño con imagen de
+// referencia, 4-dic-2026): logo en un cuadro de 46×46, título y subtítulo a
+// la izquierda y chevron; Webpay en blanco, Mercado Pago en su azul; la línea
+// «Pago 100% seguro» y los logos de Visa y Mastercard. Al tocar: apretado,
+// desactivado y «Abriendo …», sin cambiar la lógica de pago.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const bloque = HTML.slice(HTML.indexOf('<div class="pay-buttons">'), HTML.indexOf('<!-- ── CONFIG: URL del backend en Render ──'));
+
+function funcion(nombre) {
+  const i = HTML.search(new RegExp('(async )?function ' + nombre + '\\('));
+  assert.ok(i >= 0, 'falta ' + nombre + '() en index.html');
+  let prof = 0;
+  for (let k = HTML.indexOf('{', i); k < HTML.length; k++) {
+    if (HTML[k] === '{') prof++;
+    else if (HTML[k] === '}' && --prof === 0) return HTML.slice(i, k + 1);
+  }
+}
+const regla = sel => { const m = HTML.match(new RegExp(sel.replace(/[.#*+?^${}()|[\]\\]/g, '\\$&') + '\\{([^}]*)\\}')); assert.ok(m, 'falta la regla ' + sel); return m[1]; };
+
+test('cada botón: logo en su cuadro, título y subtítulo, y el chevron', () => {
+  const wp = bloque.slice(bloque.indexOf('id="wp-btn"'), bloque.indexOf('id="mp-btn"'));
+  const mp = bloque.slice(bloque.indexOf('id="mp-btn"'), bloque.indexOf('</div>', bloque.indexOf('id="mp-btn"')));
+  assert.match(wp, /onclick="iniciarPagoFlow\(\)"/, 'la misma lógica de pago');
+  assert.match(mp, /onclick="iniciarPago\(\)"/);
+  assert.match(wp, /<span class="pay-tit">Pagar con Webpay<\/span><small class="pay-sub">Débito, crédito o prepago · 3 cuotas<\/small>/);
+  assert.match(mp, /<span class="pay-tit">Pagar con Mercado Pago<\/span><small class="pay-sub">Con tu cuenta, saldo o tarjetas<\/small>/);
+  for (const b of [wp, mp]) {
+    assert.ok(b.indexOf('pay-logo') < b.indexOf('pay-txt') && b.indexOf('pay-txt') < b.indexOf('pay-chev'), 'logo, texto y chevron, en ese orden');
+  }
+  assert.ok(!HTML.includes('Procesado por Flow'), 'sin «Procesado por Flow»');
+  assert.match(wp, /img-40abd3c4\.webp/, 'el logo morado de Webpay');
+  assert.match(mp, /img-2fe04405\.webp/, 'el logo blanco de Mercado Pago');
+});
+
+test('las medidas y los colores de la referencia', () => {
+  const btn = regla('.btn-pay');
+  assert.match(btn, /justify-content:flex-start/);
+  assert.match(btn, /border-radius:16px/);
+  assert.match(btn, /padding:13px 14px/);
+  const logo = regla('.btn-pay .pay-logo');
+  assert.match(logo, /width:46px;height:46px;border-radius:11px/);
+  assert.match(regla('.btn-pay .pay-tit'), /font-size:16px;font-weight:700/);
+  assert.match(regla('.btn-pay .pay-sub'), /font-size:12\.5px/);
+  assert.match(regla('#wp-btn'), /background:#fff;color:#1f2228;box-shadow:0 8px 22px rgba\(0,0,0,\.4\)/);
+  assert.match(regla('#wp-btn .pay-logo'), /background:#f3f0f7/);
+  assert.match(regla('#mp-btn'), /background:linear-gradient\(#14aef0,#008fd0\);color:#fff;box-shadow:0 8px 22px rgba\(0,158,227,\.3\)/);
+  assert.match(regla('#mp-btn .pay-logo'), /background:rgba\(255,255,255,\.18\)/);
+  assert.match(HTML, /\.btn-pay:active:not\(:disabled\),\.btn-pay\.abriendo\{transform:scale\(\.98\);\}/, 'al tocar se aprieta');
+  // Los botones ya no los pisa el re-teñido gris del checkout.
+  assert.ok(!/\.checkout-modal \.btn-pay\{/.test(HTML));
+});
+
+test('la línea de seguridad y los logos de Visa y Mastercard', () => {
+  assert.match(bloque, /<b>Pago 100% seguro<\/b> · no guardamos tu tarjeta/);
+  assert.match(bloque, /stroke="#6fbe89"/, 'el candado verde');
+  assert.match(HTML, /\.secure-badges\{[^}]*color:#c9ccd3/, 'más claro que antes (#a6a8ae)');
+  assert.ok(!HTML.includes('Aceptamos Visa · Mastercard · Redcompra'));
+  const pills = bloque.match(/<span class="card-pill[^"]*"><svg[\s\S]*?<\/svg><\/span>/g) || [];
+  assert.strictEqual(pills.length, 2, 'solo Visa y Mastercard');
+  assert.match(pills[0], />VISA</);
+  assert.match(pills[1], /fill="#eb001b"[\s\S]*fill="#f79e1b"/);
+  assert.match(regla('.card-pill'), /height:22px;padding:0 7px;background:#fff/);
+  assert.match(bloque, /class="pay-methods" role="img" aria-label="Aceptamos Visa y Mastercard"/);
+});
+
+test('al tocar: desactivado, «Abriendo …» y vuelve igual si falla, sin borrar el logo', () => {
+  const tit = { textContent: 'Pagar con Webpay' };
+  const clases = new Set();
+  const btn = {
+    dataset: {}, disabled: false, attrs: {},
+    querySelector: s => (s === '.pay-tit' ? tit : null),
+    classList: { toggle: (c, on) => (on ? clases.add(c) : clases.delete(c)) },
+    setAttribute(k, v) { this.attrs[k] = v; }
+  };
+  const ctx = vm.createContext({});
+  vm.runInContext(funcion('botonAbriendo'), ctx);
+  ctx.botonAbriendo(btn, true, 'Webpay');
+  assert.strictEqual(tit.textContent, 'Abriendo Webpay…');
+  assert.strictEqual(btn.disabled, true);
+  assert.ok(clases.has('abriendo'));
+  assert.strictEqual(btn.attrs['aria-busy'], 'true');
+  ctx.botonAbriendo(btn, false);
+  assert.strictEqual(tit.textContent, 'Pagar con Webpay');
+  assert.strictEqual(btn.disabled, false);
+  assert.ok(!clases.has('abriendo'));
+  // Las funciones de pago ya no reemplazan el contenido del botón (eso borraba el logo).
+  for (const f of ['iniciarPagoFlow', 'iniciarPago', 'iniciarPagoWebpay']) {
+    const cuerpo = funcion(f);
+    assert.ok(!/(wp|btn)\.textContent\s*=/.test(cuerpo), f + ' no toca el texto entero');
+    assert.match(cuerpo, /botonAbriendo\((wp|btn), true, '(Webpay|Mercado Pago)'\)/, f);
+  }
+  // El freno al doble clic sigue siendo pagoEnCurso, antes de desactivar el botón.
+  const flow = funcion('iniciarPagoFlow');
+  assert.ok(flow.indexOf('if (pagoEnCurso) return;') < flow.indexOf("botonAbriendo(wp, true, 'Webpay')"));
+  assert.match(flow, /if \(!await asegurarEnvio\(msg\)\) \{ pagoEnCurso = false; botonAbriendo\(wp, false\); return; \}/);
+  assert.match(funcion('iniciarPago'), /if \(!await asegurarEnvio\(msg\)\) \{ pagoEnCurso = false; botonAbriendo\(btn, false\); return; \}/);
+});

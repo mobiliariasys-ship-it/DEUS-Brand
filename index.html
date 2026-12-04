@@ -1521,13 +1521,11 @@ body.sb-on .wa-float{bottom:82px;}
    de pago. Las variables se redefinen aquí y las heredan todos los hijos. */
 .checkout-modal{--card:#323844;--border:#414857;--silver:#aab0bd;--dark:#2e333e;
   position:relative;background:#2c313c;border:1px solid #414857;width:100%;max-width:480px;border-radius:10px;animation:slideUp .25s ease;}
-/* Alineación fina: hay hex escritos a mano (inputs, botones de pago, el punto
-   del color, el rescate verde). Se re-tintan aquí para que no queden más
+/* Alineación fina: hay hex escritos a mano (inputs, el punto del color, el
+   rescate verde; los botones de pago tienen sus propios colores). Se re-tintan aquí para que no queden más
    oscuros que la pizarra. */
 .checkout-modal .shipping-input,
 .checkout-modal .ac-list{background:#2e333e;border-color:#414857;}
-.checkout-modal .btn-pay{background:#393c42;border-color:#3d4552;}
-.checkout-modal .btn-pay:hover:not(:disabled){background:#3e4147;border-color:#556072;}
 .checkout-modal .co-prod img{background:#323844;border-color:#414857;}
 .checkout-modal .rescue-bar{background:#132a1b;border-color:#285838;}
 @keyframes slideUp{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
@@ -1785,21 +1783,36 @@ body.sb-on .wa-float{bottom:82px;}
 .checkout-body{padding:22px 28px 28px;}
 .field-label{font-size:.58rem;letter-spacing:3px;text-transform:uppercase;color:#778199;margin:18px 0 10px;}
 .field-label:first-child{margin-top:0;}
-/* Botones de pago: ancho completo apilados. El logo va en una casilla de ancho
-   fijo y el texto tiene el mismo min-width en los dos, así el grupo logo+texto
-   mide igual en ambos y los logos quedan alineados en columna. Antes, con dos
-   columnas, "Pagar con Mercado Pago" se partía en dos líneas. */
-.btn-pay{display:flex;align-items:center;justify-content:center;gap:13px;background:#2c2f35;color:#f2f2f2;border:1px solid #43464c;border-radius:8px;width:100%;min-height:58px;padding:11px 16px;margin-top:0;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;font-size:.82rem;letter-spacing:.3px;transition:border-color .2s,background .2s,transform .12s;}
-.btn-pay:hover:not(:disabled){border-color:#e8e8e8;background:#31343a;transform:translateY(-1px);}
-.btn-pay:disabled{opacity:.55;cursor:default;transform:none;}
-.btn-pay .pay-logo{flex:0 0 54px;display:flex;align-items:center;justify-content:center;}
-.btn-pay .pay-logo img{width:auto;max-width:54px;display:block;}
-.btn-pay .l-mp{height:27px;}
-.btn-pay .l-wp{height:18px;}
-.btn-pay .pay-txt{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:168px;line-height:1.2;white-space:nowrap;}
-.btn-pay .pay-sub{font-size:.6rem;color:#8a8a8a;font-weight:400;letter-spacing:.4px;margin-top:3px;}
-.pay-buttons{display:grid;grid-template-columns:1fr;gap:9px;margin-top:12px;}
-@media(max-width:370px){.btn-pay{font-size:.76rem;padding:11px 10px;gap:10px;}.btn-pay .pay-txt{min-width:150px;}.btn-pay .pay-logo{flex-basis:46px;}}
+/* Botones de pago (rediseño 4-dic-2026, pedido del dueño con imagen de
+   referencia): ancho completo y apilados, alineados a la izquierda. Logo en un
+   cuadro de 46×46, título en negrita con el subtítulo abajo y un chevron a la
+   derecha. Webpay en blanco y Mercado Pago en su azul, sobre el grafito del
+   checkout. Al tocar se aprieta (scale .98), se desactiva y dice «Abriendo…»
+   (botonAbriendo(), sin doble clic). */
+.pay-buttons{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px;}
+.btn-pay{display:flex;align-items:center;justify-content:flex-start;gap:13px;width:100%;margin-top:0;padding:13px 14px;border:0;border-radius:16px;text-align:left;cursor:pointer;font-family:'DM Sans',sans-serif;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,box-shadow .2s ease,filter .2s ease,opacity .2s ease;}
+.btn-pay:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.03);}
+.btn-pay:active:not(:disabled),.btn-pay.abriendo{transform:scale(.98);}
+.btn-pay:disabled{cursor:default;}
+.btn-pay:disabled:not(.abriendo){opacity:.55;}
+.btn-pay:focus-visible{outline:2px solid #6fbe89;outline-offset:3px;}
+.btn-pay .pay-logo{flex:0 0 46px;width:46px;height:46px;border-radius:11px;display:flex;align-items:center;justify-content:center;}
+.btn-pay .pay-logo img{display:block;width:auto;}
+.btn-pay .l-wp{height:20px;max-width:40px;}
+.btn-pay .l-mp{height:30px;max-width:36px;}
+.btn-pay .pay-txt{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;}
+.btn-pay .pay-tit{font-size:16px;font-weight:700;letter-spacing:0;}
+.btn-pay .pay-sub{font-size:12.5px;font-weight:400;letter-spacing:0;margin-top:3px;}
+.btn-pay .pay-chev{flex:none;margin:0 2px 0 4px;opacity:.55;}
+#wp-btn{background:#fff;color:#1f2228;box-shadow:0 8px 22px rgba(0,0,0,.4);}
+#wp-btn .pay-logo{background:#f3f0f7;}
+#wp-btn .pay-sub{color:#5f6470;}
+#mp-btn{background:linear-gradient(#14aef0,#008fd0);color:#fff;box-shadow:0 8px 22px rgba(0,158,227,.3);}
+#mp-btn .pay-logo{background:rgba(255,255,255,.18);}
+#mp-btn .pay-sub{color:rgba(255,255,255,.86);}
+@media(max-width:370px){.btn-pay{padding:12px 11px;gap:11px;}.btn-pay .pay-tit{font-size:15px;}.btn-pay .pay-sub{font-size:12px;}.btn-pay .pay-chev{margin:0;}.secure-badges{font-size:.68rem;}}
+@media(max-width:350px){.btn-pay{padding:12px 10px;gap:10px;}.btn-pay .pay-tit{font-size:14px;letter-spacing:-.1px;}.btn-pay .pay-sub{font-size:11.5px;}}
+.secure-badges span{text-align:center;}
 .free-opt{border-color:#35764b !important;background:rgba(53,118,75,.08);}
 .free-opt:hover,.free-opt.selected{border-color:#469d63 !important;}
 .free-ship{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border:1px solid #35764b;background:rgba(53,118,75,.08);cursor:pointer;margin-bottom:8px;transition:border-color .2s;}
@@ -1808,9 +1821,14 @@ body.sb-on .wa-float{bottom:82px;}
 .free-ship-name{font-weight:600;font-size:.82rem;}
 .free-ship-price{font-family:'Bebas Neue',sans-serif;font-size:1.3rem;color:#6fbe89;}
 .free-ship-old{font-size:.62rem;color:#626c82;text-decoration:line-through;margin-right:6px;}
-.secure-badges{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:16px;font-size:.62rem;color:#a6a8ae;letter-spacing:.5px;}
+.secure-badges{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:18px;font-size:.74rem;color:#c9ccd3;letter-spacing:.2px;}
+.secure-badges b{color:#f1f2f4;font-weight:700;}
 .secure-badges svg{flex-shrink:0;}
-.pay-methods{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:7px;font-size:.62rem;font-weight:600;letter-spacing:.5px;}
+/* Tarjetas: dos logos chicos (Visa y Mastercard) en pastillas blancas de 22 px. */
+.pay-methods{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;}
+.card-pill{display:inline-flex;align-items:center;justify-content:center;height:22px;padding:0 7px;background:#fff;border-radius:5px;}
+.card-pill svg{display:block;height:12px;width:auto;}
+.card-pill.mc svg{height:14px;}
 /* Carrito */
 .cart-badge{position:fixed;bottom:20px;right:20px;z-index:950;background:#fff;color:#000;border-radius:50%;width:50px;height:50px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.2rem;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.3);transition:transform .2s;}.cart-badge:hover{transform:scale(1.1);}.cart-badge.hidden{display:none;}
 .cart-drawer{position:fixed;right:0;top:0;bottom:0;width:100%;max-width:400px;background:#242830;border-left:1px solid var(--border);z-index:1100;transform:translateX(100%);transition:transform .3s ease;overflow-y:auto;}.cart-drawer.open{transform:translateX(0);}.cart-drawer-head{padding:16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}.cart-drawer-title{font-size:1rem;font-weight:700;}.cart-drawer-close{background:none;border:none;color:#778199;font-size:1.5rem;cursor:pointer;}.cart-drawer-body{padding:16px;}.cart-item{display:flex;gap:12px;padding:12px;background:#282c35;border-radius:8px;margin-bottom:12px;border:1px solid var(--border);}.cart-item-img{width:60px;height:60px;border-radius:6px;object-fit:cover;background:#2c313c;flex-shrink:0;}.cart-item-info{flex:1;}.cart-item-name{font-size:.75rem;font-weight:700;color:var(--white);}.cart-item-color{font-size:.65rem;color:var(--silver);margin-top:2px;}.cart-item-price{font-size:.8rem;color:#5ebeee;margin-top:4px;font-weight:700;}.cart-item-remove{color:#e05555;font-size:.75rem;cursor:pointer;text-decoration:none;}
@@ -3562,23 +3580,26 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 
             <div class="cta-row" style="margin-top:18px;display:block;">
               <div class="pay-buttons">
-              <button class="btn-pay" id="wp-btn" onclick="iniciarPagoFlow()">
+              <button type="button" class="btn-pay" id="wp-btn" onclick="iniciarPagoFlow()">
                 <span class="pay-logo"><img src="img/img-40abd3c4.webp" alt="Webpay" class="l-wp" loading="lazy" decoding="async"></span>
-                <span class="pay-txt">Pagar con Webpay<small class="pay-sub">Procesado por Flow</small></span>
+                <span class="pay-txt"><span class="pay-tit">Pagar con Webpay</span><small class="pay-sub">Débito, crédito o prepago · 3 cuotas</small></span>
+                <svg class="pay-chev" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5l6 6-6 6"/></svg>
               </button>
-              <button class="btn-pay" id="mp-btn" onclick="iniciarPago()">
+              <button type="button" class="btn-pay" id="mp-btn" onclick="iniciarPago()">
                 <span class="pay-logo"><img src="img/img-2fe04405.webp" alt="Mercado Pago" class="l-mp" loading="lazy" decoding="async"></span>
-                <span class="pay-txt">Pagar con Mercado Pago</span>
+                <span class="pay-txt"><span class="pay-tit">Pagar con Mercado Pago</span><small class="pay-sub">Con tu cuenta, saldo o tarjetas</small></span>
+                <svg class="pay-chev" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5l6 6-6 6"/></svg>
               </button>
               </div>
               <p id="mp-msg" style="font-size:.6rem;color:#535c6f;letter-spacing:2px;margin-top:10px;display:none;text-align:center;">Preparando pago seguro...</p>
 
               <div class="secure-badges">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6fbe89" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                <span><b style="color:#ccced2;">Compra segura</b> · datos encriptados</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6fbe89" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span><b>Pago 100% seguro</b> · no guardamos tu tarjeta</span>
               </div>
-              <div class="pay-methods">
-                <span style="color:#626c82;font-weight:400;">Aceptamos Visa · Mastercard · Redcompra</span>
+              <div class="pay-methods" role="img" aria-label="Aceptamos Visa y Mastercard">
+                <span class="card-pill"><svg viewBox="0 0 48 16" aria-hidden="true"><text x="24" y="13.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="800" font-style="italic" fill="#1434cb" textLength="44" lengthAdjust="spacingAndGlyphs">VISA</text></svg></span>
+                <span class="card-pill mc"><svg viewBox="0 0 38 24" aria-hidden="true"><circle cx="13" cy="12" r="10" fill="#eb001b"/><circle cx="25" cy="12" r="10" fill="#f79e1b"/><path d="M19 4A10 10 0 0 1 19 20A10 10 0 0 1 19 4Z" fill="#ff5f00"/></svg></span>
               </div>
             </div>
           </div>
@@ -5363,16 +5384,29 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         }
 
         // ── Pago con Flow (Webpay + tarjetas) ──
+        // El botón de pago mientras se abre la pasarela (4-dic-2026): queda
+        // apretado y desactivado (sin doble clic) y dice «Abriendo Webpay…».
+        // Cambia solo el título: el logo y el subtítulo se quedan (antes se
+        // reemplazaba todo el texto y, si fallaba, el botón quedaba sin logo).
+        function botonAbriendo(btn, abriendo, nombre) {
+          if (!btn) return;
+          const tit = btn.querySelector('.pay-tit');
+          if (tit && !btn.dataset.titulo) btn.dataset.titulo = tit.textContent;
+          btn.disabled = !!abriendo;
+          btn.classList.toggle('abriendo', !!abriendo);
+          btn.setAttribute('aria-busy', abriendo ? 'true' : 'false');
+          if (tit) tit.textContent = abriendo ? 'Abriendo ' + nombre + '…' : btn.dataset.titulo;
+        }
+
         async function iniciarPagoFlow() {
           const msg = document.getElementById('mp-msg');
           if (!validarCheckout(msg)) return;
           if (pagoEnCurso) return;
           pagoEnCurso = true;
-          // Cotiza el envío si aún no lo estaba (ya no hay botón para forzarlo).
-          if (!await asegurarEnvio(msg)) { pagoEnCurso = false; return; }
           const wp = document.getElementById('wp-btn');
-          wp.disabled = true;
-          wp.textContent = 'Redirigiendo...';
+          botonAbriendo(wp, true, 'Webpay');
+          // Cotiza el envío si aún no lo estaba (ya no hay botón para forzarlo).
+          if (!await asegurarEnvio(msg)) { pagoEnCurso = false; botonAbriendo(wp, false); return; }
           msg.style.color = '#666';
           msg.textContent = 'Conectando con Webpay...';
           actualizarPixelMatching(datosPedido());
@@ -5392,8 +5426,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
               window.location.href = data.url;
             } else if (errorDeCorreo(data, msg)) {
               pagoEnCurso = false;
-              wp.disabled = false;
-              wp.textContent = 'Pagar con Webpay';
+              botonAbriendo(wp, false);
               return;
             } else {
               throw new Error('Sin URL de Flow');
@@ -5401,8 +5434,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           } catch (e) {
             if (window.deusEvento) window.deusEvento('co:4xerror');
             pagoEnCurso = false;
-            wp.disabled = false;
-            wp.textContent = 'Pagar con Webpay';
+            botonAbriendo(wp, false);
             msg.textContent = 'No pudimos conectar. Espera 30 segundos y vuelve a intentar.';
             msg.style.color = '#c0392b';
           }
@@ -5417,8 +5449,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           // Cotiza el envío si aún no lo estaba (ya no hay botón para forzarlo).
           if (!await asegurarEnvio(msg)) { pagoEnCurso = false; return; }
           const wp = document.getElementById('wp-btn');
-          wp.disabled = true;
-          wp.textContent = 'Redirigiendo a Webpay...';
+          botonAbriendo(wp, true, 'Webpay');
           msg.style.color = '#666';
           msg.textContent = 'Conectando con Webpay...';
           actualizarPixelMatching(datosPedido());
@@ -5456,8 +5487,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           } catch (e) {
             if (window.deusEvento) window.deusEvento('co:4xerror');
             pagoEnCurso = false;
-            wp.disabled = false;
-            wp.textContent = 'Pagar con Webpay (Transbank)';
+            botonAbriendo(wp, false);
             msg.textContent = 'Error al conectar con Webpay. Intenta nuevamente.';
             msg.style.color = '#c0392b';
           }
@@ -5471,10 +5501,9 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           if (pagoEnCurso) return;
           pagoEnCurso = true;
           // Cotiza el envío si aún no lo estaba (ya no hay botón para forzarlo).
-          if (!await asegurarEnvio(msg)) { pagoEnCurso = false; return; }
+          botonAbriendo(btn, true, 'Mercado Pago');
+          if (!await asegurarEnvio(msg)) { pagoEnCurso = false; botonAbriendo(btn, false); return; }
 
-          btn.disabled = true;
-          btn.textContent = 'Procesando...';
           msg.style.color = '#666';
           msg.textContent = 'Preparando pago seguro...';
           actualizarPixelMatching(datosPedido());
@@ -5493,8 +5522,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
               window.location.href = data.init_point;
             } else if (errorDeCorreo(data, msg)) {
               pagoEnCurso = false;
-              btn.disabled = false;
-              btn.textContent = 'Pagar con MercadoPago';
+              botonAbriendo(btn, false);
               return;
             } else {
               throw new Error('Sin init_point');
@@ -5502,8 +5530,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           } catch(e) {
             if (window.deusEvento) window.deusEvento('co:4xerror');
             pagoEnCurso = false;
-            btn.disabled = false;
-            btn.textContent = 'Pagar con MercadoPago';
+            botonAbriendo(btn, false);
             msg.textContent = 'No pudimos conectar. Espera 30 segundos y vuelve a intentar.';
             msg.style.color = '#c0392b';
           }
