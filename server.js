@@ -34,6 +34,8 @@ const pedidosPanel = require('./services/pedidos-panel');
 const rescate_ = require('./services/rescate');
 const avisosPush = require('./services/avisos-push');
 const resenas = require('./services/resenas');
+const usoPanel_ = require('./services/uso-panel');
+const impuestos_ = require('./services/impuestos');
 
 // Precio AUTORITATIVO: es el que se cobra, con stock y en modo reserva. El
 // sitio lo lee de /stock y muestra exactamente esto, así no puede pasar que la
@@ -1433,14 +1435,38 @@ app.post('/admin/recomendaciones', async (req, res) => {
 // "Hacerlo". A la IA solo le llegan números (ver services/asistente.js).
 // Mismo truco que las recomendaciones contra el corte de ~26 s de Netlify: el
 // POST deja el mensaje y responde al tiro; el panel pregunta con el GET.
+// Cómo usa el dueño el panel (services/uso-panel.js): lo manda admin.html.
+const usoPanel = usoPanel_.servicio({ load: persist.load, save: persist.save });
+app.post('/admin/uso-panel', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try { res.json(await usoPanel.guardar(req.body && req.body.dispositivo, req.body && req.body.dias)); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+// IVA estimado por mes para la IA (services/impuestos.js). Pide 400 días a
+// Meta, así que se recalcula como mucho cada 6 horas.
+let impuestosCache = { t: 0, v: null };
+async function impuestosParaIA() {
+  if (impuestosCache.v && Date.now() - impuestosCache.t < 6 * 3600000) return impuestosCache.v;
+  const d = await utilidadDiaria('meses');
+  const v = impuestos_.armar(utilidad_.agruparPorMes(d.filas, await devoluciones_.servicio().porMes()));
+  impuestosCache = { t: Date.now(), v };
+  return v;
+}
+
 const asistente = asistente_.crearAsistente({
   load: persist.load,
   save: persist.save,
   juntarDatos: async () => {
-    const d = await datosTienda();
+    const conTope = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+    const [d, chats, uso, impuestos] = await Promise.all([
+      datosTienda(),
+      chatLog.listar(200).catch(() => []),
+      usoPanel.resumen().catch(() => null),
+      conTope(impuestosParaIA().catch(e => { console.error('[asistente] impuestos:', e.message); return null; }), 20000)
+    ]);
     const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)));
-    const chats = await chatLog.listar(200).catch(() => []);
-    return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats });
+    return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos });
   },
   ejecutarAccion: async a => {
     if (a.tipo === 'pausar_campana') return metaAds.setStatus(a.campanaId, 'PAUSED');

@@ -2,6 +2,7 @@
 node_modules/
 stock.json
 stock-ajuste.json
+uso-panel.json
 metrics-data.json
 pedidos.json
 tickets.json

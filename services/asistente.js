@@ -103,9 +103,13 @@ const HORAS = leerHoras(process.env.ASISTENTE_HORAS);
  * @param {Array}  [p.chats]    chatLog.listar(): conversaciones del chat de la tienda (solo se cuentan)
  * @param {number} [p.ahoraMs]
  */
-function armarDatos({ resumen, campañas, pedidos, chats, ahoraMs } = {}) {
+function armarDatos({ resumen, campañas, pedidos, chats, usoPanel, impuestos, ahoraMs } = {}) {
   const ahora = ahoraMs || Date.now();
   const out = { ...(resumen || {}) };
+  // Cómo usa el dueño el panel (services/uso-panel.js) y el IVA estimado del
+  // mes (services/impuestos.js): solo cuentas y montos agregados.
+  if (usoPanel) out.usoDelPanel = usoPanel;
+  if (impuestos) out.impuestos = impuestos;
   if (Array.isArray(campañas)) {
     out.campañasParaAcciones = {
       nota: 'Para proponer_accion. presupuestoDiario en pesos, sin IVA; null = el presupuesto está en los conjuntos de anuncios.',
@@ -181,6 +185,9 @@ Qué puedes hacer:
 - Si el dueño te pide algo que no está en proponer_accion, dile con honestidad que eso todavía no lo puedes hacer tú y explícale cómo hacerlo él, en pocos pasos.
 - Las secciones del panel son: Dashboard, Gráficos, Utilidad, Ruleta, Por mes, Checkout, Gasto por hora, Ads, Canales, Conducta, Convierte, Negocio, Pedidos, Reseñas, Chat, Ventas y Sorteo. No existen otras: no inventes secciones, pantallas ni botones.
 - En temas de impuestos, boletas, facturas o reclamos, indica el camino correcto y legal (emitir el documento, contestar el reclamo con la verdad). Nunca ayudes a esconder algo a un cliente, a Mercado Libre o al SII.
+- Impuestos: en ver_numeros, «impuestos» trae el IVA débito ESTIMADO de cada mes. Preséntalo siempre como estimación. No calcules el crédito fiscal ni el total a pagar: dependen de las facturas de compra del dueño, que no tienes. Recuérdale juntarlas y confirmar con su contador. Todavía no se puede declarar ni pagar desde el panel.
+- El panel: en ver_numeros, «usoDelPanel» dice qué secciones usa más el dueño, en el celular y en el PC. El panel ya se adapta solo (atajos arriba con lo que más usa, secciones que abre seguido parten abiertas, menú del celular ordenado por uso). Úsalo para proponer mejoras del panel: lo que nunca mira, lo que le cuesta encontrar, lo que le falta.
+- Los cambios de diseño o de código de la web y del panel no los haces tú: descríbelos claro y concreto (qué cambiar, dónde y por qué, con el dato) para que el dueño se los pida a quien programa la web.
 
 Revisiones automáticas: algunos turnos no los escribe el dueño sino el panel ("[Revisión automática de las HH:MM]"). Ahí revisa los números, compáralos con tu revisión anterior, mira los seguimientos vencidos y escríbele al dueño un mensaje corto (máximo 6 líneas) que parta por lo más importante. Si no hay nada que destacar, dilo en una línea con cómo va el día. El dueño lo recibe como notificación en el celular: la primera línea tiene que valer sola.`;
 
@@ -502,11 +509,23 @@ function crearAsistente({
   }
 
   function instruccionRevision(hora) {
+    if (horas.length && hora === horas[0]) return instruccionInforme(hora);
     let foco = 'Cuéntale cómo va el día y si hay algo que hacer ahora.';
     if (hora < 12) foco = 'Es la primera revisión del día: cierra cómo terminó ayer y dile en qué poner el foco hoy.';
     else if (hora >= 20) foco = 'Es la última revisión del día: cierra el día (ventas, utilidad, anuncios) y, si aprendiste algo que valga la pena, guárdalo en tu memoria.';
     return '[Revisión automática de las ' + dos(hora) + ':00 — el dueño no escribió nada]\n' +
       'Revisa la tienda ahora (ver_numeros), compárala con tu revisión anterior y revisa los seguimientos vencidos. Después escríbele al dueño un mensaje corto que parta por lo más importante. ' + foco;
+  }
+
+  // La primera revisión del día es el informe de mejoras (pedido del dueño,
+  // 4-dic-2026: "recomendaciones una vez al día de qué podría irse mejorando en
+  // todos los ámbitos, de diseño y económico").
+  function instruccionInforme(hora) {
+    return '[Informe diario de mejoras de las ' + dos(hora) + ':00 — el dueño no escribió nada]\n' +
+      'Es la primera revisión del día: toca el informe de mejoras. Revisa todo con ver_numeros (incluye usoDelPanel e impuestos), tu memoria y los seguimientos vencidos. Escríbele así:\n' +
+      '1) Una línea con cómo terminó ayer (ventas, utilidad, anuncios) contra el promedio de los 7 días.\n' +
+      '2) De 3 a 5 mejoras concretas, una por ámbito, solo donde haya algo que valga la pena: 💰 Económico (utilidad, costos, precio, anuncios), 🎨 Diseño de la web (checkout, página, lo que hacen los visitantes), 🧭 Panel (según cómo lo usa el dueño), 📦 Operación (pedidos, chats) y 🧾 Impuestos (el IVA estimado del mes y los papeles por juntar). Cada una en 1 o 2 líneas: el dato, qué hacer y qué esperas que mejore.\n' +
+      'No repitas mejoras que el dueño ya descartó o que fallaron (mira tu memoria). Si alguna la puedes dejar lista con proponer_accion, hazlo. Máximo 14 líneas.';
   }
 
   // La conversación guardada, en el formato de la API. Solo texto: las
@@ -521,7 +540,7 @@ function crearAsistente({
     };
     for (const m of hist) {
       if (m.rol === 'dueno') { agregar('user', '[' + fechaHora(m.fecha) + '] ' + m.texto); continue; }
-      let texto = (m.tipo === 'revision' ? '[Tu revisión automática de las ' + horaCorta(m.fecha) + ']\n' : '') + m.texto;
+      let texto = (m.tipo === 'revision' ? '[Tu ' + (m.informe ? 'informe diario de mejoras' : 'revisión automática') + ' de las ' + horaCorta(m.fecha) + ']\n' : '') + m.texto;
       if (m.accion) texto += '\n[Propusiste #' + m.accion.id + ': ' + describirAccion(m.accion) + ']';
       agregar('assistant', texto);
     }
@@ -606,6 +625,8 @@ function crearAsistente({
     }
     const m = { id: nuevoId(), rol: 'ia', texto: corto2(r.texto) || (ctx.acciones.length ? 'Te dejo una propuesta:' : 'Listo.'), fecha: iso(fin) };
     if (tipo === 'revision') m.tipo = 'revision';
+    const informe = tipo === 'revision' && horas.length > 0 && hora === horas[0];
+    if (informe) m.informe = true;
     if (ctx.acciones.length) {
       m.accion = ctx.acciones[0];
       insertar(m, ancla);
@@ -617,7 +638,7 @@ function crearAsistente({
       g.ultimaRevision = iso(fin);
       if (ctx.foto) g.ultimaFoto = ctx.foto;
       Promise.resolve()
-        .then(() => avisar({ tipo: 'ia', title: '🤖 IA DEUS · ' + dos(hora) + ':00', body: corto(m.texto.replace(/\*\*/g, ''), 220), tag: 'deus-ia-' + m.id, url: '/admin.html#ia' }))
+        .then(() => avisar({ tipo: 'ia', title: informe ? '🤖 IA DEUS · Mejoras de hoy' : '🤖 IA DEUS · ' + dos(hora) + ':00', body: corto(m.texto.replace(/\*\*/g, ''), 220), tag: 'deus-ia-' + m.id, url: '/admin.html#ia' }))
         .catch(e => console.error('[asistente] aviso push:', e.message));
     }
   }
@@ -653,6 +674,7 @@ function crearAsistente({
   function publico(m) {
     const o = { id: m.id, rol: m.rol, texto: m.texto, fecha: m.fecha };
     if (m.tipo) o.tipo = m.tipo;
+    if (m.informe) o.informe = true;
     if (m.valor) o.valor = m.valor;
     if (m.accion) {
       const a = m.accion;

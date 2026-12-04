@@ -46,7 +46,7 @@ test('las secciones van agrupadas y los registros plegados al final', () => {
 test('el conteo de tickets pasa a la sección plegada y la barra lateral la abre', () => {
   assert.ok(!HTML.includes('<div class="k">Tickets sorteo</div>'), 'ya no va en las tarjetas de arriba');
   assert.strictEqual((HTML.match(/id="s-tickets"/g) || []).length, 1);
-  assert.match(HTML, /function irA\(id, el\)\{ var t=document\.getElementById\(id\); if\(t && t\.classList\.contains\('cerrada'\)\) plegar\(id, true\);/);
+  assert.match(HTML, /function irA\(id, el\)\{ marcarUso\(id,'n'\); var t=document\.getElementById\(id\); if\(t && t\.classList\.contains\('cerrada'\)\) plegar\(id, true\);/);
   // Barra lateral en el mismo orden que el panel.
   const nav = [...HTML.matchAll(/onclick="irA\('(sec-[a-z]+)',this\)"/g)].map(m => m[1]).filter(id => id !== 'sec-graficos');
   const enPanel = nav.slice().sort((a, b) => pos(a) - pos(b));

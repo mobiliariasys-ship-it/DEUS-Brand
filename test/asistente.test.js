@@ -345,6 +345,30 @@ test('la revisión sola sale a su hora, una vez, con aviso al celular que abre e
   assert.match(otra.ia.pedidos[0].messages[otra.ia.pedidos[0].messages.length - 2].content[0].text, /^\[Tu revisión automática de las 13:05\]/);
 });
 
+test('la primera revisión del día es el informe de mejoras de todos los ámbitos, con su propio aviso', async () => {
+  const h = armar({ t: Date.parse('2026-12-04T12:05:00Z'), respuestas: [texto('Ayer: 3 ventas.\n💰 Sube el precio de las correas.')] });
+  assert.strictEqual(await h.asis.revisarAgenda(), true);
+  await h.asis.esperar();
+  const pedido = h.ia.pedidos[0].messages.at(-1).content[0].text;
+  assert.match(pedido, /\[Informe diario de mejoras de las 09:00/);
+  for (const ambito of ['💰 Económico', '🎨 Diseño de la web', '🧭 Panel', '📦 Operación', '🧾 Impuestos']) assert.ok(pedido.includes(ambito), ambito);
+  assert.match(pedido, /No repitas mejoras que el dueño ya descartó/);
+  const st = await h.asis.estado();
+  const m = ultimoMsg(st);
+  assert.strictEqual(m.tipo, 'revision');
+  assert.strictEqual(m.informe, true);
+  assert.strictEqual(h.avisos[0].title, '🤖 IA DEUS · Mejoras de hoy');
+});
+
+test('ver_numeros incluye cómo usa el dueño el panel y el IVA estimado', () => {
+  const d = a.armarDatos({ resumen: {}, usoPanel: { movil: { diasConUso: 3, secciones: [{ id: 'sec-ads', n: 4 }] } }, impuestos: { meses: [{ mes: '2026-11', ivaDebitoEstimado: 1000 }] } });
+  assert.strictEqual(d.usoDelPanel.movil.secciones[0].id, 'sec-ads');
+  assert.strictEqual(d.impuestos.meses[0].ivaDebitoEstimado, 1000);
+  assert.ok(!('usoDelPanel' in a.armarDatos({ resumen: {} })), 'sin datos no aparece');
+  assert.match(a.SISTEMA, /no calcules el crédito fiscal|No calcules el crédito fiscal/);
+  assert.match(a.SISTEMA, /usoDelPanel/);
+});
+
 test('si el servidor despierta tarde se ponen al día sin amontonar revisiones', async () => {
   // 11:30: la de las 9 ya pasó hace más de 2 h → se salta.
   const h = armar({ t: Date.parse('2026-12-04T14:30:00Z') });

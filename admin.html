@@ -58,6 +58,13 @@
   .h-title p{margin:5px 0 0;color:var(--muted);font-size:.85rem;}
   .h-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
   .updated{font-size:.64rem;color:var(--faint);letter-spacing:.5px;}
+  /* Atajos a lo más usado (adaptarPanel): se arman solos con el uso. */
+  .atajos{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-8px 0 18px;}
+  .atajos[hidden]{display:none;}
+  .atajos .at-t{font-size:.7rem;color:var(--muted);letter-spacing:.5px;margin-right:2px;}
+  .atajos .at{display:inline-flex;align-items:center;gap:6px;background:rgba(180,244,244,.05);border:1px solid var(--border);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:.78rem;cursor:pointer;font-family:inherit;}
+  .atajos .at:hover{border-color:rgba(63,217,220,.5);}
+  .atajos .at-reset{background:none;border:none;color:var(--faint);font-size:.68rem;text-decoration:underline;cursor:pointer;font-family:inherit;padding:4px;}
   /* Si la pantalla es más baja que el menú (ventana chica), el menú se
      desplaza solo, sin arrastrar la página. */
   .sidebar{overflow-y:auto;overscroll-behavior:contain;}
@@ -415,7 +422,7 @@
     .shell{flex-direction:column;}
     .sidebar{width:100%;height:auto;position:static;flex-direction:row;overflow-x:auto;overflow-y:hidden;border-right:none;border-bottom:1px solid var(--border-soft);padding:12px;gap:4px;align-items:center;}
     .side-logo{padding:6px 10px;white-space:nowrap;}
-    .nav-i{width:auto;white-space:nowrap;}
+    .nav-i{width:auto;white-space:nowrap;order:var(--orden,50);}
     .nav-sep{display:none;}
     .main{padding:20px 16px 50px;}
     header{flex-direction:column;}
@@ -769,6 +776,8 @@
       <div class="h-title"><h1>Dashboard</h1><p>Resumen de tu tienda en tiempo real</p></div>
       <div class="h-actions"><button type="button" class="aviso-btn" id="aviso-btn" onclick="activarAvisoVentas()">🔔 Activar aviso de ventas</button><div class="updated" id="updated">—</div></div>
     </header>
+    <!-- Atajos a lo que más usa el dueño: se arman solos (adaptarPanel). -->
+    <div id="atajos" class="atajos" hidden></div>
 
     <!-- Avisos: solo aparecen si hay algo roto. El chat se cayó una vez y el
          error únicamente se veía en los logs de Render. -->
@@ -1396,7 +1405,7 @@
     if(!cerrar){ try{ window.dispatchEvent(new Event('resize')); }catch(e){} setTimeout(graficosAlFinal, 60); }
   }
   // Ir desde la barra lateral a una sección plegada la abre.
-  function irA(id, el){ var t=document.getElementById(id); if(t && t.classList.contains('cerrada')) plegar(id, true); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); if(el){ var ns=document.querySelectorAll('.nav-i'); for(var i=0;i<ns.length;i++) ns[i].classList.remove('active'); el.classList.add('active'); } }
+  function irA(id, el){ marcarUso(id,'n'); var t=document.getElementById(id); if(t && t.classList.contains('cerrada')) plegar(id, true); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); if(el){ var ns=document.querySelectorAll('.nav-i'); for(var i=0;i<ns.length;i++) ns[i].classList.remove('active'); el.classList.add('active'); } }
 
   function entrar(){
     var k=document.getElementById('key').value.trim();
@@ -2636,7 +2645,7 @@
     var id = Number(m.id);
     return '<div class="ia-msg bot' + (m.tipo === 'revision' ? ' rev' : '') + '">' + formatoIA(m.texto) +
       (m.accion ? accionHtmlIA(m.accion) : '') +
-      '<div class="ia-meta">' + (m.tipo === 'revision' ? '<span class="ia-rev-tag">Revisión sola</span>' : '') +
+      '<div class="ia-meta">' + (m.informe ? '<span class="ia-rev-tag">📋 Mejoras de hoy</span>' : m.tipo === 'revision' ? '<span class="ia-rev-tag">Revisión sola</span>' : '') +
       '<span>' + esc(horaIA(m.fecha)) + '</span>' +
       '<button class="' + (m.valor === 'bien' ? 'on' : '') + '" onclick="valorarIA(' + id + ',\'bien\')" aria-label="Me sirvió" title="Me sirvió: la IA lo tiene en cuenta">👍</button>' +
       '<button class="' + (m.valor === 'mal' ? 'on' : '') + '" onclick="valorarIA(' + id + ',\'mal\')" aria-label="No me sirvió" title="No me sirvió: la IA cambia el enfoque">👎</button></div></div>';
@@ -2780,6 +2789,7 @@
   function abrirIA(){
     var p = document.getElementById('ia-panel');
     if (!p) return;
+    if (!IA.abierto) marcarUso('ia','a');
     p.classList.add('show');
     IA.abierto = true;
     IA.alBajar = true;
@@ -3627,7 +3637,7 @@
   function cargar(primera){
     fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(respuestaStats).then(function(d){
       intentosStats=0;
-      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); pintarAvisoBtn(); activarPush(); }
+      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
       pintar(d);
       avisarVentas(d);
       cargarChats();
@@ -5539,6 +5549,108 @@
       }
     },70);
   }
+
+  // ── El panel se adapta solo a cómo lo usa el dueño (pedido del 4-dic-2026:
+  // "que se vaya modificando sola según cómo me muevo, lo que más ocupo y más
+  // clickeo"). En cada aparato se cuenta, por día y por sección: saltos desde
+  // el menú o un atajo (n), aperturas de secciones plegadas (a), clics dentro
+  // (c) y segundos mirándola (v). Con eso:
+  //  1. Arriba aparecen «Lo que más usas»: atajos a las 4 secciones top.
+  //  2. Las secciones plegadas que usa 3 de sus últimos 7 días parten abiertas.
+  //  3. En el celular el menú pone primero lo más usado.
+  // El resumen (solo ids y cuentas) va al servidor para la IA DEUS
+  // (services/uso-panel.js). «Restablecer» lo borra y vuelve a como venía.
+  var USO_CLAVE='deus-uso-panel', USO_DIAS=21, usoSucio=false, usoEnviado=0;
+  var USO=(function(){ try{ var u=JSON.parse(localStorage.getItem(USO_CLAVE)||'null'); if(u&&u.dias&&typeof u.dias==='object') return u; }catch(e){} return {dias:{}}; })();
+  function hoyUso(){ try{ return new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}); }catch(e){ return new Date().toISOString().slice(0,10); } }
+  function marcarUso(id, campo, n){
+    if(!id || !/^[a-z0-9-]{1,30}$/.test(id)) return;
+    var f=hoyUso(), d=USO.dias[f];
+    if(!d){ d=USO.dias[f]={s:{}}; var ks=Object.keys(USO.dias).sort(); while(ks.length>USO_DIAS) delete USO.dias[ks.shift()]; }
+    var s=d.s[id]||(d.s[id]={}); s[campo]=(s[campo]||0)+(n||1); usoSucio=true;
+  }
+  function guardarUso(){ if(!usoSucio) return; usoSucio=false; try{ localStorage.setItem(USO_CLAVE, JSON.stringify(USO)); }catch(e){} }
+  function esMovilUso(){ try{ return matchMedia('(max-width:820px),(max-height:520px) and (pointer:coarse)').matches; }catch(e){ return false; } }
+  function enviarUso(){
+    if(!clave || !panelListo) return;
+    usoEnviado=Date.now();
+    try{ fetch(BASE+'/admin/uso-panel?clave='+encodeURIComponent(clave),{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dispositivo:esMovilUso()?'movil':'pc',dias:USO.dias})}).catch(function(){}); }catch(e){}
+  }
+  // Totales de los últimos `dias` días con uso. `diasUso` = en cuántos de esos
+  // días se usó de verdad la sección (saltó, la abrió o la miró 20 s o más).
+  function totalesUso(dias){
+    var ks=Object.keys(USO.dias).sort().slice(-dias), t={};
+    for(var i=0;i<ks.length;i++){ var s=USO.dias[ks[i]].s||{};
+      for(var id in s){ var v=s[id], x=t[id]||(t[id]={n:0,a:0,c:0,v:0,diasUso:0});
+        x.n+=v.n||0; x.a+=v.a||0; x.c+=v.c||0; x.v+=v.v||0;
+        if((v.n||0)+(v.a||0)>0 || (v.v||0)>=20) x.diasUso++; } }
+    return t;
+  }
+  function puntajeUso(x){ return x.n*3 + x.a*2 + x.c + x.v/30; }
+  function navUso(){
+    var m={}, bs=document.querySelectorAll('.sidebar .nav-i');
+    for(var i=0;i<bs.length;i++){ var oc=bs[i].getAttribute('onclick')||'', r=oc.match(/irA\('([a-z0-9-]+)'/);
+      var id=r?r[1]:(oc.indexOf('abrirIA')>=0?'ia':null); if(id) m[id]=bs[i]; }
+    return m;
+  }
+  function adaptarPanel(primera){
+    var nav=navUso(), t=totalesUso(14);
+    var top=Object.keys(t).filter(function(id){ return id!=='top' && nav[id] && puntajeUso(t[id])>=6; })
+      .sort(function(a,b){ return puntajeUso(t[b])-puntajeUso(t[a]); }).slice(0,5);
+    var box=document.getElementById('atajos');
+    if(box){
+      if(top.length>=2){
+        box.innerHTML='<span class="at-t">⚡ Lo que más usas</span>'+top.slice(0,4).map(function(id){
+          var b=nav[id], ico=b.querySelector('.ico'), txt=b.textContent.replace(ico?ico.textContent:'','').trim();
+          return '<button type="button" class="at" data-id="'+id+'">'+(ico?'<span aria-hidden="true">'+esc(ico.textContent)+'</span>':'')+esc(txt)+'</button>';
+        }).join('')+'<button type="button" class="at-reset" onclick="reiniciarUso()" title="El panel vuelve a como venía y empieza a aprender de cero">Restablecer</button>';
+        box.hidden=false;
+      } else box.hidden=true;
+    }
+    for(var k in nav) nav[k].style.removeProperty('--orden');
+    if(nav.top) nav.top.style.setProperty('--orden','1');
+    top.forEach(function(id,i){ nav[id].style.setProperty('--orden', String(2+i)); });
+    if(primera){
+      var t7=totalesUso(7), ps=document.querySelectorAll('section.plegable.cerrada');
+      for(var i=0;i<ps.length;i++){ var x=t7[ps[i].id]; if(x && x.diasUso>=3) plegar(ps[i].id, true); }
+      setTimeout(enviarUso, 20000);
+    }
+  }
+  function reiniciarUso(){
+    if(!confirm('¿Restablecer el panel? Se borran los atajos y lo que aprendió de cómo lo usas en este aparato, y vuelve a empezar de cero.')) return;
+    USO={dias:{}}; try{ localStorage.removeItem(USO_CLAVE); }catch(e){}
+    enviarUso(); setTimeout(function(){ location.reload(); }, 400);
+  }
+  document.getElementById('atajos').addEventListener('click', function(e){
+    var b=e.target.closest && e.target.closest('.at'); if(!b) return;
+    var id=b.getAttribute('data-id'), nav=navUso();
+    if(id==='ia') abrirIA(); else irA(id, nav[id]);
+  });
+  // Clics: abrir una sección plegada cuenta como «a»; los demás clics dentro de
+  // una sección, como «c» (solo se cuenta, no se guarda qué se tocó).
+  document.addEventListener('click', function(e){
+    var p=document.getElementById('panel'); if(!panelListo || !p || p.style.display==='none') return;
+    var t=e.target; if(!t || !t.closest) return;
+    if(t.closest('.ia-panel')){ if(t.closest('button')) marcarUso('ia','c'); return; }
+    var sec=t.closest('section[id],div[id^="sec-"]'); if(!sec) return;
+    if(t.closest('.plegar-btn')){ setTimeout(function(){ if(!sec.classList.contains('cerrada')) marcarUso(sec.id,'a'); }, 0); return; }
+    if(t.closest('button,a,input,select,label,canvas,tr')) marcarUso(sec.id,'c');
+  }, true);
+  // Qué está mirando: cada 5 s, la sección que ocupa el centro de la pantalla.
+  setInterval(function(){
+    var p=document.getElementById('panel');
+    if(!panelListo || !p || p.style.display==='none' || document.visibilityState!=='visible') return;
+    if(IA.abierto){ marcarUso('ia','v',5); }
+    else {
+      var el=document.elementFromPoint(innerWidth/2, innerHeight/2), id=null;
+      while(el && el!==document.body){ if(el.id && /^sec-/.test(el.id)){ id=el.id; break; } if(el.id==='top'){ id='top'; break; } el=el.parentElement; }
+      if(id) marcarUso(id,'v',5);
+    }
+    if(Date.now()-usoEnviado > 10*60*1000) enviarUso();
+  }, 5000);
+  setInterval(guardarUso, 15000);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden'){ guardarUso(); enviarUso(); } });
+  window.addEventListener('pagehide', guardarUso);
 
   // Auto-login si ya hay clave guardada
   if(clave){ modoConectando('Entrando al panel…'); cargar(true); }
