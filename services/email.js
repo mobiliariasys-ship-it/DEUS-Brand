@@ -9,17 +9,78 @@ function destinatario() {
   return process.env.MAIL_TO || process.env.GMAIL_USER;
 }
 
+// ── Correos de venta primero (pedido del dueño, 4-dic-2026) ──
+// Resend acepta 2 llamadas por segundo. La ruleta, los recordatorios y el
+// rescate mandan en tanda a casi ese ritmo: un correo de venta que caía en ese
+// momento recibía un 429 y se perdía, porque no se reintentaba. Ahora:
+//  · Todas las llamadas a Resend hacen fila, una cada 550 ms como mucho, y los
+//    correos de venta se adelantan a los de marketing.
+//  · Un correo de venta se reintenta al momento (a los 1,5 s, 4 s y 9 s) si
+//    Resend responde 429 por ritmo, un error 5xx o no responde.
+//  · Si igual no sale, queda en cola y se reintenta cada 10 minutos por 3 días
+//    (services/cupo-correos.js), y el dueño recibe un aviso al celular.
+//  · El marketing no sale por el Gmail del dueño ni entra a la cola.
+const cupoCorreos = require('./cupo-correos');
+let cupo = cupoCorreos.servicio();
+let llamarResend = (...a) => llamarResendHttps(...a);
+let getResend = ruta => resendGetHttps(ruta);
+let dormir = ms => new Promise(r => setTimeout(r, ms));
+let ESPACIO_MS = 550;
+const REINTENTOS_VENTA = [1500, 4000, 9000];
+const filaResend = { venta: [], marketing: [] };
+let ultimaLlamada = 0, atendiendo = false;
+function turnoResend(clase) {
+  return new Promise(resolve => {
+    filaResend[clase === 'marketing' ? 'marketing' : 'venta'].push(resolve);
+    atenderFila();
+  });
+}
+function atenderFila() {
+  if (atendiendo) return;
+  const siguiente = filaResend.venta.shift() || filaResend.marketing.shift();
+  if (!siguiente) return;
+  atendiendo = true;
+  const espera = Math.max(0, ultimaLlamada + ESPACIO_MS - Date.now());
+  const pasar = () => { ultimaLlamada = Date.now(); atendiendo = false; siguiente(); atenderFila(); };
+  if (espera) setTimeout(pasar, espera); else pasar();
+}
+const esTransitorio = r => !!r && !r.ok && !/^Falta /.test(String(r.cuerpo || '')) &&
+  (r.status === 0 || r.status >= 500 || (r.status === 429 && !cupoCorreos.esSinCupo(r)));
+
 // ── Envío por Resend (HTTPS — funciona en Render) ──
 // `to` opcional: si no se indica, va al dueño (destinatario()).
-function enviarViaResend(subject, html, attachments, to, cabeceras) {
-  return resendDetallado(subject, html, attachments, to, cabeceras).then(r => r.ok);
+function enviarViaResend(subject, html, attachments, to, cabeceras, clase) {
+  return resendDetallado(subject, html, attachments, to, cabeceras, clase).then(r => r.ok);
 }
 
 // Igual que enviarViaResend, pero dice QUÉ respondió Resend ({ ok, status,
-// cuerpo }): el correo 11:11 lo necesita para detenerse cuando se acaba la
-// cuota del día (429) en vez de seguir generando códigos que no llegan.
+// cuerpo, id }). `clase`: 'venta' (por defecto: pedidos, pagos, confirmación
+// y envío) o 'marketing' (ruleta, recordatorios, rescate, 11:11, carrito
+// abandonado). Los de venta pasan primero y se reintentan al momento.
+async function resendDetallado(subject, html, attachments, to, cabeceras, clase = 'venta') {
+  if (!process.env.RESEND_API_KEY) return llamarResend(subject, html, attachments, to, cabeceras); // sin Resend no hay fila ni cupo
+  const marketing = clase === 'marketing';
+  if (marketing) {
+    const p = await cupo.puedeMarketing();
+    if (!p.ok) return { ok: false, status: 429, cuerpo: p.motivo };
+  }
+  let r;
+  for (let i = 0; ; i++) {
+    await turnoResend(clase);
+    r = await llamarResend(subject, html, attachments, to, cabeceras);
+    if (marketing || !esTransitorio(r) || i >= REINTENTOS_VENTA.length) break;
+    console.warn('[email] Resend respondió ' + r.status + ' a un correo de venta: reintento en ' + REINTENTOS_VENTA[i] / 1000 + ' s');
+    await dormir(REINTENTOS_VENTA[i]);
+  }
+  try { await cupo.registrar(marketing ? 'marketing' : 'venta', r, { alDueno: !to }); } catch (e) { console.error('[email] registrar:', e.message); }
+  return r;
+}
+
+// La llamada a Resend tal cual ({ ok, status, cuerpo, id }): el correo 11:11 y
+// los recordatorios usan el status para detenerse cuando se acaba la cuota del
+// día (429) en vez de seguir generando códigos que no llegan.
 // `cabeceras` opcional: la baja de un clic de los correos de la ruleta (services/baja.js).
-function resendDetallado(subject, html, attachments, to, cabeceras) {
+function llamarResendHttps(subject, html, attachments, to, cabeceras) {
   return new Promise(resolve => {
     const key = process.env.RESEND_API_KEY;
     const dest = to || destinatario();
@@ -54,7 +115,9 @@ function resendDetallado(subject, html, attachments, to, cabeceras) {
       res.on('end', () => {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           console.log('[email] Enviado vía Resend');
-          resolve({ ok: true, status: res.statusCode, cuerpo: '' });
+          let id = '';
+          try { id = String(JSON.parse(raw).id || ''); } catch (e) { /* sin id */ }
+          resolve({ ok: true, status: res.statusCode, cuerpo: '', id });
         } else {
           console.error('[email] Resend error', res.statusCode, raw.substring(0, 250));
           resolve({ ok: false, status: res.statusCode, cuerpo: raw.substring(0, 400) });
@@ -92,11 +155,293 @@ async function enviarViaGmail(subject, html, to, cabeceras) {
 }
 
 // Intenta Resend primero, luego Gmail. `to` opcional (por defecto, el dueño).
-async function enviarCorreo(subject, html, attachments, to, cabeceras) {
-  if (await enviarViaResend(subject, html, attachments, to, cabeceras)) return true;
-  if (await enviarViaGmail(subject, html, to, cabeceras)) return true;
+// `clase`: 'venta' (por defecto) o 'marketing'. Un correo de venta que no sale
+// ni por Resend ni por Gmail queda en cola (se reintenta solo) y avisa al dueño.
+async function enviarCorreo(subject, html, attachments, to, cabeceras, clase = 'venta') {
+  const r = await resendDetallado(subject, html, attachments, to, cabeceras, clase);
+  if (r.ok) return true;
+  if (clase === 'marketing') return false;
+  if (await enviarViaGmail(subject, html, to, cabeceras)) { cupo.ventaPorOtroLado('gmail', !to).catch(() => {}); return true; }
   console.log('[email] No se pudo enviar (configura RESEND_API_KEY en Render)');
+  if (process.env.RESEND_API_KEY && (to || destinatario())) {
+    try {
+      const pendientes = await cupo.encolar({ subject, html, attachments, to, cabeceras });
+      avisarFallaVenta(r, pendientes, !to);
+    } catch (e) { console.error('[email] cola:', e.message); }
+  }
   return false;
+}
+
+// Quién se entera cuando un correo de venta no sale (server.js: aviso al
+// celular del dueño y novedad para la IA). Uno cada 30 minutos como mucho.
+const alFallarVentaCbs = [];
+let ultimoAvisoFalla = 0;
+function alFallarVenta(cb) { if (typeof cb === 'function') alFallarVentaCbs.push(cb); }
+function avisarFallaVenta(r, pendientes, alDueno) {
+  const t = Date.now();
+  if (t - ultimoAvisoFalla < 30 * 60 * 1000) return;
+  ultimoAvisoFalla = t;
+  const e = cupoCorreos.errorPublico(r, t);
+  const info = { pendientes, alDueno, status: e.status, motivo: e.nombre || e.mensaje || 'Resend no respondió' };
+  for (const cb of alFallarVentaCbs) { try { cb(info); } catch (err) { console.error('[email] alFallarVenta:', err.message); } }
+}
+
+// La cola de correos de venta que no salieron: cada 10 minutos, por 3 días.
+// Los del dueño llegan con "⏰ Atrasado" adelante para que se note.
+function reintentarCola() {
+  return cupo.reintentar(async item => {
+    const asunto = item.to ? item.subject : '⏰ Atrasado · ' + item.subject;
+    const r = await resendDetallado(asunto, item.html, item.attachments || null, item.to || undefined, item.cabeceras || undefined, 'venta');
+    if (r.ok) return r;
+    if (await enviarViaGmail(asunto, item.html, item.to || undefined, item.cabeceras || undefined)) return { ok: true };
+    return r;
+  });
+}
+let timerCola = null;
+function iniciarCorreos() {
+  if (timerCola) return;
+  timerCola = setInterval(() => reintentarCola().catch(e => console.error('[email] cola:', e.message)), 10 * 60 * 1000);
+  if (timerCola.unref) timerCola.unref();
+  const t0 = setTimeout(() => {
+    reintentarCola().catch(e => console.error('[email] cola:', e.message));
+    probarCorreoDueno().catch(e => console.error('[email] prueba:', e.message));
+  }, 60 * 1000);
+  if (t0.unref) t0.unref();
+}
+
+// Prueba al arrancar: si en 24 horas no salió ningún correo de venta (y no se
+// probó en el día), le manda al dueño un correo corto y anota qué respondió
+// Resend y, 30 s después, qué pasó con ese correo (entregado, rebotado...).
+async function probarCorreoDueno() {
+  if (!process.env.RESEND_API_KEY || !destinatario()) return null;
+  const antes = await cupo.prueba();
+  if (antes && antes.fecha && Date.now() - Date.parse(antes.fecha) < 24 * 60 * 60 * 1000) return antes;
+  const res = await cupo.resumen();
+  if (res.ultimas24h.ventas > 0) return null;
+  const html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;max-width:560px">' +
+    '<p><b>✅ Los correos de venta te están llegando.</b></p>' +
+    '<p>El servidor de DEUS manda esta prueba cuando pasa un día sin correos de venta (una vez al día como mucho), para confirmar que te llegan los avisos de pedidos y pagos. No hay que hacer nada.</p></div>';
+  const r = await resendDetallado('✅ Prueba: los correos de venta te llegan — DEUS Band', html, null, undefined, undefined, 'venta');
+  let p = await cupo.prueba({ fecha: new Date().toISOString(), aceptadaPorResend: !!r.ok, status: r.status, error: r.ok ? null : cupoCorreos.errorPublico(r, Date.now()), estado: null });
+  if (r.ok && r.id) {
+    await dormir(30 * 1000);
+    await turnoResend('marketing');
+    const g = await getResend('/emails/' + encodeURIComponent(r.id));
+    p = await cupo.prueba({ estado: g.ok ? String((g.json && g.json.last_event) || 'sin dato')
+      : (g.status === 401 || g.status === 403) ? 'la clave de Resend solo permite enviar: el estado se ve en resend.com' : 'Resend no respondió (' + g.status + ')' });
+  }
+  return p;
+}
+
+// Lecturas a la API de Resend (estado del dominio y de un correo).
+function resendGetHttps(ruta) {
+  return new Promise(resolve => {
+    const key = process.env.RESEND_API_KEY;
+    if (!key) return resolve({ ok: false, status: 0, json: null });
+    const req = https.request({ hostname: 'api.resend.com', path: ruta, method: 'GET', headers: { Authorization: `Bearer ${key}` } }, res => {
+      let raw = '';
+      res.on('data', c => raw += c);
+      res.on('end', () => {
+        let json = null;
+        try { json = JSON.parse(raw); } catch (e) { /* no es JSON */ }
+        resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json });
+      });
+    });
+    req.on('error', () => resolve({ ok: false, status: 0, json: null }));
+    req.setTimeout(10000, () => { req.destroy(); resolve({ ok: false, status: 0, json: null }); });
+    req.end();
+  });
+}
+
+// Lo que hay de verdad en el DNS, visto desde Render: cada registro que pide
+// Resend (firma DKIM y SPF/MX del subdominio de envío), el DMARC y quién sirve
+// el dominio. Si un cambio de DNS (p. ej. el paso a Cloudflare) dejó alguno
+// fuera, Gmail retrasa o rechaza los correos aunque Resend diga "Sent".
+let dnsRes = null;
+const resolverDns = () => dnsRes || require('dns').promises;
+function conTope(p, ms) {
+  let t;
+  const tope = new Promise((_, rej) => { t = setTimeout(() => rej(Object.assign(new Error('sin respuesta'), { code: 'ETIMEOUT' })), ms); });
+  return Promise.race([p, tope]).finally(() => clearTimeout(t));
+}
+const normalTxt = v => String(v || '').replace(/["\s]/g, '').toLowerCase();
+const normalHost = v => String(v || '').trim().replace(/\.$/, '').toLowerCase();
+const errorDns = e => (e && (e.code === 'ENOTFOUND' || e.code === 'ENODATA')) ? 'falta' : 'error DNS (' + ((e && (e.code || e.message)) || '?') + ')';
+async function enDns(dom, rec) {
+  const r = resolverDns();
+  const nombre = String(rec.name || '').trim().replace(/\.$/, '');
+  const fqdn = !nombre || nombre === '@' ? dom : (nombre.toLowerCase().endsWith('.' + dom) || nombre.toLowerCase() === dom ? nombre : nombre + '.' + dom);
+  const tipo = String(rec.type || '').toUpperCase();
+  try {
+    if (tipo === 'TXT') {
+      const txt = (await conTope(r.resolveTxt(fqdn), 5000)).map(partes => [].concat(partes).join(''));
+      if (!txt.length) return 'falta';
+      const esperado = normalTxt(rec.value);
+      if (esperado.startsWith('v=spf1')) { // basta con que el SPF incluya lo mismo
+        const incluye = (esperado.match(/include:[^\s~?+]+?(?=include:|[~?+-]all|$)/g) || []);
+        const spf = txt.map(normalTxt).filter(v => v.startsWith('v=spf1'));
+        if (!spf.length) return 'falta';
+        return spf.some(v => incluye.every(i => v.includes(i))) ? 'coincide' : 'distinto';
+      }
+      return txt.some(v => normalTxt(v).includes(esperado)) ? 'coincide' : 'distinto';
+    }
+    if (tipo === 'MX') {
+      const mx = await conTope(r.resolveMx(fqdn), 5000);
+      if (!mx.length) return 'falta';
+      return mx.some(m => rec.parecido ? rec.parecido.test(normalHost(m.exchange)) : normalHost(m.exchange) === normalHost(rec.value)) ? 'coincide' : 'distinto';
+    }
+    if (tipo === 'CNAME') {
+      const c = await conTope(r.resolveCname(fqdn), 5000);
+      if (!c.length) return 'falta';
+      return c.some(v => normalHost(v) === normalHost(rec.value)) ? 'coincide' : 'distinto';
+    }
+    return 'sin revisar';
+  } catch (e) { return errorDns(e); }
+}
+async function dmarcDns(dom) {
+  try {
+    const txt = (await conTope(resolverDns().resolveTxt('_dmarc.' + dom), 5000)).map(p => [].concat(p).join(''));
+    const d = txt.find(v => /^\s*v=DMARC1/i.test(v));
+    if (!d) return 'falta';
+    const p = /(?:^|;)\s*p\s*=\s*([a-z]+)/i.exec(d);
+    return 'p=' + (p ? p[1].toLowerCase() : '?');
+  } catch (e) { return errorDns(e); }
+}
+async function servidoresDns(dom) {
+  try { return (await conTope(resolverDns().resolveNs(dom), 5000)).map(normalHost).sort(); }
+  catch (e) { return errorDns(e); }
+}
+// Los registros de siempre de Resend, por si la clave no deja leer el dominio.
+const REGISTROS_RESEND = [
+  { record: 'DKIM', type: 'TXT', name: 'resend._domainkey', value: 'p=' },
+  { record: 'SPF', type: 'MX', name: 'send', parecido: /amazonses\.com$/ },
+  { record: 'SPF', type: 'TXT', name: 'send', value: 'v=spf1 include:amazonses.com ~all' }
+];
+async function revisarDns(dom, registros) {
+  const lista = registros && registros.length ? registros : REGISTROS_RESEND;
+  const enDnsLista = [];
+  for (const rec of lista) enDnsLista.push(await enDns(dom, rec));
+  return { enDns: enDnsLista, dmarc: await dmarcDns(dom), servidores: await servidoresDns(dom) };
+}
+
+// ¿El dominio del remitente sigue verificado en Resend? (DKIM, SPF, MX). Si
+// un cambio de DNS borró esos registros, Gmail retrasa o rechaza los correos.
+let dominioCache = null, dominioHora = 0;
+const dominioRemitente = () => ((/@([^>\s]+)/.exec(process.env.MAIL_FROM || '') || [])[1] || '').toLowerCase() || null;
+async function estadoDominio() {
+  if (dominioCache && Date.now() - dominioHora < 10 * 60 * 1000) return dominioCache;
+  const dom = dominioRemitente();
+  let out;
+  if (!process.env.RESEND_API_KEY) out = { dominio: dom, nota: 'Falta RESEND_API_KEY' };
+  else {
+    await turnoResend('marketing');
+    const l = await getResend('/domains');
+    let crudos = null;
+    if (!l.ok) {
+      out = { dominio: dom, nota: (l.status === 401 || l.status === 403) ? 'La clave de Resend solo permite enviar: el estado del dominio se ve en resend.com → Domains. Abajo, lo que hay en el DNS.' : 'Resend no respondió (' + l.status + ')' };
+    } else {
+      const d = ((l.json && l.json.data) || []).find(x => String(x.name || '').toLowerCase() === dom);
+      if (!d) out = { dominio: dom, nota: dom ? 'El dominio del remitente no está en la cuenta de Resend' : 'MAIL_FROM no tiene dominio propio (sale desde resend.dev)' };
+      else {
+        await turnoResend('marketing');
+        const det = await getResend('/domains/' + encodeURIComponent(d.id));
+        crudos = det.ok ? ((det.json && det.json.records) || []) : [];
+        out = { dominio: dom, estado: d.status || (det.json && det.json.status) || null, region: d.region || (det.json && det.json.region) || null };
+      }
+    }
+    if (dom) {
+      const usar = crudos && crudos.length ? crudos : REGISTROS_RESEND;
+      const dns = await revisarDns(dom, usar);
+      // Sin el valor de cada registro (está en resend.com → Domains): solo si
+      // Resend lo da por bueno y si de verdad está en el DNS.
+      out.registros = usar.map((x, i) => ({ registro: x.record || null, tipo: x.type || null, nombre: x.name || null, ...(crudos && crudos.length ? { estado: x.status || null } : {}), enDns: dns.enDns[i] }));
+      out.dmarc = dns.dmarc;
+      out.servidoresDns = dns.servidores;
+    }
+  }
+  dominioCache = out;
+  dominioHora = Date.now();
+  return out;
+}
+
+// ¿Llegaron los últimos correos de venta? Resend dice "sent" mientras sigue
+// intentando entregarlo y "delivered" cuando el servidor del destinatario
+// (Gmail) lo aceptó: uno que se queda en "sent" NO ha llegado. (4-dic-2026:
+// los avisos de las ventas quedaban en "sent" y al dueño no le llegaba nada.)
+const estadosEntrega = new Map();
+const ESTADOS_FINALES = new Set(['delivered', 'bounced', 'complained', 'opened', 'clicked', 'failed', 'canceled', 'suppressed']);
+async function revisarEntregas(n = 8) {
+  const estados = {};
+  let sinPermiso = false;
+  if (!process.env.RESEND_API_KEY) return { estados, sinPermiso };
+  for (const v of await cupo.ventasPorRevisar(n)) {
+    const previo = estadosEntrega.get(v.id);
+    if (previo && (ESTADOS_FINALES.has(previo.estado) || Date.now() - previo.t < 2 * 60 * 1000)) { estados[v.id] = previo.estado; continue; }
+    await turnoResend('marketing');
+    const g = await getResend('/emails/' + encodeURIComponent(v.id));
+    if (g.status === 401 || g.status === 403) { sinPermiso = true; break; }
+    const estado = g.ok ? String((g.json && g.json.last_event) || 'sin dato').slice(0, 40) : 'Resend no respondió (' + g.status + ')';
+    estadosEntrega.set(v.id, { estado, t: Date.now() });
+    estados[v.id] = estado;
+  }
+  while (estadosEntrega.size > 50) estadosEntrega.delete(estadosEntrega.keys().next().value);
+  return { estados, sinPermiso };
+}
+
+// En palabras, qué está pasando con los correos (para el dueño y la IA).
+function diagnosticoCorreos(res, dominio, ent) {
+  const d = [];
+  // Solo los que firman y autorizan el envío (DKIM y SPF); los de recibir
+  // correo o de seguimiento de clics son opcionales.
+  const malos = ((dominio && dominio.registros) || []).filter(r => /^(DKIM|SPF)$/i.test(r.registro || '') && r.enDns && r.enDns !== 'coincide' && r.enDns !== 'sin revisar');
+  for (const r of malos) {
+    d.push((r.enDns === 'falta' ? 'Falta en el DNS' : 'Está distinto en el DNS') + ' el registro ' + [r.registro, r.tipo, r.nombre].filter(Boolean).join(' ') +
+      ' que pide Resend: sin él Gmail retrasa o rechaza los correos aunque Resend diga "Sent". Cópialo tal cual desde resend.com → Domains al DNS del dominio (en Cloudflare, como "DNS only").');
+  }
+  if (dominio && dominio.estado && dominio.estado !== 'verified') d.push('El dominio ' + dominio.dominio + ' no está verificado en Resend (estado: ' + dominio.estado + ').');
+  const ventas = (res.ultimosCorreosDeVenta || []).filter(v => v.entrega);
+  const hace = v => (Date.now() - Date.parse(v.fecha)) / 60000;
+  const trabados = ventas.filter(v => (v.entrega === 'sent' || v.entrega === 'delivery_delayed' || v.entrega === 'queued') && hace(v) > 10);
+  const rebotes = ventas.filter(v => v.entrega === 'bounced' || v.entrega === 'suppressed' || v.entrega === 'failed');
+  if (trabados.length) {
+    const alDueno = trabados.filter(v => v.dueno).length;
+    d.push(trabados.length + ' de los últimos ' + ventas.length + ' correos de venta llevan más de 10 minutos sin entregarse (' + alDueno + ' al dueño): Resend los aceptó ("Sent") pero el servidor del destinatario (Gmail) no los recibe todavía.');
+  }
+  if (rebotes.length) d.push(rebotes.length + ' correo(s) de venta rebotaron o Resend no los mandó (' + rebotes.filter(v => v.dueno).length + ' al dueño). Si es el del dueño, revisa en resend.com → Suppressions que su correo no esté bloqueado.');
+  if (ent && ent.sinPermiso) d.push('La clave de Resend solo permite enviar: el estado de cada correo (Sent/Delivered) se ve en resend.com → Emails.');
+  if (res.colaVentas && res.colaVentas.pendientes) d.push(res.colaVentas.pendientes + ' correo(s) de venta en cola: se reintentan solos cada 10 minutos.');
+  if (!d.length && ventas.length && ventas.every(v => ESTADOS_FINALES.has(v.entrega) && !rebotes.includes(v))) d.push('Los últimos correos de venta se entregaron bien.');
+  return d;
+}
+
+// Para /admin/metricas/correos: cuentas y estados, sin correos de clientes.
+async function saludCorreos() {
+  const dest = String(destinatario() || '');
+  const ent = await revisarEntregas();
+  const res = await cupo.resumen(ent.estados);
+  const dominio = await estadoDominio();
+  return {
+    diagnostico: diagnosticoCorreos(res, dominio, ent),
+    ...res,
+    resendConfigurado: !!process.env.RESEND_API_KEY,
+    gmailDeRespaldo: !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD),
+    avisosAlDueno: dest ? dest.replace(/^(.{3}).*(@.*)$/, '$1***$2') : null,
+    remitente: dominioRemitente() || 'resend.dev',
+    dominio
+  };
+}
+
+// Para tests: reemplaza la red, las esperas y el cupo.
+function _probar(o = {}) {
+  if (o.llamar) llamarResend = o.llamar;
+  if (o.get) getResend = o.get;
+  if (o.dormir) dormir = o.dormir;
+  if (o.cupo) cupo = o.cupo;
+  if (o.espacio !== undefined) ESPACIO_MS = o.espacio;
+  if (o.dns !== undefined) dnsRes = o.dns;
+  ultimoAvisoFalla = 0;
+  dominioCache = null;
+  estadosEntrega.clear();
 }
 
 // ── Correo: nueva reseña para aprobar ──
@@ -597,7 +942,7 @@ async function enviarPremioRuleta(datos) {
       </div>
     </div>`;
   const asunto = `🎁 Ganaste en la ruleta DEUS: ${premio.tipo === 'descuento' ? titulo : titulo.toLowerCase()} + envío gratis`;
-  const ok = await enviarCorreo(asunto, html, null, email, require('./baja').cabeceras(email));
+  const ok = await enviarCorreo(asunto, html, null, email, require('./baja').cabeceras(email), 'marketing');
   console.log(ok ? '[email] Premio de la ruleta enviado: ' + email : '[email] No se pudo enviar el premio de la ruleta: ' + email);
   return ok;
 }
@@ -645,7 +990,7 @@ async function enviarDosPremiosRuleta(datos, email) {
       </div>
     </div>`;
   const asunto = `🎁 Tus 2 premios de la ruleta DEUS: elige ${titulo(datos.premio || {})} o ${titulo(datos.otro.premio || {})}`;
-  const ok = await enviarCorreo(asunto, html, null, email, require('./baja').cabeceras(email));
+  const ok = await enviarCorreo(asunto, html, null, email, require('./baja').cabeceras(email), 'marketing');
   console.log(ok ? '[email] Dos premios de la ruleta enviados: ' + email : '[email] No se pudieron enviar los dos premios de la ruleta: ' + email);
   return ok;
 }
@@ -739,7 +1084,7 @@ async function enviarRecordatorioRuleta(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
   const r = await resendDetallado(asuntoRecordatorioRuleta(datos.codigos, datos.vez, datos.horasQuedan), htmlRecordatorioRuleta({ ...datos, email }), null, email,
-    require('./baja').cabeceras(email));
+    require('./baja').cabeceras(email), 'marketing');
   console.log(r.ok ? '[email] Recordatorio de la ruleta enviado: ' + email : '[email] No se pudo enviar el recordatorio de la ruleta: ' + email);
   return r;
 }
@@ -800,7 +1145,7 @@ function html1111({ codigo, vence, email }) {
 async function enviarPromo1111(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
-  return resendDetallado(ASUNTO_1111, html1111({ ...datos, email }), null, email, require('./baja').cabeceras(email));
+  return resendDetallado(ASUNTO_1111, html1111({ ...datos, email }), null, email, require('./baja').cabeceras(email), 'marketing');
 }
 
 // ── Rescate de la ruleta (pedido del dueño, 3-dic-2026) ──────────────────────
@@ -869,7 +1214,7 @@ async function enviarRescate(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
   const vez = datos.vez === 2 ? 2 : 1;
-  const r = await resendDetallado(asuntoRescate(vez, datos.vence), htmlRescate({ ...datos, email, vez }), null, email, require('./baja').cabeceras(email));
+  const r = await resendDetallado(asuntoRescate(vez, datos.vence), htmlRescate({ ...datos, email, vez }), null, email, require('./baja').cabeceras(email), 'marketing');
   console.log(r.ok ? `[email] Rescate ${vez} enviado: ${email}` : `[email] No se pudo enviar el rescate ${vez}: ${email}`);
   return r;
 }
@@ -924,4 +1269,4 @@ async function enviarGanadorSorteo(datos) {
   return ok;
 }
 
-module.exports = { enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, diagnostico };
+module.exports = { enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };

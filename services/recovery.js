@@ -79,7 +79,7 @@ async function enviarCorreoRecuperacion(pedido) {
       </div>
     </div>`;
   const ref = String(pedido.preference_id || Date.now()).slice(-6);
-  await enviarCorreo(`${nombre}, tu DEUS Band te está esperando 🖤 #${ref}`, html, null, pedido.customer.email);
+  await enviarCorreo(`${nombre}, tu DEUS Band te está esperando 🖤 #${ref}`, html, null, pedido.customer.email, undefined, 'marketing');
   console.log(`[recovery] correo de recuperación enviado a ${pedido.customer.email}`);
 }
 

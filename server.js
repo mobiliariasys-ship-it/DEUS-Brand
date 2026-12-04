@@ -9,7 +9,7 @@ const flowRoutes = require('./routes/flow');
 const equipoRoutes = require('./routes/equipo');
 const chatRoutes = require('./routes/chat');
 const atletas = require('./services/atletas');
-const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarGanadorSorteo, diagnostico } = require('./services/email');
+const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta } = require('./services/email');
 const colores_ = require('./services/colores');
 const correo_ = require('./services/correo');
 const ruleta_ = require('./services/ruleta');
@@ -1564,6 +1564,18 @@ const asistente = asistente_.crearAsistente({
 // Lo que la vigilancia de seguridad considera digno de aviso llega a la IA como
 // novedad (las urgentes la despiertan al tiro).
 seguridad.alAlerta(n => asistente.novedad(n));
+// Un correo de venta que no salió (ni reintentando): aviso al celular del dueño
+// y novedad para la IA. El correo queda en cola y se reintenta solo.
+alFallarVenta(info => {
+  const quien = info.alDueno ? 'Un aviso de venta para ti' : 'Un correo de compra para un cliente';
+  avisosPush.enviar({
+    tipo: 'correo', tag: 'deus-correo-falla',
+    title: '⚠️ ' + quien + ' no salió',
+    body: 'Resend respondió: ' + info.motivo + '. Queda en cola y se reintenta solo cada 10 minutos. Los datos de la venta están en el panel.'
+  }).catch(e => console.error('[push] correo:', e.message));
+  asistente.novedad({ tipo: 'correos', alta: true, texto: quien + ' no salió por Resend (' + info.status + ': ' + info.motivo + '). Quedó en cola (' + info.pendientes + ' pendientes) y se reintenta solo cada 10 minutos. Si se repite, revisar el estado en resend.com.' })
+    .catch(e => console.error('[asistente] correo:', e.message));
+});
 
 function errorAsistente(res, e) {
   if (e instanceof asistente_.ErrorAsistente) return res.status(e.status).json({ error: e.message });
@@ -1749,6 +1761,14 @@ app.get('/admin/metricas/seguridad', (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   res.set('Cache-Control', 'no-store');
   res.json(seguridad.resumen());
+});
+
+// Correos (solo lectura, sin correos de clientes): cuántos salieron, cómo le
+// fue a cada correo de venta, la cola de reintentos y el dominio en Resend.
+app.get('/admin/metricas/correos', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await saludCorreos()); }
+  catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/admin/metricas/utilidad', async (req, res) => {
@@ -2059,5 +2079,6 @@ async function arrancar() {
   actividad.iniciar();
   // Revisión de seguridad desde afuera, una vez al día (a los 10 min de arrancar).
   if (IS_PROD) seguridad.iniciar();
+  if (IS_PROD) iniciarCorreos();
 }
 arrancar();

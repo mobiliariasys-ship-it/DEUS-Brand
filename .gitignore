@@ -59,6 +59,7 @@ recomendaciones.json
 # Conversación, memoria y seguimientos de la IA DEUS del panel (modo archivo):
 # hablan del negocio del dueño. El repositorio es público: nunca se suben.
 asistente.json
+correos-cupo.json
 # Recorridos de las visitas y correos del dueño para la IA DEUS (modo archivo).
 # Los correos traen remitentes y extractos: nunca al repositorio público.
 actividad.json
