@@ -170,10 +170,11 @@ function periodo(fechas, t) {
  * @param {object} [p.ruleta]   resumen() de la ruleta (giros y usados por premio)
  * @param {Array}  [p.campañas] campañas de Meta con sus insights de 7 días
  * @param {number} [p.stock]
+ * @param {boolean} [p.stockSinContar] el dueño dice que hay, sin número
  * @param {number} [p.precio]
  * @param {number} [p.ahoraMs]
  */
-function armarResumen({ snap, utilidad, personas, ruleta, campañas, stock, precio, ahoraMs } = {}) {
+function armarResumen({ snap, utilidad, personas, ruleta, campañas, stock, stockSinContar, precio, ahoraMs } = {}) {
   const ahora = ahoraMs || Date.now();
   const s = snap || {};
   const hoy = diaChile(ahora);
@@ -211,7 +212,8 @@ function armarResumen({ snap, utilidad, personas, ruleta, campañas, stock, prec
   const resumen = {
     momento: momentoChile(ahora) + ' (hora de Chile; hoy es un día en curso)',
     precioBanda: precio != null ? num(precio) : undefined,
-    stock: stock != null ? num(stock) : undefined,
+    stock: !stockSinContar && stock != null ? num(stock) : undefined,
+    stockSinContar: stockSinContar ? 'Hay stock: el dueño no lo está contando y avisa cuando se acabe. No alertes por stock.' : undefined,
     hoy: {
       viendoAhora: num(s.visitantesEnVivo),
       visitas: num(visitas[hoy]),

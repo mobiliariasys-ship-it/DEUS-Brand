@@ -2628,7 +2628,7 @@
   // revisiones de la IA). El servidor solo manda todo de nuevo si algo cambió.
   var IA = { st: null, v: null, abierto: false, timer: null, enviando: false, visto: 0, memAbierta: false, html: '', alBajar: false };
   try { IA.visto = parseInt(localStorage.getItem('deus-ia-visto'), 10) || 0; } catch(e) {}
-  var IA_ICONO_ACC = { pausar_campana: '⏸️', activar_campana: '▶️', cambiar_presupuesto: '💸', ajustar_stock: '📦' };
+  var IA_ICONO_ACC = { pausar_campana: '⏸️', activar_campana: '▶️', cambiar_presupuesto: '💸', ajustar_stock: '📦', stock_sin_contar: '📦', cargar_venta: '🧾', anotar_devolucion: '↩️' };
   var IA_ESTADO_ACC = { ejecutando: '⏳ Ejecutando…', hecha: '✅ Hecho', rechazada: 'Descartada', vencida: 'Venció: pídele una nueva con los números de hoy', fallo: '⚠ No se pudo' };
 
   // Texto de la IA → HTML seguro: se escapa todo y después solo se permite **negrita**.
@@ -2659,6 +2659,7 @@
       (hs.length ? 'Reviso la tienda sola a las ' + hs.join(', ') + ' y te escribo lo importante (con el aviso de ventas activado, también te llega al celular).\n' : '') +
       (st.horaLectura != null ? 'Cada día a las ' + st.horaLectura + ':00 leo internet (Meta Ads, la competencia, ideas para vender más) y te traigo lo útil, con ideas para tu tienda.\n' : '') +
       'Califica lo que te digo de 1 a 3 ★: lo de 3 estrellas me queda como guía para lo que te recomiende después.\n' +
+      'Si me ordenas un cambio (el stock, pausar una campaña, cargar una venta de Mercado Libre, anotar una devolución), lo hago al tiro y te dejo «Deshacer» por 24 horas.\n' +
       'Pregúntame lo que quieras: cómo va el día, qué hacer con los anuncios, por qué bajó la conversión… Guardo lo que aprendo de ti y de la tienda, y reviso si lo que te recomiendo funciona.';
   }
   function accionHtmlIA(a){
@@ -2669,9 +2670,16 @@
       h += '<div class="ia-acc-b"><button class="si" onclick="decidirIA(' + id + ',\'aprobar\',this)">Hacerlo</button>' +
         '<button onclick="decidirIA(' + id + ',\'rechazar\',this)">No, gracias</button></div>';
     } else {
-      h += '<div class="ia-acc-e">' + esc(IA_ESTADO_ACC[a.estado] || a.estado) + (a.estado === 'fallo' && a.error ? ': ' + esc(a.error) : '') + '</div>';
+      // Lo que el dueño le ordenó en el chat se hace al tiro: queda «Deshacer» por 24 h.
+      var est = a.deshecha ? '↩ Deshecho' : (IA_ESTADO_ACC[a.estado] || a.estado) + (a.estado === 'hecha' && a.directa ? ' · lo pediste tú' : '');
+      h += '<div class="ia-acc-e">' + esc(est) + (a.estado === 'fallo' && a.error ? ': ' + esc(a.error) : '') + '</div>';
+      if (a.deshacible) h += '<div class="ia-acc-b"><button onclick="deshacerIA(' + id + ',this)">↩ Deshacer</button></div>';
     }
     return h + '</div>';
+  }
+  function deshacerIA(id, b){
+    if (!confirm('¿Deshacer este cambio? Queda como estaba antes.')) return;
+    decidirIA(id, 'deshacer', b);
   }
   // Las páginas que leyó la IA: solo enlaces http(s), con el dominio a la vista.
   function fuentesHtmlIA(fs){
@@ -2951,7 +2959,8 @@
     pintarNegocio(d, RANGO_DIAS);
     pintarAlertas(d);
     var st=document.getElementById('s-stock');
-    if(st) st.textContent = (d.stock===undefined||d.stock===null) ? '—' : d.stock;
+    // «Hay · sin contar»: el dueño dijo que hay stock sin dar un número (se lo pidió a la IA).
+    if(st) st.textContent = d.stockSinContar ? 'Hay · sin contar' : (d.stock===undefined||d.stock===null) ? '—' : d.stock;
     var cb=document.getElementById('canal-base');
     if(cb) cb.textContent=nComp+' compras rastreadas'+(hayFiltro()?' en el periodo':'');
     tickets=d.tickets||[];

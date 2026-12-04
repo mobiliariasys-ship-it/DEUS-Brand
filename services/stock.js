@@ -23,6 +23,12 @@
 //   STOCK_START = stock inicial real (ej: 4)
 //   STOCK_SINCE = fecha ISO desde la que se cuentan ventas (ej: 2026-07-01)
 //   STOCK_KEY   = clave secreta para el endpoint de ajuste manual (opcional)
+//
+// «Hay, sin contar» (4-dic-2026): el dueño puede decir que hay stock sin dar un
+// número («pon que tenemos, te aviso cuando se acabe»). Queda guardado en el
+// mismo ajuste (sinContar: true): el panel muestra «Hay · sin contar» y la IA
+// no alerta por stock. El contador sigue andando por debajo; el próximo número
+// que se fije lo apaga.
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
@@ -65,6 +71,7 @@ function guardarAjuste() {
 const listo = persist.load(CLAVE_AJUSTE, null).then(a => {
   if (versionAjuste === 0 && a && Number.isFinite(a.unidades) && !isNaN(Date.parse(a.desde))) {
     ajuste = { unidades: Math.max(0, Math.floor(a.unidades)), desde: a.desde, local: Math.max(0, Math.floor(Number(a.local) || 0)) };
+    if (a.sinContar) ajuste.sinContar = true;
     remaining = Math.max(0, ajuste.unidades - ajuste.local);   // hasta que MercadoPago responda
     console.log(`[stock] ajuste guardado: ${ajuste.unidades} desde ${ajuste.desde}`);
   }
@@ -172,4 +179,18 @@ async function fijarStock(n) {
   return r;
 }
 
-module.exports = { getStock, decrementStock, setStock, fijarStock, _sincronizar: sincronizar };
+// «Hay, sin contar»: deja el número como está y marca que el dueño no lo está
+// contando. Se guarda en la base como cualquier ajuste.
+async function marcarSinContar() {
+  await listo;
+  versionAjuste += 1;
+  ajuste = { unidades: remaining, desde: new Date().toISOString(), local: 0, sinContar: true };
+  ajusteLocal = 0;
+  guardarAjuste();
+  await guardado;
+  console.log('[stock] marcado como «hay, sin contar»');
+  return remaining;
+}
+function sinContar() { return !!(ajuste && ajuste.sinContar); }
+
+module.exports = { getStock, decrementStock, setStock, fijarStock, marcarSinContar, sinContar, _sincronizar: sincronizar };

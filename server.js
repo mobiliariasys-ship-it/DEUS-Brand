@@ -20,7 +20,7 @@ let recordatorios = null; // se arranca en arrancar(), con los datos ya cargados
 const utilidad_ = require('./services/utilidad');
 const devoluciones_ = require('./services/devoluciones');
 const publicidadML_ = require('./services/publicidad-ml');
-const { getStock, decrementStock, setStock, fijarStock } = require('./services/stock');
+const { getStock, decrementStock, setStock, fijarStock, marcarSinContar, sinContar: stockSinContar } = require('./services/stock');
 const metrics = require('./services/metrics');
 const persist = require('./services/persist');
 const { programarRecuperacion, marcarPagadoPorEmail } = require('./services/recovery');
@@ -967,7 +967,8 @@ app.get('/admin/stats', (req, res) => {
     pedidosPorComuna: porComuna,
     pedidosTotal: pedidos.length,
     pedidosRecientes45,
-    stock: getStock()
+    stock: getStock(),
+    stockSinContar: stockSinContar()
   });
 });
 
@@ -1405,7 +1406,7 @@ async function datosTienda() {
       .catch(() => null), 20000)
   ]);
   const resumen = recomendaciones_.armarResumen({
-    snap: metrics.snapshot(), utilidad, personas, ruleta, campañas, stock: getStock(), precio: precioBanda()
+    snap: metrics.snapshot(), utilidad, personas, ruleta, campañas, stock: getStock(), stockSinContar: stockSinContar(), precio: precioBanda()
   });
   return { resumen, campañas };
 }
@@ -1515,6 +1516,35 @@ const asistente = asistente_.crearAsistente({
     if (a.tipo === 'cambiar_presupuesto') return metaAds.updateBudget(a.campanaId, { dailyBudget: a.presupuestoDiario });
     // Queda guardado en la base (services/stock.js): no se pierde con un deploy.
     if (a.tipo === 'ajustar_stock') return fijarStock(a.unidades);
+    if (a.tipo === 'stock_sin_contar') return marcarSinContar();
+    // Venta fuera de la web: lo mismo que «Agregar venta» del panel (/admin/venta).
+    if (a.tipo === 'cargar_venta') {
+      const orden = String(a.orden || '').trim();
+      if (!orden) throw new Error('falta la orden de la venta');
+      if (metrics.ventaYaRegistrada(orden)) throw new Error('esa venta ya estaba cargada (orden ' + orden + ')');
+      const ml = a.canal === 'Mercado Libre';
+      metrics.registrarVenta({
+        monto: a.monto, fecha: a.fecha + 'T12:00:00-03:00', metodo: a.canal, nombre: '', orden, email: '',
+        unidades: a.unidades, bruto: ml, manual: true
+      });
+      console.log('[asistente] venta cargada por la IA:', orden, a.monto, a.canal);
+      return { orden };
+    }
+    if (a.tipo === 'quitar_venta') {
+      const q = metrics.quitarVentaManual(a.orden);
+      if (!q) throw new Error('ya no está esa venta cargada a mano');
+      return { orden: q.orden };
+    }
+    if (a.tipo === 'anotar_devolucion') {
+      const d = await devoluciones_.servicio().agregar({ fecha: a.fecha, monto: a.monto, nota: a.nota });
+      console.log('[asistente] devolución anotada por la IA:', d.fecha, d.monto);
+      return { id: d.id };
+    }
+    if (a.tipo === 'quitar_devolucion') {
+      const q = await devoluciones_.servicio().quitar(a.id);
+      if (!q) throw new Error('ya no está esa devolución');
+      return { id: a.id };
+    }
     throw new Error('Acción desconocida');
   },
   avisar: aviso => avisosPush.enviar(aviso)
