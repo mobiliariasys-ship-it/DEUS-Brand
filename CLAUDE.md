@@ -152,6 +152,11 @@ y la prueba al dueño. Sin correos de clientes. Si se configura
 las promos salen desde ahí y su reputación no arrastra a los avisos de venta.
 `frenoGmail`: mientras Gmail retenga la mitad o más de los correos, el
 marketing masivo a Gmail (recordatorios, rescate, carrito abandonado) espera
-solo y se reanuda cuando Gmail vuelve a entregar (`FRENO_GMAIL=0` lo apaga).
+solo, y el premio de un giro nuevo de la ruleta a Gmail no se manda: el código
+queda en la pantalla, que pide guardarlo (`correoEnPausa`, suma a `frenados`).
+Cuando Gmail vuelve a entregar, se reanuda de a poco: como mucho 4, 8 y 16
+correos masivos a Gmail por hora los tres primeros días (`vuelveDeAPoco`) y
+desde el cuarto sin tope (`FRENO_GMAIL=0` apaga todo esto). La ruleta además
+pregunta «¿Quisiste decir …@gmail.com?» si el dominio parece mal escrito.
 Si el Gmail de respaldo conecta (`gmailSmtpDesdeServidor.ok`), los avisos al
 dueño salen por su propio Gmail (`AVISOS_POR_GMAIL=0` lo apaga).

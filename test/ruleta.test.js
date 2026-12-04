@@ -359,8 +359,10 @@ test('el servidor limita los intentos (girar, consultar códigos y elegir color)
                    'codigoConsultaIp = limitador(30, DIEZ_MIN)', 'codigoFalloIp = limitador(10, DIEZ_MIN)', 'colorIp = limitador(20, DIEZ_MIN)']) {
     assert.ok(src.includes(l), 'falta ' + l);
   }
-  // Al navegador va r.publico (sin el código si ya había girado), nunca r.paraCorreo.
-  assert.ok(src.includes('res.json(r.publico);'));
+  // Al navegador va r.publico (sin el código si ya había girado), nunca
+  // r.paraCorreo. Con el freno por Gmail lleva además correoEnPausa (ver
+  // test/freno-gmail-ruleta.test.js).
+  assert.ok(src.includes('res.json(enPausa ? { ...r.publico, correoEnPausa: true } : r.publico);'));
   assert.ok(!src.includes('res.json(r.paraCorreo'));
 });
 
@@ -656,8 +658,8 @@ test('el servidor tiene la ruta del otro lanzamiento, con los frenos del giro', 
   const ep = src.slice(i, src.indexOf('\n});', i));
   assert.ok(ep.includes('giroPedidoIp.lleno(ip)') && ep.includes('giroPedidoIp.anotar(ip)'));
   assert.ok(ep.includes("giroNuevoTodos.lleno('todos')"));
-  assert.ok(ep.includes('res.json(r.publico);') && !ep.includes('res.json(r.paraCorreo'));
-  assert.ok(ep.includes('enviarPremioRuleta(r.paraCorreo)'), 'los dos códigos van al correo');
+  assert.ok(ep.includes('res.json(enPausa ? { ...r.publico, correoEnPausa: true } : r.publico);') && !ep.includes('res.json(r.paraCorreo'));
+  assert.ok(ep.includes('enviarPremioRuleta(r.paraCorreo)'), 'los dos códigos van al correo (salvo con el freno por Gmail)');
 });
 
 test('el correo del segundo lanzamiento trae los dos códigos, cada uno con su botón', async () => {

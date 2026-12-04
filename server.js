@@ -9,7 +9,7 @@ const flowRoutes = require('./routes/flow');
 const equipoRoutes = require('./routes/equipo');
 const chatRoutes = require('./routes/chat');
 const atletas = require('./services/atletas');
-const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, alFrenoGmail } = require('./services/email');
+const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, premioEnPausa, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, alFrenoGmail } = require('./services/email');
 const colores_ = require('./services/colores');
 const correo_ = require('./services/correo');
 const ruleta_ = require('./services/ruleta');
@@ -496,9 +496,13 @@ app.post('/ruleta/girar', async (req, res) => {
     const r = await ruleta_.servicio().girar(correo_.normalizar(email), { huella: huellaConexion(ip), origen });
     if (!r.yaGiro) { giroNuevoIp.anotar(ip); giroNuevoTodos.anotar('todos'); }
     // El código viaja SIEMPRE al correo del dueño; si ya había girado, en la
-    // pantalla no se muestra (r.publico no lo trae).
-    if (r.reenviar) enviarPremioRuleta(r.paraCorreo).catch(e => console.error('[ruleta] correo del premio:', e.message));
-    res.json(r.publico);
+    // pantalla no se muestra (r.publico no lo trae). Excepción: con el freno por
+    // Gmail puesto, el premio de un giro nuevo a Gmail no se manda (Gmail lo
+    // retiene y le baja la reputación al dominio): el código ya sale en la
+    // pantalla, que le pide guardarlo (correoEnPausa).
+    const enPausa = !r.yaGiro && premioEnPausa(r.paraCorreo && r.paraCorreo.email);
+    if (r.reenviar && !enPausa) enviarPremioRuleta(r.paraCorreo).catch(e => console.error('[ruleta] correo del premio:', e.message));
+    res.json(enPausa ? { ...r.publico, correoEnPausa: true } : r.publico);
   } catch (e) {
     if (e.codigoError) return res.status(400).json({ error: e.message, campo: 'email' });
     console.error('[ruleta/girar]', e.message);
@@ -520,8 +524,11 @@ app.post('/ruleta/otra', async (req, res) => {
   try {
     const r = await ruleta_.servicio().otroLanzamiento(correo_.normalizar(email), codigo);
     if (!r.yaLanzo) giroNuevoTodos.anotar('todos');
-    if (r.reenviar) enviarPremioRuleta(r.paraCorreo).catch(e => console.error('[ruleta] correo de los dos premios:', e.message));
-    res.json(r.publico);
+    // Igual que en /ruleta/girar: con el freno por Gmail, los dos códigos quedan
+    // solo en la pantalla.
+    const enPausa = !r.yaLanzo && premioEnPausa(r.paraCorreo && r.paraCorreo.email);
+    if (r.reenviar && !enPausa) enviarPremioRuleta(r.paraCorreo).catch(e => console.error('[ruleta] correo de los dos premios:', e.message));
+    res.json(enPausa ? { ...r.publico, correoEnPausa: true } : r.publico);
   } catch (e) {
     if (e.codigoError) return res.status(400).json({ error: e.message, tipo: e.codigoError });
     console.error('[ruleta/otra]', e.message);

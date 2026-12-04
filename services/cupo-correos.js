@@ -30,9 +30,17 @@ const MAX_ADJUNTOS = 1024 * 1024; // fotos de una reseña: si pesan más, se rei
 // Mientras Gmail retenga la mitad o más de los últimos correos (con 10 o más
 // de muestra), el marketing MASIVO a Gmail (recordatorios, rescate, 11:11,
 // carrito abandonado) espera; se suelta solo cuando baja del 25 %. Los correos
-// de venta y el premio de la ruleta (lo pidió la persona) siguen saliendo.
+// de venta siguen saliendo. El premio de la ruleta a Gmail tampoco se manda
+// en un giro nuevo: el código sale en la pantalla para copiarlo (server.js,
+// /ruleta/girar con email.premioEnPausa; aprobado por el dueño el 4-dic-2026).
 // FRENO_GMAIL=0 lo apaga.
 const FRENO_MIN = 10, FRENO_ON = 0.5, FRENO_OFF = 0.25;
+// Al soltarse el freno, el marketing masivo a Gmail vuelve de a poco: Google
+// pide no subir el volumen de golpe después de una pausa (Postmaster, 4-dic-2026).
+// Como mucho 4 por hora el primer día, 8 el segundo y 16 el tercero; desde el
+// cuarto, sin tope. Lo que no alcanza a salir espera la próxima vuelta.
+const RAMPA_GMAIL = [4, 8, 16];
+const HORA_MS = 60 * 60 * 1000;
 function proveedorDe(correo) {
   const d = String(correo || '').toLowerCase().split('@')[1] || '';
   if (/^(gmail|googlemail)\.com$/.test(d)) return 'gmail';
@@ -69,7 +77,7 @@ function crearCupo({
   esperaGuardar = 2000
 } = {}) {
   let st = null, cargando = null, guardarT = null;
-  const vacio = () => ({ envios: [], retenidos: [], sinCupoHasta: 0, ultimoError: null, cola: [], ventas: [], prueba: null, freno: null });
+  const vacio = () => ({ envios: [], retenidos: [], sinCupoHasta: 0, ultimoError: null, cola: [], ventas: [], prueba: null, freno: null, gmailMasivo: [] });
   const lista = v => Array.isArray(v) ? v : [];
 
   function cargar() {
@@ -89,6 +97,7 @@ function crearCupo({
             v.ventas = lista(d.ventas).slice(-20);
             v.prueba = d.prueba || null;
             v.freno = d.freno && typeof d.freno === 'object' ? d.freno : null;
+            v.gmailMasivo = lista(d.gmailMasivo).filter(Number.isFinite);
           }
           st = v;
           return st;
@@ -112,6 +121,17 @@ function crearCupo({
     st.envios = st.envios.filter(e => t - e.t < DIA);
     st.retenidos = st.retenidos.filter(x => t - x < DIA);
     st.cola = st.cola.filter(c => t - c.creado < VIDA_COLA);
+    st.gmailMasivo = st.gmailMasivo.filter(x => t - x < HORA_MS);
+  }
+
+  // Cuántos correos masivos a Gmail pueden salir por hora mientras vuelve de a
+  // poco después del freno (0 = sin tope).
+  function topeRampa(t) {
+    if (frenoApagado() || !st.freno || st.freno.activo) return 0;
+    const s = Date.parse(st.freno.suelto);
+    if (isNaN(s) || t < s) return 0;
+    const dia = Math.floor((t - s) / DIA);
+    return dia < RAMPA_GMAIL.length ? RAMPA_GMAIL[dia] : 0;
   }
 
   // ¿Puede salir un correo de marketing? { ok } o { ok:false, motivo } (el
@@ -126,6 +146,10 @@ function crearCupo({
       guardar();
       return { ok: false, motivo: 'Gmail está reteniendo los correos del dominio (quota): el marketing a Gmail espera para que pasen los de las ventas' };
     }
+    const tope = masivo && proveedorDe(to) === 'gmail' ? topeRampa(t) : 0;
+    if (tope && st.gmailMasivo.length >= tope) {
+      return { ok: false, motivo: 'Gmail recién volvió a entregar (quota): el marketing a Gmail vuelve de a poco, ' + tope + ' por hora' };
+    }
     let motivo = '';
     if (st.sinCupoHasta > t) motivo = 'Resend se quedó sin cupo hace poco (quota): el marketing espera para no quitarle correos a las ventas';
     else {
@@ -134,7 +158,10 @@ function crearCupo({
         motivo = 'Cupo del día reservado para los correos de las ventas (quota): ' + st.envios.length + ' de ' + lim + ' enviados en 24 h';
       }
     }
-    if (!motivo) return { ok: true };
+    if (!motivo) {
+      if (tope) { st.gmailMasivo.push(t); guardar(); }
+      return { ok: true };
+    }
     st.retenidos.push(t);
     guardar();
     return { ok: false, motivo };
@@ -189,15 +216,27 @@ function crearCupo({
     if (frenoApagado()) activo = false;
     else if (!antes && total >= FRENO_MIN && tasa >= FRENO_ON) activo = true;
     else if (antes && (total < FRENO_MIN || tasa < FRENO_OFF)) activo = false;
+    // Cuándo se soltó: desde ahí el marketing masivo a Gmail vuelve de a poco.
+    const suelto = activo ? null : antes ? new Date(t).toISOString() : (st.freno && st.freno.suelto) || null;
     st.freno = {
       activo,
       desde: activo ? (antes && st.freno.desde ? st.freno.desde : new Date(t).toISOString()) : null,
       revisado: new Date(t).toISOString(),
       gmail: { total, sinEntregar: sin },
-      frenados: activo && antes ? (st.freno.frenados || 0) : 0
+      frenados: activo && antes ? (st.freno.frenados || 0) : 0,
+      ...(suelto ? { suelto } : {})
     };
     await guardar(true);
     return { ...st.freno, cambio: activo !== antes };
+  }
+
+  // Un correo que no salió por el freno sin pasar por puedeMarketing (el premio
+  // de la ruleta a Gmail, que va a la pantalla): se suma a los frenados.
+  async function anotarFrenado() {
+    await cargar();
+    if (!frenoActivo()) return;
+    st.freno.frenados = (st.freno.frenados || 0) + 1;
+    guardar();
   }
 
   // La prueba que hace el servidor al arrancar (ver email.probarCorreoDueno).
@@ -270,12 +309,16 @@ function crearCupo({
       ultimoError: st.ultimoError,
       ultimosCorreosDeVenta: st.ventas.slice(-10).reverse().map(({ id, ...v }) => (id && entregas && entregas[id] ? { ...v, entrega: entregas[id] } : v)),
       pruebaAlDueno: st.prueba,
-      frenoGmail: st.freno ? { ...st.freno, activo: frenoActivo(), ...(frenoApagado() ? { nota: 'apagado con FRENO_GMAIL=0' } : {}) } : null,
+      frenoGmail: st.freno ? {
+        ...st.freno, activo: frenoActivo(),
+        ...(frenoApagado() ? { nota: 'apagado con FRENO_GMAIL=0' } : {}),
+        ...(topeRampa(t) ? { vuelveDeAPoco: 'el marketing masivo a Gmail sale como mucho ' + topeRampa(t) + ' por hora (' + st.gmailMasivo.length + ' en la última hora); sube cada día y desde el cuarto no tiene tope' } : {})
+      } : null,
       colaVentas: { pendientes: st.cola.length, masAntiguo: masAntiguo ? new Date(masAntiguo).toISOString() : null }
     };
   }
 
-  return { puedeMarketing, registrar, encolar, reintentar, resumen, ventaPorOtroLado, ventasPorRevisar, prueba, frenoActivo, ajustarFreno, _estado: () => st };
+  return { puedeMarketing, registrar, encolar, reintentar, resumen, ventaPorOtroLado, ventasPorRevisar, prueba, frenoActivo, ajustarFreno, anotarFrenado, _estado: () => st };
 }
 
 let instancia = null;

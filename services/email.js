@@ -469,6 +469,15 @@ function avisarFreno(f) {
 }
 // Para el rescate y los recordatorios: ¿el marketing a este correo espera?
 const frenadoPara = correo => cupo.frenoActivo() && proveedorDe(correo) === 'gmail';
+// El premio de un giro nuevo, con el freno puesto y un correo de Gmail: no se
+// manda (el código ya sale en la pantalla con «Copiar») y se suma a los
+// frenados. Cada correo que Gmail retiene le sigue bajando la reputación al
+// dominio (pedido del dueño, 4-dic-2026). Devuelve true si no hay que mandarlo.
+function premioEnPausa(correo) {
+  if (!frenadoPara(correo)) return false;
+  Promise.resolve().then(() => cupo.anotarFrenado()).catch(e => console.error('[email] anotarFrenado:', e.message));
+  return true;
+}
 
 // En palabras, qué está pasando con los correos (para el dueño y la IA).
 function diagnosticoCorreos(res, dominio, ent, pan) {
@@ -1400,4 +1409,4 @@ async function enviarGanadorSorteo(datos) {
   return ok;
 }
 
-module.exports = { alFrenoGmail, frenadoPara, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };
+module.exports = { alFrenoGmail, frenadoPara, premioEnPausa, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };

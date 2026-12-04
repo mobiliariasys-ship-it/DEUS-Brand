@@ -2112,6 +2112,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 .rl-btn[disabled]{opacity:.7;cursor:default;}
 .rl-err{min-height:0;font-size:12.5px;color:#ff8a8a;text-align:left;}
 .rl-err:empty{display:none;}
+.rl-sug{background:none;border:0;padding:0;font:inherit;font-weight:700;color:#fff;text-decoration:underline;text-underline-offset:3px;cursor:pointer;word-break:break-all;}
 .rl-no{display:inline-block;margin:8px auto 0;font-size:12px;color:#8a8a93;text-decoration:underline;text-underline-offset:3px;background:none;border:0;font-family:inherit;cursor:pointer;}
 .rl-fino{font-size:10.5px;color:#73737c;margin-top:8px;line-height:1.45;}
 .rl-fino a{color:#a9a9b0;text-decoration:underline;text-underline-offset:2px;}
@@ -2629,12 +2630,48 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     return '<video class="rl-sb-caja" autoplay muted playsinline preload="auto" poster="img/sorteo-caja-inicio.webp" aria-hidden="true">' +
       '<source src="img/sorteo-caja.webm" type="video/webm"><source src="img/sorteo-caja.mp4" type="video/mp4"></video>';
   }
+  // «¿Quisiste decir …@gmail.com?» (pedido del dueño, 4-dic-2026): si el
+  // dominio se parece mucho a uno común sin serlo (gmial.com, hotmal.com,
+  // gmail.cl, gmail.con), la primera vez lo sugiere con un botón que lo corrige
+  // y gira; si vuelve a apretar «Girar», va tal como lo escribió. Un correo mal
+  // escrito rebota y le baja la reputación al dominio.
+  var DOM_COMUNES = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'icloud.com', 'live.com'];
+  // Reales y parecidos a uno común: a estos no se les sugiere nada.
+  var DOM_REALES = ['mail.com', 'email.com', 'ymail.com', 'live.cl', 'live.ca', 'hotmail.cl', 'outlook.cl'];
+  var correoSinSugerir = '';
+  function distancia(a, b) {
+    var fila = [], i, j, previo, tmp;
+    for (j = 0; j <= b.length; j++) fila[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      previo = fila[0]; fila[0] = i;
+      for (j = 1; j <= b.length; j++) {
+        tmp = fila[j];
+        fila[j] = Math.min(fila[j] + 1, fila[j - 1] + 1, previo + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+        previo = tmp;
+      }
+    }
+    return fila[b.length];
+  }
+  function sugerirCorreo(correo) {
+    var at = correo.lastIndexOf('@'), dom = correo.slice(at + 1), mejor = '', dmin = 3;
+    if (at < 1 || DOM_COMUNES.indexOf(dom) >= 0 || DOM_REALES.indexOf(dom) >= 0) return '';
+    for (var i = 0; i < DOM_COMUNES.length; i++) { var d = distancia(dom, DOM_COMUNES[i]); if (d < dmin) { dmin = d; mejor = DOM_COMUNES[i]; } }
+    return mejor ? correo.slice(0, at + 1) + mejor : '';
+  }
   function intentarGiro() {
     if (girando) return;
     var inp = document.getElementById('rl-email'), err = document.getElementById('rl-err'), btn = document.getElementById('rl-btn');
     var correo = String(inp.value || '').trim().toLowerCase().replace(/\s+/g, '');
     err.textContent = '';
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(correo)) { err.textContent = 'Escribe tu correo para mandarte el premio.'; inp.focus(); return; }
+    var sug = correo !== correoSinSugerir ? sugerirCorreo(correo) : '';
+    if (sug) {
+      correoSinSugerir = correo;
+      err.innerHTML = '¿Quisiste decir <button type="button" class="rl-sug" id="rl-sug">' + esc(sug) + '</button>?';
+      evento('ruleta-sugerencia');
+      document.getElementById('rl-sug').addEventListener('click', function () { inp.value = sug; evento('ruleta-corrigio'); intentarGiro(); });
+      return;
+    }
     correoUsado = correo;
     btn.disabled = true; btn.textContent = 'Girando…'; inp.readOnly = true;
     evento('ruleta-giro');
@@ -2642,7 +2679,10 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     var pedido = fetch(base + '/ruleta/girar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: correo, origen: origenRuleta || 'pestana' }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.premio) { var e = new Error(d.error || 'error'); e.campo = d.campo; throw e; } return d; }); });
     girar(pedido, function (d) {
-      var e = leer(); e.estado = 'giro'; e.email = correo; e.codigo = d.codigo; e.premio = d.premio; e.color = d.color; e.vence = d.vence; e.yaGiro = !!d.yaGiro; e.usado = !!d.usado; e.giroEn = Date.now(); delete e.otro; e.sorteo = d.sorteo ? d.sorteo.mes : null; guardar(e);
+      var e = leer(); e.estado = 'giro'; e.email = correo; e.codigo = d.codigo; e.premio = d.premio; e.color = d.color; e.vence = d.vence; e.yaGiro = !!d.yaGiro; e.usado = !!d.usado; e.giroEn = Date.now(); delete e.otro; e.sorteo = d.sorteo ? d.sorteo.mes : null;
+      // Gmail retiene los correos (freno): el premio no se mandó y el código
+      // queda solo en la pantalla, que le pide guardarlo.
+      e.sinCorreo = !!d.correoEnPausa; guardar(e);
       // Código nuevo y sin usar: ya se le puede ofrecer otro lanzamiento.
       if (d.codigo && !d.yaGiro && !d.usado) armarOtroLanzamiento(d.codigo);
       // El correo del premio ya va en camino: si es un descuento, queda
@@ -2676,8 +2716,11 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     var giroFinal = rotFinal != null ? rotFinal : destino(ultimo.id);
     var titulo = nombrePremio(pr);
     var tag = e.yaGiro ? 'Ya giraste con este correo' : '¡Ganaste!';
-    var enviado = '<div class="rl-ok"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7fc9a0" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Te lo enviamos a ' + esc(e.email) + '</div>' +
-      '<div class="rl-fino" style="margin:-6px 0 10px">Úsalo comprando con ese mismo correo. Un código por compra.</div>';
+    var enviado = e.sinCorreo
+      ? '<div class="rl-ok"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7fc9a0" stroke-width="2.4" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>Guárdalo ahora: cópialo o sácale una captura</div>' +
+        '<div class="rl-fino" style="margin:-6px 0 10px">Úsalo comprando con ' + esc(e.email) + '. Un código por compra.</div>'
+      : '<div class="rl-ok"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7fc9a0" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Te lo enviamos a ' + esc(e.email) + '</div>' +
+        '<div class="rl-fino" style="margin:-6px 0 10px">Úsalo comprando con ese mismo correo. Un código por compra.</div>';
     var cod = '<div class="rl-cod"><div><div class="k">Tu código</div><div class="v">' + esc(e.codigo) + '</div></div><button type="button" class="rl-copiar" id="rl-copiar">Copiar</button></div>';
     var medio = '';
     var vencido = venceMs && Date.now() > venceMs;
@@ -2693,7 +2736,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       // ese correo (si no, cualquiera vería el premio de otro escribiendo su correo).
       medio = '<p class="rl-texto">Ya giraste con este correo. Por seguridad, tu código <b>solo llega a ese correo</b>: búscalo en tu bandeja de entrada (o en spam). Ahí está el botón para usarlo.</p>';
     } else if (dos) {
-      medio = '<p class="rl-texto">Te mandamos los dos a <b>' + esc(e.email) + '</b>. <b>Elige uno:</b> al usarlo, el otro se anula.</p>' +
+      medio = '<p class="rl-texto">' + (e.sinCorreo ? '<b>Guárdalos:</b> cópialos o sácales una captura.' : 'Te mandamos los dos a <b>' + esc(e.email) + '</b>.') + ' <b>Elige uno:</b> al usarlo, el otro se anula.</p>' +
         '<div class="rl-ops">' + opcion({ codigo: e.codigo, premio: pr }, '1er lanzamiento', 0, vencido) +
         opcion({ codigo: e.otro.codigo, premio: e.otro.premio }, '2º lanzamiento', 1, vencido) + '</div>';
     } else if (pr.tipo === 'descuento') {
@@ -2792,7 +2835,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         var n = leer();
         if (!d.yaGiro) {
           // Igual que un giro nuevo en intentarGiro: premio y código nuevos.
-          n = { estado: 'giro', email: e.email, codigo: d.codigo, premio: d.premio, color: d.color, vence: d.vence, yaGiro: false, usado: false, giroEn: Date.now() };
+          n = { estado: 'giro', email: e.email, codigo: d.codigo, premio: d.premio, color: d.color, vence: d.vence, yaGiro: false, usado: false, giroEn: Date.now(), sinCorreo: !!d.correoEnPausa };
           rotFinal = null;
           if (d.codigo && typeof armarOtroLanzamiento === 'function') armarOtroLanzamiento(d.codigo);
           if (d.codigo && typeof ponerPremioGanado === 'function') ponerPremioGanado(d);
@@ -2861,7 +2904,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
       '<span class="rl-tag">🎁 Otra oportunidad</span>' +
       '<div class="rl-tit">Lanza <b>otra vez</b></div>' +
-      '<p class="rl-sub">Tienes otra oportunidad de lanzamiento: te sale un premio distinto a tu <b>' + esc(nombrePremio(pr)) + '</b> y te mandamos los dos para que elijas.</p>' +
+      '<p class="rl-sub">Tienes otra oportunidad de lanzamiento: te sale un premio distinto a tu <b>' + esc(nombrePremio(pr)) + '</b> y ' + (e.sinCorreo ? 'eliges cuál de los dos usar' : 'te mandamos los dos para que elijas') + '.</p>' +
       rueda(rot, undefined, gajoApagado) +
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
       '<button class="rl-btn" id="rl-btn" type="button">Lanzar otra vez</button>' +
@@ -2878,7 +2921,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     var pedido = fetch(base + '/ruleta/otra', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e.email, codigo: e.codigo }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.premio) { var x = new Error(d.error || 'error'); x.tipo = d.tipo; throw x; } return d; }); });
     girar(pedido, function (d) {
-      var est = leer(); est.otro = { codigo: d.codigo, premio: d.premio, color: d.color }; est.vence = d.vence; guardar(est);
+      var est = leer(); est.otro = { codigo: d.codigo, premio: d.premio, color: d.color }; est.vence = d.vence; est.sinCorreo = !!d.correoEnPausa; guardar(est);
       // Si el segundo es un descuento mejor, la página pasa a mostrar ese
       // (igual elige cuál usar en la pantalla de los dos premios).
       if (typeof ponerPremioGanado === 'function') ponerPremioGanado(d, est.codigo);
