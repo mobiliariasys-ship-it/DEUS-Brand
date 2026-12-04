@@ -3125,7 +3125,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     // Mismo origen (DEUS_API_BASE=''), así que application/json no dispara
     // preflight y el beacon sale directo.
     window.deusEvento=function(ev){ try{ if(!ev)return; var f='deus-ev-'+ev; if(sessionStorage.getItem(f))return; sessionStorage.setItem(f,'1');
-      var url=base+'/track/event', cuerpo=JSON.stringify({ev:ev,esOwner:esOwner()});
+      var url=base+'/track/event', cuerpo=JSON.stringify({ev:ev,sid:sid,esOwner:esOwner()});
       if(navigator.sendBeacon){ try{ if(navigator.sendBeacon(url,new Blob([cuerpo],{type:'application/json'}))) return; }catch(e){} }
       fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:cuerpo}).catch(function(){}); }catch(e){} };
     ping(nueva);

@@ -36,6 +36,8 @@ const avisosPush = require('./services/avisos-push');
 const resenas = require('./services/resenas');
 const usoPanel_ = require('./services/uso-panel');
 const impuestos_ = require('./services/impuestos');
+const actividad_ = require('./services/actividad');
+const correos_ = require('./services/correos');
 
 // Precio AUTORITATIVO: es el que se cobra, con stock y en modo reserva. El
 // sitio lo lee de /stock y muestra exactamente esto, así no puede pasar que la
@@ -881,6 +883,8 @@ app.post('/track/checkout', (req, res) => {
 // Conducta del visitante: scroll por secciones, clicks, dispositivo, fuente.
 app.post('/track/event', (req, res) => {
   metrics.registrarEvento(req.body?.ev, !!req.body?.esOwner);
+  // Y el recorrido de esa visita, para la IA DEUS (services/actividad.js).
+  if (!req.body?.esOwner) actividad.registrar(req.body?.sid, req.body?.ev);
   res.sendStatus(204);
 });
 
@@ -888,6 +892,7 @@ app.post('/track/event', (req, res) => {
 // para cruzar qué acción lleva más a comprar (p. ej. girar el 360°).
 app.post('/track/conversion', (req, res) => {
   metrics.registrarConversion(req.body?.acciones, req.body?.orden, !!req.body?.esOwner);
+  if (!req.body?.esOwner) actividad.compra(req.body?.sid);
   res.sendStatus(204);
 });
 
@@ -1435,6 +1440,40 @@ app.post('/admin/recomendaciones', async (req, res) => {
 // "Hacerlo". A la IA solo le llegan números (ver services/asistente.js).
 // Mismo truco que las recomendaciones contra el corte de ~26 s de Netlify: el
 // POST deja el mensaje y responde al tiro; el panel pregunta con el GET.
+// ── La IA DEUS mira la tienda en vivo (pedido del dueño, 4-dic-2026: "que
+// analice cada movimiento dentro de la web, cada correo que llega, que tenga
+// vida y sea como un socio"). Cada cosa que pasa le llega como «novedad» y
+// ella decide si vale la pena avisarle al dueño (services/asistente.js).
+const actividad = actividad_.crear({ load: persist.load, save: persist.save, alNovedad: n => asistente.novedad(n) });
+const correos = correos_.servicio({ load: persist.load, save: persist.save });
+const plataNov = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
+metrics.alVender((v, resumen) => {
+  actividad.ventaConfirmada();
+  const que = v.soloTapones ? 'tapones'
+    : (v.unidades > 1 ? v.unidades + ' bandas' : '1 banda') + (v.tapones ? ' + tapones' : '') + (v.correas ? ' + correas' : '');
+  const hoy = (resumen && resumen.hoy) || { count: 0, monto: 0 };
+  return asistente.novedad({ tipo: 'venta', texto: 'Venta de ' + plataNov(v.monto) + ': ' + que + (v.metodo ? ' por ' + v.metodo : '') + '. Hoy van ' + hoy.count + ' (' + plataNov(hoy.monto) + ').' });
+});
+chatLog.alEscalar(conv => asistente.novedad({
+  tipo: 'chat', alta: true,
+  texto: 'Un cliente del chat de la web pidió hablar con una persona (' + (Array.isArray(conv.turnos) ? conv.turnos.length : 0) + ' preguntas al bot). Está en la sección Chat del panel y te llegó por correo.'
+}));
+// El Apps Script del Gmail del dueño (automatizacion/gmail-correos-ia.gs).
+app.post('/admin/correos', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try {
+    const nuevos = await correos.agregar(req.body && req.body.correos);
+    if (nuevos.length) {
+      const lista = nuevos.slice(0, 6).map(c => '«' + c.asunto + '» de ' + c.de).join('; ');
+      asistente.novedad({ tipo: 'correo', texto: (nuevos.length === 1 ? 'Llegó 1 correo: ' : 'Llegaron ' + nuevos.length + ' correos: ') + lista + (nuevos.length > 6 ? '…' : '') + ' (detalle con ver_correos)' });
+    }
+    res.json({ ok: true, nuevos: nuevos.length });
+  } catch (e) {
+    console.error('[correos]', e.message);
+    res.status(500).json({ error: 'No se pudo guardar' });
+  }
+});
+
 // Cómo usa el dueño el panel (services/uso-panel.js): lo manda admin.html.
 const usoPanel = usoPanel_.servicio({ load: persist.load, save: persist.save });
 app.post('/admin/uso-panel', async (req, res) => {
@@ -1459,15 +1498,17 @@ const asistente = asistente_.crearAsistente({
   save: persist.save,
   juntarDatos: async () => {
     const conTope = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
-    const [d, chats, uso, impuestos] = await Promise.all([
+    const [d, chats, uso, impuestos, ultimoCorreo] = await Promise.all([
       datosTienda(),
       chatLog.listar(200).catch(() => []),
       usoPanel.resumen().catch(() => null),
-      conTope(impuestosParaIA().catch(e => { console.error('[asistente] impuestos:', e.message); return null; }), 20000)
+      conTope(impuestosParaIA().catch(e => { console.error('[asistente] impuestos:', e.message); return null; }), 20000),
+      correos.ultimaLlegada().catch(() => null)
     ]);
     const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)));
-    return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos });
+    return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos, actividad: actividad.resumen(), ultimoCorreo });
   },
+  leerCorreos: n => correos.recientes(n),
   ejecutarAccion: async a => {
     if (a.tipo === 'pausar_campana') return metaAds.setStatus(a.campanaId, 'PAUSED');
     if (a.tipo === 'activar_campana') return metaAds.setStatus(a.campanaId, 'ACTIVE');
@@ -1806,6 +1847,7 @@ app.post('/resenas', async (req, res) => {
       photos: Array.isArray(photos) ? photos.slice(0, 4) : []
     };
     enviarResena(review).catch(e => console.error('[resena] email:', e.message));
+    asistente.novedad({ tipo: 'resena', texto: 'Un cliente mandó una reseña de ' + review.rating + ' estrellas' + (review.photos.length ? ' con fotos' : '') + ': «' + review.comment.slice(0, 160) + '». Llegó a tu correo para aprobarla.' });
     res.json({ ok: true });
   } catch (e) {
     console.error('[resena] Error:', e.message);
@@ -1927,5 +1969,6 @@ async function arrancar() {
   rescate_.iniciar(fuentesPromo);
   // IA DEUS: sus revisiones solas (9, 13, 17 y 21 h de Chile), con aviso push.
   asistente.iniciarAgenda();
+  actividad.iniciar();
 }
 arrancar();

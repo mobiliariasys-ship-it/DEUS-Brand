@@ -2643,9 +2643,9 @@
     if (m.rol === 'aviso') return '<div class="ia-msg aviso">' + esc(m.texto) + '</div>';
     if (m.rol === 'dueno') return '<div class="ia-msg yo">' + esc(m.texto) + '<div class="ia-meta">' + esc(horaIA(m.fecha)) + '</div></div>';
     var id = Number(m.id);
-    return '<div class="ia-msg bot' + (m.tipo === 'revision' ? ' rev' : '') + '">' + formatoIA(m.texto) +
+    return '<div class="ia-msg bot' + (m.tipo === 'revision' || m.tipo === 'evento' ? ' rev' : '') + '">' + formatoIA(m.texto) +
       (m.accion ? accionHtmlIA(m.accion) : '') +
-      '<div class="ia-meta">' + (m.informe ? '<span class="ia-rev-tag">📋 Mejoras de hoy</span>' : m.tipo === 'revision' ? '<span class="ia-rev-tag">Revisión sola</span>' : '') +
+      '<div class="ia-meta">' + (m.informe ? '<span class="ia-rev-tag">📋 Mejoras de hoy</span>' : m.tipo === 'revision' ? '<span class="ia-rev-tag">Revisión sola</span>' : m.tipo === 'evento' ? '<span class="ia-rev-tag">👀 Lo vi en vivo</span>' : '') +
       '<span>' + esc(horaIA(m.fecha)) + '</span>' +
       '<button class="' + (m.valor === 'bien' ? 'on' : '') + '" onclick="valorarIA(' + id + ',\'bien\')" aria-label="Me sirvió" title="Me sirvió: la IA lo tiene en cuenta">👍</button>' +
       '<button class="' + (m.valor === 'mal' ? 'on' : '') + '" onclick="valorarIA(' + id + ',\'mal\')" aria-label="No me sirvió" title="No me sirvió: la IA cambia el enfoque">👎</button></div></div>';
@@ -2685,8 +2685,8 @@
       }
     }
     var sub = document.getElementById('ia-sub');
-    if (sub) sub.textContent = pensando ? (st.haciendo === 'revision' ? 'Revisando la tienda…' : 'Escribiendo…')
-      : (st.ultimaRevision ? 'Revisó la tienda ' + haceIA(st.ultimaRevision) : 'Tu socio · revisa la tienda todo el día') + (st.proximaRevision ? ' · próxima ' + st.proximaRevision : '');
+    if (sub) sub.textContent = pensando ? (st.haciendo === 'revision' ? 'Revisando la tienda…' : st.haciendo === 'evento' ? 'Mirando lo que pasó en la tienda…' : 'Escribiendo…')
+      : '👀 En vivo · ' + (st.novedadesPorMirar ? st.novedadesPorMirar + (st.novedadesPorMirar === 1 ? ' novedad' : ' novedades') + ' por mirar' : (st.ultimaRevision ? 'revisó ' + haceIA(st.ultimaRevision) : 'tu socio')) + (st.proximaRevision ? ' · próxima ' + st.proximaRevision : '');
     var dot = document.getElementById('ia-dot'); if (dot) dot.classList.toggle('pensando', pensando);
     var fab = document.getElementById('ia-fab'); if (fab) fab.classList.toggle('pensando', pensando);
     var nm = document.getElementById('ia-nmem'); if (nm) nm.textContent = st.memoria.length;
