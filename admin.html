@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<!-- Instalable en la pantalla de inicio: en iPhone es la única forma de que
+     lleguen los avisos de venta (Safari no los permite en una pestaña). -->
+<link rel="manifest" href="/admin.webmanifest">
+<meta name="theme-color" content="#020609">
+<link rel="apple-touch-icon" href="/img/panel-icono-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DEUS Panel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>DEUS · Panel</title>
 <style>
   :root{
@@ -15,6 +24,8 @@
     --gold:#e7cf9c; --gold-deep:#c19a5b; --silver:#9a9a9a; /* compat JS */
   }
   *{box-sizing:border-box;}
+  /* iPhone agranda la letra sola al poner el celular de lado: se apaga. */
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'DM Sans',system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased;}
   .wrap{width:100%;}
 
@@ -26,6 +37,8 @@
   #login input:focus{border-color:var(--cyan);}
   #login button{width:100%;background:var(--green);color:#0c1a06;border:none;padding:14px;border-radius:11px;font-weight:800;font-size:.9rem;cursor:pointer;letter-spacing:.5px;}
   #login .err{color:#e08080;font-size:.78rem;min-height:1em;margin-top:10px;}
+  #login .login-otra{width:auto;background:none;box-shadow:none;color:var(--muted);font-weight:500;font-size:.78rem;padding:8px 10px;margin-top:6px;text-decoration:underline;letter-spacing:0;}
+  #login .login-otra[hidden],#loginForm[hidden]{display:none;}
 
   /* Shell: sidebar + main */
   .shell{display:flex;min-height:100vh;}
@@ -45,6 +58,9 @@
   .h-title p{margin:5px 0 0;color:var(--muted);font-size:.85rem;}
   .h-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
   .updated{font-size:.64rem;color:var(--faint);letter-spacing:.5px;}
+  /* Si la pantalla es más baja que el menú (ventana chica), el menú se
+     desplaza solo, sin arrastrar la página. */
+  .sidebar{overflow-y:auto;overscroll-behavior:contain;}
   .aviso-btn{background:#161616;border:1px solid #2c2c2c;color:#aaa;border-radius:20px;padding:6px 14px;font-size:.72rem;cursor:pointer;font-family:inherit;}
   .aviso-btn:hover{border-color:#444;color:#ddd;}
   .aviso-btn.on{border-color:rgba(143,206,74,.45);color:var(--green);}
@@ -392,9 +408,12 @@
   .graficos section{margin-bottom:0;}
 
   @media(max-width:980px){ .two-col{grid-template-columns:minmax(0,1fr);} }
-  @media(max-width:820px){
+  /* Celular de pie, o de lado (más de 820 px de ancho pero muy bajo): menú
+     horizontal arriba. Antes, con el celular de lado salía el menú de
+     escritorio pegado a la izquierda, sin poder bajar a sus últimos botones. */
+  @media(max-width:820px),(max-height:520px) and (pointer:coarse){
     .shell{flex-direction:column;}
-    .sidebar{width:100%;height:auto;position:static;flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--border-soft);padding:12px;gap:4px;align-items:center;}
+    .sidebar{width:100%;height:auto;position:static;flex-direction:row;overflow-x:auto;overflow-y:hidden;border-right:none;border-bottom:1px solid var(--border-soft);padding:12px;gap:4px;align-items:center;}
     .side-logo{padding:6px 10px;white-space:nowrap;}
     .nav-i{width:auto;white-space:nowrap;}
     .nav-sep{display:none;}
@@ -456,11 +475,11 @@
     background:linear-gradient(180deg,rgba(2,6,9,.42),rgba(2,6,9,.58)),
                url(img/panel-fondo.webp) center / cover no-repeat,
                var(--bg);}
-  @media(min-width:1921px),(min-width:821px) and (min-resolution:1.5dppx){
+  @media(min-width:1921px),(min-width:821px) and (min-height:521px) and (min-resolution:1.5dppx){
     body::before{background:linear-gradient(180deg,rgba(2,6,9,.42),rgba(2,6,9,.58)),
                url(img/panel-fondo-4k.webp) center / cover no-repeat,
                var(--bg);} }
-  @media(max-width:820px){ body::before{background:linear-gradient(180deg,rgba(2,6,9,.5),rgba(2,6,9,.72)),
+  @media(max-width:820px),(max-height:520px) and (pointer:coarse){ body::before{background:linear-gradient(180deg,rgba(2,6,9,.5),rgba(2,6,9,.72)),
     url(img/panel-fondo.webp) 30% center / cover no-repeat,var(--bg);} }
   /* Con la tinta en movimiento, el ::before deja solo el velo y debajo va el
      canvas. */
@@ -606,7 +625,7 @@
   .ia-send:disabled{opacity:.4;cursor:default;}
   .ia-send svg{width:17px;height:17px;}
   .ia-pie{font-size:.62rem;color:#6f7890;margin-top:7px;text-align:center;}
-  @media(max-width:600px){
+  @media(max-width:600px),(max-height:520px) and (pointer:coarse){
     .ia-fab{padding:12px 16px;font-size:.76rem;bottom:16px;right:16px;border-radius:14px;}
     .ia-fab svg{width:22px;height:22px;}
     .ia-panel{right:16px;bottom:16px;height:calc(100vh - 32px);height:calc(100dvh - 32px);}
@@ -692,7 +711,7 @@
     .stat .v small{display:block;margin-top:4px;font-size:.7rem;}
     .bento .stat.hero .v small{display:inline;margin-top:0;}
   }
-  @media(max-width:820px){
+  @media(max-width:820px),(max-height:520px) and (pointer:coarse){
     section,.stat,.vm-caja{-webkit-backdrop-filter:blur(12px) saturate(130%);backdrop-filter:blur(12px) saturate(130%);}
   }
   /* Si el sistema pide menos transparencias, tarjetas sólidas. */
@@ -708,10 +727,13 @@
   <!-- LOGIN -->
   <div id="login">
     <h1>DEUS · Panel privado</h1>
-    <p>Ingresa tu clave para ver el panel.</p>
-    <input id="key" type="password" placeholder="Clave (STOCK_KEY)" autocomplete="current-password">
-    <button onclick="entrar()">Entrar</button>
+    <p id="loginTxt">Ingresa tu clave para ver el panel.</p>
+    <div id="loginForm">
+      <input id="key" type="password" placeholder="Clave (STOCK_KEY)" autocomplete="current-password">
+      <button onclick="entrar()">Entrar</button>
+    </div>
     <div class="err" id="loginErr"></div>
+    <button type="button" class="login-otra" id="loginOtra" onclick="otraClave()" hidden>Usar otra clave</button>
   </div>
 
   <!-- PANEL -->
@@ -1345,7 +1367,13 @@
 
 <script>
   var BASE=(location.hostname==='localhost'||location.hostname==='127.0.0.1')?'':'';
-  var clave=localStorage.getItem('deus-admin-key')||'';
+  // La clave queda guardada en este aparato para no pedirla en cada recarga.
+  // localStorage puede fallar (Safari en modo privado, almacenamiento lleno),
+  // así que todo pasa por estas tres funciones, que nunca lanzan error.
+  function leerClave(){ try{ return localStorage.getItem('deus-admin-key')||''; }catch(e){ return ''; } }
+  function guardarClave(k){ try{ localStorage.setItem('deus-admin-key',k); }catch(e){} }
+  function borrarClave(){ try{ localStorage.removeItem('deus-admin-key'); }catch(e){} }
+  var clave=leerClave();
   var tickets=[];
 
   function money(n){ return '$'+(Number(n)||0).toLocaleString('es-CL'); }
@@ -1373,10 +1401,26 @@
   function entrar(){
     var k=document.getElementById('key').value.trim();
     if(!k){ return; }
-    clave=k;
+    clave=k; intentosStats=0;
+    document.getElementById('loginErr').textContent='';
     cargar(true);
   }
-  function salir(){ localStorage.removeItem('deus-admin-key'); location.reload(); }
+  function salir(){ borrarClave(); location.reload(); }
+  // Pantalla de entrada: «conectando» (con clave guardada, sin el campo de
+  // clave, para que no parezca que hay que escribirla) o el formulario.
+  function modoConectando(txt){
+    document.getElementById('loginTxt').textContent=txt;
+    document.getElementById('loginForm').hidden=true;
+    document.getElementById('loginOtra').hidden=false;
+  }
+  function modoClave(err){
+    clearTimeout(reintentoStats);
+    document.getElementById('loginTxt').textContent='Ingresa tu clave para ver el panel.';
+    document.getElementById('loginForm').hidden=false;
+    document.getElementById('loginOtra').hidden=true;
+    document.getElementById('loginErr').textContent=err||'';
+  }
+  function otraClave(){ modoClave(''); var k=document.getElementById('key'); k.value=''; k.focus(); }
 
   // ── Reseñas cargadas desde el panel (services/resenas.js) ──
   // Lo que se publica acá aparece en el carrusel de la web en menos de un minuto.
@@ -3565,17 +3609,44 @@
     catch(e){ prompt('Copia:', t); }
   }
 
+  // Solo el 403 «Clave incorrecta» del propio servidor significa que la clave
+  // está mal. Todo lo demás es pasajero y la clave se conserva: el 404 o el 502
+  // que dan Render y Netlify mientras el servidor despierta o se publica una
+  // versión nueva, un corte de señal, una respuesta a medias. Antes ese 404
+  // borraba la clave guardada y el celular la volvía a pedir al recargar.
+  var panelListo=false, reintentoStats=null, intentosStats=0;
+  function respuestaStats(r){
+    return r.json().catch(function(){ return null; }).then(function(d){
+      var err=d&&d.error;
+      if(r.status===403 && err==='Clave incorrecta') throw new Error('clave');
+      if(r.status===404 && err==='No disponible') throw new Error('sin-clave');
+      if(!r.ok || !d){ var x=new Error('red'); x.detalle=r.status===429?err:''; throw x; }
+      return d;
+    });
+  }
   function cargar(primera){
-    fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(function(r){
-      if(r.status===403||r.status===404){ throw new Error('clave'); }
-      return r.json();
-    }).then(function(d){
-      if(primera){ localStorage.setItem('deus-admin-key',clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); pintarAvisoBtn(); activarPush(); }
+    fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(respuestaStats).then(function(d){
+      intentosStats=0;
+      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); pintarAvisoBtn(); activarPush(); }
       pintar(d);
       avisarVentas(d);
       cargarChats();
     }).catch(function(e){
-      if(e.message==='clave'){ document.getElementById('loginErr').textContent='Clave incorrecta.'; localStorage.removeItem('deus-admin-key'); }
+      var m=e&&e.message;
+      if(m==='clave'){
+        borrarClave();
+        // Cambiaron la clave con el panel abierto: se vuelve a la entrada.
+        if(panelListo){ location.reload(); return; }
+        clave=''; modoClave('Clave incorrecta.'); return;
+      }
+      if(panelListo) return; // el refresco de cada 5 s lo vuelve a intentar solo
+      if(m==='sin-clave'){ modoClave('El panel no está activado en el servidor (falta STOCK_KEY en Render).'); return; }
+      if(m!=='red'){ console.warn('[panel]', e); }
+      // Servidor dormido o publicando: se reintenta solo, cada vez un poco más tarde.
+      intentosStats++;
+      modoConectando((e&&e.detalle)||'Conectando con el servidor… si estaba dormido tarda hasta un minuto en despertar.');
+      clearTimeout(reintentoStats);
+      reintentoStats=setTimeout(function(){ cargar(true); }, Math.min(15, 2+intentosStats*2)*1000);
     });
   }
 
@@ -3728,9 +3799,24 @@
       avisoVentas.push = false; pintarAvisoBtn(); return false;
     });
   }
+  // En iPhone/iPad, Safari solo deja pedir avisos al panel instalado en la
+  // pantalla de inicio (iOS 16.4+): en una pestaña normal no existe
+  // `Notification`. Antes la campanita se escondía y en el celular no salía.
+  function esIOS(){ return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function esAppInstalada(){ try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
+  function avisoNoSoportado(){
+    if (esIOS() && !esAppInstalada()) return 'En iPhone el aviso de ventas funciona solo con el panel instalado:\n\n1. Abre deusbrand.cl/admin.html en Safari.\n2. Toca Compartir (el cuadrado con la flecha) → «Agregar a inicio».\n3. Abre el panel desde el ícono DEUS que quedó en tu pantalla, entra con tu clave y toca la campanita 🔔.';
+    if (esIOS()) return 'Este iPhone no acepta avisos desde una web. Actualízalo a iOS 16.4 o más nuevo (Ajustes → General → Actualización de software) y vuelve a tocar la campanita.';
+    return 'Este navegador no acepta notificaciones. Abre el panel en Chrome (Android) o Safari (iPhone) y toca la campanita de nuevo.';
+  }
   function pintarAvisoBtn(){
     var b = document.getElementById('aviso-btn'); if (!b) return;
-    if (!('Notification' in window)) { b.style.display = 'none'; return; }
+    if (!('Notification' in window)) {
+      b.classList.remove('on');
+      b.textContent = '🔔 Activar aviso de ventas';
+      b.title = 'Toca para ver cómo activarlo en este teléfono';
+      return;
+    }
     var ok = Notification.permission === 'granted';
     b.classList.toggle('on', ok);
     b.textContent = !ok ? '🔔 Activar aviso de ventas'
@@ -3742,9 +3828,10 @@
   function activarAvisoVentas(){
     // El clic habilita el audio y de paso se escucha cómo suena una venta
     ctxAudio(); sonarVenta();
-    if (!('Notification' in window)) return;
+    if (!('Notification' in window)) { alert(avisoNoSoportado()); return; }
     if (Notification.permission === 'denied') {
-      alert('Las notificaciones están bloqueadas para esta página. Actívalas en el candado de la barra de direcciones → Notificaciones → Permitir, y recarga el panel.');
+      alert(esIOS() ? 'Las notificaciones del panel están bloqueadas. Actívalas en Ajustes → Notificaciones → DEUS Panel, y vuelve a abrir el panel.'
+        : 'Las notificaciones están bloqueadas para esta página. Actívalas en el candado de la barra de direcciones → Notificaciones → Permitir, y recarga el panel.');
       return;
     }
     Notification.requestPermission().then(function(p){
@@ -5454,7 +5541,7 @@
   }
 
   // Auto-login si ya hay clave guardada
-  if(clave){ cargar(true); }
+  if(clave){ modoConectando('Entrando al panel…'); cargar(true); }
   pintarSelf();
   document.getElementById('key').addEventListener('keydown',function(e){ if(e.key==='Enter') entrar(); });
   // Refresco en vivo

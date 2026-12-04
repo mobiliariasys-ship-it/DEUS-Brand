@@ -258,6 +258,13 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
+# Manifiesto del panel instalable (admin.html): con su tipo declarado, porque
+# arriba se pide al navegador que no adivine tipos (nosniff).
+[[headers]]
+  for = "/admin.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json; charset=utf-8"
+
 # ══════════════════════════════════════════════════════════════════════
 # CABECERAS DE SEGURIDAD
 # ══════════════════════════════════════════════════════════════════════

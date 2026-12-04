@@ -143,7 +143,7 @@ test('aviso-envio.html pide confirmar, usa la clave del panel y llama a /envio/d
   const html = leer('aviso-envio.html');
   assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
   assert.match(html, /var CLAVE = 'deus-admin-key';/, 'la misma clave que guarda admin.html');
-  assert.match(leer('admin.html'), /localStorage\.setItem\('deus-admin-key',clave\)/);
+  assert.match(leer('admin.html'), /localStorage\.setItem\('deus-admin-key',k\)/);
   assert.match(html, /\$\('enviar'\)\.addEventListener\('click'/, 'solo manda al tocar el botón');
   assert.match(html, /fetch\('\/envio\/despachado'/);
   assert.match(html, /carrier: 'Starken'/);

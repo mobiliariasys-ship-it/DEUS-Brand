@@ -86,7 +86,7 @@ test('el fondo de tinta existe en 1080 y 4K, liviano, y va detrás del vidrio', 
   // En un ::before fijo: background-attachment:fixed no anda en el iPhone.
   assert.match(tema, /body::before\{content:'';position:fixed;inset:0;z-index:-1;[^}]*url\(img\/panel-fondo\.webp\)/);
   // El 4K solo en pantallas grandes o de alta densidad.
-  assert.match(tema, /@media\(min-width:1921px\),\(min-width:821px\) and \(min-resolution:1\.5dppx\)\{\s*body::before\{[^}]*url\(img\/panel-fondo-4k\.webp\)/);
+  assert.match(tema, /@media\(min-width:1921px\),\(min-width:821px\) and \(min-height:521px\) and \(min-resolution:1\.5dppx\)\{\s*body::before\{[^}]*url\(img\/panel-fondo-4k\.webp\)/);
   assert.ok(!/panel-dragones|panel-constelacion/.test(tema), 'quedó un fondo anterior');
   assert.match(tema, /backdrop-filter:blur\(22px\)/);
 });
