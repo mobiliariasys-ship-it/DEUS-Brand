@@ -1494,7 +1494,11 @@ body.sb-on .wa-float{bottom:82px;}
 .envio-free .ef-txt{display:flex;flex-direction:column;gap:3px;min-width:0;}
 .envio-free .ef-txt b{color:#8aca9f;font-size:.78rem;letter-spacing:.6px;}
 .envio-free .ef-txt small{color:var(--silver);font-size:.66rem;letter-spacing:.3px;line-height:1.45;}
-.checkout-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:1000;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;}
+/* overscroll-behavior: al llegar arriba o abajo del checkout, el gesto ya no
+   se le pasa a la página de atrás. En el celular eso hacía que el scroll se
+   quedara "pegado" un momento (la página de atrás tomaba el dedo) y en Android
+   podía recargar la página tirando hacia abajo, perdiendo lo escrito. */
+.checkout-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:1000;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
 .checkout-overlay.show{display:flex;}
 /* Apertura del checkout (pedido del dueño, 22-nov-2026, inspirado en el panel
    lateral de Spotify; segunda versión, elegida entre tres): el fondo se
@@ -3729,6 +3733,9 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             div.addEventListener('mousedown', e => { e.preventDefault(); onPick(it); });
             listEl.appendChild(div);
           });
+          // Tocar la lista (o su barra en el PC) no saca el foco del campo: si
+          // no, el cierre al salir del campo (abajo) la cerraría antes de usarla.
+          listEl.onmousedown = e => e.preventDefault();
           listEl.classList.add('show');
         }
 
@@ -3790,6 +3797,18 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           if (!e.target.closest('.ac-wrap')) {
             document.querySelectorAll('.ac-list').forEach(l => l.classList.remove('show'));
           }
+        });
+        // Y al salir del campo («Listo» o «Siguiente» del teclado, u otro
+        // campo): antes la lista de región o comuna quedaba abierta flotando
+        // sobre el formulario y, si el dedo caía encima al bajar, se movía la
+        // lista y no el checkout, que se sentía pegado.
+        ['sh-region', 'sh-commune'].forEach(id => {
+          const input = document.getElementById(id);
+          const list = input && input.parentNode.querySelector('.ac-list');
+          if (!list) return;
+          input.addEventListener('blur', () => setTimeout(() => {
+            if (document.activeElement !== input) list.classList.remove('show');
+          }, 150));
         });
 
         const REGION_CODES = {
