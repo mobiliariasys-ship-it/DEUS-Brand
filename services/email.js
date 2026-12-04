@@ -67,7 +67,7 @@ async function resendDetallado(subject, html, attachments, to, cabeceras, clase 
   let r;
   for (let i = 0; ; i++) {
     await turnoResend(clase);
-    r = await llamarResend(subject, html, attachments, to, cabeceras);
+    r = await llamarResend(subject, html, attachments, to, cabeceras, marketing ? (process.env.MAIL_FROM_MARKETING || undefined) : undefined);
     if (marketing || !esTransitorio(r) || i >= REINTENTOS_VENTA.length) break;
     console.warn('[email] Resend respondió ' + r.status + ' a un correo de venta: reintento en ' + REINTENTOS_VENTA[i] / 1000 + ' s');
     await dormir(REINTENTOS_VENTA[i]);
@@ -80,14 +80,17 @@ async function resendDetallado(subject, html, attachments, to, cabeceras, clase 
 // los recordatorios usan el status para detenerse cuando se acaba la cuota del
 // día (429) en vez de seguir generando códigos que no llegan.
 // `cabeceras` opcional: la baja de un clic de los correos de la ruleta (services/baja.js).
-function llamarResendHttps(subject, html, attachments, to, cabeceras) {
+// `from` opcional: MAIL_FROM_MARKETING para la ruleta y las promos, si se
+// configuró un subdominio aparte (así su reputación en Gmail no arrastra a los
+// correos de las ventas).
+function llamarResendHttps(subject, html, attachments, to, cabeceras, from) {
   return new Promise(resolve => {
     const key = process.env.RESEND_API_KEY;
     const dest = to || destinatario();
     if (!key || !dest) return resolve({ ok: false, status: 0, cuerpo: 'Falta RESEND_API_KEY o destinatario' });
 
     const body = {
-      from: process.env.MAIL_FROM || 'DEUS Band <onboarding@resend.dev>',
+      from: from || process.env.MAIL_FROM || 'DEUS Band <onboarding@resend.dev>',
       to: [dest],
       subject,
       html
@@ -388,9 +391,73 @@ async function revisarEntregas(n = 8) {
   return { estados, sinPermiso };
 }
 
+// Panorama de los últimos 100 correos de la cuenta (ventas y marketing): en
+// qué estado quedó cada uno, cuántos iban al dueño y cómo le va a cada
+// proveedor (Gmail, Microsoft...). Solo cuentas: ni correos ni asuntos.
+let panoramaCache = null, panoramaHora = 0;
+const ENTREGADOS = new Set(['delivered', 'opened', 'clicked', 'complained']);
+const SIN_ENTREGAR = new Set(['sent', 'delivery_delayed', 'queued']);
+function proveedorDe(correo) {
+  const d = String(correo || '').toLowerCase().split('@')[1] || '';
+  if (/^(gmail|googlemail)\.com$/.test(d)) return 'gmail';
+  if (/^(hotmail|outlook|live|msn)\.[a-z.]+$/.test(d)) return 'microsoft';
+  if (/^(yahoo|ymail)\.[a-z.]+$/.test(d)) return 'yahoo';
+  if (/^(icloud|me|mac)\.com$/.test(d)) return 'apple';
+  return 'otros';
+}
+const fechaResend = v => Date.parse(String(v || '').trim().replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00'));
+async function panoramaEntregas() {
+  if (panoramaCache && Date.now() - panoramaHora < 2 * 60 * 1000) return panoramaCache;
+  if (!process.env.RESEND_API_KEY) return null;
+  await turnoResend('marketing');
+  const g = await getResend('/emails?limit=100');
+  let out;
+  if (!g.ok) out = { nota: 'Resend no dejó listar los correos (' + g.status + ')' };
+  else {
+    const lista = Array.isArray(g.json && g.json.data) ? g.json.data : [];
+    const dueno = String(destinatario() || '').toLowerCase();
+    const sumar = (o, k) => { o[k] = (o[k] || 0) + 1; };
+    const porEstado = {}, alDueno = {}, porProveedor = {};
+    let desde = null, masAntiguoSinEntregar = null;
+    for (const e of lista) {
+      const est = String((e && e.last_event) || 'sin dato').slice(0, 40);
+      const t = fechaResend(e && e.created_at);
+      if (Number.isFinite(t) && (desde === null || t < desde)) desde = t;
+      sumar(porEstado, est);
+      const tos = [].concat((e && e.to) || []).map(x => String(x).toLowerCase());
+      if (dueno && tos.includes(dueno)) sumar(alDueno, est);
+      const prov = proveedorDe(tos[0]);
+      sumar(porProveedor[prov] = porProveedor[prov] || {}, est);
+      if (SIN_ENTREGAR.has(est) && Number.isFinite(t) && Date.now() - t > 10 * 60 * 1000 && (masAntiguoSinEntregar === null || t < masAntiguoSinEntregar)) masAntiguoSinEntregar = t;
+    }
+    out = {
+      revisados: lista.length,
+      desde: desde === null ? null : new Date(desde).toISOString(),
+      porEstado, alDueno, porProveedor,
+      sinEntregarMasAntiguo: masAntiguoSinEntregar === null ? null : new Date(masAntiguoSinEntregar).toISOString()
+    };
+  }
+  panoramaCache = out;
+  panoramaHora = Date.now();
+  return out;
+}
+const contar = (o, set) => Object.entries(o || {}).reduce((n, [k, v]) => n + (set.has(k) ? v : 0), 0);
+
 // En palabras, qué está pasando con los correos (para el dueño y la IA).
-function diagnosticoCorreos(res, dominio, ent) {
+function diagnosticoCorreos(res, dominio, ent, pan) {
   const d = [];
+  if (pan && pan.porProveedor) {
+    for (const [prov, est] of Object.entries(pan.porProveedor)) {
+      const total = Object.values(est).reduce((a, b) => a + b, 0);
+      const ok = contar(est, ENTREGADOS), sin = contar(est, SIN_ENTREGAR);
+      if (total >= 5 && sin / total >= 0.5) {
+        d.push('De los últimos ' + total + ' correos a ' + (prov === 'otros' ? 'otros proveedores' : prov === 'gmail' ? 'Gmail' : prov) + ', ' + sin + ' siguen sin entregarse ("Sent" o "Delivery delayed") y solo ' + ok + ' se entregaron: ' +
+          (prov === 'gmail' ? 'Gmail los está reteniendo. No es el cupo de Resend ni el DNS (la firma DKIM y el SPF están bien): es la reputación del dominio en Gmail, que baja cuando se manda mucho correo de promoción o la gente lo marca como spam.' : 'ese proveedor los está reteniendo.'));
+      }
+    }
+    const dOk = contar(pan.alDueno, ENTREGADOS), dSin = contar(pan.alDueno, SIN_ENTREGAR);
+    if (dSin) d.push('Al dueño: ' + dSin + ' correo(s) sin entregar y ' + dOk + ' entregado(s) entre los últimos ' + pan.revisados + '.');
+  }
   // Solo los que firman y autorizan el envío (DKIM y SPF); los de recibir
   // correo o de seguimiento de clics son opcionales.
   const malos = ((dominio && dominio.registros) || []).filter(r => /^(DKIM|SPF)$/i.test(r.registro || '') && r.enDns && r.enDns !== 'coincide' && r.enDns !== 'sin revisar');
@@ -399,6 +466,7 @@ function diagnosticoCorreos(res, dominio, ent) {
       ' que pide Resend: sin él Gmail retrasa o rechaza los correos aunque Resend diga "Sent". Cópialo tal cual desde resend.com → Domains al DNS del dominio (en Cloudflare, como "DNS only").');
   }
   if (dominio && dominio.estado && dominio.estado !== 'verified') d.push('El dominio ' + dominio.dominio + ' no está verificado en Resend (estado: ' + dominio.estado + ').');
+  if (dominio && dominio.dmarc === 'falta') d.push('Falta el registro DMARC: Gmail lo pide y sin él confía menos en el dominio. En Cloudflare → DNS, agrega un TXT de nombre _dmarc con el valor v=DMARC1; p=none; (no cambia nada de lo que se manda).');
   const ventas = (res.ultimosCorreosDeVenta || []).filter(v => v.entrega);
   const hace = v => (Date.now() - Date.parse(v.fecha)) / 60000;
   const trabados = ventas.filter(v => (v.entrega === 'sent' || v.entrega === 'delivery_delayed' || v.entrega === 'queued') && hace(v) > 10);
@@ -420,9 +488,11 @@ async function saludCorreos() {
   const ent = await revisarEntregas();
   const res = await cupo.resumen(ent.estados);
   const dominio = await estadoDominio();
+  const panorama = await panoramaEntregas();
   return {
-    diagnostico: diagnosticoCorreos(res, dominio, ent),
+    diagnostico: diagnosticoCorreos(res, dominio, ent, panorama),
     ...res,
+    panorama,
     resendConfigurado: !!process.env.RESEND_API_KEY,
     gmailDeRespaldo: !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD),
     avisosAlDueno: dest ? dest.replace(/^(.{3}).*(@.*)$/, '$1***$2') : null,
@@ -441,6 +511,7 @@ function _probar(o = {}) {
   if (o.dns !== undefined) dnsRes = o.dns;
   ultimoAvisoFalla = 0;
   dominioCache = null;
+  panoramaCache = null;
   estadosEntrega.clear();
 }
 

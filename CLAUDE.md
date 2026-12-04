@@ -145,5 +145,8 @@ Los correos (por qué un aviso de venta no llegó) se leen igual:
 `curl -sS https://deusbrand.cl/admin/metricas/correos`. Trae `diagnostico` en
 palabras, si cada correo de venta llegó (`entrega`: en Resend «sent» NO es
 «delivered»: Gmail todavía no lo acepta), los registros DKIM/SPF que pide
-Resend y si de verdad están en el DNS (`enDns`), la cola de reintentos y la
-prueba al dueño. Sin correos de clientes.
+Resend y si de verdad están en el DNS (`enDns`), `panorama` (los últimos 100
+correos por estado y por proveedor: Gmail, Microsoft...), la cola de reintentos
+y la prueba al dueño. Sin correos de clientes. Si se configura
+`MAIL_FROM_MARKETING` (un subdominio verificado aparte en Resend), la ruleta y
+las promos salen desde ahí y su reputación no arrastra a los avisos de venta.

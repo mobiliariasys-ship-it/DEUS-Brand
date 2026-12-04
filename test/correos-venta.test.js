@@ -10,7 +10,7 @@ const RAIZ = path.join(__dirname, '..');
 const email = require('../services/email');
 const { crearCupo, DIA } = require('../services/cupo-correos');
 
-const ENV = ['RESEND_API_KEY', 'MAIL_TO', 'MAIL_FROM', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'RESEND_LIMITE_DIA'];
+const ENV = ['RESEND_API_KEY', 'MAIL_TO', 'MAIL_FROM', 'MAIL_FROM_MARKETING', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'RESEND_LIMITE_DIA'];
 const antes = Object.fromEntries(ENV.map(k => [k, process.env[k]]));
 test.after(() => { for (const k of ENV) { if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k]; } });
 
@@ -241,6 +241,50 @@ test('si la clave de Resend no deja ver el estado de cada correo, lo dice', asyn
   assert.ok(s.diagnostico.some(d => /solo permite enviar: el estado de cada correo/.test(d)));
   assert.strictEqual(s.ultimosCorreosDeVenta[0].entrega, undefined);
   assert.strictEqual(s.ultimosCorreosDeVenta[0].dueno, true);
+});
+
+test('el panorama de los últimos 100 correos muestra si Gmail los retiene, sin correos ni asuntos', async () => {
+  const { cupo } = preparar();
+  process.env.MAIL_FROM = 'DEUS Band <wellness@deusbrand.cl>';
+  const hace = min => new Date(Date.now() - min * 60000).toISOString().replace('T', ' ').replace('Z', '+00');
+  const correos = [
+    ...Array.from({ length: 4 }, (_, i) => ({ to: ['cliente' + i + '@gmail.com'], subject: '🎁 Ganaste en la ruleta, Ana', last_event: 'sent', created_at: hace(30 + i) })),
+    { to: ['dueno.tienda@example.com'], subject: '🛒 Nuevo pedido de Ana Pérez', last_event: 'sent', created_at: hace(40) },
+    { to: ['dueno.tienda@example.com'], subject: '✅ Pago confirmado', last_event: 'delivery_delayed', created_at: hace(35) },
+    { to: ['otra@gmail.com'], subject: 'x', last_event: 'delivered', created_at: hace(50) },
+    ...Array.from({ length: 3 }, (_, i) => ({ to: ['c' + i + '@hotmail.com'], subject: 'x', last_event: 'delivered', created_at: hace(20) }))
+  ];
+  email._probar({
+    cupo, espacio: 0,
+    get: async ruta => ruta === '/emails?limit=100' ? { ok: true, status: 200, json: { object: 'list', data: correos } } : { ok: false, status: 404, json: null },
+    dns: dnsFalso({ ...NS_OK, 'TXT resend._domainkey.deusbrand.cl': [['p=x']], 'MX send.deusbrand.cl': [{ exchange: 'feedback-smtp.sa-east-1.amazonses.com' }], 'TXT send.deusbrand.cl': [['v=spf1 include:amazonses.com ~all']] })
+  });
+  process.env.MAIL_TO = 'dueno.tienda@example.com';
+  const s = await email.saludCorreos();
+  const txt = JSON.stringify(s);
+  assert.ok(!/cliente0|otra@|hotmail\.com|Ana|Nuevo pedido/.test(txt), 'solo cuentas');
+  assert.strictEqual(s.panorama.revisados, 10);
+  assert.deepStrictEqual(s.panorama.porProveedor, { gmail: { sent: 4, delivered: 1 }, otros: { sent: 1, delivery_delayed: 1 }, microsoft: { delivered: 3 } });
+  assert.deepStrictEqual(s.panorama.alDueno, { sent: 1, delivery_delayed: 1 });
+  assert.ok(s.panorama.sinEntregarMasAntiguo);
+  assert.ok(s.diagnostico.some(d => /^De los últimos 5 correos a Gmail, 4 siguen sin entregarse/.test(d) && /Gmail los está reteniendo/.test(d)), s.diagnostico.join(' | '));
+  assert.ok(!s.diagnostico.some(d => /microsoft/i.test(d)), 'a Microsoft sí llegan');
+  assert.ok(s.diagnostico.some(d => d.startsWith('Al dueño: 2 correo(s) sin entregar y 0 entregado(s)')));
+  assert.ok(s.diagnostico.some(d => /Falta el registro DMARC/.test(d) && /v=DMARC1; p=none;/.test(d)), 'sin DMARC, dice cómo agregarlo');
+});
+
+test('con MAIL_FROM_MARKETING, la ruleta y las promos salen de otro remitente y las ventas del de siempre', async () => {
+  const { cupo } = preparar();
+  process.env.MAIL_FROM_MARKETING = 'DEUS Band <ruleta@novedades.deusbrand.cl>';
+  const desde = [];
+  email._probar({ cupo, espacio: 0, dormir: async () => {}, llamar: async (...a) => { desde.push(a[5]); return { ok: true, status: 200, id: 'x' }; } });
+  try {
+    await email.enviarCorreo('🎁 Premio', '<p>x</p>', null, 'cliente@example.com', null, 'marketing');
+    await email.enviarCorreo('🛒 Nuevo pedido', '<p>x</p>');
+  } finally { delete process.env.MAIL_FROM_MARKETING; }
+  assert.deepStrictEqual(desde, ['DEUS Band <ruleta@novedades.deusbrand.cl>', undefined]);
+  const src = fs.readFileSync(path.join(RAIZ, 'services', 'email.js'), 'utf8');
+  assert.match(src, /from: from \|\| process\.env\.MAIL_FROM \|\|/);
 });
 
 test('la prueba al dueño: solo si en 24 h no salió ningún correo de venta, y anota qué pasó', async () => {
