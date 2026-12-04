@@ -38,6 +38,7 @@ const usoPanel_ = require('./services/uso-panel');
 const impuestos_ = require('./services/impuestos');
 const actividad_ = require('./services/actividad');
 const correos_ = require('./services/correos');
+const seguridad_ = require('./services/seguridad');
 
 // Precio AUTORITATIVO: es el que se cobra, con stock y en modo reserva. El
 // sitio lo lee de /stock y muestra exactamente esto, así no puede pasar que la
@@ -96,6 +97,13 @@ app.use((req, res, next) => {
   next();
 });
 
+// ── Vigilancia de seguridad (services/seguridad.js, 4-dic-2026) ──────────
+// Va antes que todo lo demás: corta a las conexiones bloqueadas, cuenta los
+// robots que buscan fallas, las órdenes de pago en ráfaga y los errores 5xx, y
+// le avisa a la IA DEUS lo que vale la pena (ver más abajo, alAlerta).
+const seguridad = seguridad_.servicio();
+app.use(seguridad.middleware({ esPrivada: r => RUTA_PRIVADA.test(r) || ARCHIVO_PRIVADO.test(r) || EXT_PRIVADA.test(r) }));
+
 // ── Freno a la fuerza bruta sobre la clave de administración ──────────────
 // Los paneles (/admin/*, /pedidos, /stock/ajustar…) se autentican con ?clave=.
 // Sin freno, un bot puede probar millones de combinaciones hasta acertar.
@@ -112,10 +120,10 @@ setInterval(() => {
   }
 }, BLOQUEO_ADMIN_MS).unref();
 
-function ipDeLaPeticion(req) {
-  const fwd = req.headers['x-forwarded-for'];
-  return (Array.isArray(fwd) ? fwd[0] : (fwd || '').split(',')[0].trim()) || req.ip || 'desconocida';
-}
+// La IP de verdad (CF-Connecting-IP, que pone Cloudflare). Antes se usaba la
+// primera del X-Forwarded-For, que la escribe el que manda la petición: con
+// otra "IP" en cada intento se saltaba este freno (comprobado el 4-dic-2026).
+const ipDeLaPeticion = seguridad_.ipDe;
 
 app.use((req, res, next) => {
   const enviada = req.query.clave;
@@ -128,13 +136,15 @@ app.use((req, res, next) => {
   const reg = intentosAdmin.get(ip);
 
   if (reg && reg.n >= MAX_INTENTOS_ADMIN && ahora - reg.desde < BLOQUEO_ADMIN_MS) {
-    console.warn('[seguridad] IP bloqueada por reintentos de clave:', ip);
+    console.warn('[seguridad] Conexión frenada por reintentos de clave');
+    seguridad.bloqueoClave(req);
     return res.status(429).json({ error: 'Demasiados intentos. Espera 15 minutos.' });
   }
 
   if (String(enviada) !== real) {
     if (!reg || ahora - reg.desde > BLOQUEO_ADMIN_MS) intentosAdmin.set(ip, { desde: ahora, n: 1 });
     else reg.n += 1;
+    if (String(enviada).trim()) seguridad.claveMala(req);
   } else if (reg) {
     intentosAdmin.delete(ip); // acertó: se limpia el contador
   }
@@ -432,9 +442,8 @@ app.post('/crear-preferencia', async (req, res) => {
 //    programa inventando correos), se corta hasta que baje;
 //  - validar códigos: 30 consultas por IP cada 10 min y, si se equivoca 10
 //    veces seguidas, se bloquea (así no se pueden probar códigos al azar).
-// La IP: la que pone Netlify (x-nf-client-connection-ip) o la primera del
-// X-Forwarded-For. Se puede falsear yendo directo a Render, por eso existe
-// el freno general.
+// La IP: ver ipCliente más abajo. Si igual se falseara, para eso existe el
+// freno general.
 function limitador(max, ventanaMs) {
   const m = new Map();
   const vivos = (clave, ahora) => (m.get(clave) || []).filter(t => ahora - t < ventanaMs);
@@ -449,11 +458,11 @@ function limitador(max, ventanaMs) {
     },
   };
 }
-function ipCliente(req) {
-  return String(req.headers['x-nf-client-connection-ip'] || '').trim()
-    || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
-    || req.ip || '';
-}
+// La IP real del visitante (services/seguridad.js: CF-Connecting-IP primero).
+// Antes iba primero x-nf-client-connection-ip, de cuando Netlify estaba
+// adelante; ahora la web sale directo de Render y esa cabecera la puede
+// inventar cualquiera para saltarse los límites.
+const ipCliente = seguridad_.ipDe;
 // Huella de la conexión para el sorteo mensual: sirve para ver si muchos
 // correos participaron desde un mismo lugar, sin guardar la IP. Lleva la clave
 // del panel como sal: sin ella no se puede volver de la huella a la IP.
@@ -1507,7 +1516,7 @@ const asistente = asistente_.crearAsistente({
       correos.ultimaLlegada().catch(() => null)
     ]);
     const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)));
-    return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos, actividad: actividad.resumen(), ultimoCorreo });
+    return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos, actividad: actividad.resumen(), ultimoCorreo, seguridad: seguridad.resumen() });
   },
   leerCorreos: n => correos.recientes(n),
   ejecutarAccion: async a => {
@@ -1545,15 +1554,37 @@ const asistente = asistente_.crearAsistente({
       if (!q) throw new Error('ya no está esa devolución');
       return { id: a.id };
     }
+    // Defensa (services/seguridad.js): nunca bloquea al dueño ni una conexión compartida.
+    if (a.tipo === 'bloquear_ip') return seguridad.bloquear(a.conexion, a.horas, a.motivo, 'ia');
+    if (a.tipo === 'desbloquear_ip') return seguridad.desbloquear(a.conexion, 'ia');
     throw new Error('Acción desconocida');
   },
   avisar: aviso => avisosPush.enviar(aviso)
 });
+// Lo que la vigilancia de seguridad considera digno de aviso llega a la IA como
+// novedad (las urgentes la despiertan al tiro).
+seguridad.alAlerta(n => asistente.novedad(n));
+
 function errorAsistente(res, e) {
   if (e instanceof asistente_.ErrorAsistente) return res.status(e.status).json({ error: e.message });
   console.error('[asistente]', e.message);
   res.status(500).json({ error: 'No se pudo. Prueba de nuevo.' });
 }
+
+// 🛡️ Seguridad en el panel de la IA: el resumen y el botón «Desbloquear».
+app.get('/admin/asistente/seguridad', (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  res.json(seguridad.resumen());
+});
+app.post('/admin/asistente/seguridad/desbloquear', (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try {
+    seguridad.desbloquear(String((req.body && req.body.conexion) || ''), 'dueño');
+    res.json(seguridad.resumen());
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
 
 app.get('/admin/asistente', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
@@ -1675,10 +1706,12 @@ function claveMetricasOk(req, res) {
   // La clave llega en X-Metricas-Key o como "Authorization: Bearer <clave>"
   // (el formato por defecto de los secretos de red del entorno de Claude).
   const bearer = /^Bearer\s+(.+)$/i.exec(req.get('authorization') || '');
-  const enviada = req.get('x-metricas-key') || (bearer ? bearer[1].trim() : '');
+  // También METRICAS_KEY: así quedó escrito el secreto de red del entorno.
+  const enviada = req.get('x-metricas-key') || req.get('metricas_key') || req.get('metricas-key') || (bearer ? bearer[1].trim() : '');
   if (!metricasLectura.claveValida(enviada, real)) {
     if (!reg || ahora - reg.desde > BLOQUEO_ADMIN_MS) intentosAdmin.set(ip, { desde: ahora, n: 1 });
     else reg.n += 1;
+    if (enviada) seguridad.claveMala(req);
     res.status(403).json({ error: 'Clave incorrecta' });
     return false;
   }
@@ -1694,6 +1727,13 @@ app.get('/admin/metricas', (req, res) => {
 });
 
 // Utilidad día por día: ?dias=7|14|30|iva (igual que en el panel).
+// Seguridad (solo lectura, sin IPs): lo mismo que ve la IA.
+app.get('/admin/metricas/seguridad', (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  res.json(seguridad.resumen());
+});
+
 app.get('/admin/metricas/utilidad', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try {
@@ -2000,5 +2040,7 @@ async function arrancar() {
   // IA DEUS: sus revisiones solas (9, 13, 17 y 21 h de Chile), con aviso push.
   asistente.iniciarAgenda();
   actividad.iniciar();
+  // Revisión de seguridad desde afuera, una vez al día (a los 10 min de arrancar).
+  if (IS_PROD) seguridad.iniciar();
 }
 arrancar();

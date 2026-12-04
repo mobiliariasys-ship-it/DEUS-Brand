@@ -63,3 +63,5 @@ asistente.json
 # Los correos traen remitentes y extractos: nunca al repositorio público.
 actividad.json
 correos.json
+# Vigilancia de seguridad: huellas de conexiones y bloqueos (services/seguridad.js).
+seguridad.json

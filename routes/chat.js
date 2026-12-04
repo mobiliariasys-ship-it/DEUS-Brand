@@ -11,10 +11,9 @@ const { getStock } = require('../services/stock');
 // al que se cobra en la pasarela.
 const { precioBanda } = require('../services/precio');
 
-function ipDe(req) {
-  const fwd = req.headers['x-forwarded-for'];
-  return (Array.isArray(fwd) ? fwd[0] : (fwd || '').split(',')[0].trim()) || req.ip || 'desconocida';
-}
+// La IP real (CF-Connecting-IP de Cloudflare): el X-Forwarded-For lo puede
+// escribir cualquiera y servía para saltarse el límite del chat.
+const { ipDe } = require('../services/seguridad');
 
 // El cliente manda su historial y recibe la respuesta del bot.
 router.post('/chat', async (req, res) => {

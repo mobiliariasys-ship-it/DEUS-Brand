@@ -45,7 +45,7 @@ test('la clave se compara completa y sin clave configurada no abre nada', () => 
 test('las rutas de métricas son solo GET, con su propia clave por cabecera', () => {
   const rutas = SRV.match(/app\.(get|post|put|patch|delete|use)\('\/admin\/metricas[^']*'/g) || [];
   assert.deepStrictEqual(rutas.sort(), [
-    "app.get('/admin/metricas'", "app.get('/admin/metricas/anuncios'", "app.get('/admin/metricas/utilidad'"
+    "app.get('/admin/metricas'", "app.get('/admin/metricas/anuncios'", "app.get('/admin/metricas/seguridad'", "app.get('/admin/metricas/utilidad'"
   ]);
   assert.match(SRV, /process\.env\.METRICAS_KEY/);
   assert.match(SRV, /req\.get\('x-metricas-key'\)/, 'la clave va en la cabecera, no en la URL');

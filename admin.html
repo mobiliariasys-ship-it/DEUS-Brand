@@ -2628,7 +2628,7 @@
   // revisiones de la IA). El servidor solo manda todo de nuevo si algo cambió.
   var IA = { st: null, v: null, abierto: false, timer: null, enviando: false, visto: 0, memAbierta: false, html: '', alBajar: false };
   try { IA.visto = parseInt(localStorage.getItem('deus-ia-visto'), 10) || 0; } catch(e) {}
-  var IA_ICONO_ACC = { pausar_campana: '⏸️', activar_campana: '▶️', cambiar_presupuesto: '💸', ajustar_stock: '📦', stock_sin_contar: '📦', cargar_venta: '🧾', anotar_devolucion: '↩️' };
+  var IA_ICONO_ACC = { pausar_campana: '⏸️', activar_campana: '▶️', cambiar_presupuesto: '💸', ajustar_stock: '📦', stock_sin_contar: '📦', cargar_venta: '🧾', anotar_devolucion: '↩️', bloquear_ip: '🛡️', desbloquear_ip: '🔓' };
   var IA_ESTADO_ACC = { ejecutando: '⏳ Ejecutando…', hecha: '✅ Hecho', rechazada: 'Descartada', vencida: 'Venció: pídele una nueva con los números de hoy', fallo: '⚠ No se pudo' };
 
   // Texto de la IA → HTML seguro: se escapa todo y después solo se permite **negrita**.
@@ -2671,7 +2671,7 @@
         '<button onclick="decidirIA(' + id + ',\'rechazar\',this)">No, gracias</button></div>';
     } else {
       // Lo que el dueño le ordenó en el chat se hace al tiro: queda «Deshacer» por 24 h.
-      var est = a.deshecha ? '↩ Deshecho' : (IA_ESTADO_ACC[a.estado] || a.estado) + (a.estado === 'hecha' && a.directa ? ' · lo pediste tú' : '');
+      var est = a.deshecha ? '↩ Deshecho' : (IA_ESTADO_ACC[a.estado] || a.estado) + (a.estado === 'hecha' && a.directa ? ' · lo pediste tú' : a.estado === 'hecha' && a.defensa ? ' · lo hizo para defender la web' : '');
       h += '<div class="ia-acc-e">' + esc(est) + (a.estado === 'fallo' && a.error ? ': ' + esc(a.error) : '') + '</div>';
       if (a.deshacible) h += '<div class="ia-acc-b"><button onclick="deshacerIA(' + id + ',this)">↩ Deshacer</button></div>';
     }
@@ -2766,6 +2766,23 @@
     else h += '<ul>' + st.seguimientos.map(function(s){
       return '<li><span>' + esc(s.que) + ' <span class="' + (s.vencido ? 'venc' : '') + '">· ' + (s.vencido ? 'toca revisarlo' : 'lo revisa el ' + esc(horaIA(s.revisarDesde))) + '</span></span></li>';
     }).join('') + '</ul>';
+    // 🛡️ Seguridad: lo que vigila el servidor (se pide al abrir esta sección).
+    var seg = IA.seg;
+    if (seg) {
+      var hoyS = seg.hoy || {}, rev = seg.revisionDiaria || {}, probs = rev.problemas || [], bl = seg.bloqueadasAhora || [];
+      var graves = probs.filter(function(p){ return p && p.grave; }).length;
+      h += '<h4>🛡️ Seguridad de la web</h4><p>' + (graves ? '🔴 ' + graves + (graves === 1 ? ' problema grave' : ' problemas graves') + ' en la última revisión.' :
+        probs.length ? '🟡 ' + probs.length + (probs.length === 1 ? ' cosa' : ' cosas') + ' por mejorar.' : rev.fecha ? '✅ La última revisión salió bien (' + esc(rev.fecha) + ').' : 'La revisión diaria todavía no corre.') +
+        ' Hoy: ' + Number(hoyS.sondas || 0) + ' intentos de robots, ' + Number(hoyS.clavesMalas || 0) + ' claves malas en el panel y ' + Number(hoyS.bloqueosAutomaticos || 0) + ' bloqueos automáticos.</p>';
+      if (probs.length) h += '<ul>' + probs.map(function(p){ return '<li><span>' + (p.grave ? '🔴 ' : '🟡 ') + esc(p.texto) + '</span></li>'; }).join('') + '</ul>';
+      if (bl.length) h += '<p>Bloqueadas ahora:</p><ul>' + bl.map(function(b){
+        var cx = String(b.conexion || '');
+        return '<li><span>' + esc(cx) + ' · ' + esc(b.motivo) + '<small>' + esc(b.por) + ' · hasta el ' + esc(b.hasta) + '</small></span>' +
+          (/^ip#[0-9a-f]{8}$/.test(cx) ? '<button onclick="desbloquearSegIA(\'' + cx + '\',this)" aria-label="Desbloquear esta conexión" title="Desbloquear">🔓</button>' : '') + '</li>';
+      }).join('') + '</ul>';
+      var evs = (seg.ultimosEventos || []).slice(0, 5);
+      if (evs.length) h += '<p>Lo último:</p><ul>' + evs.map(function(e){ return '<li><span>' + esc(e.texto) + '<small>' + esc(e.hora) + '</small></span></li>'; }).join('') + '</ul>';
+    }
     var bit = st.bitacora || [], AREA = { panel: 'Panel', tienda: 'Tienda', ruleta: 'Ruleta', checkout: 'Checkout', envios: 'Envíos', correos: 'Correos', ia: 'IA DEUS' };
     if (bit.length) {
       h += '<h4>🛠️ Lo que sabe que hemos cambiado (' + Number(st.cambiosEnBitacora || bit.length) + ')</h4><p>Lo cruza con los números para ver qué funcionó. Estos son los últimos:</p>';
@@ -2895,7 +2912,19 @@
     var el = document.getElementById('ia-mem'), b = document.getElementById('ia-mem-btn');
     if (el) el.hidden = !IA.memAbierta;
     if (b) b.setAttribute('aria-expanded', IA.memAbierta ? 'true' : 'false');
-    if (IA.memAbierta) pintarMemIA();
+    if (IA.memAbierta) { pintarMemIA(); cargarSegIA(); }
+  }
+  function cargarSegIA(){
+    fetch(urlIA('/seguridad')).then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){ if (j) { IA.seg = j; if (IA.memAbierta) pintarMemIA(); } })
+      .catch(function(){});
+  }
+  function desbloquearSegIA(cx, b){
+    if (!confirm('¿Desbloquear la conexión ' + cx + '? Va a poder entrar de nuevo a la web.')) return;
+    if (b) b.disabled = true;
+    postIA('/seguridad/desbloquear', { conexion: cx })
+      .then(function(j){ IA.seg = j; pintarMemIA(); })
+      .catch(function(e){ if (b) b.disabled = false; avisoLocalIA('⚠ ' + e.message); });
   }
   function abrirIA(){
     var p = document.getElementById('ia-panel');
