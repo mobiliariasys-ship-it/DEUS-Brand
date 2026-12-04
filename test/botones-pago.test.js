@@ -102,3 +102,37 @@ test('al tocar: desactivado, «Abriendo …» y vuelve igual si falla, sin borra
   assert.match(flow, /if \(!await asegurarEnvio\(msg\)\) \{ pagoEnCurso = false; botonAbriendo\(wp, false\); return; \}/);
   assert.match(funcion('iniciarPago'), /if \(!await asegurarEnvio\(msg\)\) \{ pagoEnCurso = false; botonAbriendo\(btn, false\); return; \}/);
 });
+
+test('al volver con «atrás» desde la pasarela, los botones quedan como al principio', () => {
+  const crear = titulo => {
+    const tit = { textContent: titulo };
+    const clases = new Set();
+    return {
+      tit, dataset: {}, disabled: false, attrs: {},
+      querySelector: s => (s === '.pay-tit' ? tit : null),
+      classList: { toggle: (c, on) => (on ? clases.add(c) : clases.delete(c)), contains: c => clases.has(c) },
+      setAttribute(k, v) { this.attrs[k] = v; }
+    };
+  };
+  const wp = crear('Pagar con Webpay');
+  const mp = crear('Pagar con Mercado Pago');
+  const msg = { textContent: 'Conectando con Webpay...', style: { display: 'block' } };
+  const ids = { 'wp-btn': wp, 'mp-btn': mp, 'mp-msg': msg };
+  const ctx = vm.createContext({ document: { getElementById: id => ids[id] || null } });
+  vm.runInContext('var pagoEnCurso = true;\n' + funcion('botonAbriendo') + '\n' + funcion('restaurarBotonesPago'), ctx);
+  ctx.botonAbriendo(wp, true, 'Webpay');
+
+  // Carga normal (no viene del caché del historial): no toca nada.
+  ctx.restaurarBotonesPago({ persisted: false });
+  assert.strictEqual(wp.tit.textContent, 'Abriendo Webpay…');
+  assert.strictEqual(vm.runInContext('pagoEnCurso', ctx), true);
+
+  ctx.restaurarBotonesPago({ persisted: true });
+  assert.strictEqual(wp.tit.textContent, 'Pagar con Webpay');
+  assert.strictEqual(wp.disabled, false);
+  assert.ok(!wp.classList.contains('abriendo'));
+  assert.strictEqual(mp.tit.textContent, 'Pagar con Mercado Pago', 'el otro botón no se toca');
+  assert.strictEqual(vm.runInContext('pagoEnCurso', ctx), false, 'se puede volver a intentar');
+  assert.strictEqual(msg.style.display, 'none', 'se va el «Conectando con Webpay...»');
+  assert.match(HTML, /window\.addEventListener\('pageshow', restaurarBotonesPago\);/);
+});

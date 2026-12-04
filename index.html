@@ -5535,6 +5535,24 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             msg.style.color = '#c0392b';
           }
         }
+
+        // Al volver con «atrás» desde Webpay o Mercado Pago, el navegador puede
+        // devolver la página tal como quedó (caché del historial): el botón
+        // seguía en «Abriendo…», desactivado, y pagoEnCurso frenaba otro
+        // intento. Se dejan como al principio para que pueda pagar de nuevo o
+        // elegir el otro medio. Una carga normal ya parte así: no se toca.
+        function restaurarBotonesPago(e) {
+          if (!e || !e.persisted) return;
+          pagoEnCurso = false;
+          let habia = false;
+          ['wp-btn', 'mp-btn'].forEach(id => {
+            const b = document.getElementById(id);
+            if (b && (b.disabled || b.classList.contains('abriendo'))) { botonAbriendo(b, false); habia = true; }
+          });
+          const msg = document.getElementById('mp-msg');
+          if (habia && msg) { msg.textContent = ''; msg.style.display = 'none'; }
+        }
+        window.addEventListener('pageshow', restaurarBotonesPago);
       </script>
       </div>
 
