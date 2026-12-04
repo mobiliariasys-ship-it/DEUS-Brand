@@ -398,6 +398,28 @@ test('los avisos al dueño salen por su propio Gmail cuando ese camino funciona;
   assert.ok(s.diagnostico.some(d => /Activar aviso de ventas/.test(d)), 'sin aparatos con el aviso push, lo dice');
 });
 
+test('al cliente nunca le escribe el Gmail del dueño: si Resend falla, queda en cola y se reintenta por Resend', async () => {
+  const { cupo } = preparar();
+  process.env.GMAIL_USER = 'dueno.tienda@example.com';
+  process.env.GMAIL_APP_PASSWORD = 'x';
+  const porGmail = [];
+  let resendOk = false;
+  email._probar({
+    cupo, espacio: 0, dormir: async () => {}, push: async () => 1, smtp: async () => ({ ok: true }),
+    gmail: async (subject, html, to) => { porGmail.push(to || 'dueño'); return true; },
+    llamar: async () => (resendOk ? { ok: true, status: 200, id: 'r' } : { ok: false, status: 503, cuerpo: 'Service Unavailable' })
+  });
+  assert.strictEqual(await email.enviarCorreo('✅ Recibimos tu compra', '<p>x</p>', null, 'cliente@example.com'), false);
+  assert.deepStrictEqual(porGmail, [], 'ni de respaldo');
+  assert.strictEqual((await cupo.resumen()).colaVentas.pendientes, 1);
+  assert.deepStrictEqual(await email.reintentarCola(), { enviados: 0, pendientes: 1 });
+  assert.deepStrictEqual(porGmail, [], 'tampoco al reintentar');
+  resendOk = true;
+  assert.deepStrictEqual(await email.reintentarCola(), { enviados: 1, pendientes: 0 });
+  const s = await email.saludCorreos();
+  assert.strictEqual(s.respuestasDeClientesA, 'due***@example.com');
+});
+
 test('la prueba al dueño: solo si en 24 h no salió ningún correo de venta, y anota qué pasó', async () => {
   const { cupo } = preparar();
   const enviados = [];

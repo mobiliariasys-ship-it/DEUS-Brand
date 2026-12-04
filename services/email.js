@@ -158,9 +158,10 @@ async function enviarViaGmail(subject, html, to, cabeceras) {
   } catch (e) { console.error('[email] Gmail error', e.message); return false; }
 }
 
-// Intenta Resend primero, luego Gmail. `to` opcional (por defecto, el dueño).
-// `clase`: 'venta' (por defecto) o 'marketing'. Un correo de venta que no sale
-// ni por Resend ni por Gmail queda en cola (se reintenta solo) y avisa al dueño.
+// `to` opcional (por defecto, el dueño). Al cliente: siempre desde DEUS, por
+// Resend. Al dueño: por su propio Gmail si ese camino funciona, si no Resend.
+// `clase`: 'venta' (por defecto), 'marketing' o 'masivo'. Un correo de venta que
+// no sale queda en cola (se reintenta solo) y avisa al dueño.
 async function enviarCorreo(subject, html, attachments, to, cabeceras, clase = 'venta') {
   // Los avisos al dueño salen por su propio Gmail cuando ese camino funciona
   // (4-dic-2026: Gmail retenía los correos del dominio y al dueño no le llegaba
@@ -175,7 +176,10 @@ async function enviarCorreo(subject, html, attachments, to, cabeceras, clase = '
   const r = await resendDetallado(subject, html, attachments, to, cabeceras, clase);
   if (r.ok) return true;
   if (clase === 'marketing' || clase === 'masivo') return false;
-  if (await gmailEnviar(subject, html, to, cabeceras)) { cupo.ventaPorOtroLado('gmail', !to).catch(() => {}); return true; }
+  // El Gmail del dueño solo le escribe al dueño: a un cliente, nunca (lo pidió
+  // el dueño, 4-dic-2026: lo que recibe el cliente sale siempre de DEUS). Si
+  // Resend falla, el correo del cliente queda en cola y se reintenta por Resend.
+  if (!to && await gmailEnviar(subject, html, undefined, cabeceras)) { cupo.ventaPorOtroLado('gmail', true).catch(() => {}); return true; }
   console.log('[email] No se pudo enviar (configura RESEND_API_KEY en Render)');
   if (process.env.RESEND_API_KEY && (to || destinatario())) {
     try {
@@ -207,7 +211,7 @@ function reintentarCola() {
     const asunto = item.to ? item.subject : '⏰ Atrasado · ' + item.subject;
     const r = await resendDetallado(asunto, item.html, item.attachments || null, item.to || undefined, item.cabeceras || undefined, 'venta');
     if (r.ok) return r;
-    if (await gmailEnviar(asunto, item.html, item.to || undefined, item.cabeceras || undefined)) return { ok: true };
+    if (!item.to && await gmailEnviar(asunto, item.html, undefined, item.cabeceras || undefined)) return { ok: true }; // al cliente, solo por Resend
     return r;
   });
 }
@@ -545,6 +549,9 @@ async function saludCorreos() {
     avisosAlDuenoPorGmail: !!(smtp && smtp.ok && process.env.AVISOS_POR_GMAIL !== '0'),
     avisosPushAlDueno: { suscripciones: push },
     avisosAlDueno: dest ? dest.replace(/^(.{3}).*(@.*)$/, '$1***$2') : null,
+    // Adónde llega lo que responde un cliente a un correo de DEUS (wellness@ no
+    // tiene bandeja): MAIL_REPLY_TO o, si no está, el Gmail del dueño.
+    respuestasDeClientesA: (() => { const r = String(process.env.MAIL_REPLY_TO || process.env.GMAIL_USER || ''); return r ? r.replace(/^(.{3}).*(@.*)$/, '$1***$2') : null; })(),
     remitente: dominioRemitente() || 'resend.dev',
     dominio
   };
