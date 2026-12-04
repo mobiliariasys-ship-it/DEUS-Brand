@@ -757,6 +757,14 @@
   @media(prefers-reduced-transparency:reduce){
     section,.stat,#login,.vm-caja,.sidebar{background:#071417;-webkit-backdrop-filter:none;backdrop-filter:none;}
   }
+  /* Con el chat de la IA abierto, sin vidrio esmerilado (4-dic-2026): el
+     desenfoque de cada tarjeta se recalculaba con cada cuadro (el fondo
+     animado, el teclado del celular, cada letra) y la escritura se trababa.
+     Mientras se chatea, tarjetas sólidas del mismo tono; al cerrar vuelve el
+     vidrio. La clase la ponen abrirIA() y cerrarIA(). */
+  html.ia-abierta section,html.ia-abierta .stat,html.ia-abierta .vm-caja,html.ia-abierta .sidebar{-webkit-backdrop-filter:none;backdrop-filter:none;}
+  html.ia-abierta section,html.ia-abierta .stat,html.ia-abierta .vm-caja{background:linear-gradient(160deg,#0b2226,#040c0f);}
+  html.ia-abierta .sidebar{background:#050e12;}
 </style>
 </head>
 <body>
@@ -2626,7 +2634,7 @@
   // (Netlify corta a los ~26 s); mientras la IA piensa se pregunta cada 2,5 s,
   // con el chat abierto cada 20 s y cerrado cada minuto (así aparecen solas las
   // revisiones de la IA). El servidor solo manda todo de nuevo si algo cambió.
-  var IA = { st: null, v: null, abierto: false, timer: null, enviando: false, visto: 0, memAbierta: false, html: '', alBajar: false };
+  var IA = { st: null, v: null, abierto: false, timer: null, enviando: false, visto: 0, memAbierta: false, html: '', alBajar: false, ajuste: 0, largoInput: 0 };
   try { IA.visto = parseInt(localStorage.getItem('deus-ia-visto'), 10) || 0; } catch(e) {}
   var IA_ICONO_ACC = { pausar_campana: '⏸️', activar_campana: '▶️', cambiar_presupuesto: '💸', ajustar_stock: '📦', stock_sin_contar: '📦', cargar_venta: '🧾', anotar_devolucion: '↩️', bloquear_ip: '🛡️', desbloquear_ip: '🔓' };
   var IA_ESTADO_ACC = { ejecutando: '⏳ Ejecutando…', hecha: '✅ Hecho', rechazada: 'Descartada', vencida: 'Venció: pídele una nueva con los números de hoy', fallo: '⚠ No se pudo' };
@@ -2865,11 +2873,23 @@
     body.scrollTop = body.scrollHeight;
     IA.html = '';
   }
+  // La cajita crece con el texto (hasta 110 px). Antes se medía con cada
+  // tecla (height:auto + scrollHeight obliga a recalcular el diseño) y con
+  // la escritura rápida se trababa: ahora se mide como mucho una vez por
+  // cuadro, y escribiendo solo cuando el texto ya no cabe (una línea más).
+  // Borrando sí se vuelve a medir, para que se achique.
   function ajustarInputIA(){
-    var inp = document.getElementById('ia-input');
-    if (!inp) return;
-    inp.style.height = 'auto';
-    inp.style.height = Math.min(inp.scrollHeight, 110) + 'px';
+    if (IA.ajuste) return;
+    IA.ajuste = requestAnimationFrame(function(){
+      IA.ajuste = 0;
+      var inp = document.getElementById('ia-input');
+      if (!inp) return;
+      var largo = inp.value.length, crecio = largo >= IA.largoInput;
+      IA.largoInput = largo;
+      if (crecio && (inp.scrollHeight <= inp.clientHeight || inp.offsetHeight >= 110)) return;
+      inp.style.height = 'auto';
+      inp.style.height = Math.min(inp.scrollHeight, 110) + 'px';
+    });
   }
   function enviarIA(texto){
     var inp = document.getElementById('ia-input');
@@ -2940,6 +2960,9 @@
     p.classList.add('show');
     IA.abierto = true;
     IA.alBajar = true;
+    // Sin vidrio esmerilado ni fondo animado mientras se chatea (ver el CSS de
+    // html.ia-abierta): así escribir no se traba.
+    document.documentElement.classList.add('ia-abierta');
     if (IA.st) pintarIA(Object.assign({}, IA.st, { sinCambios: false }));
     var body = document.getElementById('ia-body'); if (body) body.scrollTop = body.scrollHeight;
     // En el celular no se abre el teclado solo: tapa el chat.
@@ -2950,6 +2973,10 @@
     var p = document.getElementById('ia-panel');
     if (p) p.classList.remove('show');
     IA.abierto = false;
+    document.documentElement.classList.remove('ia-abierta');
+    // El panel no se repintó mientras el chat estaba abierto (ver cargar()):
+    // se pone al día con lo último que llegó.
+    if (statsPendientes) { var d = statsPendientes; statsPendientes = null; pintarSiCambio(d); cargarChats(); }
     programarIA();
   }
   (function(){
@@ -3782,11 +3809,26 @@
       return d;
     });
   }
+  // El refresco de cada 5 s trae casi siempre lo mismo: si los datos no
+  // cambiaron, no se vuelve a pintar todo el panel. Igual se repinta al
+  // minuto, por los textos que dependen de la hora ("hace 3 min").
+  var statsPintado = { txt: '', t: 0 }, statsPendientes = null;
+  function pintarSiCambio(d, forzar){
+    var txt = '';
+    try { txt = JSON.stringify(d); } catch(e) {}
+    if (!forzar && txt && txt === statsPintado.txt && Date.now() - statsPintado.t < 60000) return;
+    statsPintado.txt = txt; statsPintado.t = Date.now();
+    pintar(d);
+  }
   function cargar(primera){
     fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(respuestaStats).then(function(d){
       intentosStats=0;
       if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
-      pintar(d);
+      // Con el chat de la IA abierto no se repinta el panel cada 5 s (trababa
+      // la escritura en la web y en el celular): se guarda lo último y se
+      // pinta al cerrarlo (cerrarIA). Los avisos de venta siguen igual.
+      if (IA.abierto && !primera) { statsPendientes = d; avisarVentas(d); return; }
+      pintarSiCambio(d, primera);
       avisarVentas(d);
       cargarChats();
     }).catch(function(e){
@@ -5942,7 +5984,8 @@
   if(clave){ modoConectando('Entrando al panel…'); cargar(true); }
   pintarSelf();
   document.getElementById('key').addEventListener('keydown',function(e){ if(e.key==='Enter') entrar(); });
-  // Refresco en vivo
+  // Refresco en vivo. Con el chat de la IA abierto solo se revisa si hay
+  // ventas nuevas (para el aviso); el panel se repinta al cerrarlo (ver cargar()).
   setInterval(function(){ if(clave && document.getElementById('panel').style.display!=='none') cargar(false); }, 5000);
   // Lo de Meta va aparte y MUCHO más lento: cada una hora se vuelve a pedir
   // el gasto por campaña, el CTR diario y horario, y la utilidad con el gasto
@@ -5959,7 +6002,8 @@
   // utilidad y las tarjetas de campañas, solo con el panel a la vista. El servidor
   // guarda la lectura de Meta 55 s, así que esto no multiplica las llamadas.
   var MIN_MS = 60000, utilLeido = 0;
-  setInterval(function(){ if(panelAbierto() && !document.hidden) cargarGastoHora(); }, MIN_MS);
+  // (El del minuto se salta con el chat de la IA abierto: anima el gráfico.)
+  setInterval(function(){ if(panelAbierto() && !document.hidden && !IA.abierto) cargarGastoHora(); }, MIN_MS);
   setInterval(function(){ if(panelAbierto() && !document.hidden){ utilLeido = Date.now(); cargarUtilidad(); cargarAds(true); } }, 5 * MIN_MS);
   document.addEventListener('visibilitychange', function(){
     if(document.hidden || !panelAbierto()) return;
@@ -6068,6 +6112,9 @@
       if (parado) return;
       requestAnimationFrame(cuadro);
       if (ahora - ultimo < 33) return;   // 30 cuadros por segundo alcanzan para humo
+      // Con el chat de la IA abierto la tinta se queda quieta: cada cuadro
+      // competía con la escritura (ver html.ia-abierta en el CSS).
+      if (document.documentElement.classList.contains('ia-abierta')) return;
       ultimo = ahora;
       medir();
       gl.uniform2f(uRes, cv.width, cv.height);
