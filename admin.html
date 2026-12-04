@@ -533,25 +533,86 @@
   .ped-starken:hover{filter:brightness(1.1);}
   #t-pedidos td{white-space:nowrap;}
   #sec-pedidos .hint a{color:#3fd9dc;}
-  /* Recomendaciones de la IA (2-dic-2026). */
-  .ia-pedir{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
-  #ia-uso{white-space:nowrap;}
-  .ia-pedir input{flex:1 1 260px;min-width:0;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:10px;color:inherit;padding:10px 12px;font:inherit;font-size:.86rem;}
-  .ia-pedir .btn{flex:none;}
-  .ia-estado{font-size:.82rem;color:#9aa6aa;margin-top:10px;line-height:1.45;}
-  .ia-estado.error{color:#e07a6a;}
-  .ia-estado .ia-giro{display:inline-block;width:12px;height:12px;border:2px solid rgba(63,217,220,.3);border-top-color:#3fd9dc;border-radius:50%;margin-right:7px;vertical-align:-2px;animation:ia-gira .8s linear infinite;}
-  @keyframes ia-gira{to{transform:rotate(360deg);}}
-  @media (prefers-reduced-motion:reduce){ .ia-estado .ia-giro{animation:none;} }
-  .ia-resumen{margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(63,217,220,.07);border:1px solid rgba(63,217,220,.22);font-size:.92rem;line-height:1.5;}
-  .ia-rec{margin-top:12px;padding:13px 14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-left:3px solid #8ea3a8;}
-  .ia-rec.alta{border-left-color:#e07a6a;} .ia-rec.media{border-left-color:#f2c14e;} .ia-rec.baja{border-left-color:#69c46d;}
-  .ia-rec-h{display:flex;gap:8px;align-items:center;font-size:.7rem;letter-spacing:1.2px;text-transform:uppercase;color:#9aa6aa;}
-  .ia-prio{font-weight:700;} .ia-rec.alta .ia-prio{color:#e07a6a;} .ia-rec.media .ia-prio{color:#f2c14e;} .ia-rec.baja .ia-prio{color:#69c46d;}
-  .ia-tit{font-weight:700;font-size:.98rem;margin:6px 0 8px;line-height:1.35;}
-  .ia-fila{font-size:.86rem;line-height:1.5;margin-top:6px;color:#d5dfe1;}
-  .ia-fila b{display:block;font-size:.68rem;letter-spacing:1.2px;text-transform:uppercase;color:#9aa6aa;margin-bottom:1px;}
-  .ia-pie{font-size:.74rem;color:#7d8b8f;margin-top:12px;}
+  /* IA DEUS: chat flotante, con el mismo diseño del chat de la tienda (pedido
+     del dueño, 4-dic-2026: "en vez que esté abajo, un chat como el de la web
+     que me converse a lo largo del día"). Reemplaza la sección de
+     recomendaciones del final. */
+  .ia-fab{position:fixed;bottom:20px;right:20px;display:inline-flex;align-items:center;gap:10px;background:#5d626b;color:#f2f3f5;padding:13px 20px;border-radius:16px;border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 24px rgba(0,0,0,.45);z-index:900;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:700;font-size:.82rem;letter-spacing:.4px;transition:transform .15s,box-shadow .2s,background .2s;}
+  .ia-fab:hover{transform:translateY(-2px) scale(1.03);background:#676c75;box-shadow:0 12px 30px rgba(0,0,0,.45);}
+  .ia-fab svg{width:23px;height:23px;flex-shrink:0;}
+  .ia-fab .ia-vivo{position:absolute;top:-3px;left:-3px;width:11px;height:11px;border-radius:50%;background:#46b26a;animation:ia-late 2.4s infinite;}
+  .ia-fab.pensando .ia-vivo{background:#1ec8f0;animation-duration:1s;}
+  @keyframes ia-late{0%{box-shadow:0 0 0 0 rgba(70,178,106,.6);}70%{box-shadow:0 0 0 9px rgba(70,178,106,0);}100%{box-shadow:0 0 0 0 rgba(70,178,106,0);}}
+  .ia-badge{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#e0605a;color:#fff;font-size:.7rem;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #0a0a0a;}
+  .ia-badge[hidden]{display:none;}
+  .ia-panel{position:fixed;bottom:20px;right:20px;width:min(410px,calc(100vw - 32px));height:min(640px,calc(100vh - 40px));background:#242830;border:1px solid #343a47;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.6);z-index:1200;display:none;flex-direction:column;overflow:hidden;font-family:'DM Sans',sans-serif;}
+  .ia-panel.show{display:flex;}
+  .ia-head{display:flex;align-items:center;gap:10px;padding:13px 15px;background:#272b34;border-bottom:1px solid #323844;flex-shrink:0;}
+  .ia-dot{width:8px;height:8px;border-radius:50%;background:#46b26a;flex-shrink:0;box-shadow:0 0 8px rgba(70,178,106,.8);animation:ia-respira 2.4s ease-in-out infinite;}
+  .ia-dot.pensando{background:#1ec8f0;box-shadow:0 0 8px rgba(30,200,240,.8);animation-duration:.9s;}
+  @keyframes ia-respira{50%{opacity:.4;}}
+  .ia-head-t{min-width:0;}
+  .ia-t{font-size:.82rem;font-weight:700;color:#f1f2f3;letter-spacing:.3px;}
+  .ia-s{font-size:.62rem;color:#79839b;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ia-hbtn{margin-left:auto;flex:none;background:#2c313b;border:1px solid #373d4a;color:#c4c7cc;border-radius:9px;padding:5px 9px;font-size:.72rem;cursor:pointer;font-family:inherit;}
+  .ia-hbtn:hover,.ia-hbtn[aria-expanded="true"]{border-color:#46b26a;color:#fff;}
+  .ia-close{flex:none;background:none;border:none;color:#778199;font-size:1.5rem;line-height:1;cursor:pointer;padding:0 2px;font-family:inherit;}
+  .ia-close:hover{color:#fff;}
+  .ia-mem{max-height:46%;overflow-y:auto;padding:12px 15px;background:#1f232a;border-bottom:1px solid #323844;font-size:.74rem;color:#c9ccd2;line-height:1.45;flex-shrink:0;}
+  .ia-mem[hidden]{display:none;}
+  .ia-mem h4{margin:0 0 6px;font-size:.64rem;letter-spacing:1.2px;text-transform:uppercase;color:#8a93a6;}
+  .ia-mem p{margin:0 0 10px;color:#8a93a6;}
+  .ia-mem ul{margin:0 0 12px;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;}
+  .ia-mem li{display:flex;gap:8px;align-items:flex-start;background:#272b34;border-radius:8px;padding:6px 8px;}
+  .ia-mem li span{flex:1;min-width:0;overflow-wrap:anywhere;}
+  .ia-mem li button{background:none;border:none;color:#778199;cursor:pointer;font-size:1rem;line-height:1;padding:0 2px;}
+  .ia-mem li button:hover{color:#e0885a;}
+  .ia-mem .venc{color:#f2c14e;font-weight:700;}
+  .ia-body{flex:1;overflow-y:auto;padding:15px;display:flex;flex-direction:column;gap:11px;}
+  .ia-msg{max-width:88%;padding:9px 13px;border-radius:13px;font-size:.82rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;}
+  .ia-msg.bot{background:#2c313b;color:#e0e1e4;align-self:flex-start;border-bottom-left-radius:4px;}
+  .ia-msg.bot.rev{border-left:3px solid #1ec8f0;}
+  .ia-msg.yo{background:#245033;color:#f0f9f3;align-self:flex-end;border-bottom-right-radius:4px;}
+  .ia-msg.aviso{background:transparent;color:#8a93a6;font-size:.72rem;align-self:center;text-align:center;max-width:100%;padding:2px 8px;}
+  .ia-msg b{color:#fff;}
+  .ia-meta{display:flex;gap:8px;align-items:center;font-size:.62rem;color:#79839b;margin-top:5px;white-space:normal;}
+  .ia-msg.yo .ia-meta{color:#9cc8aa;justify-content:flex-end;}
+  .ia-meta button{background:none;border:none;cursor:pointer;padding:0 2px;font-size:.8rem;opacity:.4;filter:grayscale(1);transition:opacity .15s;}
+  .ia-meta button:hover{opacity:.85;}
+  .ia-meta button.on{opacity:1;filter:none;}
+  .ia-rev-tag{color:#7fd8f2;font-weight:700;letter-spacing:.3px;}
+  .ia-acc{margin-top:9px;padding:9px 11px;border-radius:10px;background:#232730;border:1px solid #3a4150;white-space:normal;}
+  .ia-acc-t{font-weight:700;font-size:.8rem;color:#f1f2f3;}
+  .ia-acc-m{font-size:.74rem;color:#aab1bf;margin-top:3px;}
+  .ia-acc-b{display:flex;gap:7px;margin-top:8px;}
+  .ia-acc-b button{flex:1;border-radius:8px;padding:7px 8px;font-family:inherit;font-weight:700;font-size:.74rem;cursor:pointer;border:1px solid #373d4a;background:#2b303a;color:#c4c7cc;}
+  .ia-acc-b button.si{background:#46b26a;border-color:#46b26a;color:#12301d;}
+  .ia-acc-b button:disabled{opacity:.5;cursor:default;}
+  .ia-acc-e{font-size:.72rem;margin-top:7px;font-weight:700;color:#8a93a6;}
+  .ia-acc.hecha .ia-acc-e{color:#74c18e;} .ia-acc.fallo .ia-acc-e{color:#e0885a;}
+  .ia-typing{display:flex;gap:4px;align-items:center;padding:11px 13px;background:#2c313b;border-radius:13px;border-bottom-left-radius:4px;align-self:flex-start;font-size:.7rem;color:#8a93a6;}
+  .ia-typing i{width:6px;height:6px;border-radius:50%;background:#535c6f;animation:ia-punto 1.3s infinite;}
+  .ia-typing i:nth-child(2){animation-delay:.18s;} .ia-typing i:nth-child(3){animation-delay:.36s;}
+  .ia-typing span{margin-left:6px;}
+  @keyframes ia-punto{0%,60%,100%{opacity:.3;transform:translateY(0);}30%{opacity:1;transform:translateY(-3px);}}
+  .ia-sug{display:flex;flex-wrap:wrap;gap:6px;padding:0 15px 10px;flex-shrink:0;}
+  .ia-sug button{background:#292d37;border:1px solid #373d4a;color:#c4c7cc;font-size:.68rem;padding:6px 11px;border-radius:14px;cursor:pointer;font-family:inherit;transition:border-color .15s,color .15s;}
+  .ia-sug button:hover{border-color:#46b26a;color:#fff;}
+  .ia-foot{border-top:1px solid #323844;padding:10px 12px;flex-shrink:0;background:#252931;}
+  .ia-input-row{display:flex;gap:8px;align-items:flex-end;}
+  .ia-input{flex:1;min-width:0;background:#2b303a;border:1px solid #383e4b;color:#f1f2f3;border-radius:11px;padding:9px 12px;font-family:inherit;font-size:.8rem;resize:none;max-height:110px;line-height:1.4;}
+  .ia-input:focus{outline:none;border-color:#495162;}
+  .ia-send{background:#46b26a;border:none;color:#1d492c;width:36px;height:36px;border-radius:10px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:opacity .15s;}
+  .ia-send:disabled{opacity:.4;cursor:default;}
+  .ia-send svg{width:17px;height:17px;}
+  .ia-pie{font-size:.62rem;color:#6f7890;margin-top:7px;text-align:center;}
+  @media(max-width:600px){
+    .ia-fab{padding:12px 16px;font-size:.76rem;bottom:16px;right:16px;border-radius:14px;}
+    .ia-fab svg{width:22px;height:22px;}
+    .ia-panel{right:16px;bottom:16px;height:calc(100vh - 32px);height:calc(100dvh - 32px);}
+    .ia-input{font-size:16px;}
+  }
+  @media(prefers-reduced-motion:reduce){ .ia-fab .ia-vivo,.ia-dot,.ia-typing i{animation:none;} }
   @media(max-width:560px){
     #cascada .cs{grid-template-columns:104px 1fr 92px;font-size:.8rem;gap:7px;}
     #cascada .cs-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -676,7 +737,7 @@
       <button class="nav-i" onclick="irA('sec-chat',this)"><span class="ico">💬</span> Chat</button>
       <button class="nav-i" onclick="irA('sec-ventas',this)"><span class="ico">💳</span> Ventas</button>
       <button class="nav-i" onclick="irA('sec-sorteo',this)"><span class="ico">🎟️</span> Sorteo</button>
-      <button class="nav-i" onclick="irA('sec-ia',this)"><span class="ico">🤖</span> IA</button>
+      <button class="nav-i" onclick="abrirIA()"><span class="ico">🤖</span> IA DEUS</button>
       <div class="nav-sep"></div>
       <button class="nav-i" id="btn-self" onclick="toggleSelf()">Excluir mis vistas</button>
       <button class="nav-i" onclick="salir()"><span class="ico">↩</span> Salir</button>
@@ -1235,24 +1296,49 @@
       <div class="empty" id="tickets-empty" style="display:none">Aún no hay tickets canjeados.</div>
     </section>
 
-    <!-- Recomendaciones de la IA (pedido del dueño, 2-dic-2026; al final del
-         panel desde el 3-dic, también pedido suyo): Claude lee los
-         números de hoy, de los últimos 30 días, el checkout, la ruleta, la
-         utilidad y los anuncios, y dice qué cambió y qué hacer. Solo se pide al
-         apretar el botón (cuesta plata) y solo viajan números agregados: nada de
-         datos de clientes (services/recomendaciones.js). -->
-    <section id="sec-ia">
-      <div class="sec-h"><h2>🤖 Recomendaciones IA</h2><span class="pill" id="ia-uso"></span></div>
-      <div class="ia-pedir">
-        <input id="ia-pregunta" maxlength="300" placeholder="Opcional: hazle una pregunta" title="Por ejemplo: ¿por qué bajó la conversión esta semana?" onkeydown="if(event.key==='Enter') pedirIA()">
-        <button class="btn" id="ia-btn" onclick="pedirIA()">Analizar ahora</button>
-      </div>
-      <div class="ia-estado" id="ia-estado"></div>
-      <div id="ia-res"></div>
-    </section>
-
-
     </main>
+   </div>
+
+   <!-- IA DEUS (pedido del dueño, 4-dic-2026): reemplaza la sección de
+        recomendaciones que estaba al final. Es un chat flotante como el de la
+        tienda que conversa con el dueño todo el día: contesta con los números
+        a la vista, revisa la tienda sola a las 9, 13, 17 y 21 h (con aviso al
+        celular), recuerda lo que aprende, revisa si sus recomendaciones
+        funcionaron y puede proponer cambios en las campañas de Meta que solo
+        se ejecutan si el dueño aprieta "Hacerlo". Ver services/asistente.js. -->
+   <button class="ia-fab" id="ia-fab" onclick="abrirIA()" aria-label="Abrir IA DEUS, tu asistente">
+     <span class="ia-vivo" aria-hidden="true"></span>
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.6-.7L3 21l1.8-5.1A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>
+     <span>IA DEUS</span>
+     <span class="ia-badge" id="ia-badge" hidden></span>
+   </button>
+   <div class="ia-panel" id="ia-panel" role="dialog" aria-label="IA DEUS">
+     <div class="ia-head">
+       <span class="ia-dot" id="ia-dot"></span>
+       <div class="ia-head-t">
+         <div class="ia-t">IA DEUS</div>
+         <div class="ia-s" id="ia-sub">Tu socio · revisa la tienda todo el día</div>
+       </div>
+       <button class="ia-hbtn" id="ia-mem-btn" onclick="verMemoriaIA()" aria-expanded="false" title="Lo que la IA aprendió y lo que tiene por revisar">🧠 <span id="ia-nmem">0</span></button>
+       <button class="ia-close" onclick="cerrarIA()" aria-label="Cerrar chat">&times;</button>
+     </div>
+     <div class="ia-mem" id="ia-mem" hidden></div>
+     <div class="ia-body" id="ia-body" aria-live="polite"></div>
+     <div class="ia-sug" id="ia-sug">
+       <button onclick="sugerenciaIA(this)">¿Cómo vamos hoy?</button>
+       <button onclick="sugerenciaIA(this)">¿Qué hago ahora?</button>
+       <button onclick="sugerenciaIA(this)">Revisa los anuncios</button>
+       <button onclick="sugerenciaIA(this)">¿Qué tengo pendiente?</button>
+     </div>
+     <div class="ia-foot">
+       <div class="ia-input-row">
+         <textarea class="ia-input" id="ia-input" rows="1" maxlength="2000" placeholder="Escríbele a tu IA…" aria-label="Escríbele a la IA"></textarea>
+         <button class="ia-send" id="ia-send" onclick="enviarIA()" aria-label="Enviar">
+           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+         </button>
+       </div>
+       <div class="ia-pie" id="ia-pie"></div>
+     </div>
    </div>
   </div>
 </div>
@@ -2449,86 +2535,231 @@
     }, 'pedidos-empty');
   }
 
-  // ── Recomendaciones de la IA ──
-  // El POST arranca el análisis y responde al tiro (Netlify corta a los ~26 s);
-  // después se pregunta cada 4 s hasta que termina, con un máximo de 5 minutos.
-  var IA_TEMAS = { anuncios:'📣 Anuncios', checkout:'🧾 Checkout', pagina:'🧭 Página', ruleta:'🎡 Ruleta', precio:'🏷️ Precio', stock:'📦 Stock', otro:'💡 General' };
-  var iaSondeo = null, iaHasta = 0, iaUlt = null;
-  function fechaCortaIA(iso){
-    try { return new Date(iso).toLocaleString('es-CL', { timeZone:'America/Santiago', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false }); }
-    catch(e){ return ''; }
+  // ── IA DEUS: el chat del panel (pedido del dueño, 4-dic-2026) ──
+  // La conversación vive en el servidor (services/asistente.js), así sigue
+  // igual en el PC y en el celular. El POST deja el mensaje y responde al tiro
+  // (Netlify corta a los ~26 s); mientras la IA piensa se pregunta cada 2,5 s,
+  // con el chat abierto cada 20 s y cerrado cada minuto (así aparecen solas las
+  // revisiones de la IA). El servidor solo manda todo de nuevo si algo cambió.
+  var IA = { st: null, v: null, abierto: false, timer: null, enviando: false, visto: 0, memAbierta: false, html: '', alBajar: false };
+  try { IA.visto = parseInt(localStorage.getItem('deus-ia-visto'), 10) || 0; } catch(e) {}
+  var IA_ICONO_ACC = { pausar_campana: '⏸️', activar_campana: '▶️', cambiar_presupuesto: '💸' };
+  var IA_ESTADO_ACC = { ejecutando: '⏳ Ejecutando…', hecha: '✅ Hecho', rechazada: 'Descartada', vencida: 'Venció: pídele una nueva con los números de hoy', fallo: '⚠ No se pudo' };
+
+  // Texto de la IA → HTML seguro: se escapa todo y después solo se permite **negrita**.
+  function formatoIA(t){
+    return esc(t).replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>');
   }
-  function haceCuantoIA(iso, ahoraMs){
-    var min = Math.round(((ahoraMs || Date.now()) - Date.parse(iso)) / 60000);
+  function diaCL(d){ return d.toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }); }
+  function horaIA(iso){
+    try {
+      var d = new Date(iso);
+      if (isNaN(d)) return '';
+      var op = { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false };
+      if (diaCL(d) !== diaCL(new Date())) { op.day = '2-digit'; op.month = '2-digit'; }
+      return d.toLocaleString('es-CL', op);
+    } catch(e){ return ''; }
+  }
+  function haceIA(iso){
+    var min = Math.round((Date.now() - Date.parse(iso)) / 60000);
     if (isNaN(min)) return '';
     if (min < 1) return 'recién';
     if (min < 60) return 'hace ' + min + ' min';
     var h = Math.floor(min / 60);
-    return h < 24 ? 'hace ' + h + ' h' : 'el ' + fechaCortaIA(iso);
+    return h < 24 ? 'hace ' + h + ' h' : 'el ' + horaIA(iso);
   }
-  // HTML de un análisis. Todo el texto de la IA pasa por esc().
-  function htmlIA(u, ahoraMs){
-    if (!u || !u.recomendaciones) return '';
-    var html = '<div class="ia-resumen">' + esc(u.resumen) + '</div>';
-    u.recomendaciones.forEach(function(r){
-      var prio = { alta:'Alta', media:'Media', baja:'Baja' }[r.prioridad] || 'Media';
-      html += '<div class="ia-rec ' + (r.prioridad === 'alta' || r.prioridad === 'baja' ? r.prioridad : 'media') + '">' +
-        '<div class="ia-rec-h"><span class="ia-prio">Prioridad ' + prio + '</span><span>·</span><span>' + esc(IA_TEMAS[r.tema] || IA_TEMAS.otro) + '</span></div>' +
-        '<div class="ia-tit">' + esc(r.titulo) + '</div>' +
-        (r.dato ? '<div class="ia-fila"><b>📊 El dato</b>' + esc(r.dato) + '</div>' : '') +
-        (r.accion ? '<div class="ia-fila"><b>✅ Qué hacer</b>' + esc(r.accion) + '</div>' : '') +
-        (r.comoMedir ? '<div class="ia-fila"><b>🔎 Cómo saber si funcionó</b>' + esc(r.comoMedir) + '</div>' : '') +
-        '</div>';
-    });
-    html += '<div class="ia-pie">Análisis ' + esc(haceCuantoIA(u.fecha, ahoraMs)) + ' (' + esc(fechaCortaIA(u.fecha)) + ')' +
-      (u.pregunta ? ' · tu pregunta: «' + esc(u.pregunta) + '»' : '') + '. Es una sugerencia: revisa el dato antes de cambiar algo.</div>';
-    return html;
+  function bienvenidaIA(st){
+    var hs = (st.horas || []).map(function(x){ return x + ':00'; });
+    return 'Hola 👋 Soy **IA DEUS**, tu socio dentro del panel.\n' +
+      (hs.length ? 'Reviso la tienda sola a las ' + hs.join(', ') + ' y te escribo lo importante (con el aviso de ventas activado, también te llega al celular).\n' : '') +
+      'Pregúntame lo que quieras: cómo va el día, qué hacer con los anuncios, por qué bajó la conversión… Guardo lo que aprendo de ti y de la tienda, y reviso si lo que te recomiendo funciona.';
+  }
+  function accionHtmlIA(a){
+    var id = Number(a.id);
+    var h = '<div class="ia-acc ' + esc(a.estado) + '"><div class="ia-acc-t">' + (IA_ICONO_ACC[a.tipo] || '📣') + ' ' + esc(a.texto) + '</div>';
+    if (a.motivo) h += '<div class="ia-acc-m">' + esc(a.motivo) + '</div>';
+    if (a.estado === 'propuesta') {
+      h += '<div class="ia-acc-b"><button class="si" onclick="decidirIA(' + id + ',\'aprobar\',this)">Hacerlo</button>' +
+        '<button onclick="decidirIA(' + id + ',\'rechazar\',this)">No, gracias</button></div>';
+    } else {
+      h += '<div class="ia-acc-e">' + esc(IA_ESTADO_ACC[a.estado] || a.estado) + (a.estado === 'fallo' && a.error ? ': ' + esc(a.error) : '') + '</div>';
+    }
+    return h + '</div>';
+  }
+  function msgHtmlIA(m){
+    if (m.rol === 'aviso') return '<div class="ia-msg aviso">' + esc(m.texto) + '</div>';
+    if (m.rol === 'dueno') return '<div class="ia-msg yo">' + esc(m.texto) + '<div class="ia-meta">' + esc(horaIA(m.fecha)) + '</div></div>';
+    var id = Number(m.id);
+    return '<div class="ia-msg bot' + (m.tipo === 'revision' ? ' rev' : '') + '">' + formatoIA(m.texto) +
+      (m.accion ? accionHtmlIA(m.accion) : '') +
+      '<div class="ia-meta">' + (m.tipo === 'revision' ? '<span class="ia-rev-tag">Revisión sola</span>' : '') +
+      '<span>' + esc(horaIA(m.fecha)) + '</span>' +
+      '<button class="' + (m.valor === 'bien' ? 'on' : '') + '" onclick="valorarIA(' + id + ',\'bien\')" aria-label="Me sirvió" title="Me sirvió: la IA lo tiene en cuenta">👍</button>' +
+      '<button class="' + (m.valor === 'mal' ? 'on' : '') + '" onclick="valorarIA(' + id + ',\'mal\')" aria-label="No me sirvió" title="No me sirvió: la IA cambia el enfoque">👎</button></div></div>';
+  }
+  function pintarMemIA(){
+    var el = document.getElementById('ia-mem');
+    if (!el || !IA.st) return;
+    var st = IA.st, h = '<h4>🧠 Lo que aprendió (' + st.memoria.length + ')</h4>';
+    if (!st.memoria.length) h += '<p>Todavía nada. Cuéntale cosas de la tienda o de cómo te gusta trabajar: las va guardando sola.</p>';
+    else h += '<ul>' + st.memoria.slice().reverse().map(function(m){
+      return '<li><span>' + esc(m.texto) + '</span><button onclick="borrarMemIA(' + Number(m.id) + ')" aria-label="Olvidar esta nota" title="Olvidar">×</button></li>';
+    }).join('') + '</ul>';
+    h += '<h4>🔎 Por revisar si funcionó (' + st.seguimientos.length + ')</h4>';
+    if (!st.seguimientos.length) h += '<p>Nada agendado. Cuando te recomiende un cambio, lo agenda para revisar después si funcionó.</p>';
+    else h += '<ul>' + st.seguimientos.map(function(s){
+      return '<li><span>' + esc(s.que) + ' <span class="' + (s.vencido ? 'venc' : '') + '">· ' + (s.vencido ? 'toca revisarlo' : 'lo revisa el ' + esc(horaIA(s.revisarDesde))) + '</span></span></li>';
+    }).join('') + '</ul>';
+    el.innerHTML = h;
   }
   function pintarIA(st){
-    var est = document.getElementById('ia-estado'), res = document.getElementById('ia-res'), btn = document.getElementById('ia-btn'), uso = document.getElementById('ia-uso');
-    if (!est || !res) return;
-    st = st || {};
-    // Un aviso suelto (pensando, error de conexión) no borra el último análisis.
-    if (st.ultimo !== undefined) iaUlt = st.ultimo; else st.ultimo = iaUlt;
+    if (!st) return;
+    if (st.sinCambios) {
+      if (!IA.st) return;
+      IA.st.estado = st.estado; IA.st.haciendo = st.haciendo;
+    } else { IA.st = st; IA.v = st.version; }
+    st = IA.st;
     var pensando = st.estado === 'pensando';
-    if (btn) { btn.disabled = pensando; btn.textContent = pensando ? 'Analizando…' : 'Analizar ahora'; }
-    if (uso) uso.textContent = st.maxDia ? (st.usadosHoy || 0) + ' de ' + st.maxDia + ' hoy' : '';
-    est.className = 'ia-estado';
-    if (pensando) est.innerHTML = '<span class="ia-giro"></span>Leyendo tus números de hoy y de los últimos 30 días… puede tardar uno o dos minutos.';
-    else if (st.error) { est.className = 'ia-estado error'; est.textContent = '⚠ ' + (st.error.mensaje || 'No se pudo analizar.'); }
-    else if (st.repetido) est.textContent = 'Es el análisis de hace un momento: espera unos minutos para pedir otro.';
-    else if (!st.ultimo) est.textContent = 'Aprieta «Analizar ahora» y la IA lee tus números (hoy, 30 días, checkout, ruleta, utilidad y anuncios) y te dice qué hacer. Cada análisis cuesta unos centavos de dólar.';
-    else est.textContent = '';
-    res.innerHTML = htmlIA(st.ultimo);
+    var body = document.getElementById('ia-body');
+    if (body) {
+      var html = st.mensajes.length ? '' : '<div class="ia-msg bot">' + formatoIA(bienvenidaIA(st)) + '</div>';
+      st.mensajes.forEach(function(m){ html += msgHtmlIA(m); });
+      if (pensando) html += '<div class="ia-typing"><i></i><i></i><i></i><span>' + (st.haciendo === 'revision' ? 'Revisando la tienda…' : 'Pensando…') + '</span></div>';
+      if (html !== IA.html) {
+        var cerca = body.scrollHeight - body.scrollTop - body.clientHeight < 90;
+        body.innerHTML = html; IA.html = html;
+        if (cerca || IA.alBajar) { body.scrollTop = body.scrollHeight; IA.alBajar = false; }
+      }
+    }
+    var sub = document.getElementById('ia-sub');
+    if (sub) sub.textContent = pensando ? (st.haciendo === 'revision' ? 'Revisando la tienda…' : 'Escribiendo…')
+      : (st.ultimaRevision ? 'Revisó la tienda ' + haceIA(st.ultimaRevision) : 'Tu socio · revisa la tienda todo el día') + (st.proximaRevision ? ' · próxima ' + st.proximaRevision : '');
+    var dot = document.getElementById('ia-dot'); if (dot) dot.classList.toggle('pensando', pensando);
+    var fab = document.getElementById('ia-fab'); if (fab) fab.classList.toggle('pensando', pensando);
+    var nm = document.getElementById('ia-nmem'); if (nm) nm.textContent = st.memoria.length;
+    var sug = document.getElementById('ia-sug'); if (sug) sug.style.display = pensando ? 'none' : '';
+    var pie = document.getElementById('ia-pie');
+    if (pie) pie.textContent = 'Hoy ' + (st.usadosHoy || 0) + ' de ' + st.maxDia + ' turnos · ' + (st.aprendidos || 0) + (st.aprendidos === 1 ? ' lección aprendida' : ' lecciones aprendidas');
+    if (IA.memAbierta) pintarMemIA();
+    // No leídos: mensajes de la IA más nuevos que el último que viste.
+    var maxId = 0, nuevos = 0;
+    st.mensajes.forEach(function(m){ if (m.rol === 'ia') { maxId = Math.max(maxId, m.id); if (m.id > IA.visto) nuevos++; } });
+    if (IA.abierto && maxId > IA.visto) { IA.visto = maxId; nuevos = 0; try { localStorage.setItem('deus-ia-visto', String(maxId)); } catch(e) {} }
+    var badge = document.getElementById('ia-badge');
+    if (badge) { badge.hidden = IA.abierto || !nuevos; badge.textContent = nuevos > 9 ? '9+' : String(nuevos); }
   }
-  function sondearIA(){
-    clearTimeout(iaSondeo);
-    if (Date.now() > iaHasta) { pintarIA({ error: { mensaje: 'El análisis está tardando demasiado. Vuelve a abrir el panel en un rato.' } }); return; }
-    iaSondeo = setTimeout(function(){
-      fetch(BASE + '/admin/recomendaciones?clave=' + encodeURIComponent(clave))
-        .then(function(r){ if (!r.ok) throw new Error('sin datos'); return r.json(); })
-        .then(function(st){ pintarIA(st); if (st.estado === 'pensando') sondearIA(); })
-        .catch(function(){ sondearIA(); });
-    }, 4000);
+  function urlIA(ruta){ return BASE + '/admin/asistente' + (ruta || '') + '?clave=' + encodeURIComponent(clave); }
+  function programarIA(){
+    clearTimeout(IA.timer);
+    var pensando = IA.st && IA.st.estado === 'pensando';
+    var ms = pensando ? 2500 : (IA.abierto ? 20000 : 60000);
+    if (document.hidden && !pensando) ms = 180000;
+    IA.timer = setTimeout(cargarAsistente, ms);
   }
-  function cargarIA(){
-    fetch(BASE + '/admin/recomendaciones?clave=' + encodeURIComponent(clave))
+  function cargarAsistente(){
+    clearTimeout(IA.timer);
+    fetch(urlIA() + (IA.v != null ? '&v=' + encodeURIComponent(IA.v) : ''))
       .then(function(r){ if (!r.ok) throw new Error('sin datos'); return r.json(); })
-      .then(function(st){ pintarIA(st); if (st.estado === 'pensando') { iaHasta = Date.now() + 5 * 60000; sondearIA(); } })
-      .catch(function(){});
+      .then(pintarIA)
+      .catch(function(){})
+      .then(programarIA);
   }
-  function pedirIA(){
-    var btn = document.getElementById('ia-btn'); if (btn && btn.disabled) return;
-    var pregunta = (document.getElementById('ia-pregunta') || {}).value || '';
-    pintarIA({ estado: 'pensando' });
-    fetch(BASE + '/admin/recomendaciones?clave=' + encodeURIComponent(clave), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pregunta: pregunta })
-    })
-      .then(function(r){ if (!r.ok) throw new Error('sin datos'); return r.json(); })
-      .then(function(st){ pintarIA(st); if (st.estado === 'pensando') { iaHasta = Date.now() + 5 * 60000; sondearIA(); } })
-      .catch(function(){ pintarIA({ error: { mensaje: 'No se pudo conectar con el servidor. Prueba de nuevo.' } }); });
+  function postIA(ruta, cuerpo){
+    return fetch(urlIA(ruta), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) })
+      .then(function(r){
+        return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok) throw new Error(j.error || 'No se pudo conectar.'); return j; });
+      });
   }
-  window.pedirIA = pedirIA;
+  function avisoLocalIA(texto){
+    var body = document.getElementById('ia-body');
+    if (!body) return;
+    body.insertAdjacentHTML('beforeend', '<div class="ia-msg aviso">' + esc(texto) + '</div>');
+    body.scrollTop = body.scrollHeight;
+    IA.html = '';
+  }
+  function ajustarInputIA(){
+    var inp = document.getElementById('ia-input');
+    if (!inp) return;
+    inp.style.height = 'auto';
+    inp.style.height = Math.min(inp.scrollHeight, 110) + 'px';
+  }
+  function enviarIA(texto){
+    var inp = document.getElementById('ia-input');
+    var tx = String(texto != null ? texto : (inp ? inp.value : '')).trim();
+    if (!tx || IA.enviando) return;
+    IA.enviando = true;
+    var btn = document.getElementById('ia-send');
+    if (btn) btn.disabled = true;
+    if (inp && texto == null) { inp.value = ''; ajustarInputIA(); }
+    // Se muestra al tiro; la respuesta del servidor vuelve a pintar todo.
+    var body = document.getElementById('ia-body');
+    if (body) {
+      body.insertAdjacentHTML('beforeend', msgHtmlIA({ rol: 'dueno', texto: tx, fecha: new Date().toISOString() }) + '<div class="ia-typing"><i></i><i></i><i></i></div>');
+      body.scrollTop = body.scrollHeight;
+      IA.html = '';
+    }
+    IA.alBajar = true;
+    postIA('/mensaje', { texto: tx })
+      .then(pintarIA)
+      .catch(function(e){
+        if (IA.st) pintarIA(Object.assign({}, IA.st, { sinCambios: false }));
+        avisoLocalIA('⚠ ' + e.message);
+        if (inp && !inp.value) { inp.value = tx; ajustarInputIA(); }
+      })
+      .then(function(){ IA.enviando = false; if (btn) btn.disabled = false; programarIA(); });
+  }
+  function sugerenciaIA(b){ enviarIA(b.textContent); }
+  function decidirIA(id, decision, b){
+    var caja = b && b.parentNode;
+    if (caja) Array.prototype.forEach.call(caja.querySelectorAll('button'), function(x){ x.disabled = true; });
+    postIA('/accion', { id: id, decision: decision })
+      .then(pintarIA)
+      .catch(function(e){
+        if (caja) Array.prototype.forEach.call(caja.querySelectorAll('button'), function(x){ x.disabled = false; });
+        avisoLocalIA('⚠ ' + e.message);
+      });
+  }
+  function valorarIA(id, valor){
+    postIA('/valorar', { id: id, valor: valor }).then(pintarIA).catch(function(e){ avisoLocalIA('⚠ ' + e.message); });
+  }
+  function borrarMemIA(id){
+    if (!confirm('¿Que la IA olvide esta nota?')) return;
+    postIA('/memoria/borrar', { id: id }).then(pintarIA).catch(function(e){ avisoLocalIA('⚠ ' + e.message); });
+  }
+  function verMemoriaIA(){
+    IA.memAbierta = !IA.memAbierta;
+    var el = document.getElementById('ia-mem'), b = document.getElementById('ia-mem-btn');
+    if (el) el.hidden = !IA.memAbierta;
+    if (b) b.setAttribute('aria-expanded', IA.memAbierta ? 'true' : 'false');
+    if (IA.memAbierta) pintarMemIA();
+  }
+  function abrirIA(){
+    var p = document.getElementById('ia-panel');
+    if (!p) return;
+    p.classList.add('show');
+    IA.abierto = true;
+    IA.alBajar = true;
+    if (IA.st) pintarIA(Object.assign({}, IA.st, { sinCambios: false }));
+    var body = document.getElementById('ia-body'); if (body) body.scrollTop = body.scrollHeight;
+    // En el celular no se abre el teclado solo: tapa el chat.
+    if (window.matchMedia && window.matchMedia('(min-width:601px)').matches) { var inp = document.getElementById('ia-input'); if (inp) inp.focus(); }
+    cargarAsistente();
+  }
+  function cerrarIA(){
+    var p = document.getElementById('ia-panel');
+    if (p) p.classList.remove('show');
+    IA.abierto = false;
+    programarIA();
+  }
+  (function(){
+    var inp = document.getElementById('ia-input');
+    if (inp) {
+      inp.addEventListener('input', ajustarInputIA);
+      inp.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviarIA(); } });
+    }
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && IA.abierto) cerrarIA(); });
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden && clave && IA.st) cargarAsistente(); });
+  })();
 
   function pintarTodo(d, conducta, visitasBase){
     document.getElementById('s-live').textContent=d.visitantesEnVivo;
@@ -3339,7 +3570,7 @@
       if(r.status===403||r.status===404){ throw new Error('clave'); }
       return r.json();
     }).then(function(d){
-      if(primera){ localStorage.setItem('deus-admin-key',clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarIA(); pintarAvisoBtn(); activarPush(); }
+      if(primera){ localStorage.setItem('deus-admin-key',clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); pintarAvisoBtn(); activarPush(); }
       pintar(d);
       avisarVentas(d);
       cargarChats();
@@ -3449,7 +3680,12 @@
     }
   }
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.addEventListener('message', function(e){ ventaPorPush(e.data); });
+    navigator.serviceWorker.addEventListener('message', function(e){
+      ventaPorPush(e.data);
+      // Mensaje nuevo de la IA DEUS (o tocaron su aviso): se trae o se abre el chat.
+      if (e.data && e.data.tipo === 'ia') cargarAsistente();
+      if (e.data && e.data.tipo === 'abrir-ia') abrirIA();
+    });
     if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages();
   }
   function b64aBytes(b64){

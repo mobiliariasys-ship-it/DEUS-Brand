@@ -28,6 +28,8 @@ const metaCapi = require('./services/meta-capi');
 const metaAds = require('./services/meta-ads');
 const metricasLectura = require('./services/metricas-lectura');
 const recomendaciones_ = require('./services/recomendaciones');
+const asistente_ = require('./services/asistente');
+const chatLog = require('./services/chat-log');
 const pedidosPanel = require('./services/pedidos-panel');
 const rescate_ = require('./services/rescate');
 const avisosPush = require('./services/avisos-push');
@@ -1382,7 +1384,8 @@ app.get('/admin/utilidad-mensual', async (req, res) => {
 // correos de la ruleta solo se cuentan, nunca se mandan. Netlify corta a los
 // ~26 s y un análisis puede tardar más: el POST lo arranca y responde al tiro,
 // y el panel pregunta con el GET hasta que termina. Misma clave del panel.
-async function datosParaRecomendaciones() {
+// Lo que leen las recomendaciones y la IA DEUS del chat del panel.
+async function datosTienda() {
   // Meta puede tardar o no responder: a los 20 s se sigue sin esos datos.
   const conTope = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
   const ru = ruleta_.servicio();
@@ -1394,9 +1397,13 @@ async function datosParaRecomendaciones() {
       .then(cs => Promise.all(cs.map(async c => ({ ...c, insights: await metaAds.getInsights(c.id).catch(() => null) }))))
       .catch(() => null), 20000)
   ]);
-  return recomendaciones_.armarResumen({
+  const resumen = recomendaciones_.armarResumen({
     snap: metrics.snapshot(), utilidad, personas, ruleta, campañas, stock: getStock(), precio: precioBanda()
   });
+  return { resumen, campañas };
+}
+async function datosParaRecomendaciones() {
+  return (await datosTienda()).resumen;
 }
 
 app.get('/admin/recomendaciones', async (req, res) => {
@@ -1415,6 +1422,68 @@ app.post('/admin/recomendaciones', async (req, res) => {
       pregunta: req.body && req.body.pregunta
     }));
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── IA DEUS: el chat del panel (pedido del dueño, 4-dic-2026) ──
+// Un chat flotante, como el de la tienda, que conversa con el dueño todo el
+// día: contesta con los números a la vista, revisa la tienda sola a las 9, 13,
+// 17 y 21 h (con aviso push) y se retroalimenta con su memoria, sus
+// seguimientos y los 👍/👎 del dueño. Puede PROPONER pausar, activar o cambiar
+// el presupuesto de una campaña de Meta; solo se ejecuta si el dueño aprieta
+// "Hacerlo". A la IA solo le llegan números (ver services/asistente.js).
+// Mismo truco que las recomendaciones contra el corte de ~26 s de Netlify: el
+// POST deja el mensaje y responde al tiro; el panel pregunta con el GET.
+const asistente = asistente_.crearAsistente({
+  load: persist.load,
+  save: persist.save,
+  juntarDatos: async () => {
+    const d = await datosTienda();
+    const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)));
+    const chats = await chatLog.listar(200).catch(() => []);
+    return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats });
+  },
+  ejecutarAccion: async a => {
+    if (a.tipo === 'pausar_campana') return metaAds.setStatus(a.campanaId, 'PAUSED');
+    if (a.tipo === 'activar_campana') return metaAds.setStatus(a.campanaId, 'ACTIVE');
+    if (a.tipo === 'cambiar_presupuesto') return metaAds.updateBudget(a.campanaId, { dailyBudget: a.presupuestoDiario });
+    throw new Error('Acción desconocida');
+  },
+  avisar: aviso => avisosPush.enviar(aviso)
+});
+function errorAsistente(res, e) {
+  if (e instanceof asistente_.ErrorAsistente) return res.status(e.status).json({ error: e.message });
+  console.error('[asistente]', e.message);
+  res.status(500).json({ error: 'No se pudo. Prueba de nuevo.' });
+}
+
+app.get('/admin/asistente', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await asistente.estado(req.query.v)); } catch (e) { errorAsistente(res, e); }
+});
+
+app.post('/admin/asistente/mensaje', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await asistente.mensaje(req.body && req.body.texto)); } catch (e) { errorAsistente(res, e); }
+});
+
+app.post('/admin/asistente/accion', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await asistente.decidirAccion(req.body && req.body.id, req.body && req.body.decision)); } catch (e) { errorAsistente(res, e); }
+});
+
+app.post('/admin/asistente/valorar', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await asistente.valorar(req.body && req.body.id, req.body && req.body.valor)); } catch (e) { errorAsistente(res, e); }
+});
+
+app.post('/admin/asistente/memoria/borrar', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await asistente.borrarMemoria(req.body && req.body.id)); } catch (e) { errorAsistente(res, e); }
 });
 
 // ── Devoluciones pagadas a clientes (se restan en la utilidad por mes) ──
@@ -1828,5 +1897,7 @@ async function arrancar() {
   recordatorios = recordatorios_.iniciar({ fuentes: fuentesPromo });
   // El último aviso del rescate (7 horas después del primero), solo.
   rescate_.iniciar(fuentesPromo);
+  // IA DEUS: sus revisiones solas (9, 13, 17 y 21 h de Chile), con aviso push.
+  asistente.iniciarAgenda();
 }
 arrancar();

@@ -20,11 +20,14 @@ self.addEventListener('push', e => {
     // no está habilitado, vuelve a mostrar este aviso con el sonido de
     // Windows). Por eso acá va en silencio: así no suenan dos cosas.
     if (panel) panel.postMessage(d);
+    // Los mensajes de la IA DEUS traen url '/admin.html#ia' (abre el chat).
+    // Solo se acepta una dirección del mismo sitio.
+    const url = typeof d.url === 'string' && /^\/admin\.html(#[a-z]+)?$/.test(d.url) ? d.url : '/admin.html';
     return self.registration.showNotification(d.title || '💰 Nueva venta', {
       body: d.body || '',
       tag: d.tag || 'deus-venta',
       silent: !!panel,
-      data: { url: '/admin.html' }
+      data: { url }
     });
   }));
 });
@@ -34,6 +37,12 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(lista => {
     const panel = panelAbierto(lista);
-    return panel ? panel.focus() : self.clients.openWindow((e.notification.data && e.notification.data.url) || '/admin.html');
+    const url = (e.notification.data && e.notification.data.url) || '/admin.html';
+    if (panel) {
+      // Con el panel ya abierto, se le avisa que abra el chat de la IA.
+      if (url.indexOf('#ia') > 0) panel.postMessage({ tipo: 'abrir-ia' });
+      return panel.focus();
+    }
+    return self.clients.openWindow(url);
   }));
 });

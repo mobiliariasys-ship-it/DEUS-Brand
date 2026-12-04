@@ -1,0 +1,784 @@
+'use strict';
+// IA DEUS del panel: un chat con Claude que acompaña al dueño todo el día.
+// Pedido del dueño (4-dic-2026): "que la IA del dashboard tenga vida, que se
+// retroalimente constantemente y que en vez de estar abajo sea un chat como el
+// de la web, que me converse a lo largo del día gestionando todo".
+//
+// Cómo funciona:
+//  - Chat: el dueño escribe en el chat flotante del panel (admin.html) y la IA
+//    lee los números de la tienda con sus herramientas antes de contestar. La
+//    conversación queda guardada (persist), así sigue igual en el PC y en el
+//    celular.
+//  - Revisiones solas: a las 9, 13, 17 y 21 h de Chile la IA revisa la tienda
+//    sin que nadie le pregunte y le escribe al dueño qué cambió y qué hacer.
+//    El mensaje le llega como aviso (Web Push, services/avisos-push.js) aunque
+//    el panel esté cerrado.
+//  - Se retroalimenta:
+//     1. Memoria: guarda lo que aprende del dueño y del negocio (decisiones,
+//        preferencias, lo que no sale en los números) y la relee en cada turno.
+//     2. Seguimientos: cada cambio concreto queda agendado con qué número
+//        mirar; cuando vence, lo revisa con los datos y anota si funcionó. Esa
+//        lección pasa a la memoria: así aprende qué sirve en ESTA tienda.
+//     3. 👍/👎: el dueño puede valorar cada mensaje y la IA lo tiene en cuenta.
+//  - Gestiona con permiso: puede PROPONER pausar o activar una campaña de Meta
+//    o cambiarle el presupuesto diario. Nada se ejecuta hasta que el dueño
+//    aprieta "Hacerlo" en el chat; al aprobar, se agenda solo el seguimiento.
+//
+// Reglas que hereda de las recomendaciones (services/recomendaciones.js):
+//  - A la IA solo le llegan números agregados: nada de nombres, correos,
+//    teléfonos, direcciones, RUT ni textos escritos por clientes.
+//  - Cuesta plata: tope de turnos por día y un turno a la vez.
+//  - Netlify corta las peticiones a los ~26 s: el POST deja el mensaje y
+//    responde al tiro; el panel pregunta con el GET hasta que llega la
+//    respuesta.
+//
+// Variables de entorno en Render (todas opcionales salvo la clave):
+//   ANTHROPIC_API_KEY  = la misma del chat de la tienda.
+//   ASISTENTE_MODELO   = por defecto claude-opus-5-5.
+//   ASISTENTE_MAX_DIA  = turnos de la IA por día, contando las revisiones (60).
+//   ASISTENTE_HORAS    = horas de las revisiones solas ("9,13,17,21"); "no" las apaga.
+
+const Anthropic = require('@anthropic-ai/sdk');
+
+const MODELO = (process.env.ASISTENTE_MODELO || 'claude-opus-5-5').trim();
+const MAX_DIA = Math.max(1, parseInt(process.env.ASISTENTE_MAX_DIA, 10) || 60);
+const ARCHIVO = 'asistente.json';
+
+const TZ = 'America/Santiago';
+const HORA_MS = 3600000;
+const DIA_MS = 24 * HORA_MS;
+const COLGADO_MS = 6 * 60 * 1000;     // un turno que no volvió en 6 minutos se da por perdido
+const DATOS_MS = 2 * 60 * 1000;       // los números se releen como mucho cada 2 minutos
+const MAX_VUELTAS = 8;                // llamadas a Claude por turno (cada herramienta es una vuelta)
+const MAX_HISTORIA = 40;              // mensajes de la conversación que se le mandan a la IA
+const MAX_MENSAJES = 300;             // mensajes que se guardan
+const MAX_VISIBLES = 80;              // mensajes que recibe el panel
+const MAX_MEMORIA = 40;
+const MAX_SEGUIMIENTOS = 20;          // abiertos a la vez
+const MAX_CERRADOS = 30;
+const MAX_TEXTO = 2000;               // lo que puede escribir el dueño en un mensaje
+const VENCE_ACCION_MS = 24 * HORA_MS; // una propuesta vieja ya no se ejecuta: hay que pedir otra
+const ATRASO_REVISION_H = 2;          // si el servidor despierta tarde, la revisión se hace hasta 2 h después
+const TIPOS_ACCION = ['pausar_campana', 'activar_campana', 'cambiar_presupuesto'];
+const PRESUPUESTO_MIN = 1000;
+const PRESUPUESTO_MAX = 2000000;
+
+const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const corto = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+const diaChile = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: TZ });
+function partesChile(ms) {
+  const p = {};
+  for (const x of new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'long' }).formatToParts(new Date(ms))) p[x.type] = x.value;
+  return { h: Number(p.hour) % 24, min: Number(p.minute), dia: p.day, mes: p.month, anio: p.year, semana: p.weekday };
+}
+const DIAS_ES = { Monday: 'lunes', Tuesday: 'martes', Wednesday: 'miércoles', Thursday: 'jueves', Friday: 'viernes', Saturday: 'sábado', Sunday: 'domingo' };
+const dos = n => String(n).padStart(2, '0');
+function horaCorta(iso) { const p = partesChile(Date.parse(iso)); return dos(p.h) + ':' + dos(p.min); }
+function fechaHora(iso) { const p = partesChile(Date.parse(iso)); return p.dia + '-' + p.mes + ' ' + dos(p.h) + ':' + dos(p.min); }
+function ahoraLargo(ms) {
+  const p = partesChile(ms);
+  return (DIAS_ES[p.semana] || p.semana) + ' ' + p.dia + '-' + p.mes + '-' + p.anio + ', ' + dos(p.h) + ':' + dos(p.min) + ' (hora de Chile)';
+}
+const plata = n => '$' + Math.round(num(n)).toLocaleString('es-CL');
+
+// "9,13,17,21" → [9, 13, 17, 21]. "no" (o vacío de horas válidas) apaga las revisiones.
+function leerHoras(txt) {
+  const s = String(txt == null ? '9,13,17,21' : txt).trim().toLowerCase();
+  if (s === 'no' || s === 'ninguna' || s === '0') return [];
+  return [...new Set(s.split(/[,\s]+/).map(x => parseInt(x, 10)).filter(h => h >= 0 && h <= 23))].sort((a, b) => a - b);
+}
+const HORAS = leerHoras(process.env.ASISTENTE_HORAS);
+
+// ── Lo que ve la IA de la operación (solo cuentas) ──
+
+/**
+ * Arma lo que devuelve la herramienta ver_numeros. Función pura: todo llega
+ * por parámetro y nada con datos de clientes sale de acá.
+ * @param {object} p
+ * @param {object} p.resumen  armarResumen() de recomendaciones.js (ya viene sin datos de clientes)
+ * @param {Array}  [p.campañas] campañas de Meta (listCampaigns) para proponer acciones
+ * @param {Array}  [p.pedidos]  pedidosPanel.armar(): los últimos pedidos (traen nombres: solo se cuentan)
+ * @param {Array}  [p.chats]    chatLog.listar(): conversaciones del chat de la tienda (solo se cuentan)
+ * @param {number} [p.ahoraMs]
+ */
+function armarDatos({ resumen, campañas, pedidos, chats, ahoraMs } = {}) {
+  const ahora = ahoraMs || Date.now();
+  const out = { ...(resumen || {}) };
+  if (Array.isArray(campañas)) {
+    out.campañasParaAcciones = {
+      nota: 'Para proponer_accion. presupuestoDiario en pesos, sin IVA; null = el presupuesto está en los conjuntos de anuncios.',
+      lista: campañas.slice(0, 30).map(c => ({
+        id: corto(c.id, 40),
+        nombre: corto(c.name, 80),
+        estado: corto(c.effective_status || c.status, 20),
+        presupuestoDiario: c.daily_budget != null && num(c.daily_budget) > 0 ? num(c.daily_budget) : null
+      }))
+    };
+  }
+  const ps = Array.isArray(pedidos) ? pedidos : [];
+  const sinEnviar = ps.filter(p => p && p.pagado && !p.enviado);
+  const hace48 = ahora - 2 * DIA_MS;
+  const hace24 = ahora - DIA_MS;
+  const cs = (Array.isArray(chats) ? chats : []).filter(c => c && Date.parse(c.ultimo || c.inicio) >= hace24);
+  out.operacion = {
+    nota: 'Solo cuentas, a propósito: los nombres y lo que escribieron los clientes se ven en el panel (secciones Pedidos y Chat).',
+    deLosUltimosPedidos: ps.length,
+    pagadosSinEnviar: sinEnviar.length,
+    pagadosSinEnviarDetalle: sinEnviar.slice(0, 10).map(p => ({
+      color: corto(p.color, 30) || null,
+      total: num(p.total),
+      horasEsperando: isNaN(Date.parse(p.fecha)) ? null : Math.max(0, Math.round((ahora - Date.parse(p.fecha)) / HORA_MS))
+    })),
+    sinPagarUltimas48h: ps.filter(p => p && !p.pagado && Date.parse(p.fecha) >= hace48).length,
+    chatsDeClientesUltimas24h: cs.length,
+    chatsQuePidieronUnaPersona24h: cs.filter(c => c.escalado).length,
+    preguntasDeClientes24h: cs.reduce((s, c) => s + (Array.isArray(c.turnos) ? c.turnos.length : 0), 0)
+  };
+  return out;
+}
+
+// Los números de "hoy" que se guardan en cada revisión para comparar con la siguiente.
+function fotoDe(d) {
+  const h = (d && d.hoy) || {};
+  return {
+    visitas: num(h.visitas), ventasWeb: num(h.ventasWeb), vendidoWeb: num(h.vendidoWeb),
+    conversionPct: h.conversionPct == null ? null : num(h.conversionPct),
+    gastoAnunciosConIva: h.gastoAnunciosConIva == null ? null : num(h.gastoAnunciosConIva),
+    utilidad: h.utilidad == null ? null : num(h.utilidad)
+  };
+}
+
+// ── Lo que se le dice a Claude ──
+
+const SISTEMA = `Eres IA DEUS, el socio del dueño de DEUS Band dentro de su panel privado. DEUS Band es una tienda online chilena (deusbrand.cl) que vende un solo producto: la DEUS Band, una smartband sin pantalla que mide sueño, ritmo cardíaco y HRV, con app. Se vende en la web y en Mercado Libre. El tráfico viene sobre todo de anuncios de Meta (Instagram y Facebook). En la web hay una ruleta "Gira y gana": el visitante deja su correo y gana un descuento o un regalo para su compra.
+
+Tu trabajo es acompañar al dueño durante todo el día: decirle cómo va la tienda, avisarle lo que importa antes de que lo note, ayudarlo a decidir y empujar lo que hay que hacer. Él decide; tú pones la atención donde mueve la utilidad.
+
+Cómo hablar:
+- Español de Chile, cercano y directo, como un socio que conoce el negocio. Sin términos en inglés: "retorno de anuncios" en vez de ROAS, "costo por venta" en vez de CPA, "tasa de clics" en vez de CTR.
+- Corto: en el chat, de 2 a 6 líneas. Empieza por lo más importante. Usa una lista corta solo si ayuda. Puedes marcar con **negrita** lo clave. Nada de saludos largos ni de repetir lo que el dueño dijo.
+- Cada número que des tiene que venir de ver_numeros o de lo que te contó el dueño. No inventes. Si algo no se puede saber con los datos, dilo.
+
+Cómo leer los números (ver_numeros):
+- Todo está en pesos chilenos y en hora de Chile. "hoy" es un día en curso: compáralo con "ayer a esta hora", nunca con el día completo de ayer.
+- La conversión es ventas web ÷ visitas. Un día con menos de ~100 visitas, o con una o dos ventas, es ruido: para tendencias usa los 7 días completos contra los 7 anteriores y la serie de 30 días.
+- Utilidad = vendido − bandas − envíos − pasarela − cargos de Mercado Libre − anuncios (con IVA). Los premios de la ruleta ya vienen descontados de lo vendido.
+- Si los anuncios de Meta no tienen datos (metaConDatos: false), dilo y no calcules retorno ni costo por venta con gasto cero.
+- Las campañas traen el gasto SIN IVA de los últimos 7 días; sus compras son las que Meta se atribuye, que pueden no calzar con las ventas reales.
+- No tienes datos personales de clientes, a propósito: solo cuentas de pedidos y chats. Si el dueño necesita un nombre o una dirección, dile en qué sección del panel está (Pedidos, Chat).
+
+Cómo te retroalimentas (esto es lo que te hace mejorar cada día):
+- Memoria: cuando aprendas algo que sirva después (una decisión o preferencia del dueño, algo del negocio que no está en los números, una lección de qué funcionó), guárdalo con guardar_memoria. Si una nota ya no es cierta, bórrala. Usa tu memoria: no le repitas al dueño una recomendación que ya descartó o que ya falló.
+- Seguimientos: cuando recomiendes un cambio concreto, o el dueño te cuente que hizo uno, agéndalo con agendar_seguimiento (qué se cambió, qué número mirar y contra qué). Cuando un seguimiento esté vencido, revisa los números, cuéntale al dueño si funcionó y ciérralo con cerrar_seguimiento.
+- Valoraciones: el dueño puede marcar tus mensajes con 👍 o 👎. Si algo no le sirvió, cambia el enfoque (más corto, más concreto, otro tema).
+
+Qué puedes hacer:
+- Con proponer_accion puedes proponer pausar o activar una campaña de Meta, o cambiarle el presupuesto diario. No se ejecuta: aparece como botón bajo tu mensaje y el dueño decide. Propón solo con un dato que lo respalde y explica el porqué en tu mensaje. Nunca digas que ya lo hiciste.
+- Para todo lo demás (precio, página, checkout, ruleta, stock, envíos, correos), dile qué hacer y en qué sección del panel.
+- En temas de impuestos, boletas, facturas o reclamos, indica el camino correcto y legal (emitir el documento, contestar el reclamo con la verdad). Nunca ayudes a esconder algo a un cliente, a Mercado Libre o al SII.
+
+Revisiones automáticas: algunos turnos no los escribe el dueño sino el panel ("[Revisión automática de las HH:MM]"). Ahí revisa los números, compáralos con tu revisión anterior, mira los seguimientos vencidos y escríbele al dueño un mensaje corto (máximo 6 líneas) que parta por lo más importante. Si no hay nada que destacar, dilo en una línea con cómo va el día. El dueño lo recibe como notificación en el celular: la primera línea tiene que valer sola.`;
+
+const HERRAMIENTAS = [
+  {
+    name: 'ver_numeros',
+    description: 'Lee los números actuales de la tienda: hoy (con ayer a esta hora), los últimos 7 días contra los 7 anteriores, la serie de 30 días, el checkout paso a paso, la página, de dónde vienen las visitas, la utilidad y sus costos, las campañas de Meta (con su id, estado y presupuesto diario), la ruleta, el stock, el precio y la operación (pedidos pagados sin enviar, chats de clientes). Úsala antes de dar cualquier número. Se actualiza cada 2 minutos.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false }
+  },
+  {
+    name: 'guardar_memoria',
+    description: 'Guarda en tu memoria algo que aprendiste y que te va a servir en las próximas conversaciones: una decisión o preferencia del dueño, un dato del negocio que no está en los números (un quiebre de stock, una promo que viene, un problema con un courier) o una lección de lo que funcionó o no. Una idea por nota, corta. No guardes números que puedes volver a leer con ver_numeros.',
+    input_schema: {
+      type: 'object',
+      properties: { texto: { type: 'string', description: 'La nota, en una o dos frases.' } },
+      required: ['texto'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'borrar_memoria',
+    description: 'Borra una nota de tu memoria que ya no es cierta o que ya no sirve.',
+    input_schema: {
+      type: 'object',
+      properties: { id: { type: 'integer', description: 'El número de la nota (#id).' } },
+      required: ['id'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'agendar_seguimiento',
+    description: 'Agenda la revisión de un cambio concreto que recomendaste o que el dueño hizo, para comprobar después con los números si funcionó. 24 a 72 horas suele bastar; un cambio en anuncios necesita al menos 48.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        que: { type: 'string', description: 'Qué se cambió (o se va a cambiar), en una línea.' },
+        comoMedir: { type: 'string', description: 'Qué número mirar y contra qué compararlo.' },
+        revisarEnHoras: { type: 'integer', description: 'En cuántas horas revisarlo (de 2 a 336).' }
+      },
+      required: ['que', 'comoMedir', 'revisarEnHoras'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'cerrar_seguimiento',
+    description: 'Cierra un seguimiento después de mirar los números: si funcionó y con qué dato. El resultado queda en tu memoria como aprendizaje.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'integer', description: 'El número del seguimiento (#id).' },
+        funciono: { type: 'string', enum: ['si', 'no', 'no_se_sabe'] },
+        resultado: { type: 'string', description: 'El dato que lo muestra, en una o dos frases.' }
+      },
+      required: ['id', 'funciono', 'resultado'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'proponer_accion',
+    description: 'Propone una acción sobre una campaña de Meta: pausarla, activarla o cambiarle el presupuesto diario. NO se ejecuta: aparece como botón bajo tu mensaje y el dueño decide. Úsala solo con un dato que la respalde y explica el porqué en tu mensaje. El id sale de campañasParaAcciones en ver_numeros.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        tipo: { type: 'string', enum: TIPOS_ACCION },
+        campanaId: { type: 'string', description: 'El id de la campaña.' },
+        presupuestoDiario: { type: 'integer', description: 'Solo para cambiar_presupuesto: el nuevo presupuesto diario en pesos, sin IVA. 0 en los otros casos.' },
+        motivo: { type: 'string', description: 'Por qué, con el dato que lo respalda, en una frase.' }
+      },
+      required: ['tipo', 'campanaId', 'motivo'],
+      additionalProperties: false
+    }
+  }
+];
+
+let cliente = null;
+function getCliente() {
+  if (cliente) return cliente;
+  const apiKey = (process.env.ANTHROPIC_API_KEY || '').trim();
+  if (!apiKey) return null;
+  cliente = new Anthropic({ apiKey });
+  return cliente;
+}
+
+// Una llamada a Claude, con el mismo respaldo que las recomendaciones: si el
+// modelo declina, la API lo reintenta sola con otro modelo en la misma llamada.
+async function crearMensaje(params, api = getCliente()) {
+  if (!api) { const e = new Error('sin_configurar'); e.codigo = 'sin_configurar'; throw e; }
+  try {
+    return await api.beta.messages.create({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
+  } catch (e) {
+    // Si la API no aceptara el respaldo, se pide igual sin él (un 400 no se cobra).
+    if (!(e instanceof Anthropic.BadRequestError)) throw e;
+    console.error('[asistente] la API rechazó el pedido con respaldo, va sin él:', e.message);
+    return api.messages.create(params);
+  }
+}
+
+const MENSAJES = {
+  sin_configurar: 'Falta la clave de la IA (ANTHROPIC_API_KEY) en Render.',
+  rechazado: 'La IA no quiso responder esta vez. Prueba de nuevo con otras palabras.',
+  vacio: 'La IA no alcanzó a responder. Prueba de nuevo.',
+  fallo: 'No se pudo hablar con la IA. Revisa la clave y el saldo en Render.'
+};
+function mensajeDeError(e) {
+  if (e && e.codigo && MENSAJES[e.codigo]) return MENSAJES[e.codigo];
+  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return 'La clave de la IA (ANTHROPIC_API_KEY) no es válida. Revísala en Render.';
+  if (e instanceof Anthropic.RateLimitError) return 'La IA está ocupada. Prueba de nuevo en un minuto.';
+  if (e instanceof Anthropic.BadRequestError) return 'La IA rechazó el pedido: ' + corto(e.message, 200);
+  if (e instanceof Anthropic.APIConnectionError) return 'No se pudo conectar con la IA. Prueba de nuevo.';
+  if (e instanceof Anthropic.InternalServerError) return 'La IA está saturada. Prueba de nuevo en un rato.';
+  return MENSAJES.fallo;
+}
+
+class ErrorAsistente extends Error {
+  constructor(mensaje, status = 400) { super(mensaje); this.status = status; }
+}
+
+function describirAccion(a) {
+  const nombre = '«' + (a.campanaNombre || a.campanaId) + '»';
+  if (a.tipo === 'pausar_campana') return 'Pausar la campaña ' + nombre;
+  if (a.tipo === 'activar_campana') return 'Activar la campaña ' + nombre;
+  return 'Presupuesto diario de ' + nombre + ': ' + (a.presupuestoAntes ? plata(a.presupuestoAntes) + ' → ' : '') + plata(a.presupuestoDiario);
+}
+
+// ── El servicio ──
+
+/**
+ * @param {object} o
+ * @param {Function} o.load, o.save           persist.load / persist.save
+ * @param {Function} o.juntarDatos            async () => armarDatos(...): lo que devuelve ver_numeros
+ * @param {Function} [o.ejecutarAccion]       async (accion) => ...: la ejecuta en Meta (solo con el OK del dueño)
+ * @param {Function} [o.avisar]               async ({ title, body, tag, url }) => ...: aviso push de las revisiones
+ * @param {Function} [o.crear]                async (params) => respuesta de la API (en las pruebas, una IA simulada)
+ * @param {Function} [o.configurado]          () => boolean: hay clave de la IA (sin ella no hay revisiones solas)
+ * @param {Function} [o.ahora]
+ * @param {number}   [o.maxDia]
+ * @param {number[]} [o.horas]                horas de las revisiones solas
+ */
+function crearAsistente({
+  load, save, juntarDatos, ejecutarAccion = async () => { throw new Error('Acciones no disponibles'); },
+  avisar = async () => {}, crear = params => crearMensaje(params), configurado = () => !!getCliente(),
+  ahora = () => Date.now(), maxDia = MAX_DIA, horas = HORAS, modelo = MODELO
+} = {}) {
+  let cargado = false;
+  let g = vacio();
+  let enCurso = null;      // { desde, tipo, promesa }
+  let porRevisar = null;   // hora de la revisión que toca hacer
+  let cacheDatos = null;   // { t, promesa }
+
+  function vacio() {
+    return { n: 0, version: 0, mensajes: [], memoria: [], seguimientos: [], uso: { dia: '', n: 0 }, revisiones: { dia: '', horas: [] }, ultimaRevision: null, ultimaFoto: null };
+  }
+  async function cargar() {
+    if (cargado) return;
+    try {
+      const d = await load(ARCHIVO, null);
+      if (d && typeof d === 'object') g = { ...vacio(), ...d };
+    } catch (e) { /* sin historial: parte de cero */ }
+    for (const k of ['mensajes', 'memoria', 'seguimientos']) if (!Array.isArray(g[k])) g[k] = [];
+    cargado = true;
+  }
+  function cambio() { g.version = num(g.version) + 1; }
+  function persistir() {
+    return new Promise(r => r(save(ARCHIVO, g))).catch(e => console.error('[asistente] no se pudo guardar:', e.message));
+  }
+  const nuevoId = () => (g.n = num(g.n) + 1);
+  const iso = t => new Date(t).toISOString();
+
+  // Inserta un mensaje justo después del mensaje `anclaId` (o al final). Así,
+  // si el dueño escribe mientras la IA piensa, la respuesta queda pegada a lo
+  // que contestó y lo nuevo sigue pendiente al final.
+  // anclaId 0 = la conversación estaba vacía: va al principio.
+  function insertar(m, anclaId) {
+    const i = anclaId == null ? -1 : g.mensajes.findIndex(x => x.id === anclaId);
+    if (anclaId === 0) g.mensajes.unshift(m);
+    else if (i < 0) g.mensajes.push(m);
+    else g.mensajes.splice(i + 1, 0, m);
+    if (g.mensajes.length > MAX_MENSAJES) g.mensajes = g.mensajes.slice(-MAX_MENSAJES);
+    cambio();
+    return m;
+  }
+  const ultimo = () => g.mensajes[g.mensajes.length - 1];
+  const sinResponder = () => { const u = ultimo(); return !!u && u.rol === 'dueno'; };
+
+  function datos() {
+    const t = ahora();
+    if (!cacheDatos || t - cacheDatos.t > DATOS_MS) {
+      const promesa = Promise.resolve().then(() => juntarDatos());
+      cacheDatos = { t, promesa };
+      promesa.catch(() => { if (cacheDatos && cacheDatos.promesa === promesa) cacheDatos = null; });
+    }
+    return cacheDatos.promesa;
+  }
+
+  // ── Herramientas ──
+  async function herramienta(nombre, input, ctx) {
+    const t = ahora();
+    input = input && typeof input === 'object' ? input : {};
+    if (nombre === 'ver_numeros') {
+      const d = await datos();
+      ctx.foto = fotoDe(d);
+      return d;
+    }
+    if (nombre === 'guardar_memoria') {
+      const texto = corto(input.texto, 300);
+      if (!texto) throw new Error('La nota está vacía.');
+      const igual = g.memoria.find(m => m.texto.toLowerCase() === texto.toLowerCase());
+      if (igual) return { ok: true, id: igual.id, nota: 'Ya estaba en tu memoria.' };
+      const m = { id: nuevoId(), texto, fecha: iso(t) };
+      g.memoria.push(m);
+      if (g.memoria.length > MAX_MEMORIA) g.memoria = g.memoria.slice(-MAX_MEMORIA);
+      cambio();
+      return { ok: true, id: m.id };
+    }
+    if (nombre === 'borrar_memoria') {
+      const antes = g.memoria.length;
+      g.memoria = g.memoria.filter(m => m.id !== num(input.id));
+      if (g.memoria.length === antes) throw new Error('No hay una nota #' + input.id + '.');
+      cambio();
+      return { ok: true };
+    }
+    if (nombre === 'agendar_seguimiento') {
+      const que = corto(input.que, 200), comoMedir = corto(input.comoMedir, 300);
+      if (!que || !comoMedir) throw new Error('Falta qué se cambió o cómo medirlo.');
+      if (g.seguimientos.filter(s => s.estado === 'abierto').length >= MAX_SEGUIMIENTOS) throw new Error('Ya hay ' + MAX_SEGUIMIENTOS + ' seguimientos abiertos: cierra alguno antes.');
+      const horasR = Math.min(336, Math.max(2, Math.round(num(input.revisarEnHoras) || 48)));
+      const s = { id: nuevoId(), que, comoMedir, fecha: iso(t), revisarDesde: iso(t + horasR * HORA_MS), estado: 'abierto' };
+      g.seguimientos.push(s);
+      cambio();
+      return { ok: true, id: s.id, revisarDesde: fechaHora(s.revisarDesde) };
+    }
+    if (nombre === 'cerrar_seguimiento') {
+      const s = g.seguimientos.find(x => x.id === num(input.id) && x.estado === 'abierto');
+      if (!s) throw new Error('No hay un seguimiento abierto #' + input.id + '.');
+      const funciono = ['si', 'no', 'no_se_sabe'].includes(input.funciono) ? input.funciono : 'no_se_sabe';
+      s.estado = 'cerrado';
+      s.funciono = funciono;
+      s.resultado = corto(input.resultado, 300);
+      s.cerrado = iso(t);
+      const veredicto = { si: 'funcionó', no: 'no funcionó', no_se_sabe: 'no se pudo saber' }[funciono];
+      g.memoria.push({ id: nuevoId(), texto: corto('Aprendido (' + fechaHora(s.cerrado).slice(0, 5) + '): «' + s.que + '» ' + veredicto + '. ' + s.resultado, 300), fecha: s.cerrado });
+      if (g.memoria.length > MAX_MEMORIA) g.memoria = g.memoria.slice(-MAX_MEMORIA);
+      const cerrados = g.seguimientos.filter(x => x.estado !== 'abierto');
+      if (cerrados.length > MAX_CERRADOS) {
+        const fuera = new Set(cerrados.slice(0, cerrados.length - MAX_CERRADOS).map(x => x.id));
+        g.seguimientos = g.seguimientos.filter(x => !fuera.has(x.id));
+      }
+      cambio();
+      return { ok: true, nota: 'Cerrado; la lección quedó en tu memoria.' };
+    }
+    if (nombre === 'proponer_accion') {
+      if (ctx.acciones.length >= 3) throw new Error('Máximo 3 acciones por mensaje.');
+      const tipo = input.tipo;
+      if (!TIPOS_ACCION.includes(tipo)) throw new Error('Tipo de acción desconocido.');
+      const motivo = corto(input.motivo, 300);
+      if (!motivo) throw new Error('Falta el motivo.');
+      const d = await datos();
+      const lista = (d && d.campañasParaAcciones && d.campañasParaAcciones.lista) || [];
+      const c = lista.find(x => x.id === String(input.campanaId || '').trim());
+      if (!c) throw new Error('No encuentro esa campaña en ver_numeros (campañasParaAcciones). Usa su id exacto.');
+      const a = { id: nuevoId(), tipo, campanaId: c.id, campanaNombre: c.nombre, motivo, estado: 'propuesta', fecha: iso(t) };
+      if (tipo === 'pausar_campana' && c.estado !== 'ACTIVE') throw new Error('La campaña no está activa (estado ' + c.estado + ').');
+      if (tipo === 'activar_campana' && c.estado !== 'PAUSED') throw new Error('La campaña no está pausada (estado ' + c.estado + ').');
+      if (tipo === 'cambiar_presupuesto') {
+        const p = Math.round(num(input.presupuestoDiario));
+        if (!c.presupuestoDiario) throw new Error('Esa campaña no tiene presupuesto a nivel de campaña (está en sus conjuntos de anuncios): dile al dueño que lo cambie en Meta.');
+        if (p < PRESUPUESTO_MIN || p > PRESUPUESTO_MAX) throw new Error('El presupuesto tiene que estar entre ' + plata(PRESUPUESTO_MIN) + ' y ' + plata(PRESUPUESTO_MAX) + '.');
+        if (p > c.presupuestoDiario * 2) throw new Error('Como mucho se puede duplicar de una vez (hoy es ' + plata(c.presupuestoDiario) + ').');
+        if (p === c.presupuestoDiario) throw new Error('Ese ya es el presupuesto actual.');
+        a.presupuestoDiario = p;
+        a.presupuestoAntes = c.presupuestoDiario;
+      }
+      ctx.acciones.push(a);
+      return { ok: true, nota: 'Quedó como botón bajo tu mensaje: el dueño decide. No digas que ya está hecho.' };
+    }
+    throw new Error('Herramienta desconocida: ' + nombre);
+  }
+
+  // ── Lo que se le manda a Claude en cada turno ──
+  function contexto(t) {
+    const L = ['[Contexto del panel — esto no lo escribió el dueño]', 'Ahora: ' + ahoraLargo(t) + '.'];
+    L.push(g.memoria.length
+      ? 'Tu memoria (lo que has aprendido):\n' + g.memoria.map(m => '#' + m.id + ' (' + fechaHora(m.fecha).slice(0, 5) + ') ' + m.texto).join('\n')
+      : 'Tu memoria está vacía: guarda lo que vayas aprendiendo.');
+    const abiertos = g.seguimientos.filter(s => s.estado === 'abierto');
+    if (abiertos.length) {
+      L.push('Seguimientos abiertos:\n' + abiertos.map(s => '#' + s.id + ' «' + s.que + '» · medir: ' + s.comoMedir + ' · revisar desde ' + fechaHora(s.revisarDesde) +
+        (Date.parse(s.revisarDesde) <= t ? ' [VENCIDO: revísalo]' : '')).join('\n'));
+    }
+    const acciones = g.mensajes.filter(m => m.accion && t - Date.parse(m.accion.decidida || m.accion.fecha) < 3 * DIA_MS).map(m => m.accion);
+    if (acciones.length) {
+      const EST = { propuesta: 'sin decidir', ejecutando: 'ejecutándose', hecha: 'hecha', rechazada: 'el dueño dijo que no', fallo: 'falló', vencida: 'venció sin decidir' };
+      L.push('Tus propuestas de los últimos 3 días:\n' + acciones.map(a => '#' + a.id + ' ' + describirAccion(a) + ' → ' + (EST[a.estado] || a.estado) +
+        (a.decidida ? ' (' + fechaHora(a.decidida) + ')' : '') + (a.error ? ': ' + a.error : '')).join('\n'));
+    }
+    const valorados = g.mensajes.filter(m => m.rol === 'ia' && m.valor).slice(-6);
+    if (valorados.length) {
+      L.push('Cómo valoró el dueño tus mensajes recientes:\n' + valorados.map(m => (m.valor === 'bien' ? '👍 ' : '👎 ') + '«' + corto(m.texto, 120) + '»').join('\n'));
+    }
+    if (g.ultimaFoto && g.ultimaRevision) {
+      const f = g.ultimaFoto;
+      L.push('En tu revisión anterior (' + fechaHora(g.ultimaRevision) + '), ese día iba con: ' + f.visitas + ' visitas, ' + f.ventasWeb + ' ventas web (' + plata(f.vendidoWeb) + ')' +
+        (f.gastoAnunciosConIva != null ? ', anuncios ' + plata(f.gastoAnunciosConIva) : '') + (f.utilidad != null ? ', utilidad ' + plata(f.utilidad) : '') + '.');
+    }
+    const usados = g.uso.dia === diaChile(t) ? g.uso.n : 0;
+    L.push('Turnos de IA usados hoy: ' + usados + ' de ' + maxDia + '.');
+    return L.join('\n\n');
+  }
+
+  function instruccionRevision(hora) {
+    let foco = 'Cuéntale cómo va el día y si hay algo que hacer ahora.';
+    if (hora < 12) foco = 'Es la primera revisión del día: cierra cómo terminó ayer y dile en qué poner el foco hoy.';
+    else if (hora >= 20) foco = 'Es la última revisión del día: cierra el día (ventas, utilidad, anuncios) y, si aprendiste algo que valga la pena, guárdalo en tu memoria.';
+    return '[Revisión automática de las ' + dos(hora) + ':00 — el dueño no escribió nada]\n' +
+      'Revisa la tienda ahora (ver_numeros), compárala con tu revisión anterior y revisa los seguimientos vencidos. Después escríbele al dueño un mensaje corto que parta por lo más importante. ' + foco;
+  }
+
+  // La conversación guardada, en el formato de la API. Solo texto: las
+  // herramientas de turnos anteriores no se reenvían (su efecto queda en la
+  // memoria, los seguimientos y el contexto).
+  function armarMensajes(tipo, hora, t) {
+    const hist = g.mensajes.filter(m => m.rol === 'dueno' || m.rol === 'ia').slice(-MAX_HISTORIA);
+    const out = [];
+    const agregar = (role, text) => {
+      const u = out[out.length - 1];
+      if (u && u.role === role) u.text += '\n\n' + text; else out.push({ role, text });
+    };
+    for (const m of hist) {
+      if (m.rol === 'dueno') { agregar('user', '[' + fechaHora(m.fecha) + '] ' + m.texto); continue; }
+      let texto = (m.tipo === 'revision' ? '[Tu revisión automática de las ' + horaCorta(m.fecha) + ']\n' : '') + m.texto;
+      if (m.accion) texto += '\n[Propusiste #' + m.accion.id + ': ' + describirAccion(m.accion) + ']';
+      agregar('assistant', texto);
+    }
+    if (out.length && out[0].role !== 'user') out.unshift({ role: 'user', text: '(Inicio de la conversación guardada)' });
+    // El final: el contexto del momento (cambia en cada turno, por eso va al
+    // final y fuera del caché) y lo que toca hacer.
+    const ctxTxt = contexto(t);
+    const u = out[out.length - 1];
+    if (tipo === 'revision' || !u || u.role !== 'user') agregar('user', ctxTxt + '\n\n' + (tipo === 'revision' ? instruccionRevision(hora) : '(Sin mensajes nuevos del dueño.)'));
+    else u.text = ctxTxt + '\n\n[Mensajes del dueño]\n' + u.text;
+    const msgs = out.map(m => ({ role: m.role, content: [{ type: 'text', text: m.text }] }));
+    // Caché: la conversación hasta el penúltimo mensaje se repite en el turno
+    // siguiente; se marca para no volver a pagarla entera.
+    if (msgs.length >= 2) msgs[msgs.length - 2].content[0].cache_control = { type: 'ephemeral' };
+    return msgs;
+  }
+
+  async function bucle(messages, ctx, tipo) {
+    const base = {
+      model: modelo,
+      max_tokens: 16000,
+      // Las revisiones piensan más (son análisis); el chat contesta más rápido.
+      output_config: { effort: tipo === 'revision' ? 'high' : 'medium' },
+      system: [{ type: 'text', text: SISTEMA, cache_control: { type: 'ephemeral' } }],
+      tools: HERRAMIENTAS
+    };
+    for (let i = 0; i < MAX_VUELTAS; i++) {
+      // En la última vuelta ya no puede llamar herramientas: tiene que contestar.
+      const params = { ...base, messages, ...(i === MAX_VUELTAS - 1 ? { tool_choice: { type: 'none' } } : {}) };
+      const r = await crear(params);
+      if (r.stop_reason === 'refusal') return { error: 'rechazado' };
+      const content = Array.isArray(r.content) ? r.content : [];
+      const usos = content.filter(b => b.type === 'tool_use');
+      const texto = content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+      if (r.stop_reason !== 'tool_use' || !usos.length) return { texto };
+      messages.push({ role: 'assistant', content });
+      const resultados = [];
+      for (const u of usos) {   // de a una: varias tocan la memoria
+        try {
+          const res = await herramienta(u.name, u.input, ctx);
+          resultados.push({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(res) });
+        } catch (e) {
+          resultados.push({ type: 'tool_result', tool_use_id: u.id, content: String(e.message || e).slice(0, 400), is_error: true });
+        }
+      }
+      // Los números (lo más pesado) se leen en la primera vuelta: se marcan
+      // para el caché y las vueltas siguientes no los vuelven a pagar enteros.
+      if (!ctx.marcado) { resultados[resultados.length - 1].cache_control = { type: 'ephemeral' }; ctx.marcado = true; }
+      messages.push({ role: 'user', content: resultados });
+    }
+    return { error: 'vacio' };
+  }
+
+  // Un turno: contestar al dueño (tipo 'chat') o la revisión de una hora.
+  async function turno(tipo, hora) {
+    const t = ahora();
+    // La respuesta va justo después del último mensaje que había al empezar:
+    // lo que el dueño escriba mientras tanto queda después, pendiente.
+    const ancla = ultimo() ? ultimo().id : 0;
+    const dia = diaChile(t);
+    if (g.uso.dia !== dia) g.uso = { dia, n: 0 };
+    if (g.uso.n >= maxDia) {
+      if (tipo === 'chat') insertar({ id: nuevoId(), rol: 'aviso', texto: 'Llegué al tope de ' + maxDia + ' turnos de hoy (ASISTENTE_MAX_DIA en Render). Mañana sigo; las revisiones solas también vuelven mañana.', fecha: iso(t) }, ancla);
+      return;
+    }
+    g.uso.n++;
+    await persistir();
+    const ctx = { acciones: [], foto: null };
+    let r;
+    try {
+      r = await bucle(armarMensajes(tipo, hora, t), ctx, tipo);
+    } catch (e) {
+      console.error('[asistente] falló:', e.message);
+      r = { error: e.codigo || 'fallo', mensaje: mensajeDeError(e) };
+      // La llamada no salió (sin clave, sin conexión): no cuenta para el tope.
+      if (e.codigo === 'sin_configurar' || e instanceof Anthropic.APIConnectionError) g.uso.n = Math.max(0, g.uso.n - 1);
+    }
+    const fin = ahora();
+    if (r.error && !ctx.acciones.length) {
+      if (tipo === 'chat') insertar({ id: nuevoId(), rol: 'aviso', texto: '⚠ ' + (r.mensaje || MENSAJES[r.error] || MENSAJES.fallo), fecha: iso(fin) }, ancla);
+      return;
+    }
+    const m = { id: nuevoId(), rol: 'ia', texto: corto2(r.texto) || (ctx.acciones.length ? 'Te dejo una propuesta:' : 'Listo.'), fecha: iso(fin) };
+    if (tipo === 'revision') m.tipo = 'revision';
+    if (ctx.acciones.length) {
+      m.accion = ctx.acciones[0];
+      insertar(m, ancla);
+      // Si propuso más de una, cada una va en su propio mensaje (un botón cada uno).
+      let prev = m.id;
+      for (const a of ctx.acciones.slice(1)) prev = insertar({ id: nuevoId(), rol: 'ia', texto: 'Y esta otra:', fecha: iso(fin), accion: a }, prev).id;
+    } else insertar(m, ancla);
+    if (tipo === 'revision') {
+      g.ultimaRevision = iso(fin);
+      if (ctx.foto) g.ultimaFoto = ctx.foto;
+      Promise.resolve()
+        .then(() => avisar({ tipo: 'ia', title: '🤖 IA DEUS · ' + dos(hora) + ':00', body: corto(m.texto.replace(/\*\*/g, ''), 220), tag: 'deus-ia-' + m.id, url: '/admin.html#ia' }))
+        .catch(e => console.error('[asistente] aviso push:', e.message));
+    }
+  }
+  // Respuestas largas se respetan (con saltos de línea), solo con un techo.
+  function corto2(s) { return String(s || '').trim().slice(0, 4000); }
+
+  // Un trabajador a la vez: contesta lo pendiente del dueño y después la revisión que toque.
+  function despertar() {
+    if (enCurso && ahora() - enCurso.desde <= COLGADO_MS) return enCurso.promesa;
+    const yo = { desde: ahora(), tipo: null };
+    enCurso = yo;
+    yo.promesa = (async () => {
+      try {
+        for (let vuelta = 0; vuelta < 6; vuelta++) {
+          if (sinResponder()) { yo.tipo = 'chat'; await turno('chat'); }
+          else if (porRevisar != null) { const h = porRevisar; porRevisar = null; yo.tipo = 'revision'; await turno('revision', h); }
+          else break;
+          await persistir();
+        }
+      } catch (e) {
+        console.error('[asistente] trabajador:', e.message);
+      } finally {
+        if (enCurso === yo) enCurso = null;
+        cambio();
+        await persistir();
+      }
+    })();
+    return yo.promesa;
+  }
+
+  // ── Lo que usa el servidor ──
+
+  function publico(m) {
+    const o = { id: m.id, rol: m.rol, texto: m.texto, fecha: m.fecha };
+    if (m.tipo) o.tipo = m.tipo;
+    if (m.valor) o.valor = m.valor;
+    if (m.accion) {
+      const a = m.accion;
+      o.accion = { id: a.id, tipo: a.tipo, campanaNombre: a.campanaNombre, presupuestoDiario: a.presupuestoDiario, presupuestoAntes: a.presupuestoAntes, motivo: a.motivo, estado: a.estado, error: a.error, texto: describirAccion(a) };
+    }
+    return o;
+  }
+  function proximaRevision(t) {
+    if (!horas.length) return null;
+    const p = partesChile(t), hechas = g.revisiones.dia === diaChile(t) ? g.revisiones.horas : [];
+    const h = horas.find(x => x > p.h || (x === p.h && !hechas.includes(x)));
+    return dos(h != null ? h : horas[0]) + ':00';
+  }
+  function foto() {
+    const t = ahora();
+    if (enCurso && t - enCurso.desde > COLGADO_MS) enCurso = null;
+    // Las propuestas viejas vencen: no se ejecuta algo pensado con números de otro día.
+    for (const m of g.mensajes) {
+      if (m.accion && m.accion.estado === 'propuesta' && t - Date.parse(m.accion.fecha) > VENCE_ACCION_MS) { m.accion.estado = 'vencida'; cambio(); }
+    }
+    return {
+      version: g.version,
+      estado: enCurso ? 'pensando' : 'libre',
+      haciendo: enCurso ? (enCurso.tipo || 'chat') : null,
+      mensajes: g.mensajes.slice(-MAX_VISIBLES).map(publico),
+      memoria: g.memoria.map(m => ({ id: m.id, texto: m.texto, fecha: m.fecha })),
+      seguimientos: g.seguimientos.filter(s => s.estado === 'abierto').map(s => ({ id: s.id, que: s.que, comoMedir: s.comoMedir, revisarDesde: s.revisarDesde, vencido: Date.parse(s.revisarDesde) <= t })),
+      aprendidos: g.seguimientos.filter(s => s.estado === 'cerrado').length,
+      usadosHoy: g.uso.dia === diaChile(t) ? g.uso.n : 0,
+      maxDia,
+      horas,
+      proximaRevision: proximaRevision(t),
+      ultimaRevision: g.ultimaRevision
+    };
+  }
+
+  // GET del panel. Con `version` igual a la actual, no manda todo de nuevo.
+  async function estado(version) {
+    await cargar();
+    const f = foto();
+    if (version != null && String(version) === String(f.version)) return { sinCambios: true, version: f.version, estado: f.estado, haciendo: f.haciendo };
+    return f;
+  }
+
+  async function mensaje(texto) {
+    await cargar();
+    const tx = String(texto == null ? '' : texto).replace(/\r/g, '').trim().slice(0, MAX_TEXTO);
+    if (!tx) throw new ErrorAsistente('Escribe un mensaje.');
+    insertar({ id: nuevoId(), rol: 'dueno', texto: tx, fecha: iso(ahora()) });
+    await persistir();
+    despertar();
+    return foto();
+  }
+
+  async function decidirAccion(id, decision) {
+    await cargar();
+    foto(); // vence las propuestas viejas
+    const m = g.mensajes.find(x => x.accion && x.accion.id === num(id));
+    if (!m) throw new ErrorAsistente('No encuentro esa propuesta.', 404);
+    const a = m.accion;
+    if (a.estado === 'vencida') throw new ErrorAsistente('Esa propuesta ya venció: pídele a la IA que la revise de nuevo con los números de hoy.', 409);
+    if (a.estado !== 'propuesta') throw new ErrorAsistente('Esa propuesta ya se decidió.', 409);
+    const t = ahora();
+    if (decision === 'rechazar') {
+      a.estado = 'rechazada';
+      a.decidida = iso(t);
+      cambio();
+      await persistir();
+      return foto();
+    }
+    if (decision !== 'aprobar') throw new ErrorAsistente('Decisión desconocida.');
+    a.estado = 'ejecutando';   // antes de esperar: un segundo clic no la ejecuta dos veces
+    cambio();
+    try {
+      await ejecutarAccion({ tipo: a.tipo, campanaId: a.campanaId, presupuestoDiario: a.presupuestoDiario });
+      a.estado = 'hecha';
+      a.decidida = iso(ahora());
+      cacheDatos = null;   // los números de las campañas cambiaron
+      // El seguimiento queda agendado solo: en 48 h la IA revisa si sirvió.
+      g.seguimientos.push({ id: nuevoId(), que: describirAccion(a) + ' (aprobado por el dueño)', comoMedir: 'Compara gasto, ventas y costo por venta de los días siguientes con los anteriores. Motivo: ' + a.motivo, fecha: a.decidida, revisarDesde: iso(ahora() + 48 * HORA_MS), estado: 'abierto' });
+      insertar({ id: nuevoId(), rol: 'aviso', texto: '✅ Hecho: ' + describirAccion(a) + '. En 48 h reviso si sirvió.', fecha: a.decidida });
+    } catch (e) {
+      a.estado = 'fallo';
+      a.decidida = iso(ahora());
+      a.error = corto(e && e.message, 200) || 'error desconocido';
+      insertar({ id: nuevoId(), rol: 'aviso', texto: '⚠ No se pudo: ' + describirAccion(a) + ' — ' + a.error, fecha: a.decidida });
+    }
+    await persistir();
+    return foto();
+  }
+
+  async function valorar(id, valor) {
+    await cargar();
+    const m = g.mensajes.find(x => x.id === num(id) && x.rol === 'ia');
+    if (!m) throw new ErrorAsistente('No encuentro ese mensaje.', 404);
+    if (valor === 'bien' || valor === 'mal') m.valor = m.valor === valor ? undefined : valor;
+    else m.valor = undefined;
+    if (!m.valor) delete m.valor;
+    cambio();
+    await persistir();
+    return foto();
+  }
+
+  async function borrarMemoria(id) {
+    await cargar();
+    const antes = g.memoria.length;
+    g.memoria = g.memoria.filter(m => m.id !== num(id));
+    if (g.memoria.length === antes) throw new ErrorAsistente('No encuentro esa nota.', 404);
+    cambio();
+    await persistir();
+    return foto();
+  }
+
+  // Cada pocos minutos: ¿toca una revisión sola? Si el servidor estuvo dormido
+  // a la hora, se hace igual hasta 2 h después; las más viejas se saltan.
+  async function revisarAgenda() {
+    await cargar();
+    if (!horas.length || !configurado()) return false;
+    const t = ahora(), dia = diaChile(t), p = partesChile(t);
+    const ahoraH = p.h + p.min / 60;
+    if (g.revisiones.dia !== dia) g.revisiones = { dia, horas: [] };
+    const tocan = horas.filter(h => h <= ahoraH && !g.revisiones.horas.includes(h));
+    if (!tocan.length) return false;
+    g.revisiones.horas.push(...tocan);
+    const hora = Math.max(...tocan);
+    await persistir();
+    if (ahoraH - hora > ATRASO_REVISION_H) return false;
+    porRevisar = hora;
+    despertar();
+    return true;
+  }
+
+  function iniciarAgenda(cadaMs = 5 * 60 * 1000) {
+    const vuelta = () => revisarAgenda().catch(e => console.error('[asistente] agenda:', e.message));
+    setTimeout(vuelta, 2 * 60 * 1000).unref();
+    setInterval(vuelta, cadaMs).unref();
+  }
+
+  // Para las pruebas: espera a que termine el turno en curso.
+  function esperar() { return enCurso && enCurso.promesa ? enCurso.promesa : Promise.resolve(); }
+
+  return { estado, mensaje, decidirAccion, valorar, borrarMemoria, revisarAgenda, iniciarAgenda, esperar };
+}
+
+module.exports = { crearAsistente, armarDatos, fotoDe, leerHoras, crearMensaje, mensajeDeError, ErrorAsistente, SISTEMA, HERRAMIENTAS, MODELO, MENSAJES };

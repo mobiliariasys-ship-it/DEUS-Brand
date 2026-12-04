@@ -8,7 +8,6 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 const r = require('../services/recomendaciones');
 
 // 15-jun-2026 a las 14:30 de Chile (UTC-4 en invierno).
@@ -270,59 +269,11 @@ test('sin la clave de la IA no cuenta para el tope; si falla, avisa sin borrar e
   assert.strictEqual(st2.ultimo.resumen, SALIDA.resumen, 'el último análisis sigue a la vista');
 });
 
-// ── El panel y el servidor ──
-const HTML = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+// ── El servidor ──
+// La sección "Recomendaciones IA" del final del panel se reemplazó el
+// 4-dic-2026 por el chat IA DEUS (pedido del dueño); el panel ya no la usa y
+// sus pruebas están en test/asistente.test.js. Las rutas siguen disponibles.
 const SERVER = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-const extraer = nombre => {
-  const i = HTML.search(new RegExp('function\\s+' + nombre + '\\s*\\('));
-  assert.ok(i >= 0, 'falta ' + nombre);
-  let prof = 0;
-  for (let k = HTML.indexOf('{', i); k < HTML.length; k++) {
-    if (HTML[k] === '{') prof++;
-    else if (HTML[k] === '}' && --prof === 0) return HTML.slice(i, k + 1);
-  }
-};
-function montar() {
-  const els = {};
-  const ctx = vm.createContext({ els, document: { getElementById: id => (els[id] = els[id] || { innerHTML: '', textContent: '', id }) } });
-  vm.runInContext(HTML.match(/var IA_TEMAS = \{[^}]*\};/)[0] + '\nvar iaUlt = null;\n' +
-    ['esc', 'fechaCortaIA', 'haceCuantoIA', 'htmlIA', 'pintarIA'].map(extraer).join('\n'), ctx);
-  return { els, run: c => vm.runInContext(c, ctx) };
-}
-
-test('el panel muestra la sección al final (pedido del dueño, 3-dic-2026), con atajo al final del menú', () => {
-  const pos = s => HTML.indexOf(s);
-  assert.ok(pos('<section id="sec-sorteo"') < pos('<section id="sec-ia">'), 'después de la última sección');
-  assert.ok(!HTML.slice(pos('<section id="sec-ia">') + 20).includes('<section'), 'es la última');
-  assert.ok(pos("irA('sec-sorteo',this)") < pos("irA('sec-ia',this)"), 'atajo "IA" al final del menú');
-  assert.match(HTML, /cargarUtilMensual\(\); cargarIA\(\);/, 'carga el último análisis al abrir el panel');
-});
-
-test('lo que escribe la IA se muestra como texto, nunca como HTML', () => {
-  const h = montar();
-  h.run(`pintarIA({ estado: 'libre', usadosHoy: 1, maxDia: 10, ultimo: { fecha: new Date().toISOString(), pregunta: '<i>x</i>',
-    resumen: '<b>ojo</b>', recomendaciones: [{ prioridad: 'alta', tema: 'anuncios', titulo: '<img src=x onerror=alert(1)>', dato: 'd', accion: 'a', comoMedir: 'm' }] } })`);
-  const res = h.els['ia-res'].innerHTML;
-  assert.ok(!res.includes('<img') && !res.includes('<b>ojo') && !res.includes('<i>x'), 'todo escapado');
-  assert.ok(res.includes('&lt;img src=x onerror=alert(1)&gt;'));
-  assert.match(res, /class="ia-rec alta"/);
-  assert.match(res, /📣 Anuncios/);
-  assert.strictEqual(h.els['ia-uso'].textContent, '1 de 10 hoy');
-});
-
-test('mientras piensa el botón se bloquea, y un error no borra el último análisis', () => {
-  const h = montar();
-  h.run(`pintarIA({ estado: 'libre', ultimo: { fecha: new Date().toISOString(), resumen: 'r', recomendaciones: [{ prioridad: 'media', tema: 'otro', titulo: 'Título guardado' }] } })`);
-  h.run(`pintarIA({ estado: 'pensando' })`);
-  assert.strictEqual(h.els['ia-btn'].disabled, true);
-  assert.strictEqual(h.els['ia-btn'].textContent, 'Analizando…');
-  assert.match(h.els['ia-estado'].innerHTML, /Leyendo tus números/);
-  assert.match(h.els['ia-res'].innerHTML, /Título guardado/, 'el análisis anterior sigue a la vista');
-  h.run(`pintarIA({ error: { mensaje: 'No se pudo conectar' } })`);
-  assert.strictEqual(h.els['ia-btn'].disabled, false);
-  assert.match(h.els['ia-estado'].textContent, /No se pudo conectar/);
-  assert.match(h.els['ia-res'].innerHTML, /Título guardado/);
-});
 
 test('las rutas del servidor piden la clave del panel', () => {
   assert.match(SERVER, /app\.get\('\/admin\/recomendaciones', async \(req, res\) => \{\s*if \(!clavePanelOk\(req, res\)\) return;/);
