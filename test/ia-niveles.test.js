@@ -1,6 +1,6 @@
 'use strict';
 // Niveles de las recomendaciones (pedido del dueño, 4-dic-2026: "que él mismo
-// evalúe cuán buenas son sus recomendaciones: las legendarias doradas, después
+// evalúe cuán buenas son sus recomendaciones: las legendarias (ahora moradas neón), después
 // las gold y las silver; las legendarias por circunstancias específicas de
 // lectura, que sí o sí debería hacerlas o estudiarlas"). Cuida que:
 //  - cada idea lleve el nivel que le puso la IA y por qué;
@@ -8,7 +8,7 @@
 //    celular con su propio aviso;
 //  - la IA vea cómo le fue a cada nivel (estrellas del dueño y resultados) para
 //    calibrar su criterio;
-//  - el panel las muestre distintas (la legendaria dorada con brillo, que se
+//  - el panel las muestre distintas (la legendaria morada neón con brillo, que se
 //    apaga con "reducir movimiento").
 // La IA se simula: estas pruebas no gastan nada.
 const test = require('node:test');
@@ -146,7 +146,8 @@ test('una idea sin nivel (o con uno inventado) cuenta como silver', async () => 
   assert.strictEqual((await h.asis.estado()).ideas[0].nivel, 'silver');
 });
 
-test('el panel muestra cada nivel distinto: la legendaria dorada con brillo (que respeta "reducir movimiento")', () => {
+test('el panel muestra cada nivel distinto: la legendaria morada neón con brillo (que respeta "reducir movimiento")', () => {
+  assert.match(ADMIN, /\.ia-msg\.bot\.idea\.nv-legendaria\{[^}]*border-left:3px solid #c04cff;/, 'morada neón');
   assert.match(ADMIN, /var NIVEL_IA = \{ legendaria: '👑 Legendaria · hazla o estúdiala sí o sí', gold: '🥇 Gold', silver: '🥈 Silver' \};/);
   assert.match(ADMIN, /\(idea \? ' idea nv-' \+ nivel/);
   assert.match(ADMIN, /\.ia-msg\.bot\.idea\.nv-legendaria::after\{[^}]*animation:iaBrillo/);

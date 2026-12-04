@@ -619,18 +619,20 @@
   .ia-idea-t{font-size:.64rem;letter-spacing:.6px;text-transform:uppercase;color:#f2c94c;font-weight:700;margin-bottom:3px;white-space:normal;}
   .ia-idea-h{font-weight:700;color:#f1f2f3;margin-bottom:4px;white-space:normal;}
   .ia-idea-e{font-size:.72rem;margin-top:6px;font-weight:700;color:#74c18e;white-space:normal;}
-  /* Niveles que la IA le pone a sus ideas: 👑 legendaria (dorada, con brillo), 🥇 gold y 🥈 silver. */
+  /* Niveles que la IA le pone a sus ideas: 👑 legendaria (morada neón, con brillo), 🥇 gold y 🥈 silver. */
   .ia-msg.bot.idea.nv-silver{border-left-color:#c3cad6;}
   .ia-msg.bot.idea.nv-silver .ia-idea-t{color:#c3cad6;}
   .ia-msg.bot.idea.nv-gold{border-left-color:#f2c94c;background:#302e2a;}
-  .ia-msg.bot.idea.nv-legendaria{position:relative;overflow:hidden;flex-shrink:0;border:1px solid rgba(255,200,70,.55);border-left:3px solid #ffb300;
-    background:linear-gradient(135deg,#43351a 0%,#2f2a22 45%,#43351a 100%);box-shadow:0 0 0 1px rgba(255,200,70,.18),0 0 22px rgba(255,179,0,.28);}
+  .ia-msg.bot.idea.nv-legendaria{position:relative;overflow:hidden;flex-shrink:0;border:1px solid rgba(199,110,255,.75);border-left:3px solid #c04cff;
+    background:linear-gradient(135deg,#2e1250 0%,#221a36 45%,#2e1250 100%);
+    box-shadow:0 0 0 1px rgba(190,90,255,.35),0 0 14px rgba(180,70,255,.55),0 0 34px rgba(150,50,255,.3);}
   .ia-msg.bot.idea.nv-legendaria::after{content:'';position:absolute;inset:0;pointer-events:none;
-    background:linear-gradient(110deg,transparent 35%,rgba(255,236,170,.16) 50%,transparent 65%);transform:translateX(-100%);animation:iaBrillo 3.6s ease-in-out infinite;}
+    background:linear-gradient(110deg,transparent 35%,rgba(230,180,255,.16) 50%,transparent 65%);transform:translateX(-100%);animation:iaBrillo 3.6s ease-in-out infinite;}
   @keyframes iaBrillo{0%{transform:translateX(-100%)}55%,100%{transform:translateX(100%)}}
   @media (prefers-reduced-motion:reduce){.ia-msg.bot.idea.nv-legendaria::after{display:none;}}
-  .ia-msg.bot.idea.nv-legendaria .ia-idea-t{color:#ffcf4d;font-size:.68rem;}
-  .ia-msg.bot.idea.nv-legendaria .ia-idea-h{color:#fff3cf;font-size:.9rem;}
+  .ia-msg.bot.idea.nv-legendaria .ia-idea-t{color:#dca8ff;font-size:.68rem;text-shadow:0 0 6px rgba(200,100,255,.85),0 0 14px rgba(170,60,255,.5);}
+  .ia-msg.bot.idea.nv-legendaria .ia-idea-h{color:#f6ecff;font-size:.9rem;}
+  .ia-msg.bot.idea.nv-legendaria .ia-nivel-pq{color:#d6b8f5;}
   .ia-nivel-pq{font-size:.72rem;color:#d9c79a;margin-top:5px;white-space:normal;}
   .ia-msg.bot.idea.nv-silver .ia-nivel-pq{color:#aab1bf;}
   .ia-fuentes{margin-top:7px;font-size:.7rem;color:#8a93a6;white-space:normal;overflow-wrap:anywhere;}
