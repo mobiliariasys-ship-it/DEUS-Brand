@@ -74,6 +74,7 @@
     <li><span class="n">3</span><div>En el correo <b>"✅ Pago confirmado"</b> (o en <b>🚚 Pedidos</b> del panel), toca <b>📦 Llenar en Starken</b>. Se abre Starken con los datos del pedido.</div></li>
     <li><span class="n">4</span><div>En Starken, toca el marcador <b>DEUS → Starken</b> en cada paso: <b>"¿A quién quieres enviar?"</b>, <b>"¿Qué quieres enviar?"</b> y <b>"¿A dónde quieres enviar?"</b> (ahí elige solo <b>Domicilio</b>). Revisa el aviso verde y continúa.</div></li>
     <li><span class="n">5</span><div>Después de <b>pagar</b>, en la pantalla <b>"Tu solicitud N° … fue creada"</b>, toca el marcador una vez más y luego <b>📧 Avisar al cliente</b>: le llega su correo con el N° de seguimiento.</div></li>
+    <li><span class="n">6</span><div><b>Para la IA DEUS:</b> en Starken → <b>Historial</b>, toca el marcador. Lee tu <b>Dashboard de envíos</b> (si está cerrado, lo abre) y le pasa a la IA el N° OF, la fecha, el cliente, el estado y la alerta de cada envío. Después pregúntale en el chat del panel <b>"¿cómo va el envío de Diego Fuentes?"</b> o <b>"¿qué envíos van atrasados?"</b> y te dice el estado y los días de atraso. Tócalo cuando quieras ponerlos al día.</div></li>
   </ol>
   <div class="nota">
     <p>No toca el paso <b>"¿Desde qué lugar envías?"</b> (son tus datos) ni lo que ya hayas escrito.</p>
@@ -104,6 +105,111 @@
     document.body.appendChild(v);
     if (fijo) document.getElementById('deus-cerrar').addEventListener('click', function () { if (v.parentNode) v.parentNode.removeChild(v); });
     else setTimeout(function () { if (v.parentNode) v.parentNode.removeChild(v); }, 15000);
+  }
+  /* Historial de envíos (4-dic-2026, pedido del dueño): en starken.cl/historial el marcador lee la
+     tabla del «Dashboard de envíos» (N° OF, emisión, cliente, estado, monto y alerta) y se la pasa a
+     la IA DEUS por deusbrand.cl/envios-starken.html, que la guarda con la clave del panel. Así la IA
+     le dice en qué estado va el envío de un cliente y cuántos días de atraso lleva. Solo esas
+     columnas: nunca RUT, teléfono ni dirección. Si el dashboard está cerrado, lo abre y vuelve a leer. */
+  if (/historial/i.test(location.pathname)) { pasarHistorial(true); return; }
+  function pasarHistorial(abrir) {
+    var COLS = [['of', /(^| )of( |$)|orden|flete/], ['emision', /emision|fecha/], ['cliente', /cliente|destinatario|nombre/],
+      ['estado', /estado/], ['monto', /monto|valor|total|precio/], ['alerta', /alerta/]];
+    var ESTADO = /^(en )?(sucursal )?(de )?(origen|transito|destino|reparto|entregado|contacto( ?termino)?|termino|anulado|devuelto)( .*)?$/;
+    var OF = /^(of[-\s]*)?\d{6,12}$/i, FECHA = /^(\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}|\d{4}-\d{2}-\d{2})\b/;
+    function texto(c) { return String((c && (c.innerText || c.textContent)) || '').replace(/\s+/g, ' ').trim(); }
+    function raices() {
+      var r = [document];
+      for (var i = 0; i < r.length; i++) {
+        var todos = r[i].querySelectorAll('*');
+        for (var j = 0; j < todos.length; j++) if (todos[j].shadowRoot) r.push(todos[j].shadowRoot);
+      }
+      return r;
+    }
+    /* El encabezado dice qué columna es cada cosa («N° OF», «Emisión», «Cliente», «Estado»…). */
+    function mapear(celdas) {
+      var map = {};
+      celdas.forEach(function (t, i) {
+        var n = norm(t);
+        if (!n || n.length > 30) return;
+        for (var k = 0; k < COLS.length; k++) if (!(COLS[k][0] in map) && COLS[k][1].test(n)) { map[COLS[k][0]] = i; break; }
+      });
+      return ('of' in map && 'estado' in map) ? map : null;
+    }
+    /* Sin encabezado, por lo que dice cada celda: el N° OF (solo dígitos), «02-12-2026», «$5.930», «⚠ Sin moverse…», «Origen» y el nombre. */
+    function porContenido(celdas) {
+      var f = {};
+      celdas.forEach(function (t) {
+        var n = norm(t);
+        if (!t) return;
+        if (!f.of && OF.test(t)) f.of = t;
+        else if (!f.emision && FECHA.test(t)) f.emision = t;
+        else if (!f.monto && /^\$\s?[\d.]+$/.test(t)) f.monto = t;
+        else if (/^\d{1,3}$/.test(t)) return;
+        else if (f.alerta === undefined && (/⚠/.test(t) || /sin moverse|atrasad|dias? (en|sin) /.test(n))) f.alerta = t;
+        else if (!f.estado && t.length <= 40 && ESTADO.test(n)) f.estado = t;
+        else if (!f.cliente && /[a-zñ]{2}/i.test(t) && t.length <= 60) f.cliente = t;
+      });
+      return f;
+    }
+    var envios = {}, cuantos = 0;
+    /* El mismo envío en dos tablas (el dashboard y la de Starken): manda la que tiene la columna de alerta. */
+    function sumar(f) {
+      f.of = String(f.of || '').replace(/\D/g, '');
+      if (!/^\d{6,12}$/.test(f.of) || !(f.cliente || f.estado)) return;
+      var ya = envios[f.of];
+      if (!ya) { envios[f.of] = f; cuantos++; return; }
+      var manda = f.alerta !== undefined || ya.alerta === undefined;
+      for (var k in f) if (f[k] !== undefined && (manda ? f[k] !== '' || k === 'alerta' : !ya[k])) ya[k] = f[k];
+    }
+    var rs = raices();
+    rs.forEach(function (raiz) {
+      var tablas = raiz.querySelectorAll('table');
+      for (var i = 0; i < tablas.length; i++) {
+        var map = null, filas = tablas[i].rows;
+        for (var j = 0; j < filas.length; j++) {
+          var celdas = [];
+          for (var c = 0; c < filas[j].cells.length; c++) celdas.push(texto(filas[j].cells[c]));
+          if (!map) { var mm = mapear(celdas); if (mm) { map = mm; continue; } }
+          var f = map ? {} : porContenido(celdas);
+          if (map) for (var k in map) f[k] = celdas[map[k]] || '';
+          sumar(f);
+        }
+      }
+    });
+    /* Si el dashboard no es una tabla: sus filas como texto separado por tabulaciones. */
+    if (!cuantos) rs.forEach(function (raiz) {
+      var todo = raiz === document ? (document.body ? document.body.innerText || '' : '') :
+        Array.prototype.map.call(raiz.children, function (x) { return x.innerText || ''; }).join('\n');
+      todo.split('\n').forEach(function (l) {
+        var partes = l.split('\t').map(function (x) { return x.replace(/\s+/g, ' ').trim(); });
+        if (partes.length >= 4) sumar(porContenido(partes));
+      });
+    });
+    var lista = [];
+    for (var n in envios) lista.push(envios[n]);
+    /* Lo que trae el dashboard es la columna de alerta. Si no está a la vista (solo la tabla de Starken,
+       sin los nombres), se abre el dashboard y se lee de nuevo. */
+    if (abrir && !lista.some(function (f) { return f.alerta !== undefined; })) {
+      var boton = null;
+      rs.forEach(function (raiz) {
+        var cand = raiz.querySelectorAll('button,a,[role="button"],div,span');
+        for (var i = 0; i < cand.length; i++) if (norm(cand[i].textContent) === 'dashboard de envios') boton = cand[i];
+      });
+      if (boton) { boton.click(); setTimeout(function () { pasarHistorial(false); }, 1500); return; }
+    }
+    if (!lista.some(function (f) { return f.cliente; })) {
+      aviso('DEUS → Starken: no encontré la tabla de envíos con los clientes. Abre el <b>Dashboard de envíos</b> (abajo a la izquierda) y vuelve a tocar el marcador.');
+      return;
+    }
+    lista = lista.slice(0, 1500);
+    var datos = { v: 1, f: lista.map(function (f) { return [f.of, f.emision || '', f.cliente || '', f.estado || '', f.monto || '', f.alerta === undefined ? null : f.alerta]; }) };
+    var b = btoa(unescape(encodeURIComponent(JSON.stringify(datos)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    var url = 'https://deusbrand.cl/envios-starken.html#d=' + b;
+    var alertas = lista.filter(function (f) { return f.alerta; }).length;
+    var w = window.open(url, '_blank');
+    aviso('DEUS → Starken · Historial<br>✔ Le paso <b>' + lista.length + ' envíos</b> a la IA DEUS' + (alertas ? ' (' + alertas + ' con alerta)' : '') + '.' +
+      (w ? '<br>Se abrió deusbrand.cl para guardarlos.' : '<br>El navegador bloqueó la pestaña: <a href="' + url + '" target="_blank" style="color:#fff;text-decoration:underline">tócala aquí</a>.'), true, !w);
   }
   if (m) {
     try {

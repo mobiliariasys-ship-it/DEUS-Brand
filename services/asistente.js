@@ -31,7 +31,8 @@
 //    a pedido del dueño: los correos de su Gmail (ver_correos) y un pedido
 //    puntual cuando él pregunta por un cliente (buscar_pedido: estado y N° de
 //    seguimiento de lo que calza, nunca la lista ni correo, teléfono, RUT o
-//    dirección). Ninguna de las dos se guarda en su memoria.
+//    dirección) y su Dashboard de envíos de Starken (envios_starken: estado y
+//    días de atraso por N° OF y nombre). Nada de eso se guarda en su memoria.
 //  - Cuesta plata: tope de turnos por día y un turno a la vez.
 //  - Netlify corta las peticiones a los ~26 s: el POST deja el mensaje y
 //    responde al tiro; el panel pregunta con el GET hasta que llega la
@@ -279,7 +280,7 @@ Cómo leer los números (ver_numeros):
 - Utilidad = vendido − bandas − envíos − pasarela − cargos de Mercado Libre − anuncios (con IVA). Los premios de la ruleta ya vienen descontados de lo vendido.
 - Si los anuncios de Meta no tienen datos (metaConDatos: false), dilo y no calcules retorno ni costo por venta con gasto cero.
 - Las campañas traen el gasto SIN IVA de los últimos 7 días; sus compras son las que Meta se atribuye, que pueden no calzar con las ventas reales.
-- En los números no ves datos personales de clientes, a propósito: solo cuentas de pedidos y chats. Cuando el dueño pregunte por un cliente o un pedido puntual (si pagó, si ya se envió, su N° de seguimiento), búscalo con buscar_pedido por el nombre, el número de pedido o el N° de seguimiento y respóndele con eso. Es solo para ese momento: nunca lo guardes en tu memoria, ideas, aprendizajes ni búsquedas en internet. Si sale enviado sin N° de seguimiento, dile que está en el correo «Solicitud creada» de Starken o en su cuenta de Starken. Para la dirección, el teléfono o lo que escribió en el chat, dile en qué sección del panel está (Pedidos, Chat).
+- En los números no ves datos personales de clientes, a propósito: solo cuentas de pedidos y chats. Cuando el dueño pregunte por un cliente o un pedido puntual (si pagó, si ya se envió, su N° de seguimiento), búscalo con buscar_pedido por el nombre, el número de pedido o el N° de seguimiento y respóndele con eso. Es solo para ese momento: nunca lo guardes en tu memoria, ideas, aprendizajes ni búsquedas en internet. Si sale enviado sin N° de seguimiento, dile que está en el correo «Solicitud creada» de Starken o en su cuenta de Starken. Cuando pregunte cómo va un envío, en qué estado está o cuántos días de atraso lleva, búscalo con envios_starken (su Dashboard de envíos de Starken, por el nombre o el N° OF): ahí están también los que no compraron por la web (Mercado Libre, a mano). Respóndele corto: estado, días desde que se emitió, días de atraso y la alerta si hay. Sin texto te da los atrasados. Para la dirección, el teléfono o lo que escribió en el chat, dile en qué sección del panel está (Pedidos, Chat).
 
 Cómo te retroalimentas (esto es lo que te hace mejorar cada día):
 - Memoria: cuando aprendas algo que sirva después (una decisión o preferencia del dueño, algo del negocio que no está en los números, una lección de qué funcionó), guárdalo con guardar_memoria. Si una nota ya no es cierta, bórrala. Usa tu memoria: no le repitas al dueño una recomendación que ya descartó o que ya falló.
@@ -439,6 +440,15 @@ const HERRAMIENTAS = [
       type: 'object',
       properties: { texto: { type: 'string', description: 'El nombre del cliente («Diego Fuentes» o solo «Fuentes»), el número de pedido o el N° de seguimiento. Al menos 3 letras.' } },
       required: ['texto'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'envios_starken',
+    description: 'El «Dashboard de envíos» de la cuenta de Starken del dueño (Starken → Historial): N° de orden de flete (OF), cliente, fecha de emisión, estado (Origen, Tránsito, Destino, Reparto, Entregado, Contacto/Término) y la alerta del dashboard. Con «texto» busca un envío por el nombre del cliente (sirve una parte, con o sin tildes) o el N° OF y te da su estado, los días desde que se emitió, los días de atraso y hasta qué día debía llegar. Sin «texto» te da cuántos hay por estado y los atrasados. Sirve también para envíos que no son de la web (Mercado Libre, ventas a mano). No trae RUT, teléfono ni dirección. Es solo para responderle en el momento: no lo guardes en tu memoria, ideas, aprendizajes ni búsquedas.',
+    input_schema: {
+      type: 'object',
+      properties: { texto: { type: 'string', description: 'El nombre del cliente («Diego Fuentes» o solo «Fuentes») o el N° OF. Vacío para el resumen con los atrasados.' } },
       additionalProperties: false
     }
   },
@@ -652,6 +662,16 @@ function fechaAccion(f, t, diasAtras) {
 
 // ── El servicio ──
 
+// Los envíos de Starken (services/envios-starken.js): cómo se cargan y cómo
+// leer los días.
+const SIN_ENVIOS = 'el dueño tiene que abrir Starken → Historial y tocar el marcador «DEUS → Starken» (el nuevo, de deusbrand.cl/starken.html). Se hace una vez y cada vez que quiera ponerlos al día.';
+function notaEnvios(r) {
+  const h = r && r.horasDesde;
+  const de = 'Datos de su Dashboard de envíos de Starken del ' + fechaHora(r.actualizado) + (h >= 1 ? ' (hace ' + (h < 48 ? h + ' h' : Math.round(h / 24) + ' días') + ')' : '') + '.';
+  const viejo = h >= 24 ? ' El estado pudo cambiar desde entonces: para tenerlo al día, que toque el marcador «DEUS → Starken» en Starken → Historial.' : '';
+  return de + viejo + ' diasDesdeEmision son días corridos desde que se emitió (contados a hoy). diasAtraso son días hábiles (lunes a viernes, sin contar feriados) pasado el plazo normal de Starken de 3 días hábiles; debiaLlegar es el día en que vencía. «alerta» es lo que marca su dashboard.';
+}
+
 /**
  * @param {object} o
  * @param {Function} o.load, o.save           persist.load / persist.save
@@ -670,6 +690,8 @@ function crearAsistente({
   ahora = () => Date.now(), maxDia = MAX_DIA, horas = HORAS, modelo = MODELO,
   leerCorreos = async () => [], maxEventos = MAX_EVENTOS,
   buscarPedidos = async () => ({ total: 0, pedidos: [] }),
+  buscarEnvios = async () => ({ actualizado: null, total: 0, envios: [] }),
+  resumenEnvios = async () => ({ actualizado: null }),
   web = WEB_ACTIVA, maxBusquedas = MAX_BUSQUEDAS_DIA, horaLectura = HORA_LECTURA
 } = {}) {
   let cargado = false;
@@ -798,11 +820,34 @@ function crearAsistente({
       const q = corto(input.texto, 80);
       const r = await buscarPedidos(q);
       const lista = r && Array.isArray(r.pedidos) ? r.pedidos : [];
-      if (!lista.length) return { pedidos: [], nota: 'No encontré pedidos con «' + q + '». Prueba con el apellido, el número de pedido o el N° de seguimiento; si es un pedido muy antiguo, puede que ya no esté guardado.' };
+      // También en su Dashboard de envíos de Starken: así sale el estado del
+      // envío y, si compró por otro lado (Mercado Libre), igual aparece.
+      const st = await buscarEnvios(q).catch(() => null);
+      const enStarken = st && Array.isArray(st.envios) && st.envios.length ? st.envios : null;
+      if (!lista.length && !enStarken) return { pedidos: [], nota: 'No encontré pedidos con «' + q + '» ni envíos en el Dashboard de envíos de Starken. Prueba con el apellido, el número de pedido o el N° de seguimiento; si es un pedido muy antiguo, puede que ya no esté guardado.' + (st && st.actualizado ? '' : ' (Los envíos de Starken todavía no están: ' + SIN_ENVIOS + ')') };
       const notas = ['Solo para responderle al dueño ahora: no lo guardes en tu memoria, ideas, aprendizajes ni búsquedas.'];
-      if (r.total > lista.length) notas.push('Calzan ' + r.total + ' pedidos y te muestro los ' + lista.length + ' más nuevos: si no está el que busca, pídele el apellido o el número de pedido.');
+      if (!lista.length) notas.push('No está en los pedidos de la web (puede ser de Mercado Libre o una venta a mano), pero sí en su Dashboard de envíos de Starken.');
+      if (r && r.total > lista.length) notas.push('Calzan ' + r.total + ' pedidos y te muestro los ' + lista.length + ' más nuevos: si no está el que busca, pídele el apellido o el número de pedido.');
       if (lista.some(p => p.estado === 'enviado' && !p.seguimiento)) notas.push('Los enviados sin N° guardado se despacharon antes de que se anotara (4-dic-2026) o sin tocar «Avisar al cliente»: el N° está en el correo «Solicitud creada» de Starken o en su cuenta de Starken.');
-      return { total: r.total, pedidos: lista, nota: notas.join(' ') };
+      if (enStarken) notas.push(notaEnvios(st));
+      const o = { total: r ? r.total : 0, pedidos: lista };
+      if (enStarken) o.enStarken = enStarken;
+      o.nota = notas.join(' ');
+      return o;
+    }
+    if (nombre === 'envios_starken') {
+      const q = corto(input.texto, 80);
+      const r = q ? await buscarEnvios(q) : await resumenEnvios();
+      if (!r || !r.actualizado) return { envios: [], nota: 'Todavía no tengo los envíos de Starken: ' + SIN_ENVIOS };
+      if (q) {
+        const lista = Array.isArray(r.envios) ? r.envios : [];
+        if (!lista.length) return { envios: [], nota: 'No encontré «' + q + '» en el Dashboard de envíos de Starken (del ' + fechaHora(r.actualizado) + '). Prueba con el apellido o el N° OF; si el envío es más nuevo, que toque el marcador «DEUS → Starken» en Starken → Historial para ponerlo al día.' };
+        const notas = ['Solo para responderle al dueño ahora: no lo guardes en tu memoria, ideas, aprendizajes ni búsquedas.', notaEnvios(r)];
+        if (r.total > lista.length) notas.push('Calzan ' + r.total + ' envíos y te muestro los ' + lista.length + ' más nuevos: si no está el que busca, pídele el apellido o el N° OF.');
+        if (r.aproximado) notas.push('Con el nombre completo no hay ninguno: estos calzan en todas las palabras menos una (en Starken el nombre suele ir más corto). Dile cómo aparece en Starken para que confirme que es él.');
+        return { total: r.total, envios: lista, nota: notas.join(' ') };
+      }
+      return Object.assign({}, r, { nota: notaEnvios(r) + (r.masAtrasados ? ' Hay ' + r.masAtrasados + ' atrasados más que no te muestro.' : '') });
     }
     if (nombre === 'guardar_memoria') {
       const texto = corto(input.texto, 300);

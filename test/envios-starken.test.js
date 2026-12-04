@@ -1,0 +1,291 @@
+'use strict';
+// La IA DEUS busca en el «Dashboard de envíos» de Starken (pedido del dueño,
+// 4-dic-2026: «que los busque en el dashboard de envíos, así sé rápido en qué
+// estado está y cuántos días de atraso lleva»). El marcador DEUS → Starken,
+// tocado en starken.cl/historial, lee la tabla del dashboard y la manda por
+// envios-starken.html a /admin/envios-starken; la IA la consulta con
+// envios_starken (y buscar_pedido también la mira). Datos inventados.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const e = require('../services/envios-starken');
+const a = require('../services/asistente');
+
+const RAIZ = path.join(__dirname, '..');
+const leer = (...p) => fs.readFileSync(path.join(RAIZ, ...p), 'utf8');
+// Viernes 4-dic-2026, 15:40 en Chile.
+const AHORA = Date.parse('2026-12-04T18:40:00Z');
+
+function almacen() {
+  const datos = {};
+  return {
+    datos,
+    load: async (k, def) => (k in datos ? JSON.parse(JSON.stringify(datos[k])) : def),
+    save: async (k, v) => { datos[k] = JSON.parse(JSON.stringify(v)); }
+  };
+}
+// Como las manda envios-starken.html (lo que leyó el marcador del dashboard).
+const DASHBOARD = [
+  { of: '900000101', emision: '02-12-2026', cliente: 'Tomás Herrera', estado: 'Origen', monto: '$5.930', alerta: '⚠ Sin moverse: 2 días en Origen' },
+  { of: '900000102', emision: '02-12-2026', cliente: 'Juan Morales', estado: 'Origen', monto: '$5.020', alerta: '⚠ Sin moverse: 2 días en Origen' },
+  { of: '900000103', emision: '27-11-2026', cliente: 'Pablo Rojas Rojas', estado: 'Destino', monto: '$4.160', alerta: '⚠ Atrasado: 7 días sin entregarse' },
+  { of: '900000104', emision: '04-12-2026', cliente: 'Fernanda Núñez', estado: 'Tránsito', monto: '$5.020', alerta: '' },
+  { of: '900000105', emision: '20-11-2026', cliente: 'Andrés Bravo', estado: 'Entregado', monto: '$4.160', alerta: '' }
+];
+
+test('limpia lo que llega: N° OF, fecha, estado del dashboard, monto y alerta; descarta lo que no es un envío', () => {
+  const f = e.normalizarFilas([
+    { of: 'OF-900000101', emision: '02-12-2026', cliente: '  Tomás   Herrera ', estado: 'En sucursal de origen', monto: '$5.930', alerta: '⚠ Sin moverse: 2 días en Origen', rut: '11.111.111-1', telefono: '+56 9 0000 0000' },
+    { of: '12', cliente: 'x', estado: 'Origen' },
+    null, 'basura'
+  ]);
+  assert.deepStrictEqual(f, [{ of: '900000101', emision: '2026-12-02', cliente: 'Tomás Herrera', estado: 'Origen', monto: 5930, alerta: 'Sin moverse: 2 días en Origen' }]);
+  assert.ok(!JSON.stringify(f).includes('11.111.111') && !JSON.stringify(f).includes('+56'), 'solo las columnas del dashboard');
+  // Los nombres de estado de Starken caen en los del dashboard.
+  for (const [s, c] of [['En tránsito', 'Tránsito'], ['En sucursal de destino', 'Destino'], ['En reparto', 'Reparto'], ['Entregado', 'Entregado'],
+    ['Contacto/Termino', 'Contacto/Término'], ['No entregado', 'Contacto/Término'], ['Anulado', 'Anulado']]) assert.strictEqual(e.estadoCanon(s), c, s);
+  assert.strictEqual(e.fechaISO('2/12/26'), '2026-12-02');
+  assert.strictEqual(e.fechaISO('2026-12-02'), '2026-12-02');
+  assert.strictEqual(e.fechaISO('31-02-2026'), '', 'fecha imposible');
+  assert.throws(() => e.normalizarFilas('x'), e.ErrorEnvios);
+});
+
+test('días desde la emisión y días de atraso (hábiles, pasado el plazo normal de 3 días hábiles)', () => {
+  // Emitido el viernes 27-nov: el plazo vence el miércoles 2-dic; el viernes 4 lleva 2 días hábiles de atraso.
+  assert.deepStrictEqual(e.dias({ emision: '2026-11-27', estado: 'Destino' }, AHORA), { diasDesdeEmision: 7, diasHabiles: 5, debiaLlegar: '2026-12-02', diasAtraso: 2 });
+  // Emitido el miércoles 2-dic: todavía en plazo (vence el lunes 7).
+  assert.deepStrictEqual(e.dias({ emision: '2026-12-02', estado: 'Origen' }, AHORA), { diasDesdeEmision: 2, diasHabiles: 2, debiaLlegar: '2026-12-07', diasAtraso: 0 });
+  // Entregado: sin atraso que contar.
+  assert.strictEqual(e.dias({ emision: '2026-11-20', estado: 'Entregado' }, AHORA).diasAtraso, undefined);
+  assert.deepStrictEqual(e.dias({ estado: 'Origen' }, AHORA), {}, 'sin fecha no inventa días');
+  // El día se cuenta en Chile: a las 22:00 del 4-dic en Chile ya es 5-dic en UTC.
+  assert.strictEqual(e.hoyChile(Date.parse('2026-12-05T01:00:00Z')), '2026-12-04');
+});
+
+test('guarda el dashboard y busca por nombre (una parte, sin tildes) o por N° OF', async () => {
+  const st = almacen();
+  const s = e.servicio({ load: st.load, save: st.save, ahora: () => AHORA });
+  const r = await s.guardar(DASHBOARD);
+  assert.deepStrictEqual(r, { ok: true, recibidos: 5, sinEntregar: 4, conAlerta: 3, guardados: 5 });
+  for (const q of ['juan morales', 'MORALES', 'mora', 'Moralés']) {
+    const b = await s.buscar(q);
+    assert.strictEqual(b.total, 1, q);
+    assert.strictEqual(b.envios[0].of, '900000102', q);
+  }
+  const juan = (await s.buscar('juan morales')).envios[0];
+  assert.strictEqual(juan.estado, 'Origen');
+  assert.strictEqual(juan.diasDesdeEmision, 2);
+  assert.strictEqual(juan.alerta, 'Sin moverse: 2 días en Origen');
+  const pablo = (await s.buscar('900000103')).envios[0];
+  assert.strictEqual(pablo.cliente, 'Pablo Rojas Rojas');
+  assert.strictEqual(pablo.diasAtraso, 2);
+  assert.strictEqual((await s.buscar('fernanda nunez')).total, 1, 'sin tildes');
+  assert.strictEqual((await s.buscar('ana')).total, 0, '«ana» no encuentra a «Fernanda»: cada palabra es el comienzo de una del nombre');
+  // Un segundo nombre que en Starken no está: aproximado. Con dos palabras no se afloja.
+  const aprox = await s.buscar('Juan Pablo Morales');
+  assert.deepStrictEqual([aprox.total, aprox.aproximado, aprox.envios[0].of], [1, true, '900000102']);
+  assert.strictEqual((await s.buscar('juan morales')).aproximado, undefined, 'exacto');
+  assert.strictEqual((await s.buscar('juan soto')).total, 0, 'con dos palabras tienen que calzar las dos');
+  assert.strictEqual((await s.buscar('pedro ignacio morales')).total, 0, 'calza 1 de 3: no alcanza');
+  assert.strictEqual((await s.buscar('pedro morales')).total, 0);
+  await assert.rejects(s.buscar('ab'), e.ErrorEnvios);
+  // Queda guardado para después de un reinicio.
+  const otro = e.servicio({ load: st.load, save: st.save, ahora: () => AHORA });
+  assert.strictEqual((await otro.buscar('herrera')).total, 1);
+});
+
+test('al ponerlo al día se actualiza el estado; el resumen cuenta solo lo del último dashboard', async () => {
+  const st = almacen();
+  let ahora = AHORA - 26 * 3600000;
+  const s = e.servicio({ load: st.load, save: st.save, ahora: () => ahora });
+  await s.guardar(DASHBOARD.concat([{ of: '900000002', emision: '10-11-2026', cliente: 'Viejo Envío', estado: 'Destino', alerta: '' }]));
+  ahora = AHORA;
+  await s.guardar([
+    Object.assign({}, DASHBOARD[2], { estado: 'Entregado', alerta: '' }),
+    DASHBOARD[0], DASHBOARD[1], DASHBOARD[3], DASHBOARD[4]
+  ]);
+  const pablo = (await s.buscar('pablo rojas')).envios[0];
+  assert.strictEqual(pablo.estado, 'Entregado');
+  assert.strictEqual(pablo.alerta, null, 'la alerta vieja se borra');
+  assert.strictEqual(pablo.diasAtraso, undefined);
+  // El que ya no sale en el dashboard se puede buscar, pero no cuenta como sin entregar.
+  assert.strictEqual((await s.buscar('viejo envio')).total, 1);
+  const res = await s.resumen();
+  assert.strictEqual(res.total, 5);
+  assert.deepStrictEqual(res.porEstado, { Origen: 2, Entregado: 2, 'Tránsito': 1 });
+  assert.strictEqual(res.sinEntregar, 3);
+  assert.deepStrictEqual(res.atrasados.map(x => x.of).sort(), ['900000101', '900000102'], 'los con alerta, aunque estén en plazo');
+  assert.strictEqual(res.horasDesde, 0);
+});
+
+test('los envíos de hace más de 150 días se borran y nunca se guardan más de 3000', async () => {
+  const st = almacen();
+  const s = e.servicio({ load: st.load, save: st.save, ahora: () => AHORA });
+  await s.guardar([{ of: '900000001', emision: '01-06-2026', cliente: 'Muy Viejo', estado: 'Entregado' }, DASHBOARD[0]]);
+  assert.deepStrictEqual(st.datos[e.CLAVE].filas.map(f => f.of), ['900000101']);
+  await assert.rejects(s.guardar([{ of: '1', cliente: 'nada' }]), /No encontré envíos/);
+});
+
+// ── En el servidor ──
+
+test('server.js recibe el dashboard con la clave del panel y se lo pasa a la IA', () => {
+  const server = leer('server.js');
+  assert.match(server, /const enviosStarken = enviosStarken_\.servicio\(\{ load: persist\.load, save: persist\.save \}\);/);
+  const i = server.indexOf("app.post('/admin/envios-starken'");
+  assert.ok(i > 0, 'falta la ruta');
+  assert.match(server.slice(i, i + 200), /if \(!clavePanelOk\(req, res\)\) return;/);
+  assert.match(server, /buscarEnvios: texto => enviosStarken\.buscar\(texto\),/);
+  assert.match(server, /resumenEnvios: \(\) => enviosStarken\.resumen\(\),/);
+  // Netlify pasa /admin/* al servidor.
+  assert.match(leer('netlify.toml'), /from = "\/admin\/\*"/);
+});
+
+test('envios-starken.html guarda con la clave del panel, sin dejar los nombres en el historial', () => {
+  const html = leer('envios-starken.html');
+  assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
+  assert.match(html, /var CLAVE = 'deus-admin-key';/, 'la misma clave que guarda admin.html');
+  assert.match(html, /fetch\('\/admin\/envios-starken\?clave=' \+ encodeURIComponent\(clave\)/);
+  assert.match(html, /history\.replaceState\(null, '', location\.pathname \+ location\.search\)/);
+  assert.match(html, /var o = \{ of: r\[0\], emision: r\[1\], cliente: r\[2\], estado: r\[3\], monto: r\[4\] \};/, 'el mismo orden que arma el marcador');
+});
+
+// ── El marcador en starken.cl/historial ──
+
+const marcador = () => leer('starken.html').match(/<script type="text\/plain" id="marcador">([\s\S]*?)<\/script>/)[1];
+const funcion = (codigo, nombre) => {
+  const i = codigo.search(new RegExp('function ' + nombre + '\\s*\\('));
+  assert.ok(i >= 0, 'falta ' + nombre);
+  let prof = 0;
+  for (let k = codigo.indexOf('{', i); k < codigo.length; k++) {
+    if (codigo[k] === '{') prof++;
+    else if (codigo[k] === '}' && --prof === 0) return codigo.slice(i, k + 1);
+  }
+};
+
+test('en el Historial el marcador lee el dashboard y abre envios-starken.html (antes de buscar datos de un pedido)', () => {
+  const codigo = marcador();
+  const i = codigo.indexOf("if (/historial/i.test(location.pathname)) { pasarHistorial(true); return; }");
+  assert.ok(i > 0, 'reconoce el Historial');
+  assert.ok(i < codigo.indexOf('no encontré datos'), 'no pide los datos de un pedido en el Historial');
+  const f = funcion(codigo, 'pasarHistorial');
+  assert.match(f, /window\.open\(url, '_blank'\)/);
+  assert.match(f, /var url = 'https:\/\/deusbrand\.cl\/envios-starken\.html#d=' \+ b;/);
+  assert.match(f, /return \[f\.of, f\.emision \|\| '', f\.cliente \|\| '', f\.estado \|\| '', f\.monto \|\| '', f\.alerta === undefined \? null : f\.alerta\];/);
+  assert.match(f, /norm\(cand\[i\]\.textContent\) === 'dashboard de envios'/, 'si está cerrado, abre el dashboard');
+  assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(codigo), 'el marcador no manda nada por su cuenta');
+  // Instalado (sin comentarios ni sangrías) sigue siendo JavaScript válido.
+  const instalado = codigo.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s+/gm, '');
+  assert.doesNotThrow(() => new Function(instalado));
+  assert.match(leer('starken.html'), /en Starken → <b>Historial<\/b>, toca el marcador/, 'las instrucciones lo explican');
+});
+
+test('el encabezado del dashboard dice qué columna es cada cosa', () => {
+  const codigo = marcador();
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const COLS = new Function('return ' + /var COLS = (\[[\s\S]*?\]\]);/.exec(codigo)[1])();
+  const mapear = new Function('COLS', 'norm', 'return ' + funcion(codigo, 'mapear'))(COLS, norm);
+  assert.deepStrictEqual(mapear(['N° OF', 'EMISIÓN', 'DÍAS', 'CLIENTE', 'ESTADO', 'MONTO', 'ALERTA']), { of: 0, emision: 1, cliente: 3, estado: 4, monto: 5, alerta: 6 });
+  assert.strictEqual(mapear(['Producto', 'Precio']), null, 'otra tabla no sirve');
+});
+
+// ── En la IA ──
+
+const usar = (name, input = {}, id = name) => ({ type: 'tool_use', id: 'tu_' + id, name, input });
+const conHerramientas = (...usos) => ({ stop_reason: 'tool_use', content: [{ type: 'thinking', thinking: '', signature: 's' }, ...usos] });
+const texto = t => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: t }] });
+async function conDashboard() {
+  const st = almacen();
+  const s = e.servicio({ load: st.load, save: st.save, ahora: () => AHORA });
+  await s.guardar(DASHBOARD);
+  return s;
+}
+function armar({ respuestas = [], ...extra } = {}) {
+  const st = almacen();
+  st.datos['asistente.json'] = { revisiones: { dia: '2026-12-04', horas: [9, 13] } };
+  const llamadas = [];
+  const asis = a.crearAsistente({
+    load: st.load, save: st.save, ahora: () => AHORA, configurado: () => true, horas: [9, 13, 17, 21], horaLectura: null,
+    crear: async params => {
+      llamadas.push(JSON.parse(JSON.stringify(params)));
+      const r = respuestas.shift();
+      if (!r) throw new Error('la prueba no esperaba otra llamada');
+      return r;
+    },
+    juntarDatos: async () => a.armarDatos({ resumen: { hoy: { visitas: 50 }, stock: 10 }, ahoraMs: AHORA }),
+    ...extra
+  });
+  return { asis, st, llamadas };
+}
+const resultado = (h, n = 1) => JSON.parse(h.llamadas[n].messages.at(-1).content[0].content);
+
+test('envios_starken: la IA encuentra al cliente con su estado y días de atraso, y no lo guarda', async () => {
+  const s = await conDashboard();
+  const h = armar({
+    buscarEnvios: q => s.buscar(q), resumenEnvios: () => s.resumen(),
+    respuestas: [conHerramientas(usar('envios_starken', { texto: 'Juan Pablo Morales' })), texto('Está en Starken como Juan Morales, en Origen.')]
+  });
+  await h.asis.mensaje('¿cómo va el envío de Juan Pablo Morales?');
+  await h.asis.esperar();
+  // En Starken está como «Juan Morales» (sin el Pablo): lo encuentra igual, avisando que es aproximado.
+  const juan = resultado(h);
+  assert.strictEqual(juan.envios[0].of, '900000102');
+  assert.strictEqual(juan.envios[0].estado, 'Origen');
+  assert.match(juan.nota, /calzan en todas las palabras menos una/);
+
+  const h2 = armar({
+    buscarEnvios: q => s.buscar(q), resumenEnvios: () => s.resumen(),
+    respuestas: [conHerramientas(usar('envios_starken', { texto: 'pablo rojas' })), texto('Va en Destino con 2 días de atraso.')]
+  });
+  await h2.asis.mensaje('¿y el de pablo rojas?');
+  await h2.asis.esperar();
+  const r = resultado(h2);
+  assert.strictEqual(r.envios[0].estado, 'Destino');
+  assert.strictEqual(r.envios[0].diasDesdeEmision, 7);
+  assert.strictEqual(r.envios[0].diasAtraso, 2);
+  assert.strictEqual(r.envios[0].debiaLlegar, '2026-12-02');
+  assert.match(r.nota, /no lo guardes en tu memoria/);
+  assert.match(r.nota, /plazo normal de Starken de 3 días hábiles/);
+  assert.ok(!JSON.stringify(h2.st.datos['asistente.json'].memoria || []).includes('Rodney'), 'no queda en su memoria');
+});
+
+test('envios_starken sin texto: el resumen con los atrasados; sin datos, cómo cargarlos', async () => {
+  const s = await conDashboard();
+  const h = armar({
+    buscarEnvios: q => s.buscar(q), resumenEnvios: () => s.resumen(),
+    respuestas: [conHerramientas(usar('envios_starken', {})), texto('Hay 3 para revisar.')]
+  });
+  await h.asis.mensaje('¿qué envíos van atrasados?');
+  await h.asis.esperar();
+  const r = resultado(h);
+  assert.strictEqual(r.sinEntregar, 4);
+  assert.strictEqual(r.atrasados[0].cliente, 'Pablo Rojas Rojas', 'el más atrasado primero');
+
+  const vacio = armar({ respuestas: [conHerramientas(usar('envios_starken', { texto: 'morales' })), texto('Primero carga el dashboard.')] });
+  await vacio.asis.mensaje('¿cómo va el envío de morales?');
+  await vacio.asis.esperar();
+  assert.match(resultado(vacio).nota, /Starken → Historial y tocar el marcador «DEUS → Starken»/);
+});
+
+test('buscar_pedido también mira el dashboard: si compró por otro lado, igual aparece su envío', async () => {
+  const s = await conDashboard();
+  const h = armar({
+    buscarPedidos: async () => ({ total: 0, pedidos: [] }),
+    buscarEnvios: q => s.buscar(q),
+    respuestas: [conHerramientas(usar('buscar_pedido', { texto: 'morales' })), texto('Está en Starken, en Origen.')]
+  });
+  await h.asis.mensaje('busca a morales');
+  await h.asis.esperar();
+  const r = resultado(h);
+  assert.deepStrictEqual(r.pedidos, []);
+  assert.strictEqual(r.enStarken[0].of, '900000102');
+  assert.match(r.nota, /No está en los pedidos de la web/);
+});
+
+test('las instrucciones de la IA le dicen cuándo usar envios_starken', () => {
+  const tool = a.HERRAMIENTAS.find(x => x.name === 'envios_starken');
+  assert.ok(tool, 'la herramienta existe');
+  assert.match(tool.description, /No trae RUT, teléfono ni dirección/);
+  assert.match(tool.description, /no lo guardes en tu memoria/);
+  assert.match(leer('services', 'asistente.js'), /cuántos días de atraso lleva, búscalo con envios_starken/);
+});

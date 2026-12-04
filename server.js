@@ -32,6 +32,7 @@ const asistente_ = require('./services/asistente');
 const chatLog = require('./services/chat-log');
 const pedidosPanel = require('./services/pedidos-panel');
 const buscarPedido_ = require('./services/buscar-pedido');
+const enviosStarken_ = require('./services/envios-starken');
 const rescate_ = require('./services/rescate');
 const avisosPush = require('./services/avisos-push');
 const resenas = require('./services/resenas');
@@ -1500,6 +1501,19 @@ app.post('/admin/uso-panel', async (req, res) => {
   catch (e) { res.status(400).json({ error: e.message }); }
 });
 
+// El «Dashboard de envíos» de Starken para la IA DEUS (services/envios-starken.js):
+// lo manda envios-starken.html, que abre el marcador DEUS → Starken tocado en
+// starken.cl/historial. Solo N° OF, emisión, cliente, estado, monto y alerta.
+const enviosStarken = enviosStarken_.servicio({ load: persist.load, save: persist.save });
+app.post('/admin/envios-starken', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try { res.json(await enviosStarken.guardar(req.body && req.body.filas)); }
+  catch (e) {
+    if (!(e instanceof enviosStarken_.ErrorEnvios)) console.error('[envios-starken]', e.message);
+    res.status(e instanceof enviosStarken_.ErrorEnvios ? 400 : 500).json({ error: e instanceof enviosStarken_.ErrorEnvios ? e.message : 'No se pudieron guardar los envíos.' });
+  }
+});
+
 // IVA estimado por mes para la IA (services/impuestos.js). Pide 400 días a
 // Meta, así que se recalcula como mucho cada 6 horas.
 let impuestosCache = { t: 0, v: null };
@@ -1529,6 +1543,9 @@ const asistente = asistente_.crearAsistente({
   leerCorreos: n => correos.recientes(n),
   // Un pedido puntual cuando el dueño pregunta por un cliente: solo lo que calza.
   buscarPedidos: async texto => buscarPedido_.buscar(pedidos, texto, { ventasDesde: metrics.ventasDesde }),
+  // Su Dashboard de envíos de Starken: estado y días de atraso de un envío.
+  buscarEnvios: texto => enviosStarken.buscar(texto),
+  resumenEnvios: () => enviosStarken.resumen(),
   ejecutarAccion: async a => {
     if (a.tipo === 'pausar_campana') return metaAds.setStatus(a.campanaId, 'PAUSED');
     if (a.tipo === 'activar_campana') return metaAds.setStatus(a.campanaId, 'ACTIVE');
