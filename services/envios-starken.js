@@ -130,6 +130,45 @@ function filaParaIA(f, ahora) {
   return o;
 }
 
+// ¿Es el mismo cliente? En Starken el nombre suele ir más corto («Juan Soto»
+// por «Juan Pablo Soto Rojas»): todas las palabras del nombre más corto
+// tienen que estar en el otro, y al menos dos (nombre y apellido).
+const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'san']);
+const palabrasNombre = s => norm(s).split(' ').filter(w => w.length > 1 && !PARTICULAS.has(w));
+function mismoCliente(a, b) {
+  const wa = palabrasNombre(a), wb = palabrasNombre(b);
+  const [menos, mas] = wa.length <= wb.length ? [wa, wb] : [wb, wa];
+  if (menos.length < 2) return false;
+  return menos.every(w => mas.some(x => x === w || (w.length >= 4 && x.length >= 4 && (x.startsWith(w) || w.startsWith(x)))));
+}
+
+const DIAS_PARA_DESPACHAR = 21;
+/**
+ * Los pedidos pagados sin enviar que ya están despachados en su Dashboard de
+ * envíos de Starken, aunque no haya tocado «Avisar al cliente» (pedido del
+ * dueño, 4-dic-2026: la IA le recordaba a cada rato pedidos que ya había
+ * mandado). Mismo cliente y emitido desde el día del pedido hasta 21 días
+ * después. Cada envío sirve para un solo pedido, del más viejo al más nuevo
+ * (si compró dos veces y hay un solo envío, el pedido nuevo sigue pendiente).
+ * @param {Array<{fecha: string, nombre: string}>} pedidos
+ * @param {Array} filas  las guardadas (servicio.filasEnMemoria())
+ * @returns {Array} por cada pedido, su envío de Starken o null
+ */
+function cruzarPedidos(pedidos, filas) {
+  const lista = Array.isArray(pedidos) ? pedidos : [];
+  const out = lista.map(() => null);
+  const libres = (Array.isArray(filas) ? filas : []).filter(f => f && f.cliente && f.emision && f.estado !== 'Anulado')
+    .sort((a, b) => a.emision.localeCompare(b.emision) || String(a.of).localeCompare(String(b.of)));
+  if (!libres.length) return out;
+  const usados = new Set();
+  lista.map((p, i) => ({ p, i, t: Date.parse(p && p.fecha) })).filter(x => !isNaN(x.t)).sort((a, b) => a.t - b.t).forEach(x => {
+    const dia = hoyChile(x.t), hasta = isoDe(utc(dia) + DIAS_PARA_DESPACHAR * DIA);
+    const f = libres.find(f => !usados.has(f.of) && f.emision >= dia && f.emision <= hasta && mismoCliente(x.p.nombre, f.cliente));
+    if (f) { usados.add(f.of); out[x.i] = f; }
+  });
+  return out;
+}
+
 // Más nuevo primero (por emisión y después por N° OF).
 const masNuevo = (a, b) => String(b.emision || '').localeCompare(String(a.emision || '')) || String(b.of).localeCompare(String(a.of));
 
@@ -148,6 +187,11 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
   const actuales = e => e.filas.filter(f => f.visto === e.actualizado);
 
   return {
+    /** Lee lo guardado (al arrancar el servidor) para tenerlo a mano sin esperar. */
+    async precargar() { await cargar(); },
+    /** Las filas ya cargadas, sin esperar (vacío si todavía no se cargan). */
+    filasEnMemoria() { return estado ? estado.filas : []; },
+
     async guardar(filas) {
       const nuevas = normalizarFilas(filas);
       if (!nuevas.length) throw new ErrorEnvios('No encontré envíos con N° OF en lo que llegó.');
@@ -223,4 +267,4 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
   };
 }
 
-module.exports = { servicio, normalizarFilas, estadoCanon, fechaISO, dias, hoyChile, ErrorEnvios, CLAVE, PLAZO_HABILES, MAX };
+module.exports = { servicio, normalizarFilas, estadoCanon, fechaISO, dias, hoyChile, cruzarPedidos, mismoCliente, ErrorEnvios, CLAVE, PLAZO_HABILES, MAX };

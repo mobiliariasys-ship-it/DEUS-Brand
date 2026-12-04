@@ -61,6 +61,9 @@ const EVENTOS_DESDE_H = 8, EVENTOS_HASTA_H = 23;   // de noche se juntan y van e
 const ENTRE_EVENTOS_MS = 30 * 60000;              // como mucho un vistazo cada media hora…
 const ENTRE_EVENTOS_ALTA_MS = 10 * 60000;          // …o cada 10 min si es urgente (error al pagar, cliente pide persona)
 const SIN_NOVEDAD = 'SIN_NOVEDAD';
+// Cuando la IA le habla de los pedidos pagados sin enviar: se anota para no
+// repetírselo el mismo día (pedido del dueño, 4-dic-2026).
+const RECUERDA_ENVIOS = /sin enviar|sin despachar|por despachar|por enviar|faltan? (por )?(enviar|despachar)|avisar al cliente/i;
 const ARCHIVO = 'asistente.json';
 
 const TZ = 'America/Santiago';
@@ -239,6 +242,9 @@ function armarDatos({ resumen, campañas, pedidos, chats, usoPanel, impuestos, a
     nota: 'Solo cuentas, a propósito: para un cliente o pedido puntual usa buscar_pedido; los nombres y lo que escribieron los clientes se ven en el panel (secciones Pedidos y Chat).',
     deLosUltimosPedidos: ps.length,
     pagadosSinEnviar: sinEnviar.length,
+    // Pagados que salen despachados en su Dashboard de envíos de Starken
+    // aunque no tocó «Avisar al cliente»: ya no cuentan como sin enviar.
+    despachadosSegunStarken: ps.filter(p => p && p.enStarken).length,
     pagadosSinEnviarDetalle: sinEnviar.slice(0, 10).map(p => ({
       color: corto(p.color, 30) || null,
       total: num(p.total),
@@ -280,7 +286,8 @@ Cómo leer los números (ver_numeros):
 - Utilidad = vendido − bandas − envíos − pasarela − cargos de Mercado Libre − anuncios (con IVA). Los premios de la ruleta ya vienen descontados de lo vendido.
 - Si los anuncios de Meta no tienen datos (metaConDatos: false), dilo y no calcules retorno ni costo por venta con gasto cero.
 - Las campañas traen el gasto SIN IVA de los últimos 7 días; sus compras son las que Meta se atribuye, que pueden no calzar con las ventas reales.
-- En los números no ves datos personales de clientes, a propósito: solo cuentas de pedidos y chats. Cuando el dueño pregunte por un cliente o un pedido puntual (si pagó, si ya se envió, su N° de seguimiento), búscalo con buscar_pedido por el nombre, el número de pedido o el N° de seguimiento y respóndele con eso. Es solo para ese momento: nunca lo guardes en tu memoria, ideas, aprendizajes ni búsquedas en internet. Si sale enviado sin N° de seguimiento, dile que está en el correo «Solicitud creada» de Starken o en su cuenta de Starken. Cuando pregunte cómo va un envío, en qué estado está o cuántos días de atraso lleva, búscalo con envios_starken (su Dashboard de envíos de Starken, por el nombre o el N° OF): ahí están también los que no compraron por la web (Mercado Libre, a mano). Respóndele corto: estado, días desde que se emitió, días de atraso y la alerta si hay. Sin texto te da los atrasados. Para la dirección, el teléfono o lo que escribió en el chat, dile en qué sección del panel está (Pedidos, Chat).
+- En los números no ves datos personales de clientes, a propósito: solo cuentas de pedidos y chats. Cuando el dueño pregunte por un cliente o un pedido puntual (si pagó, si ya se envió, su N° de seguimiento), búscalo con buscar_pedido por el nombre, el número de pedido o el N° de seguimiento y respóndele con eso. Es solo para ese momento: nunca lo guardes en tu memoria, ideas, aprendizajes ni búsquedas en internet. Si sale enviado sin N° de seguimiento, dile que está en el correo «Solicitud creada» de Starken o en su cuenta de Starken. Cuando pregunte cómo va un envío, en qué estado está o cuántos días de atraso lleva, búscalo con envios_starken (su Dashboard de envíos de Starken, por el nombre o el N° OF): ahí están también los que no compraron por la web (Mercado Libre, a mano). Respóndele corto: estado, días desde que se emitió, días de atraso y la alerta si hay. Sin texto te da los atrasados.
+- Los pedidos pagados sin enviar (operacion.pagadosSinEnviar): no se los recuerdes en cada revisión ni al final de otras respuestas. Como mucho una vez al día, solo si alguno lleva más de 3 días, en una línea y sin pedirle que toque «Avisar al cliente» en cada uno. Si operacion.yaSeLoRecordaste existe, no lo repitas salvo que te pregunte o que haya uno nuevo. Los que salen despachados en su Dashboard de envíos de Starken ya no cuentan (despachadosSegunStarken): si cree que mandó otros, que toque el marcador «DEUS → Starken» en Starken → Historial para ponerlo al día. Para la dirección, el teléfono o lo que escribió en el chat, dile en qué sección del panel está (Pedidos, Chat).
 
 Cómo te retroalimentas (esto es lo que te hace mejorar cada día):
 - Memoria: cuando aprendas algo que sirva después (una decisión o preferencia del dueño, algo del negocio que no está en los números, una lección de qué funcionó), guárdalo con guardar_memoria. Si una nota ya no es cierta, bórrala. Usa tu memoria: no le repitas al dueño una recomendación que ya descartó o que ya falló.
@@ -808,6 +815,18 @@ function crearAsistente({
     if (nombre === 'ver_numeros') {
       const d = await datos();
       ctx.foto = fotoDe(d);
+      const op = d && d.operacion;
+      if (!op) return d;
+      ctx.sinEnviar = num(op.pagadosSinEnviar);
+      // Ya se lo recordó hoy: que no lo repita (pedido del dueño, 4-dic-2026).
+      const rec = g.recordoEnvios;
+      if (rec && diaChile(Date.parse(rec.fecha)) === diaChile(t)) {
+        const nuevos = rec.n != null && ctx.sinEnviar > rec.n;
+        return Object.assign({}, d, { operacion: Object.assign({}, op, {
+          yaSeLoRecordaste: 'Hoy a las ' + horaCorta(rec.fecha) + ' ya le recordaste los pedidos sin enviar' + (rec.n != null ? ' (eran ' + rec.n + ')' : '') + '. ' +
+            (nuevos ? 'Ahora hay más (' + ctx.sinEnviar + '): menciónalo solo si alguno nuevo lleva más de 3 días.' : 'No se lo repitas hoy salvo que te pregunte.')
+        }) });
+      }
       return d;
     }
     if (nombre === 'ver_correos') {
@@ -1323,6 +1342,11 @@ function crearAsistente({
     if (informe) m.informe = true;
     if (ctx.acciones.length) m.accion = ctx.acciones[0];
     insertar(m, ancla);
+    if (RECUERDA_ENVIOS.test(m.texto)) {
+      if (ctx.sinEnviar == null) { const d = await datos().catch(() => null); if (d && d.operacion) ctx.sinEnviar = num(d.operacion.pagadosSinEnviar); }
+      g.recordoEnvios = { fecha: iso(fin), n: ctx.sinEnviar == null ? null : ctx.sinEnviar };
+      cambio();
+    }
     // Si propuso más de una acción, cada una va en su propio mensaje (un botón
     // cada uno). Y cada idea, en su tarjeta, para que el dueño la califique con estrellas.
     let prev = m.id;

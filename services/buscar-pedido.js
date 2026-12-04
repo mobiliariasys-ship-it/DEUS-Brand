@@ -13,6 +13,7 @@
 // cuando el dueño toca «Avisar al cliente» con el marcador DEUS → Starken.
 
 const { estaPagado } = require('./pedidos-panel');
+const { cruzarPedidos } = require('./envios-starken');
 
 const MAX = 5;
 const ANTES_MS = 10 * 60 * 1000; // la venta puede quedar anotada un poco antes que el pedido
@@ -43,7 +44,7 @@ function calza(p, palabras, numero) {
  * @param {number} [o.ahora]
  * @returns {{ total: number, pedidos: Array }}
  */
-function buscar(pedidos, texto, { ventasDesde = () => [], ahora = Date.now(), max = MAX } = {}) {
+function buscar(pedidos, texto, { ventasDesde = () => [], ahora = Date.now(), max = MAX, envios = [] } = {}) {
   const palabras = norm(texto).split(' ').filter(Boolean);
   const numero = compacto(texto);
   if (numero.length < 3) throw new Error('Escribe al menos 3 letras del nombre, el número de pedido o el N° de seguimiento.');
@@ -51,7 +52,19 @@ function buscar(pedidos, texto, { ventasDesde = () => [], ahora = Date.now(), ma
   const elegidos = todos.slice(0, max);
   const ts = elegidos.map(p => Date.parse(p.created_at)).filter(t => !isNaN(t));
   const ventas = elegidos.length ? (ventasDesde(ts.length ? Math.min(...ts) - ANTES_MS : 0) || []) : [];
-  return { total: todos.length, pedidos: elegidos.map(p => fila(p, ventas, ahora)) };
+  const filas = elegidos.map(p => fila(p, ventas, ahora));
+  // Los que salen despachados en su Dashboard de envíos de Starken (aunque no
+  // se haya tocado «Avisar al cliente»): enviados, con el N° OF y el estado.
+  const pendientes = filas.filter(f => f.estado === 'pagado, falta enviarlo');
+  cruzarPedidos(pendientes, envios).forEach((e, i) => {
+    if (!e) return;
+    const f = pendientes[i];
+    f.estado = 'enviado (sale en su Dashboard de envíos de Starken)';
+    f.empresa = 'Starken';
+    f.starken = { of: e.of, estado: e.estado || null, emision: e.emision || null };
+    delete f.horasEsperando;
+  });
+  return { total: todos.length, pedidos: filas };
 }
 
 function fila(p, ventas, ahora) {

@@ -289,3 +289,99 @@ test('las instrucciones de la IA le dicen cuándo usar envios_starken', () => {
   assert.match(tool.description, /no lo guardes en tu memoria/);
   assert.match(leer('services', 'asistente.js'), /cuántos días de atraso lleva, búscalo con envios_starken/);
 });
+
+// ── Pedidos pagados que ya salen despachados en Starken (4-dic-2026) ──
+// El dueño: la IA le recordaba a cada rato «10 pedidos pagados sin enviar»
+// que ya había mandado (solo no tocó «Avisar al cliente»).
+
+const pp = require('../services/pedidos-panel');
+const bp = require('../services/buscar-pedido');
+const pedidoWeb = (nombre, fecha, extra = {}) => ({
+  preference_id: 'pref-' + nombre.toLowerCase().replace(/[^a-z]+/g, ''), created_at: fecha, status: 'paid', color: 'negra', total: 68990,
+  customer: { name: nombre, email: 'x@ejemplo.cl' }, shipping: { carrier: 'Starken', address: { commune: 'Ñuñoa', region: '13|Metropolitana', address: 'Calle Inventada 123' } }, ...extra
+});
+
+test('mismo cliente: el nombre de Starken suele ir más corto, pero tienen que calzar nombre y apellido', () => {
+  assert.ok(e.mismoCliente('Juan Pablo Morales Rojas', 'Juan Morales'));
+  assert.ok(e.mismoCliente('Fernanda Núñez', 'FERNANDA NUNEZ SOTO'));
+  assert.ok(e.mismoCliente('María de la Fuente', 'Maria Fuente'), 'sin las partículas');
+  assert.ok(!e.mismoCliente('Juan Morales', 'Juan Soto'));
+  assert.ok(!e.mismoCliente('Juan', 'Juan Morales'), 'con una sola palabra no alcanza');
+  assert.ok(!e.mismoCliente('Ana Rojas', 'Mariana Rojas'));
+});
+
+test('cruza cada pedido pagado con su envío: mismo cliente, emitido desde el día del pedido, un envío por pedido', () => {
+  const filas = [
+    { of: '900000201', cliente: 'Juan Morales', emision: '2026-12-02', estado: 'Origen' },
+    { of: '900000202', cliente: 'Fernanda Núñez', emision: '2026-11-20', estado: 'Entregado' },
+    { of: '900000203', cliente: 'Andrés Bravo', emision: '2026-12-03', estado: 'Anulado' }
+  ];
+  const r = e.cruzarPedidos([
+    { nombre: 'Juan Pablo Morales', fecha: '2026-12-01T22:00:00Z' },   // emitido al día siguiente → sí
+    { nombre: 'Juan Pablo Morales', fecha: '2026-12-02T13:00:00Z' },   // segunda compra: el envío ya es del primero
+    { nombre: 'Fernanda Núñez', fecha: '2026-12-01T15:00:00Z' },       // el envío es de antes del pedido → no
+    { nombre: 'Andrés Bravo', fecha: '2026-12-01T15:00:00Z' },         // anulado → no
+    { nombre: 'Pedro Soto', fecha: 'x' }
+  ], filas);
+  assert.deepStrictEqual(r.map(f => f && f.of), ['900000201', null, null, null, null]);
+  // Pedido a las 22:30 del 1-dic en Chile (ya 2-dic en UTC): un envío del 1-dic también sirve.
+  assert.strictEqual(e.cruzarPedidos([{ nombre: 'Juan Morales', fecha: '2026-12-02T01:30:00Z' }], [{ of: '900000204', cliente: 'Juan Morales', emision: '2026-12-01', estado: 'Origen' }])[0].of, '900000204');
+  // Más de 21 días después ya no es de ese pedido.
+  assert.strictEqual(e.cruzarPedidos([{ nombre: 'Juan Morales', fecha: '2026-10-01T15:00:00Z' }], filas)[0], null);
+});
+
+test('el panel ya no cuenta como «por enviar» los que salen despachados en Starken', () => {
+  const pedidos = [
+    pedidoWeb('Juan Pablo Morales', '2026-11-29T14:00:00Z'),
+    pedidoWeb('Fernanda Núñez', '2026-12-03T14:00:00Z')
+  ];
+  const sin = pp.armar(pedidos, []);
+  assert.strictEqual(sin.filter(p => p.pagado && !p.enviado).length, 2);
+  const con = pp.armar(pedidos, [], 15, [{ of: '900000201', cliente: 'Juan Morales', emision: '2026-12-01', estado: 'Tránsito' }]);
+  const juan = con.find(p => p.nombre === 'Juan Pablo Morales');
+  assert.strictEqual(juan.enviado, true);
+  assert.strictEqual(juan.starken, null, 'sin el botón para llenar Starken otra vez');
+  assert.deepStrictEqual(juan.enStarken, { of: '900000201', estado: 'Tránsito', emision: '2026-12-01' });
+  assert.strictEqual(con.filter(p => p.pagado && !p.enviado).length, 1, 'queda solo el que de verdad falta');
+  // Lo que ve la IA.
+  const d = a.armarDatos({ pedidos: con, ahoraMs: AHORA });
+  assert.strictEqual(d.operacion.pagadosSinEnviar, 1);
+  assert.strictEqual(d.operacion.despachadosSegunStarken, 1);
+  // Y el panel lo muestra con el estado de Starken.
+  assert.match(leer('admin.html'), /: p\.enStarken \? '<span title="Sale en tu Dashboard de envíos de Starken: OF ' \+ esc\(p\.enStarken\.of \|\| ''\) \+ '">🚚 ' \+ esc\(p\.enStarken\.estado \|\| 'En Starken'\)/);
+  const server = leer('server.js');
+  assert.strictEqual((server.match(/pedidosPanel\.armar\(pedidos, metrics\.ventasDesde\(pedidosPanel\.ventasDesdeParaCruzar\(pedidos\)\), 15, enviosStarken\.filasEnMemoria\(\)\)/g) || []).length, 2, 'el panel y la IA');
+  assert.match(server, /buscarPedido_\.buscar\(pedidos, texto, \{ ventasDesde: metrics\.ventasDesde, envios: enviosStarken\.filasEnMemoria\(\) \}\)/);
+  assert.match(server, /await enviosStarken\.precargar\(\)/);
+});
+
+test('buscar_pedido dice «enviado» con el N° OF si sale en Starken', () => {
+  const pedidos = [pedidoWeb('Juan Pablo Morales', '2026-11-29T14:00:00Z')];
+  const r = bp.buscar(pedidos, 'morales', { ahora: AHORA, envios: [{ of: '900000201', cliente: 'Juan Morales', emision: '2026-12-01', estado: 'Destino' }] });
+  assert.match(r.pedidos[0].estado, /^enviado/);
+  assert.deepStrictEqual(r.pedidos[0].starken, { of: '900000201', estado: 'Destino', emision: '2026-12-01' });
+  assert.strictEqual(r.pedidos[0].horasEsperando, undefined);
+  assert.strictEqual(bp.buscar(pedidos, 'morales', { ahora: AHORA }).pedidos[0].estado, 'pagado, falta enviarlo', 'sin el dashboard, como antes');
+});
+
+test('la IA no repite el recordatorio de los pedidos sin enviar el mismo día', async () => {
+  const datos = { operacion: { pagadosSinEnviar: 10, despachadosSegunStarken: 0 } };
+  const h = armar({
+    juntarDatos: async () => datos,
+    respuestas: [
+      conHerramientas(usar('ver_numeros', {}, 'a')), texto('Hay 10 pedidos pagados sin enviar; el más antiguo lleva 118 horas.'),
+      conHerramientas(usar('ver_numeros', {}, 'b')), texto('Todo tranquilo.')
+    ]
+  });
+  await h.asis.mensaje('¿cómo vamos?');
+  await h.asis.esperar();
+  assert.strictEqual(resultado(h).operacion.yaSeLoRecordaste, undefined, 'la primera vez no hay aviso');
+  assert.strictEqual(h.st.datos['asistente.json'].recordoEnvios.n, 10, 'se anota que se lo dijo');
+  await h.asis.mensaje('¿y ahora?');
+  await h.asis.esperar();
+  assert.match(resultado(h, 3).operacion.yaSeLoRecordaste, /ya le recordaste los pedidos sin enviar \(eran 10\)\. No se lo repitas hoy/);
+  // La regla en sus instrucciones.
+  const fuente = leer('services', 'asistente.js');
+  assert.match(fuente, /no se los recuerdes en cada revisión ni al final de otras respuestas\. Como mucho una vez al día/);
+  assert.match(fuente, /sin pedirle que toque «Avisar al cliente» en cada uno/);
+});

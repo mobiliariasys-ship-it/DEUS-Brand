@@ -57,7 +57,8 @@ test('solo los últimos 15, y las ventas se buscan desde el pedido más viejo de
 
 test('el servidor manda la lista armada al panel, que pide la clave', () => {
   const SERVER = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  assert.match(SERVER, /const pedidosRecientes = pedidosPanel\.armar\(pedidos, metrics\.ventasDesde\(pedidosPanel\.ventasDesdeParaCruzar\(pedidos\)\)\);/);
+  // Con su Dashboard de envíos de Starken: los ya despachados no cuentan como por enviar (test/envios-starken.test.js).
+  assert.match(SERVER, /const pedidosRecientes = pedidosPanel\.armar\(pedidos, metrics\.ventasDesde\(pedidosPanel\.ventasDesdeParaCruzar\(pedidos\)\), 15, enviosStarken\.filasEnMemoria\(\)\);/);
   const i = SERVER.indexOf("app.get('/admin/stats'");
   assert.ok(SERVER.slice(i, i + 400).includes("if ((req.query.clave || '') !== clave) return res.status(403)"), 'con la clave del panel');
 });

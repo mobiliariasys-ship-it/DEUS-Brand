@@ -954,7 +954,7 @@ app.get('/admin/stats', (req, res) => {
   if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
   const snap = metrics.snapshot();
   // Los últimos 15, con si están pagados y su botón a Starken (services/pedidos-panel.js).
-  const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)));
+  const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)), 15, enviosStarken.filasEnMemoria());
   // Agregados sobre TODOS los pedidos (la tabla solo muestra los últimos 15).
   // Color: qué color pedir al reponer, ahora que elegirlo ya no depende de un
   // swipe accidental. Comuna: dónde concentrar el reparto y la publicidad.
@@ -1537,12 +1537,12 @@ const asistente = asistente_.crearAsistente({
       conTope(impuestosParaIA().catch(e => { console.error('[asistente] impuestos:', e.message); return null; }), 20000),
       correos.ultimaLlegada().catch(() => null)
     ]);
-    const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)));
+    const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)), 15, enviosStarken.filasEnMemoria());
     return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos, actividad: actividad.resumen(), ultimoCorreo, seguridad: seguridad.resumen() });
   },
   leerCorreos: n => correos.recientes(n),
   // Un pedido puntual cuando el dueño pregunta por un cliente: solo lo que calza.
-  buscarPedidos: async texto => buscarPedido_.buscar(pedidos, texto, { ventasDesde: metrics.ventasDesde }),
+  buscarPedidos: async texto => buscarPedido_.buscar(pedidos, texto, { ventasDesde: metrics.ventasDesde, envios: enviosStarken.filasEnMemoria() }),
   // Su Dashboard de envíos de Starken: estado y días de atraso de un envío.
   buscarEnvios: texto => enviosStarken.buscar(texto),
   resumenEnvios: () => enviosStarken.resumen(),
@@ -2106,6 +2106,7 @@ async function arrancar() {
   importarReportesML();
   await atletas.init(); // carga equipos, atletas y sus días
   await resenas.init(); // reseñas cargadas desde el panel
+  await enviosStarken.precargar().catch(e => console.error('[envios-starken] no se pudo cargar:', e.message)); // su Dashboard de envíos de Starken
   const pedidosGuardados = await persist.load('pedidos.json', []);
   pedidos.push(...pedidosGuardados);
 

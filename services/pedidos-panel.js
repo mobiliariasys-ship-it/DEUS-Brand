@@ -5,6 +5,7 @@
 // clientes: solo viaja al panel, que pide la clave (/admin/stats).
 
 const { linkStarken } = require('./starken-datos');
+const { cruzarPedidos } = require('./envios-starken');
 
 const ANTES_MS = 10 * 60 * 1000;      // la venta puede quedar anotada un poco antes que el pedido
 const DESPUES_MS = 3 * 86400000;      // ...o hasta 3 días después (pagos que tardan)
@@ -29,8 +30,12 @@ function estaPagado(p, ventas) {
 // Los últimos `n` pedidos, del más nuevo al más viejo. El botón a Starken va
 // solo en los pagados que todavía no se envían (así no se despacha uno sin
 // pagar ni dos veces el mismo) y si el envío es por Starken, como en el correo.
-function armar(pedidos, ventas, n = 15) {
-  return (pedidos || []).slice(-n).reverse().map(p => {
+// Los pagados sin enviar que salen despachados en su Dashboard de envíos de
+// Starken (`envios`: services/envios-starken.js) cuentan como enviados, aunque
+// no se haya tocado «Avisar al cliente»: llevan `enStarken` con el N° OF y el
+// estado, y ya no el botón para llenar Starken.
+function armar(pedidos, ventas, n = 15, envios = []) {
+  const lista = (pedidos || []).slice(-n).reverse().map(p => {
     const pagado = estaPagado(p, ventas);
     const enviado = String(p.status || '').toLowerCase() === 'enviado';
     const carrier = String((p.shipping && p.shipping.carrier) || '');
@@ -48,6 +53,15 @@ function armar(pedidos, ventas, n = 15) {
       starken: pagado && !enviado && porStarken ? (linkStarken(p) || null) : null
     };
   });
+  const pendientes = lista.filter(f => f.pagado && !f.enviado);
+  cruzarPedidos(pendientes, envios).forEach((e, i) => {
+    if (!e) return;
+    const f = pendientes[i];
+    f.enviado = true;
+    f.starken = null;
+    f.enStarken = { of: e.of, estado: e.estado || null, emision: e.emision || null };
+  });
+  return lista;
 }
 
 // Desde cuándo hacen falta las ventas para cruzar con estos pedidos.

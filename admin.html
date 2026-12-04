@@ -2619,9 +2619,12 @@
     // El estado va al lado del nombre (en el celular la tabla se desliza y
     // así el botón se ve sin moverla). Un pedido por enviar muestra el botón
     // en vez de la palabra "Pagado".
+    // Si ya sale en su Dashboard de envíos de Starken (aunque no tocó «Avisar
+    // al cliente»), muestra el estado de Starken y no cuenta como por enviar.
     rows('#t-pedidos', lista, function(p){
       var link = /^https:\/\//.test(String(p.starken || '')) ? String(p.starken).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
       var est = link ? '<a class="ped-starken" href="' + link + '" target="_blank" rel="noopener">📦 Starken</a>'
+        : p.enStarken ? '<span title="Sale en tu Dashboard de envíos de Starken: OF ' + esc(p.enStarken.of || '') + '">🚚 ' + esc(p.enStarken.estado || 'En Starken') + '</span>'
         : p.enviado ? '🚚 Enviado' : p.pagado ? '✅ Pagado' : (p.estado === 'rejected' ? '✖ Rechazado' : '⏳ Sin pagar');
       return '<td>' + esc(p.nombre || '—') + '</td><td>' + est + '</td><td>' + fecha(p.fecha) + '</td><td>' + esc(p.comuna || '—') +
         '</td><td>' + esc(p.color || '—') + '</td><td>' + money(p.total) + '</td>';
