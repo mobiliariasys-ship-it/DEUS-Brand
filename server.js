@@ -1751,35 +1751,6 @@ app.get('/admin/metricas/seguridad', (req, res) => {
   res.json(seguridad.resumen());
 });
 
-// Diagnóstico TEMPORAL (4-dic-2026): qué cabeceras de IP le llegan al servidor
-// detrás de Render y Cloudflare, para que el freno de claves y la vigilancia
-// usen la IP de verdad. Solo de la propia petición y solo huellas, nunca IPs.
-// Se saca apenas quede corregida ipDe.
-const SAL_ECO = require('crypto').randomBytes(16).toString('hex');
-app.get('/seguridad/eco-ip', (req, res) => {
-  const yo = String(req.query.yo || '').trim();
-  const info = v => ({
-    h: require('crypto').createHash('sha256').update(SAL_ECO + v).digest('hex').slice(0, 8),
-    cloudflare: seguridad_.esDeCloudflare(v), privada: seguridad_.esPrivada(v), esYo: !!yo && v === yo
-  });
-  const lista = n => String(req.headers[n] || '').split(',').map(s => s.trim()).filter(Boolean).map(info);
-  const out = { cabeceras: Object.keys(req.headers).sort(), ipDe: info(seguridad_.ipDe(req)), socket: info(String(req.socket.remoteAddress || '')) };
-  for (const n of ['cf-connecting-ip', 'true-client-ip', 'x-real-ip', 'x-forwarded-for', 'x-client-ip', 'x-envoy-external-address', 'cf-connecting-ipv6', 'x-original-forwarded-for']) out[n] = lista(n);
-  out.cdnLoop = req.headers['cdn-loop'] || null;
-  // Qué proceso respondió: para ver si Render corre una o varias copias del
-  // servidor (el freno de claves y la vigilancia viven en la memoria de cada una).
-  out.proceso = {
-    segundosEncendido: Math.round(process.uptime()),
-    instancia: process.env.RENDER_INSTANCE_ID ? require('crypto').createHash('sha256').update(process.env.RENDER_INSTANCE_ID).digest('hex').slice(0, 8) : null,
-    commit: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || null,
-    memoriaMB: Math.round(process.memoryUsage().rss / 1048576)
-  };
-  // Forma (nunca el valor) de la clave de métricas que mandó esta misma petición.
-  const km = String(req.get('x-metricas-key') || req.get('metricas_key') || req.get('metricas-key') || '');
-  out.claveMetricasEnviada = km ? { largo: km.length, empiezaConBearer: /^Bearer\s/i.test(km), espaciosAlBorde: km !== km.trim() } : null;
-  res.set('Cache-Control', 'no-store').json(out);
-});
-
 app.get('/admin/metricas/utilidad', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try {
