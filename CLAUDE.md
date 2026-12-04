@@ -61,6 +61,18 @@ parte de la web, si ves algo que molesta, tapa contenido o se puede hacer más
 cómodo, menciónalo en una línea al final de la respuesta, sin aplicarlo hasta
 que lo apruebe.
 
+## Bitácora de cambios para la IA DEUS (con cada cambio)
+
+La IA DEUS del panel sabe lo que hemos cambiado en la tienda y el panel porque
+lee `services/datos/cambios.json` (va en su prompt del sistema, ver
+`services/asistente.js`). **Con cada cambio que se publique en la web, el panel,
+la ruleta, los correos, los envíos o la IA, agregá una entrada al final**:
+`fecha` (AAAA-MM-DD), `area` (panel, tienda, ruleta, checkout, envios, correos
+o ia), `cambio` (qué cambió, en una o dos frases para el dueño) y, si aplica,
+`mide` (qué número debería moverse). Así la IA cruza cada cambio con los
+números. Repositorio público: nada de nombres, correos, RUT ni teléfonos (lo
+verifica `test/ia-bitacora.test.js`).
+
 ## Cartola de Falabella y devoluciones (todos los meses)
 
 El dueño sube cada mes la cartola de su cuenta corriente de Banco Falabella,

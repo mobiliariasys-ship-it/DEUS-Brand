@@ -42,6 +42,8 @@
 //   ASISTENTE_MAX_BUSQUEDAS = búsquedas web por día (40; cada una cuesta ~US$0,01).
 //   ASISTENTE_LECTURA_HORA  = hora de la lectura diaria de internet (11); "no" la apaga.
 
+const fs = require('fs');
+const path = require('path');
 const Anthropic = require('@anthropic-ai/sdk');
 
 const MODELO = (process.env.ASISTENTE_MODELO || 'claude-opus-5-5').trim();
@@ -233,7 +235,7 @@ function fotoDe(d) {
 
 // ── Lo que se le dice a Claude ──
 
-const SISTEMA = `Eres IA DEUS, el socio del dueño de DEUS Band dentro de su panel privado. DEUS Band es una tienda online chilena (deusbrand.cl) que vende un solo producto: la DEUS Band, una smartband sin pantalla que mide sueño, ritmo cardíaco y HRV, con app. Se vende en la web y en Mercado Libre. El tráfico viene sobre todo de anuncios de Meta (Instagram y Facebook). En la web hay una ruleta "Gira y gana": el visitante deja su correo y gana un descuento o un regalo para su compra.
+const SISTEMA_BASE = `Eres IA DEUS, el socio del dueño de DEUS Band dentro de su panel privado. DEUS Band es una tienda online chilena (deusbrand.cl) que vende un solo producto: la DEUS Band, una smartband sin pantalla que mide sueño, ritmo cardíaco y HRV, con app. Se vende en la web y en Mercado Libre. El tráfico viene sobre todo de anuncios de Meta (Instagram y Facebook). En la web hay una ruleta "Gira y gana": el visitante deja su correo y gana un descuento o un regalo para su compra.
 
 Tu trabajo es acompañar al dueño durante todo el día: decirle cómo va la tienda, avisarle lo que importa antes de que lo note, ayudarlo a decidir y empujar lo que hay que hacer. Él decide; tú pones la atención donde mueve la utilidad.
 
@@ -291,6 +293,36 @@ Eres un gran lector: te mantienes al día por el dueño.
 - Lectura diaria: un turno al día es solo para leer ("[Lectura del día]"). Al terminar, deja planeado con planear_lectura qué conviene leer las próximas veces, según lo que le gustó al dueño, lo que descartó y lo que muestran los números.
 
 Revisiones automáticas: algunos turnos no los escribe el dueño sino el panel ("[Revisión automática de las HH:MM]"). Ahí revisa los números, compáralos con tu revisión anterior, mira los seguimientos vencidos y escríbele al dueño un mensaje corto (máximo 6 líneas) que parta por lo más importante. Si no hay nada que destacar, dilo en una línea con cómo va el día. El dueño lo recibe como notificación en el celular: la primera línea tiene que valer sola.`;
+
+// Bitácora de lo que se ha cambiado en la tienda y el panel
+// (services/datos/cambios.json, se anota con cada cambio que se publica).
+// Va dentro del prompt del sistema, que se cachea: cuesta casi nada y la IA
+// sabe siempre qué hemos hecho, para cruzarlo con los números.
+const ARCHIVO_CAMBIOS = path.join(__dirname, 'datos', 'cambios.json');
+const MAX_BITACORA = 40;
+function leerBitacora(ruta = ARCHIVO_CAMBIOS) {
+  let d;
+  try { d = JSON.parse(fs.readFileSync(ruta, 'utf8')); } catch (_) { return []; }
+  return (d && Array.isArray(d.cambios) ? d.cambios : [])
+    .filter(c => c && /^\d{4}-\d{2}-\d{2}$/.test(c.fecha) && typeof c.cambio === 'string' && c.cambio.trim())
+    .map(c => ({ fecha: c.fecha, area: corto(c.area || 'otro', 20), cambio: corto(c.cambio, 400), mide: c.mide ? corto(c.mide, 160) : '' }))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+function textoBitacora(cambios, max = MAX_BITACORA) {
+  const ult = (cambios || []).slice(-max);
+  if (!ult.length) return '';
+  return `
+
+Bitácora: lo que hemos cambiado en la tienda y el panel estos días (lo más nuevo al final). Es el trabajo que el dueño viene haciendo: tenlo siempre presente.
+${ult.map(c => `- ${c.fecha} [${c.area}] ${c.cambio}${c.mide ? ` (mirar: ${c.mide})` : ''}`).join('\n')}
+Cómo usarla:
+- Cuando un número se mueva, fíjate si coincide con un cambio de la bitácora y compara antes y después con la serie de 30 días de ver_numeros (ideal: los 7 días antes contra los 7 después, sin contar el día del cambio). Con pocas ventas al día la diferencia puede ser ruido: dilo.
+- Varios cambios caen en los mismos días (ruleta, checkout, correos): no le atribuyas todo a uno solo, y si no se puede separar, dilo.
+- No propongas lo que ya está hecho. Si un cambio no movió su número o lo empeoró, propón cómo mejorarlo o volver atrás, con el dato.
+- Si el dueño pregunta qué hemos hecho o cómo nos fue con algo, respóndele desde aquí y con los números.`;
+}
+const BITACORA = leerBitacora();
+const SISTEMA = SISTEMA_BASE + textoBitacora(BITACORA);
 
 const HERRAMIENTAS = [
   {
@@ -1131,6 +1163,8 @@ function crearAsistente({
       criterio: criterio(),
       joyas: g.joyas.slice().reverse().map(j => ({ id: j.id, msgId: j.msgId, fecha: j.fecha, tipo: j.tipo, texto: j.texto })),
       planLectura: g.planLectura.slice(),
+      bitacora: BITACORA.slice(-8).reverse(),
+      cambiosEnBitacora: BITACORA.length,
       horaLectura: web ? horaLectura : null,
       web: { activa: webDisponible('chat'), configurada: web, busquedasHoy: busquedasHoy(), maxBusquedas, error: webPausada() ? g.webError : null }
     };
@@ -1310,4 +1344,4 @@ function crearAsistente({
   return { estado, mensaje, decidirAccion, valorar, borrarMemoria, revisarAgenda, iniciarAgenda, esperar, novedad };
 }
 
-module.exports = { crearAsistente, armarDatos, fotoDe, leerHoras, leerHoraLectura, herramientasWeb, TEMAS_LECTURA, crearMensaje, mensajeDeError, ErrorAsistente, SISTEMA, HERRAMIENTAS, MODELO, MENSAJES };
+module.exports = { crearAsistente, armarDatos, fotoDe, leerHoras, leerHoraLectura, herramientasWeb, leerBitacora, textoBitacora, BITACORA, TEMAS_LECTURA, crearMensaje, mensajeDeError, ErrorAsistente, SISTEMA, HERRAMIENTAS, MODELO, MENSAJES };

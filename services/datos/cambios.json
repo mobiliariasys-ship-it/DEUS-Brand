@@ -1,0 +1,30 @@
+{
+  "nota": "Bitácora de cambios de la tienda y el panel para la IA DEUS (services/asistente.js la lee al arrancar). Cada cambio que se publique se anota acá: fecha AAAA-MM-DD, área, qué cambió y qué número mirar. El repositorio es público: nada de nombres, correos, RUT ni montos de clientes.",
+  "cambios": [
+    { "fecha": "2026-11-19", "area": "ruleta", "cambio": "Se sacó el premio de 10% OFF de la ruleta.", "mide": "uso de códigos y conversión de los que giran" },
+    { "fecha": "2026-11-20", "area": "ruleta", "cambio": "Segunda oportunidad de la ruleta al volver, al dudar y al salir, con los dos códigos al correo; aparece a los 3 s. El premio de $10.000 pasa de 1% a 1,5% de probabilidad.", "mide": "% de visitas que deja su correo y gasto en premios" },
+    { "fecha": "2026-11-21", "area": "correos", "cambio": "Dos recordatorios por correo a quien giró la ruleta y no compró, con el premio mejorado.", "mide": "ventas con código de la ruleta" },
+    { "fecha": "2026-11-21", "area": "tienda", "cambio": "Tema gris humo y la banda 360° sin sombras." },
+    { "fecha": "2026-11-22", "area": "tienda", "cambio": "Paleta «Noche glaciar» (azul hielo), botón «Comprar ahora» blanco premium y bordes celestes.", "mide": "conversión" },
+    { "fecha": "2026-11-22", "area": "checkout", "cambio": "Checkout que se despliega de arriba hacia abajo, sin «Envío gratis» repetido, campos sin zoom en iPhone, autocompletar, borrador guardado y el botón atrás cierra ventanas.", "mide": "abandono del checkout (abrió → llegó a pagar)" },
+    { "fecha": "2026-11-22", "area": "tienda", "cambio": "«Así de simple»: las funciones quedaron debajo del visor 360°; las reseñas piden las fotos antes y no muestran el recuadro vacío." },
+    { "fecha": "2026-11-23", "area": "panel", "cambio": "El gasto diario de la ruleta entra en la utilidad." },
+    { "fecha": "2026-11-24", "area": "ruleta", "cambio": "Ruleta de Black Friday (negro y rojo): premios de $7.000 y $10.000 OFF al doble, con tope de $40.000 cada 10 ventas.", "mide": "ventas y gasto en premios del 24 y 25-nov" },
+    { "fecha": "2026-11-25", "area": "ruleta", "cambio": "La ruleta volvió a como estaba antes de Black Friday." },
+    { "fecha": "2026-11-29", "area": "ruleta", "cambio": "El descuento ganado en la ruleta se ve en todos los precios de la tienda.", "mide": "conversión de quienes ganaron un premio" },
+    { "fecha": "2026-11-30", "area": "tienda", "cambio": "El color gris vuelve a estar a la venta.", "mide": "ventas por color" },
+    { "fecha": "2026-11-30", "area": "panel", "cambio": "La utilidad incluye la publicidad real de Mercado Libre por mes; el gráfico de correos muestra el % de visitas que deja su correo." },
+    { "fecha": "2026-12-01", "area": "ruleta", "cambio": "Sorteo mensual: cada correo de la ruleta participa por una DEUS Band gratis (1 ganador en diciembre), con un aviso llamativo de caja que se abre.", "mide": "% de visitas que deja su correo" },
+    { "fecha": "2026-12-02", "area": "envios", "cambio": "Botón DEUS → Starken que llena la pre-emisión; Starken le avisa al cliente su N° de seguimiento; los correos del pedido traen link directo al WhatsApp del cliente." },
+    { "fecha": "2026-12-02", "area": "ruleta", "cambio": "Se sacó «Dura 48 horas» de la letra chica de la ruleta." },
+    { "fecha": "2026-12-02", "area": "panel", "cambio": "Rediseño del panel: «Hoy, de un vistazo», cascada de lo vendido a la utilidad, tarjeta «Correos hoy», secciones plegables, gráficos con la cifra de cada día y recomendaciones de la IA." },
+    { "fecha": "2026-12-03", "area": "correos", "cambio": "Correos de la ruleta sin el tope de 40 al día, con medición de clics, baja de verdad y qué momento (primera vez, al volver, al salir) trae cada correo.", "mide": "correos por momento y clics" },
+    { "fecha": "2026-12-03", "area": "correos", "cambio": "Rescate automático todos los días a las 14:00: 10% OFF en dos correos a quienes se les venció el premio de la ruleta sin comprar.", "mide": "ventas con código de rescate" },
+    { "fecha": "2026-12-03", "area": "tienda", "cambio": "Se pueden comprar hasta 15 bandas por pedido (antes 10).", "mide": "unidades por pedido" },
+    { "fecha": "2026-12-03", "area": "envios", "cambio": "DEUS → Starken llena «¿Qué quieres enviar?», usa un RUT de respaldo y arma la dirección sin cruces." },
+    { "fecha": "2026-12-03", "area": "panel", "cambio": "El panel deja de mostrar el embudo de hoy, la utilidad diaria va bajo la conversión y «Pedidos recientes» vuelve con un botón a Starken en cada pedido." },
+    { "fecha": "2026-12-04", "area": "ia", "cambio": "Nace IA DEUS como chat flotante del panel: conversa todo el día, revisa la tienda a las 9, 13, 17 y 21, recuerda, mide sus recomendaciones y puede ajustar el stock o las campañas de Meta con el OK del dueño." },
+    { "fecha": "2026-12-04", "area": "panel", "cambio": "Panel en el celular sin pedir la clave al recargar, campanita de avisos en iPhone (instalado en la pantalla de inicio) y menú que no se pega de lado; el panel se adapta solo según lo que más usa el dueño." },
+    { "fecha": "2026-12-04", "area": "ia", "cambio": "La IA mira en vivo cada visita y cada correo (script de Gmail), lee internet cada día a las 11, guarda lo útil en su biblioteca, propone ideas con nivel legendaria, gold o silver, y el dueño la califica de 1 a 3 estrellas." }
+  ]
+}

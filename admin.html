@@ -2758,6 +2758,14 @@
     else h += '<ul>' + st.seguimientos.map(function(s){
       return '<li><span>' + esc(s.que) + ' <span class="' + (s.vencido ? 'venc' : '') + '">· ' + (s.vencido ? 'toca revisarlo' : 'lo revisa el ' + esc(horaIA(s.revisarDesde))) + '</span></span></li>';
     }).join('') + '</ul>';
+    var bit = st.bitacora || [], AREA = { panel: 'Panel', tienda: 'Tienda', ruleta: 'Ruleta', checkout: 'Checkout', envios: 'Envíos', correos: 'Correos', ia: 'IA DEUS' };
+    if (bit.length) {
+      h += '<h4>🛠️ Lo que sabe que hemos cambiado (' + Number(st.cambiosEnBitacora || bit.length) + ')</h4><p>Lo cruza con los números para ver qué funcionó. Estos son los últimos:</p>';
+      h += '<ul>' + bit.map(function(c){
+        var f = String(c.fecha || '').split('-');
+        return '<li><span>' + esc(c.cambio) + '<small>' + esc(AREA[c.area] || c.area) + ' · ' + esc(f.length === 3 ? f[2] + '-' + f[1] : c.fecha) + '</small></span></li>';
+      }).join('') + '</ul>';
+    }
     el.innerHTML = h;
   }
   function pintarIA(st){
