@@ -279,3 +279,109 @@ test('la dirección no se cruza: listas primero, casillas por su etiqueta y opci
   // Sin saber el paso, pregunta antes de poner una dirección (podría ser "¿Desde qué lugar envías?").
   assert.match(codigo, /if \(!activo && \(campos\.region \|\| campos\.comuna \|\| campos\.calle\) &&\s*!confirm\(/);
 });
+
+// 4-dic-2026 (pedidos del dueño, revisados contra el código de la página de
+// Starken): "Domicilio" se elige solo, cada casilla va como la acepta Starken
+// (la calle sin puntos ni acentos), "Sin" si no hay apellido, "Sin número" si
+// no hay número, no pasa a la casilla siguiente sin elegir la Región, Ciudad o
+// Comuna, y aprende de los clics del dueño.
+test('cada casilla queda como la acepta Starken: la calle sin puntos ni acentos y «Sin» si no hay apellido', () => {
+  const codigo = marcador();
+  const f = new Function(['sinTildes', 'recortar', 'limpiarNombre', 'limpiarCalle', 'limpiarNumero', 'limpiarDepto'].map(n => funcion(codigo, n)).join('\n') +
+    '\nreturn { limpiarNombre, limpiarCalle, limpiarNumero, limpiarDepto };')();
+  // Las reglas de las casillas en la página de Starken.
+  const CALLE = /^[A-Za-z0-9-ñÑ\s]+$/, NUMERO = /^[A-Za-z0-9-ñÑ]+$/, DEPTO = /^[A-Za-z0-9-ñÑ\s/]+$/;
+  const NOMBRE = /^[a-zA-Z\xc0-\xffñÑ]+(\s*[a-zA-Z\xc0-\xffñÑ]*)+$/;
+  for (const [entra, sale] of [
+    ['Av. José Pedro Alessandri', 'Av Jose Pedro Alessandri'],
+    ['Avda. Irarrázaval', 'Avda Irarrazaval'],
+    ['Pje. Ñandú', 'Pje Ñandu'],
+    ["Libertador Bernardo O'Higgins", 'Libertador Bernardo OHiggins'],
+    ['Los Aromos, Villa Alemana', 'Los Aromos Villa Alemana'],
+    ['Calle Güemes #2', 'Calle Guemes 2'],
+  ]) {
+    const r = f.limpiarCalle(entra);
+    assert.strictEqual(r, sale, entra);
+    assert.match(r, CALLE, 'Starken la rechazaría: ' + r);
+  }
+  assert.ok(f.limpiarCalle('Avenida '.repeat(20)).length <= 80, 'hasta 80');
+  for (const [entra, sale] of [['1234', '1234'], ['12-B', '12-B'], ['12 B', '12B'], ['#45', '45'], ['', '']]) {
+    assert.strictEqual(f.limpiarNumero(entra), sale, entra);
+    if (sale) assert.match(sale, NUMERO);
+  }
+  for (const [entra, sale] of [['45', '45'], ['B/2', 'B/2'], ['Of. 302', 'Of 302'], ['1203-A torre 2', '1203-A']]) {
+    assert.strictEqual(f.limpiarDepto(entra), sale, entra);
+    assert.match(sale, DEPTO);
+    assert.ok(sale.length <= 10);
+  }
+  for (const [entra, sale] of [['María José', 'María José'], ['Pérez-Cotapos', 'Pérez Cotapos'], ["O'Ryan", 'ORyan'],
+    ['Juan Pablo Ignacio Andrés Felipe', 'Juan Pablo Ignacio Andrés'], ['Muñoz.', 'Muñoz']]) {
+    const r = f.limpiarNombre(entra);
+    assert.strictEqual(r, sale, entra);
+    assert.match(r, NOMBRE);
+    assert.ok(r.length <= 25, 'Starken pide hasta 25: ' + r);
+  }
+  assert.strictEqual(f.limpiarNombre(''), '');
+  // Sin apellido va "Sin" (el cliente que escribió un solo nombre).
+  assert.match(codigo, /apellido: limpiarNombre\(d\.apellido\) \|\| 'Sin'/);
+  assert.match(funcion(codigo, 'llenarTextos'), /valores\.calle = limpiarCalle\(/);
+  // Sin número de calle: marca "Sin número" (Starken pone "SN") y avisa para revisarlo.
+  assert.match(funcion(codigo, 'llenarTextos'), /var sn = casillaSinNumero\(\);/);
+  assert.match(funcion(codigo, 'casillaSinNumero'), /norm\(l\.textContent\) === 'sin numero'/);
+});
+
+test('«Enviar a domicilio» se elige solo (en Starken es un dibujo sin texto)', () => {
+  const codigo = marcador();
+  const elegida = new Function(funcion(codigo, 'tarjetaElegida') + '\nreturn tarjetaElegida;')();
+  const tarjeta = cls => ({ getAttribute: a => (a === 'class' ? cls : null), querySelector: () => null });
+  assert.ok(elegida(tarjeta('ant-col ant-col-12 container-domicilio-sucursal color-stk-main')));
+  assert.ok(!elegida(tarjeta('ant-col ant-col-12 container-domicilio-sucursal color-no-selected')), '"color-no-selected" no es la elegida');
+  assert.match(funcion(codigo, 'tarjetaDomicilio'), /\/\^domicilio\$\/i\.test\(i\.getAttribute\('alt'\)\)/);
+  // Al tocarla espera su formulario y el marcador parte de nuevo, ya con las casillas a la vista.
+  assert.match(codigo, /if \(c\.region \|\| c\.comuna \|\| c\.calle \|\| \+\+espera > 40\) return deus\(1\);/);
+  assert.match(codigo, /^\s*\(function deus\(vuelta\) \{/);
+  assert.match(codigo, /\}\)\(0\);\s*$/);
+  // Nunca en "¿Desde qué lugar envías?" (los datos del dueño): ese paso sale antes.
+  assert.ok(codigo.indexOf("activo === 'desde que lugar envias'") < codigo.indexOf('var tarjeta = tarjetaDomicilio();'));
+});
+
+test('para filtrar las listas escribe un trozo sin tildes y elige comparando sin tildes', () => {
+  const buscable = new Function(funcion(marcador(), 'buscable') + '\nreturn buscable;')();
+  assert.strictEqual(buscable('Quilpué'), 'quilpu');
+  assert.strictEqual(buscable('Valparaíso'), 'valpara');
+  assert.strictEqual(buscable('Metropolitana'), 'metropolitana');
+  assert.strictEqual(buscable('Ñuñoa'), '', 'sin un trozo de 3 letras no escribe: baja por la lista');
+  // Starken filtra con "contiene": lo escrito encuentra la opción lleve o no tildes.
+  for (const [valor, opcion] of [['Quilpué', 'QUILPUE'], ['Quilpué', 'Quilpué'], ['Valparaíso', 'VALPARAISO'], ['Concepción', 'Concepción'], ['Viña del Mar', 'VIÑA DEL MAR'], ['Viña del Mar', 'Vina del Mar']]) {
+    assert.ok(opcion.toLowerCase().includes(buscable(valor)), valor + ' → ' + opcion);
+  }
+});
+
+test('no pasa a la casilla siguiente sin elegir, y aprende de los clics del dueño', () => {
+  const codigo = marcador();
+  const mem = {};
+  const almacen = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
+  const crear = d => new Function('localStorage', 'd', ['norm', 'aprendidos', 'claveLugar', 'aprendido', 'aprender'].map(n => funcion(codigo, n)).join('\n') +
+    "\nvar APRENDE = 'deus-starken-aprende';\nreturn { aprendido, aprender };")(almacen, d);
+  const a = crear({ region: 'Valparaíso', comuna: 'Quilpué' });
+  assert.strictEqual(a.aprendido('comuna'), '');
+  a.aprender('comuna', 'QUILPUE');
+  a.aprender('ciudad', 'QUILPUE');
+  assert.strictEqual(crear({ region: 'valparaiso', comuna: 'quilpue' }).aprendido('comuna'), 'QUILPUE', 'mismo lugar escrito distinto');
+  assert.strictEqual(crear({ region: 'Biobío', comuna: 'Quilpué' }).aprendido('comuna'), '', 'otra región no se confunde');
+  assert.strictEqual(crear({ region: 'Valparaíso', comuna: '' }).aprendido('comuna'), '');
+  // Solo nombres de lugares, nada del cliente.
+  assert.deepStrictEqual(Object.keys(JSON.parse(mem['deus-starken-aprende'])).sort(), ['ciudad', 'comuna']);
+  const lugar = funcion(codigo, 'lugar');
+  // Lo aprendido va primero y es lo único que cuenta como "ya está bien elegida".
+  assert.match(lugar, /var meta = apr \? \[apr\] : base/);
+  assert.match(lugar, /meta\.some\(function \(v\) \{ return puntaje\(ya, v\) >= 2; \}\)/);
+  // Si no la encuentra no sigue: te deja la lista abierta, espera tu elección y la aprende.
+  assert.match(lugar, /guiar\(k, /);
+  assert.match(lugar, /if \(elegida\) \{ aprender\(k, elegida\);/);
+  assert.match(funcion(codigo, 'guiar'), /raton\(disparador\(x\), \['mousedown', 'mouseup', 'click'\]\)/);
+  // Solo los clics del dueño enseñan (los del marcador no son isTrusted).
+  assert.match(funcion(codigo, 'escucharClics'), /if \(!e\.isTrusted/);
+  // Cuando la comuna quedó bien, recuerda su Ciudad para ir directo la próxima vez.
+  assert.match(funcion(codigo, 'terminar'), /aprender\('ciudad', actualLista\(campos\.ciudad\)\)/);
+});

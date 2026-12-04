@@ -19,7 +19,12 @@
      3-dic-2026: también llena "¿Qué quieres enviar?" (tamaño, contenido y valor
      declarado) y pone el RUT del dueño si el cliente no dio el suyo. Esos
      ajustes se escriben en el marcador al instalarlo: este repo es público, así
-     que el RUT nunca queda en el código. -->
+     que el RUT nunca queda en el código.
+     4-dic-2026 (revisado contra el código de la página de Starken): elige solo
+     "Domicilio", escribe cada casilla como la acepta Starken (la calle sin puntos
+     ni acentos), pone "Sin" si no hay apellido y marca "Sin número" si no hay
+     número. Si no encuentra la Región, Ciudad o Comuna no sigue: deja la lista
+     abierta para que el dueño la elija y aprende ese clic para la próxima vez. -->
 <style>
   *{margin:0;padding:0;box-sizing:border-box;}
   body{background:#121214;color:#d6d6dc;font-family:'DM Sans',sans-serif;line-height:1.6;padding:32px 16px 48px;}
@@ -67,19 +72,21 @@
       <a class="marcador" id="marcador-link" href="#">📦 DEUS → Starken</a>
       <small>¿No ves la barra de marcadores? En Chrome: Ctrl + Shift + B (en Mac: Cmd + Shift + B).</small></div></li>
     <li><span class="n">3</span><div>En el correo <b>"✅ Pago confirmado"</b> (o en <b>🚚 Pedidos</b> del panel), toca <b>📦 Llenar en Starken</b>. Se abre Starken con los datos del pedido.</div></li>
-    <li><span class="n">4</span><div>En Starken, toca el marcador <b>DEUS → Starken</b> en cada paso: <b>"¿A quién quieres enviar?"</b>, <b>"¿Qué quieres enviar?"</b> y <b>"¿A dónde quieres enviar?"</b>. Revisa el aviso verde y continúa.</div></li>
+    <li><span class="n">4</span><div>En Starken, toca el marcador <b>DEUS → Starken</b> en cada paso: <b>"¿A quién quieres enviar?"</b>, <b>"¿Qué quieres enviar?"</b> y <b>"¿A dónde quieres enviar?"</b> (ahí elige solo <b>Domicilio</b>). Revisa el aviso verde y continúa.</div></li>
     <li><span class="n">5</span><div>Después de <b>pagar</b>, en la pantalla <b>"Tu solicitud N° … fue creada"</b>, toca el marcador una vez más y luego <b>📧 Avisar al cliente</b>: le llega su correo con el N° de seguimiento.</div></li>
   </ol>
   <div class="nota">
     <p>No toca el paso <b>"¿Desde qué lugar envías?"</b> (son tus datos) ni lo que ya hayas escrito.</p>
     <p>En la dirección llena primero <b>Región → Ciudad → Comuna</b> y recién después Calle, Numeración y Casa/Depto, para que al elegir la comuna no se borren ni se crucen.</p>
+    <p>Si no encuentra la <b>Región, Ciudad o Comuna</b>, no pasa a la casilla siguiente: te deja la lista abierta para que la elijas tú. <b>Aprende tu clic</b> y la próxima vez la elige solo (queda guardado en tu navegador, en Starken).</p>
+    <p>La calle va <b>sin puntos ni acentos</b>, porque Starken no los acepta. Si el cliente no dio apellido pone <b>«Sin»</b>, y si la dirección no trae número marca <b>«Sin número»</b>.</p>
     <p>Si el cliente no dio su <b>RUT</b>, pone el tuyo. Si el envío es para <b>retiro en sucursal</b>, mejor pídele el suyo: en la sucursal le pueden pedir el carnet.</p>
     <p>Arriba de Starken aparece un aviso verde con lo que llenó, la dirección tal como quedó y lo que falta revisar.</p>
   </div>
 </main>
 
 <script type="text/plain" id="marcador">
-(function () {
+(function deus(vuelta) {
   var K = 'deus-starken', d = null;
   /* Ajustes del dueño: el instalador de starken.html los escribe acá al armar el marcador.
      En el repositorio van vacíos (es público): el RUT solo queda en el marcador del dueño. */
@@ -215,6 +222,73 @@
   }
   var campos = detectar();
 
+  /* "¿A dónde quieres enviar?" (pedido del dueño, 4-dic-2026: "que se pinche solo enviar a
+     domicilio"): DEUS despacha siempre a domicilio. En Starken las dos opciones son dibujos sin
+     texto (img alt="domicilio" y alt="puntodeventa") y la elegida lleva la clase color-stk-main.
+     Se toca la de domicilio, se espera a que aparezca su formulario y el marcador parte de nuevo,
+     ya con las casillas a la vista. */
+  function tarjetaDomicilio() {
+    var img = Array.prototype.filter.call(document.querySelectorAll('img[alt]'), function (i) { return /^domicilio$/i.test(i.getAttribute('alt')) && visible(i); })[0];
+    if (img) return img.closest('.container-domicilio-sucursal') || img.parentElement;
+    return Array.prototype.filter.call(document.querySelectorAll('button,label,[role=radio],[role=tab]'), function (x) {
+      var t = norm(x.innerText || x.textContent);
+      return visible(x) && t.length < 40 && /domicilio/.test(t) && !/sucursal|punto de venta|agencia/.test(t);
+    })[0] || null;
+  }
+  function tarjetaElegida(x) {
+    var c = ' ' + (x.getAttribute('class') || '') + ' ';
+    return / color-stk-main /.test(c) || /\s(active|selected|checked)\s/.test(c) || x.getAttribute('aria-checked') === 'true' ||
+      x.getAttribute('aria-selected') === 'true' || !!(x.querySelector && x.querySelector('input:checked'));
+  }
+  var tarjeta = tarjetaDomicilio();
+  if (tarjeta && !tarjetaElegida(tarjeta)) {
+    if (!vuelta) {
+      raton(tarjeta, ['mousedown', 'mouseup', 'click']);
+      aviso('DEUS → Starken: elegí <b>Domicilio</b>, espero su formulario…', true);
+      var espera = 0;
+      return (function listo() {
+        var c = detectar();
+        if (c.region || c.comuna || c.calle || ++espera > 40) return deus(1);
+        setTimeout(listo, 250);
+      })();
+    }
+    if (!campos.region && !campos.comuna && !campos.calle) {
+      aviso('DEUS → Starken: toca <b>Domicilio</b> y vuelve a tocar el marcador.');
+      return;
+    }
+  }
+
+  /* Lo que aprende de tus clics (pedido del dueño, 4-dic-2026: "que se vaya retroalimentando
+     según los clics que lo voy guiando"): qué Región, Ciudad y Comuna de Starken elegiste tú para
+     la comuna del pedido. La próxima vez elige esa. Queda solo en este navegador (localStorage de
+     starken.cl) y son nombres de lugares, nada del cliente. Un clic nuevo reemplaza al anterior. */
+  var APRENDE = 'deus-starken-aprende';
+  function aprendidos() { try { return JSON.parse(localStorage.getItem(APRENDE) || '{}') || {}; } catch (e) { return {}; } }
+  function claveLugar(k) { return k === 'region' ? norm(d.region) : norm(d.comuna) && norm(d.comuna) + '|' + norm(d.region); }
+  function aprendido(k) { var a = aprendidos()[k]; return (a && a[claveLugar(k)]) || ''; }
+  function aprender(k, v) {
+    v = String(v || '').trim();
+    if (!v || !claveLugar(k)) return;
+    var a = aprendidos();
+    a[k] = a[k] || {};
+    a[k][claveLugar(k)] = v;
+    try { localStorage.setItem(APRENDE, JSON.stringify(a)); } catch (e) {}
+  }
+  /* Solo tus clics enseñan: los del marcador no son "isTrusted". La lista que estaba abierta al
+     hacer clic dice si era la Región, la Ciudad o la Comuna. */
+  function escucharClics() {
+    if (window.__deusEscucha) return;
+    window.__deusEscucha = true;
+    document.addEventListener('click', function (e) {
+      if (!e.isTrusted || !e.target.closest || !e.target.closest('[role=option],.ant-select-item-option,.ant-select-item,li')) return;
+      ['region', 'ciudad', 'comuna'].forEach(function (k) {
+        var el = campos[k];
+        if (!el || !document.contains(el)) { var c2 = detectar(); if (c2[k]) el = campos[k] = c2[k]; }
+        if (el && abierta(el)) setTimeout(function () { aprender(k, actualLista(el)); }, 400);
+      });
+    }, true);
+  }
+
   /* "¿Qué quieres enviar?": las tarjetas de tamaño ("XS 20x10x10 Hasta 0.85kg"). */
   var RE_TALLA = /^(xs|s|m|l|xl)\s*\d+\s*x\s*\d+\s*x\s*\d+/;
   function textoVisible(x) { return norm(x.innerText || x.textContent); }
@@ -287,7 +361,23 @@
   var detalleSimple = /^\s*(?:depto\.?|dpto\.?|departamento|dep\.?|casa|oficina|of\.?)\s*(?:n[°º]?\s*)?[a-z0-9-]+\s*$/i.test(d.detalle || '');
   /* Contenido declarado: Starken acepta solo letras, números y espacios simples. */
   var contenido = String(AJUSTES.contenido || 'tecnologia').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
-  var valores = { contenido: contenido, valor: String(AJUSTES.valor || '').replace(/\D/g, ''), rut: d.rut || AJUSTES.rut, nombre: d.nombre, apellido: d.apellido, email: d.email, telefono: d.telefono, region: d.region, comuna: d.comuna, calle: '', numero: d.numero, depto: depto, referencia: d.detalle };
+  /* Lo que acepta cada casilla de Starken (revisado en su página el 4-dic-2026):
+     Nombre y Apellido: letras (con tilde), ñ y espacios, hasta 25. Sin apellido va "Sin" (pedido
+     del dueño). Calle: letras, números, guion, espacios y ñ, hasta 80: sin puntos ni acentos
+     (pedido del dueño: "Av. José Pérez" → "Av Jose Perez"). Numeración: letras, números y guion,
+     sin espacios, hasta 10. Casa/Departamento: lo mismo más espacios y "/", hasta 10. */
+  function sinTildes(s) { return String(s || '').replace(/ñ/g, '\u0001').replace(/Ñ/g, '\u0002').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\u0001/g, 'ñ').replace(/\u0002/g, 'Ñ'); }
+  function recortar(s, max) {
+    s = s.replace(/\s+/g, ' ').trim();
+    if (s.length <= max) return s;
+    var t = s.slice(0, max + 1).replace(/\s+\S*$/, '');
+    return (t && t.length <= max ? t : s.slice(0, max)).trim();
+  }
+  function limpiarNombre(s) { return recortar(String(s || '').replace(/['´`’]/g, '').replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s]+/g, ' '), 25); }
+  function limpiarCalle(s) { return recortar(sinTildes(s).replace(/['´`’]/g, '').replace(/[^A-Za-z0-9ñÑ\s-]+/g, ' '), 80); }
+  function limpiarNumero(s) { return sinTildes(s).replace(/[^A-Za-z0-9ñÑ-]+/g, '').slice(0, 10); }
+  function limpiarDepto(s) { return recortar(sinTildes(s).replace(/[^A-Za-z0-9ñÑ\s\/-]+/g, ' '), 10); }
+  var valores = { contenido: contenido, valor: String(AJUSTES.valor || '').replace(/\D/g, ''), rut: d.rut || AJUSTES.rut, nombre: limpiarNombre(d.nombre), apellido: limpiarNombre(d.apellido) || 'Sin', email: d.email, telefono: d.telefono, region: d.region, comuna: d.comuna, calle: '', numero: limpiarNumero(d.numero), depto: limpiarDepto(depto), referencia: d.detalle };
 
   function poner(el, v) {
     var proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -395,10 +485,19 @@
     if (escrito && escribible(el) && el.value) escribir(el, '');
     el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape', code: 'Escape', keyCode: 27 }));
   }
+  /* Lo que se escribe para filtrar la lista. Starken filtra con "contiene" y distingue tildes
+     ("Quilpué" no encuentra "QUILPUE"), así que se escribe el trozo más largo sin tildes, ñ ni
+     puntos ("quilpu"); si no hay uno de 3 letras o más ("Ñuñoa"), no se escribe y se baja por la
+     lista. La opción se elige después comparando sin tildes. */
+  function buscable(v) {
+    return String(v || '').toLowerCase().split(/[^a-z0-9]+/).filter(function (t) { return t.length >= 3; })
+      .sort(function (a, b) { return b.length - a.length; })[0] || '';
+  }
   function elegirLista(el, v, listo) {
     var n = 0, escrito = false, yaAbierta = abierta(el), antes = yaAbierta ? [] : opciones(el, []);
     if (!yaAbierta) raton(disparador(el), ['mousedown', 'mouseup', 'click']);
-    if (escribible(el)) { escribir(el, v); escrito = true; }
+    var q = escribible(el) ? buscable(v) : '';
+    if (q) { escribir(el, q); escrito = true; }
     (function buscar() {
       var op = mejor(opciones(el, antes), v);
       if (op) {
@@ -411,8 +510,8 @@
         }, 400);
       }
       n++;
-      /* Con buscador la lista ya viene filtrada; sin buscador se baja hasta encontrarla. */
-      if (!escrito && n >= 2 && n < 80 && desplazar()) return setTimeout(buscar, 200);
+      /* Se baja por la lista hasta encontrarla (filtrada por lo escrito o entera). */
+      if (n >= 2 && n < 80 && desplazar()) return setTimeout(buscar, 200);
       if (n < 16) return setTimeout(buscar, 250);
       cerrar(el, escrito);
       listo(false);
@@ -442,47 +541,90 @@
       if (++n < (el ? 20 : 8)) setTimeout(mirar, 250); else listo(el || null);
     })();
   }
-  function lugar(k, sigue) {
+  /* Si no encuentra la opción, NO sigue a la casilla siguiente (pedido del dueño, 4-dic-2026: "no
+     pases al siguiente campo sin seleccionar"): te pide elegirla, espera y aprende lo que elijas.
+     sinGuia: todavía queda otra prueba (la comuna como ciudad), así que por ahora solo la anota. */
+  function lugar(k, sigue, sinGuia) {
     if (k === 'ciudad' && !campos.comuna) LUGARES.ciudad = [d.comuna];
-    var vals = LUGARES[k].filter(Boolean);
+    var base = LUGARES[k].filter(Boolean), apr = aprendido(k);
+    /* Lo que le enseñaste va primero y es lo único que cuenta como "ya está bien elegida". */
+    var meta = apr ? [apr] : base, vals = meta.concat(base.filter(function (v) { return v !== apr; }));
     esperar(k, function (el) {
       if (!el) return sigue();
       if (!vals.length) { faltan.push(NOMBRES[k]); return sigue(); }
       if (bloqueada(el)) { faltan.push(NOMBRES[k] + ': elige ' + esc(vals[0])); return sigue(); }
       /* Si ya está bien elegida no se vuelve a elegir (elegir la región de nuevo borra ciudad y comuna). */
       var ya = actualLista(el);
-      if (ya && vals.some(function (v) { return puntaje(ya, v) >= 2; })) { yaEstaban.push(NOMBRES[k]); return sigue(); }
+      if (ya && meta.some(function (v) { return puntaje(ya, v) >= 2; })) { yaEstaban.push(NOMBRES[k]); return sigue(); }
+      function noEsta() {
+        if (sinGuia) { faltan.push(NOMBRES[k] + ': elige ' + esc(base[0] || vals[0])); return setTimeout(sigue, 700); }
+        guiar(k, base.join(' o ') || vals[0], function (elegida) {
+          if (elegida) { aprender(k, elegida); llenos.push(NOMBRES[k] + ' «' + esc(elegida) + '» (la elegiste tú: la recordaré)'); return setTimeout(sigue, 700); }
+          faltan.push(NOMBRES[k] + ': elige ' + esc(base[0] || vals[0]));
+          sigue();
+        });
+      }
       if (el.tagName === 'SELECT') {
         var n = 0;
         return (function probarSelect() {
           if (vals.some(function (v) { return elegirSelect(el, v); })) { llenos.push(NOMBRES[k]); return setTimeout(sigue, 700); }
           if (++n < 12) return setTimeout(probarSelect, 250);
-          faltan.push(NOMBRES[k] + ': elige ' + esc(vals[0]));
-          sigue();
+          noEsta();
         })();
       }
       (function probar(i) {
         elegirLista(el, vals[i], function (ok) {
-          if (ok) { llenos.push(NOMBRES[k]); return setTimeout(sigue, 700); }
+          if (ok) { llenos.push(NOMBRES[k] + (apr && i === 0 ? ' (la que me enseñaste)' : '')); return setTimeout(sigue, 700); }
           if (i + 1 < vals.length) return probar(i + 1);
-          faltan.push(NOMBRES[k] + ': elige ' + esc(vals[0]));
-          setTimeout(sigue, 700);
+          noEsta();
         });
       })(0);
     });
   }
+  /* Te pide elegirla en la lista (la deja abierta) y espera hasta 2 minutos a que cambie. "✔ La
+     que está es la correcta" sirve cuando la que ya estaba elegida era la buena. Si cierras el
+     aviso, sigue sin esa casilla. */
+  function guiar(k, texto, listo) {
+    var n = 0, hecho = false, el = campo(), inicial = el ? actualLista(el) : '';
+    escucharClics();
+    aviso('👆 DEUS → Starken: no encontré <b>' + NOMBRES[k] + '</b> «' + esc(texto) + '». Elígela tú en la lista y sigo solo; la próxima vez la elijo yo.' +
+      '<br><button id="deus-ok" style="margin-top:8px;background:#fff;color:#8a1c1c;border:0;border-radius:8px;padding:8px 12px;font:700 13px system-ui,sans-serif;cursor:pointer">✔ La que está es la correcta</button>', false, true);
+    var b = document.getElementById('deus-ok');
+    if (b) b.addEventListener('click', function () { var x = campo(); fin(x ? actualLista(x) : ''); });
+    /* La lista se abre cuando termina de cerrarse la del intento anterior (si no, se cierra sola). */
+    setTimeout(function abrir(otra) {
+      var x = campo();
+      if (hecho || !x) return;
+      if (!abierta(x)) {
+        try { x.scrollIntoView({ block: 'center' }); } catch (e) {}
+        if (x.focus) x.focus();
+        raton(disparador(x), ['mousedown', 'mouseup', 'click']);
+      }
+      if (!otra) setTimeout(function () { abrir(true); }, 600);
+    }, 450);
+    function campo() { var x = campos[k]; if (!x || !document.contains(x)) { var c2 = detectar(); if (c2[k]) x = campos[k] = c2[k]; } return x; }
+    function fin(v) { if (hecho) return; hecho = true; var a = document.getElementById('deus-aviso'); if (a) a.parentNode.removeChild(a); listo(v || ''); }
+    (function mirar() {
+      if (hecho) return;
+      if (!document.getElementById('deus-aviso')) return fin('');
+      var x = campo(), v = x ? actualLista(x) : '';
+      if (v && norm(v) !== norm(inicial) && !(x && abierta(x))) return fin(v);
+      if (++n < 300) setTimeout(mirar, 400); else fin('');
+    })();
+  }
   /* Si la comuna no aparece con Ciudad "Santiago" (en Starken algunas comunas de la RM son su propia ciudad), se prueba con la comuna como ciudad. */
   function comunaConReintento(fin) {
     var antes = faltan.length;
+    var reintento = !!(esRM && campos.ciudad && LUGARES.ciudad[0] === 'Santiago' && d.comuna && norm(d.comuna) !== 'santiago' && !aprendido('ciudad'));
     lugar('comuna', function () {
-      if (faltan.length > antes && esRM && campos.ciudad && LUGARES.ciudad[0] === 'Santiago' && d.comuna && norm(d.comuna) !== 'santiago') {
+      if (faltan.length > antes && reintento) {
         faltan.splice(antes);
         llenos = llenos.filter(function (x) { return x !== NOMBRES.ciudad; });
         LUGARES.ciudad = [d.comuna];
         return lugar('ciudad', function () { lugar('comuna', fin); });
       }
       fin();
-    });
+    }, reintento);
   }
 
   /* El tamaño: el de los ajustes, salvo que ya hayas elegido otro para un pedido de 3 o más bandas. */
@@ -512,7 +654,7 @@
     var c2 = detectar();
     Object.keys(c2).forEach(function (k) { campos[k] = c2[k]; });
     /* Sin casilla Numeración, el número va pegado a la calle; sin casilla Casa/Depto ni Referencia, el detalle también. */
-    valores.calle = [d.calle, campos.numero ? '' : d.numero, (campos.depto || campos.referencia) ? '' : d.detalle].filter(Boolean).join(' ');
+    valores.calle = limpiarCalle([d.calle, campos.numero ? '' : d.numero, (campos.depto || campos.referencia) ? '' : d.detalle].filter(Boolean).join(' '));
     if (d.detalle && campos.depto && !campos.referencia && !detalleSimple) faltan.push('detalle de la dirección: «' + esc(d.detalle) + '»');
     Object.keys(campos).forEach(function (k) {
       var el = campos[k], v = valores[k];
@@ -526,18 +668,36 @@
       /* No pisa lo que ya está escrito; si no calza con el pedido, avisa (así se ve si algo quedó cruzado). */
       if (ya) { yaEstaban.push(NOMBRES[k]); if (k !== 'valor' && k !== 'contenido' && !igual(ya, v, k)) faltan.push(NOMBRES[k] + ' dice «' + esc(ya) + '» y el pedido «' + esc(v) + '»'); return; }
       poner(el, v);
-      llenos.push(NOMBRES[k] + (k === 'rut' && !d.rut ? ' (el tuyo: el cliente no dio el suyo)' : ''));
+      llenos.push(NOMBRES[k] + (k === 'rut' && !d.rut ? ' (el tuyo: el cliente no dio el suyo)' : '') + (k === 'apellido' && v === 'Sin' && !limpiarNombre(d.apellido) ? ' («Sin»: el cliente no dio apellido)' : ''));
     });
+    /* Sin número en el pedido: Starken pide la numeración o marcar "Sin número" (pone "SN"). */
+    if (campos.numero && !valores.numero && document.contains(campos.numero) && !campos.numero.value) {
+      var sn = casillaSinNumero();
+      if (sn && !sn.checked) { sn.click(); llenos.push('Sin número'); faltan.push('el pedido no trae número de calle: marqué «Sin número», revísalo'); }
+      else if (!sn) faltan.push('Numeración (el pedido no trae número)');
+    }
+  }
+  function casillaSinNumero() {
+    return Array.prototype.filter.call(document.querySelectorAll('input[type=checkbox]'), function (c) {
+      var l = c.closest('label') || (c.labels && c.labels[0]);
+      return l && visible(l) && norm(l.textContent) === 'sin numero';
+    })[0] || null;
   }
   function terminar() {
     setTimeout(function () {
       llenarTextos();
+      escucharClics();
+      /* Si la comuna quedó bien, recuerda en qué Ciudad de Starken está: la próxima vez va directo. */
+      if (campos.comuna && campos.ciudad && document.contains(campos.comuna) && document.contains(campos.ciudad) &&
+        puntaje(actualLista(campos.comuna), aprendido('comuna') || d.comuna) >= 3) aprender('ciudad', actualLista(campos.ciudad));
       if (!llenos.length && !faltan.length && !yaEstaban.length) {
         aviso('DEUS → Starken: en este paso no hay campos para llenar.', false);
         return;
       }
       /* La dirección tal como quedó, para revisarla de un vistazo. */
-      var dir = (campos.calle || campos.numero || campos.comuna) ? [valores.calle, campos.numero && d.numero ? 'N° ' + d.numero : '', campos.depto && depto ? 'Casa/Depto ' + depto : '', d.comuna].filter(Boolean).join(' · ') : '';
+      var dir = (campos.calle || campos.numero || campos.comuna) ? [valores.calle, campos.numero ? (valores.numero ? 'N° ' + valores.numero : 'Sin número') : '', campos.depto && valores.depto ? 'Casa/Depto ' + valores.depto : '', d.comuna].filter(Boolean).join(' · ') : '';
+      /* Sin repetidos (la Ciudad se revisa dos veces cuando se prueba la comuna como ciudad). */
+      [llenos, yaEstaban, faltan].forEach(function (a) { for (var i = a.length - 1; i >= 0; i--) if (a.indexOf(a[i]) < i) a.splice(i, 1); });
       aviso('DEUS → Starken · ' + esc(d.nombre + ' ' + d.apellido) + '<br>' +
         (llenos.length ? '✔ Llené: ' + llenos.join(', ') : 'No llené nada nuevo') +
         (dir ? '<br>📍 ' + esc(dir) : '') +
@@ -553,7 +713,7 @@
       });
     });
   });
-})();
+})(0);
 </script>
 <script>
   // El link que se arrastra a la barra: "javascript:" + el código de arriba, con los
