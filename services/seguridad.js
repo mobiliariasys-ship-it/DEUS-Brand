@@ -93,6 +93,57 @@ const horasTxt = ms => { const h = Math.round(ms / HORA); return h === 1 ? '1 ho
 const POR = { auto: 'el servidor, solo', ia: 'la IA', 'dueño': 'el dueño' };
 const CONTADORES = ['peticiones', 'sondas', 'clavesMalas', 'ordenesDePago', 'erroresServidor', 'peticionesBloqueadas', 'bloqueosAutomaticos'];
 
+// Rangos publicados de Cloudflare (cloudflare.com/ips) y redes privadas: son
+// los "saltos" de proxy entre el visitante y el servidor, nunca el visitante.
+const CF_V4 = ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22'];
+const CF_V6 = [['2400:cb00', 32], ['2606:4700', 32], ['2803:f800', 32], ['2405:b500', 32], ['2405:8100', 32], ['2a06:98c0', 29], ['2c0f:f248', 32]];
+const PRIV_V4 = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '100.64.0.0/10', '169.254.0.0/16', '0.0.0.0/8'];
+function v4(ip) {
+  const m = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/i.exec(String(ip || '').trim());
+  if (!m) return null;
+  const p = m.slice(1).map(Number);
+  if (p.some(x => x > 255)) return null;
+  return ((p[0] << 24) >>> 0) + (p[1] << 16) + (p[2] << 8) + p[3];
+}
+function enRango4(n, cidr) {
+  const [base, bits] = cidr.split('/');
+  const mask = Number(bits) === 0 ? 0 : (~0 << (32 - Number(bits))) >>> 0;
+  return ((n & mask) >>> 0) === ((v4(base) & mask) >>> 0);
+}
+function v6(ip) {
+  const s = String(ip || '').trim().toLowerCase().replace(/%.*$/, '');
+  if (!s.includes(':') || /\d+\.\d+\.\d+\.\d+$/.test(s)) return null;
+  const mitades = s.split('::');
+  if (mitades.length > 2) return null;
+  const a = mitades[0] ? mitades[0].split(':') : [];
+  const b = mitades.length === 2 ? (mitades[1] ? mitades[1].split(':') : []) : null;
+  const partes = b === null ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  if (partes.length !== 8) return null;
+  const n = partes.map(x => /^[0-9a-f]{1,4}$/.test(x) ? parseInt(x, 16) : NaN);
+  return n.some(x => Number.isNaN(x)) ? null : n;
+}
+function enRango6(h, pre, bits) {
+  const p = v6(pre + '::');
+  const llenos = Math.floor(bits / 16), resto = bits % 16;
+  for (let i = 0; i < llenos; i++) if (h[i] !== p[i]) return false;
+  if (!resto) return true;
+  const mask = (0xffff << (16 - resto)) & 0xffff;
+  return (h[llenos] & mask) === (p[llenos] & mask);
+}
+function esDeCloudflare(ip) {
+  const n = v4(ip);
+  if (n !== null) return CF_V4.some(c => enRango4(n, c));
+  const h = v6(ip);
+  return !!h && CF_V6.some(([pre, bits]) => enRango6(h, pre, bits));
+}
+function esPrivada(ip) {
+  const n = v4(ip);
+  if (n !== null) return PRIV_V4.some(c => enRango4(n, c));
+  const h = v6(ip);
+  if (!h) return false;
+  return (h[0] & 0xfe00) === 0xfc00 || (h[0] & 0xffc0) === 0xfe80 || h.slice(0, 7).every(x => x === 0);
+}
+
 // La IP del visitante (ver arriba por qué CF-Connecting-IP va primero).
 function ipDe(req) {
   const h = (req && req.headers) || {};
@@ -657,4 +708,4 @@ function servicio() {
   return instancia;
 }
 
-module.exports = { crearSeguridad, servicio, ipDe, agenteCorto, motivoSonda, claveDebil, ARCHIVO, DEFENSAS };
+module.exports = { crearSeguridad, servicio, ipDe, agenteCorto, motivoSonda, claveDebil, esDeCloudflare, esPrivada, ARCHIVO, DEFENSAS };

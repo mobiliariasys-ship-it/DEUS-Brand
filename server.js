@@ -1749,6 +1749,24 @@ app.get('/admin/metricas/seguridad', (req, res) => {
   res.json(seguridad.resumen());
 });
 
+// Diagnóstico TEMPORAL (4-dic-2026): qué cabeceras de IP le llegan al servidor
+// detrás de Render y Cloudflare, para que el freno de claves y la vigilancia
+// usen la IP de verdad. Solo de la propia petición y solo huellas, nunca IPs.
+// Se saca apenas quede corregida ipDe.
+const SAL_ECO = require('crypto').randomBytes(16).toString('hex');
+app.get('/seguridad/eco-ip', (req, res) => {
+  const yo = String(req.query.yo || '').trim();
+  const info = v => ({
+    h: require('crypto').createHash('sha256').update(SAL_ECO + v).digest('hex').slice(0, 8),
+    cloudflare: seguridad_.esDeCloudflare(v), privada: seguridad_.esPrivada(v), esYo: !!yo && v === yo
+  });
+  const lista = n => String(req.headers[n] || '').split(',').map(s => s.trim()).filter(Boolean).map(info);
+  const out = { cabeceras: Object.keys(req.headers).sort(), ipDe: info(seguridad_.ipDe(req)), socket: info(String(req.socket.remoteAddress || '')) };
+  for (const n of ['cf-connecting-ip', 'true-client-ip', 'x-real-ip', 'x-forwarded-for', 'x-client-ip', 'x-envoy-external-address', 'cf-connecting-ipv6', 'x-original-forwarded-for']) out[n] = lista(n);
+  out.cdnLoop = req.headers['cdn-loop'] || null;
+  res.set('Cache-Control', 'no-store').json(out);
+});
+
 app.get('/admin/metricas/utilidad', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try {
