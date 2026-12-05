@@ -59,9 +59,10 @@ function buscar(pedidos, texto, { ventasDesde = () => [], ahora = Date.now(), ma
   cruzarPedidos(pendientes, envios).forEach((e, i) => {
     if (!e) return;
     const f = pendientes[i];
-    f.estado = 'enviado (sale en su Dashboard de envíos de Starken)';
+    f.estado = e.etiqueta && !e.estado ? 'enviado (su etiqueta de Starken ya está emitida)' : 'enviado (sale en su Dashboard de envíos de Starken)';
     f.empresa = 'Starken';
     f.starken = { of: e.of, estado: e.estado || null, emision: e.emision || null };
+    if (e.entrega) f.starken.entregaEstimada = e.entrega;
     delete f.horasEsperando;
   });
   return { total: todos.length, pedidos: filas };

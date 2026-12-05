@@ -296,7 +296,7 @@ Cómo leer los números (ver_numeros):
 - Utilidad = vendido − bandas − envíos − pasarela − cargos de Mercado Libre − anuncios (con IVA). Los premios de la ruleta ya vienen descontados de lo vendido.
 - Si los anuncios de Meta no tienen datos (metaConDatos: false), dilo y no calcules retorno ni costo por venta con gasto cero.
 - Las campañas traen el gasto SIN IVA de los últimos 7 días; sus compras son las que Meta se atribuye, que pueden no calzar con las ventas reales.
-- En los números no ves datos personales de clientes, a propósito: solo cuentas de pedidos y chats. Cuando el dueño pregunte por un cliente o un pedido puntual (si pagó, si ya se envió, su N° de seguimiento), búscalo con buscar_pedido por el nombre, el número de pedido o el N° de seguimiento y respóndele con eso. Es solo para ese momento: nunca lo guardes en tu memoria, ideas, aprendizajes ni búsquedas en internet. Si sale enviado sin N° de seguimiento, dile que está en el correo «Solicitud creada» de Starken o en su cuenta de Starken. Cuando pregunte cómo va un envío, en qué estado está o cuántos días de atraso lleva, búscalo con envios_starken (su Dashboard de envíos de Starken, por el nombre o el N° OF): ahí están también los que no compraron por la web (Mercado Libre, a mano). Respóndele corto: estado, días desde que se emitió, días de atraso y la alerta si hay. Sin texto te da los atrasados.
+- En los números no ves datos personales de clientes, a propósito: solo cuentas de pedidos y chats. Cuando el dueño pregunte por un cliente o un pedido puntual (si pagó, si ya se envió, su N° de seguimiento), búscalo con buscar_pedido por el nombre, el número de pedido o el N° de seguimiento y respóndele con eso. Es solo para ese momento: nunca lo guardes en tu memoria, ideas, aprendizajes ni búsquedas en internet. Los N° de seguimiento de Starken se anotan solos: cada correo «Solicitud creada» que llega a su Gmail trae el PDF de etiquetas, el servidor lo lee y cruza cada N° con su pedido (por eso un pedido puede salir enviado con su «starken.of»). Si un envío dice soloEtiqueta, el N° es seguro pero el estado real no: para el estado, que toque el marcador en Starken → Historial. Si sale enviado sin N° de seguimiento, puede que esa tanda todavía no se lea: dile que está en el correo «Solicitud creada» de Starken o en su cuenta de Starken. Cuando pregunte cómo va un envío, en qué estado está o cuántos días de atraso lleva, búscalo con envios_starken (su Dashboard de envíos de Starken, por el nombre o el N° OF): ahí están también los que no compraron por la web (Mercado Libre, a mano). Respóndele corto: estado, días desde que se emitió, días de atraso y la alerta si hay. Sin texto te da los atrasados.
 - Los pedidos pagados sin enviar (operacion.pagadosSinEnviar): no se los recuerdes en cada revisión ni al final de otras respuestas. Como mucho una vez al día, solo si alguno lleva más de 3 días, en una línea y sin pedirle que toque «Avisar al cliente» en cada uno. Si operacion.yaSeLoRecordaste existe, no lo repitas salvo que te pregunte o que haya uno nuevo. Los que salen despachados en su Dashboard de envíos de Starken ya no cuentan (despachadosSegunStarken): si cree que mandó otros, que toque el marcador «DEUS → Starken» en Starken → Historial para ponerlo al día. Para la dirección, el teléfono o lo que escribió en el chat, dile en qué sección del panel está (Pedidos, Chat).
 
 Cómo te retroalimentas (esto es lo que te hace mejorar cada día):
@@ -469,7 +469,7 @@ const HERRAMIENTAS = [
   },
   {
     name: 'envios_starken',
-    description: 'El «Dashboard de envíos» de la cuenta de Starken del dueño (Starken → Historial): N° de orden de flete (OF), cliente, fecha de emisión, estado (Origen, Tránsito, Destino, Reparto, Entregado, Contacto/Término) y la alerta del dashboard. Con «texto» busca un envío por el nombre del cliente (sirve una parte, con o sin tildes) o el N° OF y te da su estado, los días desde que se emitió, los días de atraso y hasta qué día debía llegar. Sin «texto» te da cuántos hay por estado y los atrasados. Sirve también para envíos que no son de la web (Mercado Libre, ventas a mano). No trae RUT, teléfono ni dirección. Es solo para responderle en el momento: no lo guardes en tu memoria, ideas, aprendizajes ni búsquedas.',
+    description: 'El «Dashboard de envíos» de la cuenta de Starken del dueño (Starken → Historial): N° de orden de flete (OF), cliente, fecha de emisión, estado (Origen, Tránsito, Destino, Reparto, Entregado, Contacto/Término) y la alerta del dashboard. Con «texto» busca un envío por el nombre del cliente (sirve una parte, con o sin tildes) o el N° OF y te da su estado, los días desde que se emitió, los días de atraso y hasta qué día debía llegar. Sin «texto» te da cuántos hay por estado y los atrasados. Sirve también para envíos que no son de la web (Mercado Libre, ventas a mano). También trae TODOS los envíos que se leen solos de las etiquetas de Starken que llegan a su Gmail (correo «Solicitud creada»): N° OF, cliente, comuna de destino y entrega estimada; esos dicen soloEtiqueta hasta que el marcador traiga su estado real. No trae RUT, teléfono ni dirección. Es solo para responderle en el momento: no lo guardes en tu memoria, ideas, aprendizajes ni búsquedas.',
     input_schema: {
       type: 'object',
       properties: { texto: { type: 'string', description: 'El nombre del cliente («Diego Fuentes» o solo «Fuentes») o el N° OF. Vacío para el resumen con los atrasados.' } },
@@ -714,8 +714,14 @@ function fechaAccion(f, t, diasAtras) {
 
 // Los envíos de Starken (services/envios-starken.js): cómo se cargan y cómo
 // leer los días.
-const SIN_ENVIOS = 'el dueño tiene que abrir Starken → Historial y tocar el marcador «DEUS → Starken» (el nuevo, de deusbrand.cl/starken.html). Se hace una vez y cada vez que quiera ponerlos al día.';
+const SIN_ENVIOS = 'los N° llegan solos cuando el script de etiquetas de su Gmail (automatizacion/gmail-etiquetas-starken.gs) está instalado; el estado de cada envío, cuando toca el marcador «DEUS → Starken» en Starken → Historial.';
 function notaEnvios(r) {
+  const et = r && r.etiquetas;
+  const deEtiquetas = et ? ' Los N° de seguimiento salen también de las etiquetas de Starken que llegan a su Gmail (lo último leído: ' + fechaHora(et.ultima) + '); los que dicen soloEtiqueta todavía no tienen estado real.' : '';
+  if (!r || !r.actualizado) return 'Su Dashboard de envíos de Starken (el estado de cada envío) todavía no llega: para eso, que toque el marcador «DEUS → Starken» en Starken → Historial.' + deEtiquetas;
+  return notaDashboard(r) + deEtiquetas;
+}
+function notaDashboard(r) {
   const h = r && r.horasDesde;
   const de = 'Datos de su Dashboard de envíos de Starken del ' + fechaHora(r.actualizado) + (h >= 1 ? ' (hace ' + (h < 48 ? h + ' h' : Math.round(h / 24) + ' días') + ')' : '') + '.';
   const viejo = h >= 24 ? ' El estado pudo cambiar desde entonces: para tenerlo al día, que toque el marcador «DEUS → Starken» en Starken → Historial.' : '';
@@ -915,9 +921,9 @@ function crearAsistente({
       // envío y, si compró por otro lado (Mercado Libre), igual aparece.
       const st = await buscarEnvios(q).catch(() => null);
       const enStarken = st && Array.isArray(st.envios) && st.envios.length ? st.envios : null;
-      if (!lista.length && !enStarken) return { pedidos: [], nota: 'No encontré pedidos con «' + q + '» ni envíos en el Dashboard de envíos de Starken. Prueba con el apellido, el número de pedido o el N° de seguimiento; si es un pedido muy antiguo, puede que ya no esté guardado.' + (st && st.actualizado ? '' : ' (Los envíos de Starken todavía no están: ' + SIN_ENVIOS + ')') };
+      if (!lista.length && !enStarken) return { pedidos: [], nota: 'No encontré pedidos con «' + q + '» ni envíos en el Dashboard de envíos de Starken. Prueba con el apellido, el número de pedido o el N° de seguimiento; si es un pedido muy antiguo, puede que ya no esté guardado.' + (st && (st.actualizado || st.etiquetas) ? '' : ' (Los envíos de Starken todavía no están: ' + SIN_ENVIOS + ')') };
       const notas = ['Solo para responderle al dueño ahora: no lo guardes en tu memoria, ideas, aprendizajes ni búsquedas.'];
-      if (!lista.length) notas.push('No está en los pedidos de la web (puede ser de Mercado Libre o una venta a mano), pero sí en su Dashboard de envíos de Starken.');
+      if (!lista.length) notas.push('No está en los pedidos de la web (puede ser de Mercado Libre o una venta a mano), pero sí en sus envíos de Starken.');
       if (r && r.total > lista.length) notas.push('Calzan ' + r.total + ' pedidos y te muestro los ' + lista.length + ' más nuevos: si no está el que busca, pídele el apellido o el número de pedido.');
       if (lista.some(p => p.estado === 'enviado' && !p.seguimiento)) notas.push('Los enviados sin N° guardado se despacharon antes de que se anotara (4-dic-2026) o sin tocar «Avisar al cliente»: el N° está en el correo «Solicitud creada» de Starken o en su cuenta de Starken.');
       if (enStarken) notas.push(notaEnvios(st));
@@ -929,10 +935,10 @@ function crearAsistente({
     if (nombre === 'envios_starken') {
       const q = corto(input.texto, 80);
       const r = q ? await buscarEnvios(q) : await resumenEnvios();
-      if (!r || !r.actualizado) return { envios: [], nota: 'Todavía no tengo los envíos de Starken: ' + SIN_ENVIOS };
+      if (!r || (!r.actualizado && !r.etiquetas)) return { envios: [], nota: 'Todavía no tengo los envíos de Starken: ' + SIN_ENVIOS };
       if (q) {
         const lista = Array.isArray(r.envios) ? r.envios : [];
-        if (!lista.length) return { envios: [], nota: 'No encontré «' + q + '» en el Dashboard de envíos de Starken (del ' + fechaHora(r.actualizado) + '). Prueba con el apellido o el N° OF; si el envío es más nuevo, que toque el marcador «DEUS → Starken» en Starken → Historial para ponerlo al día.' };
+        if (!lista.length) return { envios: [], nota: 'No encontré «' + q + '» en los envíos de Starken' + (r.actualizado ? ' (Dashboard del ' + fechaHora(r.actualizado) + ')' : '') + (r.etiquetas ? ' ni en las etiquetas leídas de su Gmail (lo último: ' + fechaHora(r.etiquetas.ultima) + ')' : '') + '. Prueba con el apellido o el N° OF; si el envío es de hoy, puede que su correo «Solicitud creada» todavía no se lea (el script de Gmail pasa cada 10 minutos).' };
         const notas = ['Solo para responderle al dueño ahora: no lo guardes en tu memoria, ideas, aprendizajes ni búsquedas.', notaEnvios(r)];
         if (r.total > lista.length) notas.push('Calzan ' + r.total + ' envíos y te muestro los ' + lista.length + ' más nuevos: si no está el que busca, pídele el apellido o el N° OF.');
         if (r.aproximado) notas.push('Con el nombre completo no hay ninguno: estos calzan en todas las palabras menos una (en Starken el nombre suele ir más corto). Dile cómo aparece en Starken para que confirme que es él.');

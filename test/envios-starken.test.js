@@ -136,7 +136,7 @@ test('server.js recibe el dashboard con la clave del panel y se lo pasa a la IA'
   assert.ok(i > 0, 'falta la ruta');
   assert.match(server.slice(i, i + 200), /if \(!clavePanelOk\(req, res\)\) return;/);
   assert.match(server, /buscarEnvios: texto => enviosStarken\.buscar\(texto\),/);
-  assert.match(server, /resumenEnvios: \(\) => enviosStarken\.resumen\(\),/);
+  assert.match(server, /resumenEnvios: async \(\) => \(\{ \.\.\.\(await enviosStarken\.resumen\(\)\), lecturaDeEtiquetas: await etiquetasStarken\.estado\(\)/);
   // Netlify pasa /admin/* al servidor.
   assert.match(leer('netlify.toml'), /from = "\/admin\/\*"/);
 });
@@ -264,7 +264,7 @@ test('envios_starken sin texto: el resumen con los atrasados; sin datos, cómo c
   const vacio = armar({ respuestas: [conHerramientas(usar('envios_starken', { texto: 'morales' })), texto('Primero carga el dashboard.')] });
   await vacio.asis.mensaje('¿cómo va el envío de morales?');
   await vacio.asis.esperar();
-  assert.match(resultado(vacio).nota, /Starken → Historial y tocar el marcador «DEUS → Starken»/);
+  assert.match(resultado(vacio).nota, /script de etiquetas de su Gmail .*marcador «DEUS → Starken» en Starken → Historial/);
 });
 
 test('buscar_pedido también mira el dashboard: si compró por otro lado, igual aparece su envío', async () => {
@@ -348,7 +348,8 @@ test('el panel ya no cuenta como «por enviar» los que salen despachados en Sta
   assert.strictEqual(d.operacion.pagadosSinEnviar, 1);
   assert.strictEqual(d.operacion.despachadosSegunStarken, 1);
   // Y el panel lo muestra con el estado de Starken.
-  assert.match(leer('admin.html'), /: p\.enStarken \? '<span title="Sale en tu Dashboard de envíos de Starken: OF ' \+ esc\(p\.enStarken\.of \|\| ''\) \+ '">🚚 ' \+ esc\(p\.enStarken\.estado \|\| 'En Starken'\)/);
+  // (desde el 5-dic-2026, con el N° de seguimiento a la vista, no solo al pasar el mouse)
+  assert.match(leer('admin.html'), /: p\.enStarken \? '<span class="ped-of" title="N° de seguimiento de Starken[^\n]*🚚 ' \+ esc\(p\.enStarken\.estado \|\| 'Starken'\) \+ ' · <b>' \+ esc\(p\.enStarken\.of \|\| ''\) \+ '<\/b><\/span>'/);
   const server = leer('server.js');
   assert.strictEqual((server.match(/pedidosPanel\.armar\(pedidos, metrics\.ventasDesde\(pedidosPanel\.ventasDesdeParaCruzar\(pedidos\)\), 15, enviosStarken\.filasEnMemoria\(\)\)/g) || []).length, 2, 'el panel y la IA');
   assert.match(server, /buscarPedido_\.buscar\(pedidos, texto, \{ ventasDesde: metrics\.ventasDesde, envios: enviosStarken\.filasEnMemoria\(\) \}\)/);

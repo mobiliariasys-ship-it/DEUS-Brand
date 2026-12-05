@@ -60,6 +60,7 @@ function armar(pedidos, ventas, n = 15, envios = []) {
     f.enviado = true;
     f.starken = null;
     f.enStarken = { of: e.of, estado: e.estado || null, emision: e.emision || null };
+    if (e.entrega) f.enStarken.entrega = e.entrega;
   });
   return lista;
 }

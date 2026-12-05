@@ -126,7 +126,17 @@ function filaParaIA(f, ahora) {
     alerta: f.alerta || null,
     costoEnvio: f.monto || null
   };
+  if (f.comuna) o.destino = f.comuna;
+  if (f.entrega) o.entregaEstimada = f.entrega;
   if (f.visto) o.estadoAl = fechaHora(Date.parse(f.visto));
+  else if (f.etiqueta) {
+    // Solo se conoce por la etiqueta (services/etiquetas-starken.js): el N° es
+    // seguro, el estado real no (no se sabe si ya lo recibieron o lo entregaron).
+    o.estado = 'emitido (sale de la etiqueta; el estado real todavía no llega)';
+    o.soloEtiqueta = true;
+    delete o.diasAtraso;
+    delete o.debiaLlegar;
+  }
   return o;
 }
 
@@ -141,6 +151,14 @@ function mismoCliente(a, b) {
   if (menos.length < 2) return false;
   return menos.every(w => mas.some(x => x === w || (w.length >= 4 && x.length >= 4 && (x.startsWith(w) || w.startsWith(x)))));
 }
+// Si en la web dejó solo el nombre («Victor») no alcanza con el nombre: sirve
+// el mismo primer nombre y la misma comuna de destino (la de la etiqueta).
+function mismoEnvio(p, f) {
+  if (mismoCliente(p.nombre, f.cliente)) return true;
+  if (!p.comuna || !f.comuna || norm(p.comuna) !== norm(f.comuna)) return false;
+  const a = palabrasNombre(p.nombre), b = palabrasNombre(f.cliente);
+  return a.length > 0 && b.length > 0 && a[0].length >= 3 && a[0] === b[0];
+}
 
 const DIAS_PARA_DESPACHAR = 21;
 /**
@@ -150,7 +168,7 @@ const DIAS_PARA_DESPACHAR = 21;
  * mandado). Mismo cliente y emitido desde el día del pedido hasta 21 días
  * después. Cada envío sirve para un solo pedido, del más viejo al más nuevo
  * (si compró dos veces y hay un solo envío, el pedido nuevo sigue pendiente).
- * @param {Array<{fecha: string, nombre: string}>} pedidos
+ * @param {Array<{fecha: string, nombre: string, comuna?: string}>} pedidos
  * @param {Array} filas  las guardadas (servicio.filasEnMemoria())
  * @returns {Array} por cada pedido, su envío de Starken o null
  */
@@ -163,7 +181,7 @@ function cruzarPedidos(pedidos, filas) {
   const usados = new Set();
   lista.map((p, i) => ({ p, i, t: Date.parse(p && p.fecha) })).filter(x => !isNaN(x.t)).sort((a, b) => a.t - b.t).forEach(x => {
     const dia = hoyChile(x.t), hasta = isoDe(utc(dia) + DIAS_PARA_DESPACHAR * DIA);
-    const f = libres.find(f => !usados.has(f.of) && f.emision >= dia && f.emision <= hasta && mismoCliente(x.p.nombre, f.cliente));
+    const f = libres.find(f => !usados.has(f.of) && f.emision >= dia && f.emision <= hasta && mismoEnvio(x.p, f));
     if (f) { usados.add(f.of); out[x.i] = f; }
   });
   return out;
@@ -213,6 +231,39 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
       };
     },
 
+    /**
+     * Los envíos leídos de las etiquetas de Starken (services/etiquetas-starken.js):
+     * { of, cliente, comuna, emision, entrega }. Se suman a los del dashboard sin
+     * tocar su estado ni la fecha del último marcador.
+     */
+    async agregarEtiquetas(filas) {
+      const e = await cargar();
+      const porOf = new Map(e.filas.map(f => [f.of, f]));
+      let nuevos = 0;
+      for (const r of Array.isArray(filas) ? filas : []) {
+        const of = String((r && r.of) || '').replace(/\D/g, '');
+        if (of.length < 6 || of.length > 12) continue;
+        const antes = porOf.get(of);
+        const f = Object.assign({ of }, antes);
+        const cliente = corto(r.cliente, 60);
+        if (!f.cliente && cliente && /[a-zñáéíóú]/i.test(cliente)) f.cliente = cliente;
+        const emision = fechaISO(r.emision);
+        if (!f.emision && emision) f.emision = emision;
+        const entrega = fechaISO(r.entrega);
+        if (entrega) f.entrega = entrega;
+        const comuna = corto(r.comuna, 40);
+        if (comuna) f.comuna = comuna;
+        f.etiqueta = true;
+        if (!antes) nuevos++;
+        porOf.set(of, f);
+      }
+      const corte = isoDe(ahora() - GUARDAR_DIAS * DIA);
+      e.filas = [...porOf.values()].filter(f => !f.emision || f.emision >= corte).sort(masNuevo).slice(0, MAX_FILAS);
+      e.etiquetas = { ultima: new Date(ahora()).toISOString(), total: e.filas.filter(f => f.etiqueta).length };
+      await save(CLAVE, e);
+      return { ok: true, nuevos, guardados: e.filas.length };
+    },
+
     /** Un cliente o un N° OF: hasta 5 envíos, del más nuevo al más viejo. */
     async buscar(texto) {
       const palabras = norm(texto).split(' ').filter(Boolean);
@@ -237,7 +288,7 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
         aproximado = todos.length > 0;
       }
       todos.sort(masNuevo);
-      const o = { actualizado: e.actualizado, horasDesde: horasDesde(e), total: todos.length, envios: todos.slice(0, MAX).map(f => filaParaIA(f, t)) };
+      const o = { actualizado: e.actualizado, horasDesde: horasDesde(e), etiquetas: e.etiquetas || null, total: todos.length, envios: todos.slice(0, MAX).map(f => filaParaIA(f, t)) };
       if (aproximado) o.aproximado = true;
       return o;
     },
@@ -255,6 +306,7 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
       return {
         actualizado: e.actualizado,
         horasDesde: horasDesde(e),
+        etiquetas: e.etiquetas || null,
         total: hoy.length,
         porEstado,
         sinEntregar: pendientes.length,
@@ -267,4 +319,4 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
   };
 }
 
-module.exports = { servicio, normalizarFilas, estadoCanon, fechaISO, dias, hoyChile, cruzarPedidos, mismoCliente, ErrorEnvios, CLAVE, PLAZO_HABILES, MAX };
+module.exports = { servicio, normalizarFilas, estadoCanon, fechaISO, dias, hoyChile, cruzarPedidos, mismoCliente, mismoEnvio, ErrorEnvios, CLAVE, PLAZO_HABILES, MAX };

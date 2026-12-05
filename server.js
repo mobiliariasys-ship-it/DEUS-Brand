@@ -33,6 +33,7 @@ const chatLog = require('./services/chat-log');
 const pedidosPanel = require('./services/pedidos-panel');
 const buscarPedido_ = require('./services/buscar-pedido');
 const enviosStarken_ = require('./services/envios-starken');
+const etiquetasStarken_ = require('./services/etiquetas-starken');
 const rescate_ = require('./services/rescate');
 const vigiaCorreos_ = require('./services/vigia-correos');
 const avisosPush = require('./services/avisos-push');
@@ -1515,6 +1516,26 @@ app.post('/admin/envios-starken', async (req, res) => {
   }
 });
 
+// Los N° de seguimiento de TODOS los envíos de Starken (services/etiquetas-starken.js):
+// el script de su Gmail (automatizacion/gmail-etiquetas-starken.gs) manda cada
+// correo «Solicitud creada» con su PDF de etiquetas; Claude lee cada etiqueta y
+// el envío queda junto a los del dashboard (sale en Pedidos y en la IA DEUS).
+const etiquetasStarken = etiquetasStarken_.crearLector({
+  load: persist.load, save: persist.save,
+  crear: params => asistente_.crearMensaje(params),
+  modelo: process.env.ETIQUETAS_MODELO || asistente_.MODELO,
+  agregarFilas: filas => enviosStarken.agregarEtiquetas(filas),
+  novedad: n => asistente.novedad(n)
+});
+app.post('/admin/starken/etiquetas', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try { res.json(await etiquetasStarken.recibir(req.body)); }
+  catch (e) {
+    if (!(e instanceof etiquetasStarken_.ErrorEtiquetas)) console.error('[etiquetas-starken]', e.message);
+    res.status(e instanceof etiquetasStarken_.ErrorEtiquetas ? 400 : 500).json({ error: e instanceof etiquetasStarken_.ErrorEtiquetas ? e.message : 'No se pudo guardar el PDF.' });
+  }
+});
+
 // IVA estimado por mes para la IA (services/impuestos.js). Pide 400 días a
 // Meta, así que se recalcula como mucho cada 6 horas.
 let impuestosCache = { t: 0, v: null };
@@ -1548,7 +1569,7 @@ const asistente = asistente_.crearAsistente({
   buscarPedidos: async texto => buscarPedido_.buscar(pedidos, texto, { ventasDesde: metrics.ventasDesde, envios: enviosStarken.filasEnMemoria() }),
   // Su Dashboard de envíos de Starken: estado y días de atraso de un envío.
   buscarEnvios: texto => enviosStarken.buscar(texto),
-  resumenEnvios: () => enviosStarken.resumen(),
+  resumenEnvios: async () => ({ ...(await enviosStarken.resumen()), lecturaDeEtiquetas: await etiquetasStarken.estado().catch(() => null) }),
   ejecutarAccion: async a => {
     if (a.tipo === 'pausar_campana') return metaAds.setStatus(a.campanaId, 'PAUSED');
     if (a.tipo === 'activar_campana') return metaAds.setStatus(a.campanaId, 'ACTIVE');
@@ -2154,5 +2175,6 @@ async function arrancar() {
   if (IS_PROD) seguridad.iniciar();
   if (IS_PROD) iniciarCorreos();
   if (IS_PROD) vigiaCorreos_.iniciar(vigiaCorreos);
+  if (IS_PROD) etiquetasStarken_.iniciar(etiquetasStarken); // lee las etiquetas que quedaron esperando
 }
 arrancar();
