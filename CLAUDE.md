@@ -158,7 +158,10 @@ imágenes de Meta, las trae el servidor):
 tanda con `POST https://deusbrand.cl/admin/ideas-anuncios` (misma clave de
 métricas: es la única ruta con esa clave que escribe, y solo agrega ideas).
 Salen en el panel («🎨 Ideas de anuncios») y la IA DEUS las lee con
-`ideas_anuncios`. Nunca crea, cambia ni publica anuncios en Meta.
+`ideas_anuncios`. Nunca crea, cambia ni publica anuncios en Meta. La tarea
+programada se llama «Ideas de anuncios DEUS» (8:40, 14:40 y 19:40 de Chile) y
+necesita el conector de Higgsfield («DEUS») agregado a la rutina desde
+claude.ai; sin él manda las ideas sin imágenes.
 
 Los correos (por qué un aviso de venta no llegó) se leen igual:
 `curl -sS https://deusbrand.cl/admin/metricas/correos`. Trae `diagnostico` en
