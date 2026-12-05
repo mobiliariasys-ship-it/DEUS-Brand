@@ -67,18 +67,18 @@ function crearRecordatorios({ ruleta, enviar, fuentes, ahora = () => Date.now(),
     let cupo = maxDia - await ruleta.recordatoriosHoy();
     if (cupo <= 0) return { enviados: 0, motivo: 'tope de ' + maxDia + ' recordatorios por día: sigue mañana' };
     const { compraron, pagando } = compradores(await fuentes(), t);
-    let enviados = 0, intentos = 0;
+    let enviados = 0, intentos = 0, esperan = 0;
     for (const p of pendientes) {
       if (intentos >= MAX_POR_VUELTA) break;
-      if (cupo <= 0) return { enviados, motivo: 'tope de ' + maxDia + ' recordatorios por día: sigue mañana' };
+      if (cupo <= 0) return { enviados, esperan, motivo: 'tope de ' + maxDia + ' recordatorios por día: sigue mañana' };
       if (compraron.has(p.clave)) { await ruleta.marcarRecordatorio(p.codigo, 'compro', p.vez); continue; }
       if (pagando.has(p.clave)) continue;
       // Freno por Gmail o su vuelta de a poco (services/cupo-correos.js): ese
       // espera su turno sin contar falla y la vuelta sigue con los demás.
-      if (frenadoPara(p.email)) continue;
+      if (frenadoPara(p.email)) { esperan++; continue; }
       const datos = await ruleta.prepararRecordatorio(p.codigo, p.vez);
       if (!datos) continue;
-      if (frenadoPara(datos.email)) continue;
+      if (frenadoPara(datos.email)) { esperan++; continue; }
       intentos++;
       let r;
       try {
@@ -88,11 +88,12 @@ function crearRecordatorios({ ruleta, enviar, fuentes, ahora = () => Date.now(),
         r = { ok: false, status: 0, cuerpo: e.message };
       }
       if (r.ok) { await ruleta.marcarRecordatorio(p.codigo, 'enviado', p.vez); enviados++; cupo--; }
-      else if (esCuota(r)) return { enviados, motivo: 'Resend llegó a su límite de correos del día: sigue en la próxima vuelta' };
+      else if (esCuota(r)) return { enviados, esperan, motivo: 'Resend llegó a su límite de correos del día: sigue en la próxima vuelta' };
       else await ruleta.falloRecordatorio(p.codigo, MAX_FALLOS, p.vez);
       await esperar(PAUSA_MS);
     }
-    return { enviados, motivo: null };
+    // esperan: los de Gmail que esperan su turno (freno o vuelta de a poco): los mira el vigía de correos.
+    return { enviados, esperan, motivo: null };
   }
 
   // Una vuelta a la vez: si la anterior sigue mandando, se espera esa.
@@ -100,7 +101,7 @@ function crearRecordatorios({ ruleta, enviar, fuentes, ahora = () => Date.now(),
     if (!corriendo) {
       corriendo = vuelta()
         .then(r => {
-          Object.assign(ultimo, r, { vuelta: new Date(ahora()).toISOString() });
+          Object.assign(ultimo, { esperan: 0 }, r, { vuelta: new Date(ahora()).toISOString() });
           ultimo.totalEnviados += r.enviados;
           if (r.enviados) console.log('[recordatorio] enviados:', r.enviados);
           return r;

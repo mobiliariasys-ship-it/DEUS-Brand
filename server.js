@@ -34,6 +34,7 @@ const pedidosPanel = require('./services/pedidos-panel');
 const buscarPedido_ = require('./services/buscar-pedido');
 const enviosStarken_ = require('./services/envios-starken');
 const rescate_ = require('./services/rescate');
+const vigiaCorreos_ = require('./services/vigia-correos');
 const avisosPush = require('./services/avisos-push');
 const resenas = require('./services/resenas');
 const usoPanel_ = require('./services/uso-panel');
@@ -1541,6 +1542,8 @@ const asistente = asistente_.crearAsistente({
     return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos, actividad: actividad.resumen(), ultimoCorreo, seguridad: seguridad.resumen() });
   },
   leerCorreos: n => correos.recientes(n),
+  // Cómo van los correos que manda la tienda (Resend), sin correos de clientes.
+  estadoCorreos: async () => ({ ...(await saludCorreos()), tandasDeLaRuleta: await tandasCorreos(), estancados: await vigiaCorreos.estado() }),
   // Un pedido puntual cuando el dueño pregunta por un cliente: solo lo que calza.
   buscarPedidos: async texto => buscarPedido_.buscar(pedidos, texto, { ventasDesde: metrics.ventasDesde, envios: enviosStarken.filasEnMemoria() }),
   // Su Dashboard de envíos de Starken: estado y días de atraso de un envío.
@@ -1603,12 +1606,26 @@ alFallarVenta(info => {
   asistente.novedad({ tipo: 'correos', alta: true, texto: quien + ' no salió por Resend (' + info.status + ': ' + info.motivo + '). Quedó en cola (' + info.pendientes + ' pendientes) y se reintenta solo cada 10 minutos. Si se repite, revisar el estado en resend.com.' })
     .catch(e => console.error('[asistente] correo:', e.message));
 });
+// Vigía de correos (services/vigia-correos.js, pedido del dueño 5-dic-2026):
+// cuando los correos se estancan (tandas de la ruleta esperando a Gmail,
+// rechazos o cuota de Resend, Gmail reteniendo, ventas en cola) le deja a la IA
+// una novedad urgente y ella le avisa al dueño; cuando se destraban, otra.
+function tandasCorreos() {
+  const r = recordatorios ? recordatorios.estado() : null;
+  const fresca = r && r.vuelta && Date.now() - Date.parse(r.vuelta) < 30 * 60 * 1000 && r.motivo !== 'fuera de horario';
+  return rescate_.rescate().estado().then(e => ({ recordatoriosEsperan: fresca ? (r.esperan || 0) : null, rescateEsperan: (e && e.esperanTurno) || 0 }));
+}
+const vigiaCorreos = vigiaCorreos_.crearVigia({
+  load: persist.load, save: persist.save,
+  leer: async () => ({ resumen: await require('./services/cupo-correos').servicio().resumen(), ...(await tandasCorreos()) }),
+  novedad: n => asistente.novedad(n)
+});
 // Freno por Gmail (services/cupo-correos.js): el dueño se entera cuando se pone y cuando se suelta.
 alFrenoGmail(f => {
   const g = f.gmail || {};
   const texto = f.activo
     ? 'Gmail está reteniendo los correos de la tienda (' + g.sinEntregar + ' de los últimos ' + g.total + ' sin entregar). Pausé los recordatorios, el rescate y el carrito abandonado a Gmail para no empeorarlo y que pasen los de las ventas. Se reanudan solos cuando Gmail vuelva a entregar.'
-    : 'Gmail volvió a entregar los correos de la tienda: los recordatorios, el rescate y el carrito abandonado a Gmail salen otra vez.';
+    : 'Gmail volvió a entregar los correos de la tienda: el carrito abandonado a Gmail sale otra vez, y los recordatorios y el rescate a Gmail vuelven de a poco (como mucho 4 por hora el primer día, 8 el segundo y 16 el tercero; desde el cuarto sin tope).';
   avisosPush.enviar({ tipo: 'correo', tag: 'deus-freno-gmail', title: f.activo ? '⏸️ Marketing a Gmail en pausa' : '▶️ Marketing a Gmail reanudado', body: texto })
     .catch(e => console.error('[push] freno:', e.message));
   asistente.novedad({ tipo: 'correos', alta: !!f.activo, texto }).catch(e => console.error('[asistente] freno:', e.message));
@@ -2125,5 +2142,6 @@ async function arrancar() {
   // Revisión de seguridad desde afuera, una vez al día (a los 10 min de arrancar).
   if (IS_PROD) seguridad.iniciar();
   if (IS_PROD) iniciarCorreos();
+  if (IS_PROD) vigiaCorreos_.iniciar(vigiaCorreos);
 }
 arrancar();

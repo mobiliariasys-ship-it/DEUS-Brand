@@ -89,7 +89,9 @@ function crearRescate({ load, save, ruleta, enviar, ahora = () => Date.now(), es
   function publico() {
     const filas = Object.values(estado ? estado.enviados : {});
     const base = { primeros: filas.length, segundos: filas.filter(f => f.t2).length, segundosPendientes: filas.filter(f => !f.t2 && !f.sinSegundo).length,
-      ultimoDiario: (estado && estado.ultimoDiario) || null };
+      ultimoDiario: (estado && estado.ultimoDiario) || null,
+      // Los de Gmail que hoy esperan su turno (freno o vuelta de a poco): los mira el vigía de correos.
+      esperanTurno: estado && estado.esperan && estado.esperan.dia === diaChile(ahora()) ? (estado.esperan.claves || []).length : 0 };
     if (!trabajo) return { estado: 'sin-envio', ...base };
     const { total, enviados, fallidos, motivo, inicio, fin } = trabajo;
     return { estado: trabajo.estado, totalEnvio: total, enviados, fallidos, frenados: trabajo.frenados || 0, motivo, inicio, fin, ...base };

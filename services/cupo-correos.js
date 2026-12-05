@@ -77,7 +77,7 @@ function crearCupo({
   esperaGuardar = 2000
 } = {}) {
   let st = null, cargando = null, guardarT = null;
-  const vacio = () => ({ envios: [], retenidos: [], sinCupoHasta: 0, ultimoError: null, cola: [], ventas: [], prueba: null, freno: null, gmailMasivo: [] });
+  const vacio = () => ({ envios: [], retenidos: [], sinCupoHasta: 0, ultimoError: null, cola: [], ventas: [], prueba: null, freno: null, gmailMasivo: [], errores: [] });
   const lista = v => Array.isArray(v) ? v : [];
 
   function cargar() {
@@ -98,6 +98,7 @@ function crearCupo({
             v.prueba = d.prueba || null;
             v.freno = d.freno && typeof d.freno === 'object' ? d.freno : null;
             v.gmailMasivo = lista(d.gmailMasivo).filter(Number.isFinite);
+            v.errores = lista(d.errores).filter(Number.isFinite);
           }
           st = v;
           return st;
@@ -122,6 +123,7 @@ function crearCupo({
     st.retenidos = st.retenidos.filter(x => t - x < DIA);
     st.cola = st.cola.filter(c => t - c.creado < VIDA_COLA);
     st.gmailMasivo = st.gmailMasivo.filter(x => t - x < HORA_MS);
+    st.errores = st.errores.filter(x => t - x < DIA);
   }
 
   // Cuántos correos masivos a Gmail pueden salir por hora mientras vuelve de a
@@ -132,6 +134,15 @@ function crearCupo({
     if (isNaN(s) || t < s) return 0;
     const dia = Math.floor((t - s) / DIA);
     return dia < RAMPA_GMAIL.length ? RAMPA_GMAIL[dia] : 0;
+  }
+
+  // La vuelta de a poco en números: tope de esta hora, cuántos salieron en la
+  // última hora, y cuándo sube (y a cuánto; 0 = sin tope).
+  function rampaAhora(t) {
+    const tope = topeRampa(t);
+    if (!tope) return null;
+    const s = Date.parse(st.freno.suelto), dia = Math.floor((t - s) / DIA);
+    return { porHora: tope, enLaHora: st.gmailMasivo.filter(x => t - x < HORA_MS).length, sube: new Date(s + (dia + 1) * DIA).toISOString(), luego: RAMPA_GMAIL[dia + 1] || 0 };
   }
 
   // ¿Puede salir un correo de marketing? { ok } o { ok:false, motivo } (el
@@ -195,6 +206,9 @@ function crearCupo({
     else {
       st.ultimoError = errorPublico(r, t);
       if (esSinCupo(r)) st.sinCupoHasta = t + PAUSA_SIN_CUPO;
+      // Rechazos de Resend para el vigía de correos (services/vigia-correos.js):
+      // sin la cuota (tiene su aviso) ni una dirección mal escrita por un cliente (422).
+      else if (r.status !== 422) st.errores.push(t);
     }
     const dueno = !!(extra && extra.alDueno);
     if (clase !== 'marketing') anotarVenta(t, r.ok ? { ok: true, via: 'resend', dueno, id: r.id ? String(r.id).slice(0, 64) : null } : { ok: false, via: 'resend', dueno, ...errorPublico(r, t) });
@@ -322,12 +336,13 @@ function crearCupo({
       cupoMarketingLibre: lim ? Math.max(0, lim - res - st.envios.length) : 'sin tope',
       resendSinCupoAhora: st.sinCupoHasta > t,
       ultimoError: st.ultimoError,
+      erroresUltimaHora: st.errores.filter(x => t - x < HORA_MS).length,
       ultimosCorreosDeVenta: st.ventas.slice(-10).reverse().map(({ id, ...v }) => (id && entregas && entregas[id] ? { ...v, entrega: entregas[id] } : v)),
       pruebaAlDueno: st.prueba,
       frenoGmail: st.freno ? {
         ...st.freno, activo: frenoActivo(),
         ...(frenoApagado() ? { nota: 'apagado con FRENO_GMAIL=0' } : {}),
-        ...(topeRampa(t) ? { vuelveDeAPoco: 'el marketing masivo a Gmail sale como mucho ' + topeRampa(t) + ' por hora (' + st.gmailMasivo.length + ' en la última hora); sube cada día y desde el cuarto no tiene tope' } : {})
+        ...(topeRampa(t) ? { vuelveDeAPoco: 'el marketing masivo a Gmail sale como mucho ' + topeRampa(t) + ' por hora (' + st.gmailMasivo.length + ' en la última hora); sube cada día y desde el cuarto no tiene tope', rampa: rampaAhora(t) } : {})
       } : null,
       colaVentas: { pendientes: st.cola.length, masAntiguo: masAntiguo ? new Date(masAntiguo).toISOString() : null }
     };

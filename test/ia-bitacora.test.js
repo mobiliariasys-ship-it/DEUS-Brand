@@ -47,7 +47,9 @@ test('la IA recibe la bitácora en su prompt del sistema, con cómo cruzarla con
   const ultimo = b[b.length - 1];
   assert.ok(a.SISTEMA.includes('Bitácora: lo que hemos cambiado en la tienda y el panel'));
   assert.ok(a.SISTEMA.includes(`- ${ultimo.fecha} [${ultimo.area}] ${ultimo.cambio}`), 'el cambio más nuevo está');
-  assert.ok(a.SISTEMA.includes('[checkout] Checkout que se despliega de arriba hacia abajo'), 'y los de antes también');
+  // Y los de antes también, hasta los últimos 40 (con la bitácora creciendo, el más viejo de la ventana va cambiando).
+  const viejo = b[Math.max(0, b.length - 40)];
+  assert.ok(a.SISTEMA.includes(`- ${viejo.fecha} [${viejo.area}] ${viejo.cambio}`), 'y los de antes también');
   assert.match(a.SISTEMA, /los 7 días antes contra los 7 después/);
   assert.match(a.SISTEMA, /No propongas lo que ya está hecho/);
   // El prompt sigue siendo uno solo y se cachea: la bitácora no rompe el caché por turno.

@@ -458,7 +458,8 @@ test('cada correo va con su clase: marketing marcado, ventas sin marcar (van pri
     assert.ok(!/'marketing'/.test(cuerpo), f + ' es un correo de venta');
   }
   const rec = fs.readFileSync(path.join(RAIZ, 'services', 'recordatorios.js'), 'utf8');
-  assert.ok(rec.indexOf('if (frenadoPara(datos.email)) continue;') > 0 && rec.indexOf('if (frenadoPara(datos.email)) continue;') < rec.indexOf('r = await enviar(datos);'), 'el recordatorio a Gmail espera sin contar falla');
+  const espera = 'if (frenadoPara(datos.email)) { esperan++; continue; }';
+  assert.ok(rec.indexOf(espera) > 0 && rec.indexOf(espera) < rec.indexOf('r = await enviar(datos);'), 'el recordatorio a Gmail espera sin contar falla (y el vigía cuenta cuántos esperan)');
   // El rescate y los recordatorios esperan por el freno o por la vuelta de a poco a Gmail.
   for (const f of ['rescate.js', 'recordatorios.js']) {
     assert.match(fs.readFileSync(path.join(RAIZ, 'services', f), 'utf8'), /frenadoPara: correo => require\('\.\/email'\)\.esperaGmailPara\(correo\)/, f);
