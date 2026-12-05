@@ -666,15 +666,31 @@ function linkWhatsApp(telefono, mensaje) {
   if (!n) return '';
   return 'https://wa.me/' + n + (mensaje ? '?text=' + encodeURIComponent(mensaje) : '');
 }
-function botonWhatsApp(telefono, mensaje) {
-  const url = linkWhatsApp(telefono, mensaje);
-  return url ? `<p style="margin:14px 0 4px"><a href="${url}" style="background:#25d366;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">💬 Escribirle por WhatsApp</a></p>` : '';
+// Link del correo de pedido nuevo (pedido del dueño, 5-dic-2026): pasa por
+// deusbrand.cl/wa.html, que saluda con «buenos días», «buenas tardes» o «buenas
+// noches» según la hora en que el dueño toca el link (no la del correo) y abre
+// el chat. El teléfono y el nombre van después del «#»: no llegan al servidor.
+function linkWhatsAppPedido(telefono, nombre) {
+  const n = numeroWhatsApp(telefono);
+  if (!n) return '';
+  const p = new URLSearchParams({ tel: n });
+  if (nombre) p.set('nombre', nombre);
+  return SITIO + '/wa.html#' + p.toString();
+}
+// El nombre de pila como para saludar: «nicolle» o «NICOLLE» → «Nicolle».
+function nombreParaSaludo(nombre) {
+  const p = primerNombre(nombre);
+  if (p !== p.toLowerCase() && p !== p.toUpperCase()) return p;
+  return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+}
+const hrefSeguro = url => String(url).replace(/&/g, '&amp;').replace(/"/g, '%22');
+function botonWhatsApp(telefono, mensaje, url = linkWhatsApp(telefono, mensaje)) {
+  return url ? `<p style="margin:14px 0 4px"><a href="${hrefSeguro(url)}" style="background:#25d366;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">💬 Escribirle por WhatsApp</a></p>` : '';
 }
 // El teléfono en la tabla: tocarlo también abre el chat de WhatsApp.
-function telefonoConWhatsApp(telefono, mensaje) {
+function telefonoConWhatsApp(telefono, mensaje, url = linkWhatsApp(telefono, mensaje)) {
   const texto = String(telefono || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
-  const url = linkWhatsApp(telefono, mensaje);
-  return url ? `<a href="${url}" style="color:#0a7d2c;text-decoration:underline">${texto}</a>` : (texto || '—');
+  return url ? `<a href="${hrefSeguro(url)}" style="color:#0a7d2c;text-decoration:underline">${texto}</a>` : (texto || '—');
 }
 const primerNombre = nombre => String(nombre || '').trim().split(/\s+/)[0] || '';
 
@@ -694,8 +710,7 @@ function botonStarken(pedido) {
 // ── Correo: nuevo pedido ──
 async function enviarPedidoNuevo(pedido) {
   const dir = pedido.shipping.address || {};
-  const colorWa = pedido.color ? ' ' + String(pedido.color).toLowerCase() : '';
-  const mensajeWa = `Hola ${primerNombre(pedido.customer?.name)}, te escribo de DEUS Band por tu pedido de la DEUS Band${colorWa}.`.replace('Hola ,', 'Hola,');
+  const linkWa = linkWhatsAppPedido(pedido.customer?.phone, nombreParaSaludo(pedido.customer?.name));
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #eee">
       ${filaColor(pedido)}
@@ -709,9 +724,9 @@ async function enviarPedidoNuevo(pedido) {
           <tr><td style="padding:6px 0;color:#888">Nombre</td><td style="text-align:right"><b>${pedido.customer?.name || '—'}</b></td></tr>
           <tr><td style="padding:6px 0;color:#888">RUT</td><td style="text-align:right"><b>${pedido.customer?.rut || '—'}</b></td></tr>
           <tr><td style="padding:6px 0;color:#888">Correo</td><td style="text-align:right"><b>${pedido.customer?.email || '—'}</b></td></tr>
-          <tr><td style="padding:6px 0;color:#888">Teléfono</td><td style="text-align:right"><b>${telefonoConWhatsApp(pedido.customer?.phone, mensajeWa)}</b></td></tr>
+          <tr><td style="padding:6px 0;color:#888">Teléfono</td><td style="text-align:right"><b>${telefonoConWhatsApp(pedido.customer?.phone, null, linkWa)}</b></td></tr>
         </table>
-        ${botonWhatsApp(pedido.customer?.phone, mensajeWa)}
+        ${botonWhatsApp(pedido.customer?.phone, null, linkWa)}
         <h3 style="margin:20px 0 12px">Producto</h3>
         <p>${pedido.product || 'DEUS Band'} — ${money(pedido.product_price)}</p>
         <p style="margin-top:6px"><b>Color elegido: ${(pedido.color || '—').toUpperCase()}</b></p>
@@ -1414,4 +1429,4 @@ async function enviarGanadorSorteo(datos) {
   return ok;
 }
 
-module.exports = { alFrenoGmail, frenadoPara, esperaGmailPara, premioEnPausa, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };
+module.exports = { alFrenoGmail, frenadoPara, esperaGmailPara, premioEnPausa, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, linkWhatsAppPedido, nombreParaSaludo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };

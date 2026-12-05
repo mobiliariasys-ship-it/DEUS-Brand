@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Abriendo WhatsApp…</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<!-- WhatsApp al cliente desde el correo de pedido nuevo (pedido del dueño,
+     5-dic-2026): «buenos días, buenas tardes o buenas noches según la hora en
+     que abra el link, y con el nombre de la persona del correo de pedido».
+     El correo (services/email.js → linkWhatsAppPedido) trae el link
+     deusbrand.cl/wa.html#tel=569…&nombre=…: va después del «#», así el
+     teléfono no llega al servidor ni queda en registros. Esta página arma el
+     saludo con la hora del teléfono del dueño al tocar el link y abre el chat
+     con el mensaje escrito (lo puede cambiar antes de mandarlo). Sin
+     analíticas: el teléfono del cliente no sale de aquí más que a WhatsApp.
+     Lo prueba test/whatsapp-correo.test.js. -->
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#121214;color:#d6d6dc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.5;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;}
+  main{width:100%;max-width:420px;text-align:center;}
+  h1{font-size:20px;color:#fff;margin-bottom:16px;font-weight:700;}
+  .burbuja{background:#1f2c25;color:#e9f5ee;border-radius:12px 12px 12px 4px;padding:12px 14px;text-align:left;font-size:15px;margin-bottom:20px;overflow-wrap:anywhere;}
+  .burbuja:empty{display:none;}
+  a.btn{display:block;background:#25d366;color:#08140c;font-weight:700;font-size:17px;text-decoration:none;padding:14px 18px;border-radius:10px;}
+  a.btn[hidden]{display:none;}
+  p.nota{font-size:13px;color:#8a8a94;margin-top:12px;}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="titulo">Abriendo WhatsApp…</h1>
+  <div class="burbuja" id="mensaje"></div>
+  <a class="btn" id="abrir" href="https://wa.me/" hidden>💬 Abrir WhatsApp</a>
+  <p class="nota" id="nota">Si no se abre solo, toca el botón. Puedes cambiar el mensaje antes de mandarlo.</p>
+  <noscript><p class="nota">Activa JavaScript para abrir el chat con el mensaje escrito.</p></noscript>
+</main>
+<script id="wa">
+// Saludo según la hora en que se abre el link (la del teléfono del dueño).
+function saludoWa(hora) {
+  if (hora >= 6 && hora < 12) return 'buenos días';
+  if (hora >= 12 && hora < 20) return 'buenas tardes';
+  return 'buenas noches';
+}
+// El texto que pidió el dueño, con el nombre del cliente del correo de pedido.
+function mensajeWa(nombre, hora) {
+  return 'Hola' + (nombre ? ' ' + nombre : '') + ', ' + saludoWa(hora) +
+    ', te hablo de Deus Brand. ¿Te puedo ayudar en algo en tu proceso de compra?';
+}
+// Lo que trae el link después del «#»: el teléfono (solo dígitos, 10 a 15) y el nombre.
+function datosWa(hash) {
+  var p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+  var tel = (p.get('tel') || '').replace(/\D/g, '');
+  var nombre = (p.get('nombre') || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 40);
+  return { tel: /^\d{10,15}$/.test(tel) ? tel : '', nombre: nombre };
+}
+function linkWa(hash, hora) {
+  var d = datosWa(hash);
+  return d.tel ? 'https://wa.me/' + d.tel + '?text=' + encodeURIComponent(mensajeWa(d.nombre, hora)) : '';
+}
+(function () {
+  var d = datosWa(location.hash);
+  var hora = new Date().getHours();
+  var url = linkWa(location.hash, hora);
+  if (!url) {
+    document.getElementById('titulo').textContent = 'Este link no trae un teléfono válido';
+    document.getElementById('nota').textContent = 'Revisa el teléfono en el correo del pedido.';
+    return;
+  }
+  document.getElementById('mensaje').textContent = mensajeWa(d.nombre, hora);
+  var btn = document.getElementById('abrir');
+  btn.href = url;
+  btn.hidden = false;
+  location.replace(url);
+})();
+</script>
+</body>
+</html>

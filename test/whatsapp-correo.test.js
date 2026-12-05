@@ -4,11 +4,16 @@
 // el teléfono se puede tocar y hay un botón "Escribirle por WhatsApp" que abre
 // el chat con un mensaje ya escrito. El aviso de pago fallido ya lo tenía:
 // ahora usa el mismo arreglo del número.
+// 5-dic-2026: en el de pedido nuevo el link pasa por wa.html, que saluda con
+// «buenos días / buenas tardes / buenas noches» según la hora en que se abre.
 const test = require('node:test');
 const assert = require('node:assert');
 const https = require('https');
 const { EventEmitter } = require('events');
-const { numeroWhatsApp, linkWhatsApp } = require('../services/email');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { numeroWhatsApp, linkWhatsApp, linkWhatsAppPedido, nombreParaSaludo } = require('../services/email');
 
 // Captura lo que se le mandaría a Resend, sin red (igual que email-color-previa).
 function capturarCorreos() {
@@ -78,20 +83,71 @@ test('el link lleva el mensaje escrito y codificado', () => {
 
 test('pedido nuevo y pago confirmado traen el botón y el teléfono que abre WhatsApp', async () => {
   const [nuevo, pagado] = await correosDelDueno(base);
-  for (const c of [nuevo, pagado]) {
-    assert.match(c.html, /Escribirle por WhatsApp/, c.subject);
-    // El teléfono de la tabla también es link, y se ve como lo escribió el cliente.
-    assert.match(c.html, /<a href="https:\/\/wa\.me\/56912345678\?text=[^"]+"[^>]*>\+56 9 1234 5678<\/a>/, c.subject);
-  }
+  for (const c of [nuevo, pagado]) assert.match(c.html, /Escribirle por WhatsApp/, c.subject);
+  // Pedido nuevo (5-dic-2026): el link pasa por wa.html, que saluda según la
+  // hora en que el dueño lo abre; teléfono y nombre van después del «#».
+  const linkNuevo = 'https://deusbrand.cl/wa.html#tel=56912345678&amp;nombre=Camila';
+  assert.strictEqual(nuevo.html.split(linkNuevo).length - 1, 2, 'el teléfono de la tabla y el botón');
+  assert.ok(nuevo.html.includes(`<a href="${linkNuevo}" style="color:#0a7d2c;text-decoration:underline">+56 9 1234 5678</a>`), 'el teléfono se ve como lo escribió el cliente');
+  assert.ok(!nuevo.html.includes('wa.me'), 'ya no va el mensaje fijo');
+  // Pago confirmado: sigue directo a wa.me con su mensaje.
+  assert.match(pagado.html, /<a href="https:\/\/wa\.me\/56912345678\?text=[^"]+"[^>]*>\+56 9 1234 5678<\/a>/);
   const msj = c => decodeURIComponent(c.html.match(/wa\.me\/56912345678\?text=([^"]+)"/)[1]);
-  assert.strictEqual(msj(nuevo), 'Hola Camila, te escribo de DEUS Band por tu pedido de la DEUS Band negra.');
   assert.strictEqual(msj(pagado), 'Hola Camila, te escribo de DEUS Band: tu pago está confirmado y ya estamos preparando el envío de tu DEUS Band negra.');
+});
+
+test('el nombre del correo de pedido sale como para saludar', () => {
+  for (const [entrada, esperado] of [
+    ['Camila Rojas', 'Camila'], ['  nicolle   pérez ', 'Nicolle'], ['NICOLÁS', 'Nicolás'],
+    ['María José', 'María'], ['JoséLuis', 'JoséLuis'], ['', ''], [undefined, '']
+  ]) assert.strictEqual(nombreParaSaludo(entrada), esperado, String(entrada));
+  assert.strictEqual(linkWhatsAppPedido('912345678', 'Nicolás'), 'https://deusbrand.cl/wa.html#tel=56912345678&nombre=Nicol%C3%A1s');
+  assert.strictEqual(linkWhatsAppPedido('912345678', ''), 'https://deusbrand.cl/wa.html#tel=56912345678');
+  assert.strictEqual(linkWhatsAppPedido('abc', 'Nicolás'), '');
+});
+
+// Corre el script de wa.html como lo haría el teléfono, a la hora que se le diga.
+function abrirWa(hash, hora) {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'wa.html'), 'utf8');
+  const codigo = html.match(/<script id="wa">([\s\S]*?)<\/script>/)[1];
+  const els = {};
+  const el = id => (els[id] = els[id] || { id, textContent: '', href: '', hidden: true });
+  const fecha = class extends Date { getHours() { return hora; } };
+  const ctx = { location: { hash, replace(u) { this.fue = u; } }, document: { getElementById: el }, Date: fecha, URLSearchParams, encodeURIComponent };
+  vm.runInNewContext(codigo, ctx);
+  return { fue: ctx.location.fue, els };
+}
+
+test('wa.html saluda según la hora en que se abre el link, con el nombre del pedido', () => {
+  const texto = s => 'Hola Nicolás, ' + s + ', te hablo de Deus Brand. ¿Te puedo ayudar en algo en tu proceso de compra?';
+  for (const [hora, saludo] of [[6, 'buenos días'], [11, 'buenos días'], [12, 'buenas tardes'], [19, 'buenas tardes'], [20, 'buenas noches'], [23, 'buenas noches'], [0, 'buenas noches'], [5, 'buenas noches']]) {
+    const r = abrirWa('#tel=56912345678&nombre=Nicol%C3%A1s', hora);
+    assert.strictEqual(r.fue, 'https://wa.me/56912345678?text=' + encodeURIComponent(texto(saludo)), 'a las ' + hora);
+    assert.strictEqual(r.els.abrir.href, r.fue, 'el botón por si no se abre solo');
+    assert.strictEqual(r.els.abrir.hidden, false);
+    assert.strictEqual(r.els.mensaje.textContent, texto(saludo));
+  }
+  // Sin nombre: «Hola, buenas tardes, …».
+  assert.match(decodeURIComponent(abrirWa('#tel=56912345678', 15).fue), /\?text=Hola, buenas tardes, te hablo de Deus Brand\./);
+  // Un teléfono que no sirve no abre nada; lo raro del nombre no entra.
+  for (const malo of ['', '#tel=123', '#tel=abc&nombre=x', '#nombre=Ana']) {
+    const r = abrirWa(malo, 10);
+    assert.strictEqual(r.fue, undefined, malo);
+    assert.match(r.els.titulo.textContent, /no trae un teléfono válido/);
+  }
+  const raro = abrirWa('#tel=56912345678&nombre=' + encodeURIComponent('<b>Ana</b>\n' + 'x'.repeat(80)), 10);
+  assert.ok(!/[<>\n]/.test(raro.els.mensaje.textContent));
+  assert.ok(raro.els.mensaje.textContent.length < 160);
+  // Sin analíticas: el teléfono del cliente solo va a WhatsApp.
+  const html = fs.readFileSync(path.join(__dirname, '..', 'wa.html'), 'utf8');
+  assert.ok(!/googletagmanager|fbq\(|ttq\.|<script src/.test(html));
+  assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
 });
 
 test('sin teléfono (o con uno que no sirve) no aparece el botón ni un link roto', async () => {
   for (const phone of [undefined, 'abc']) {
     for (const c of await correosDelDueno({ ...base, customer: { name: 'Camila', phone } })) {
-      assert.ok(!c.html.includes('wa.me'), c.subject);
+      assert.ok(!c.html.includes('wa.me') && !c.html.includes('wa.html'), c.subject);
       assert.ok(!c.html.includes('Escribirle por WhatsApp'), c.subject);
     }
   }
