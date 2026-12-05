@@ -34,6 +34,7 @@ const pedidosPanel = require('./services/pedidos-panel');
 const buscarPedido_ = require('./services/buscar-pedido');
 const enviosStarken_ = require('./services/envios-starken');
 const etiquetasStarken_ = require('./services/etiquetas-starken');
+const ideasAnuncios_ = require('./services/ideas-anuncios');
 const rescate_ = require('./services/rescate');
 const vigiaCorreos_ = require('./services/vigia-correos');
 const avisosPush = require('./services/avisos-push');
@@ -1570,6 +1571,8 @@ const asistente = asistente_.crearAsistente({
   // Su Dashboard de envíos de Starken: estado y días de atraso de un envío.
   buscarEnvios: texto => enviosStarken.buscar(texto),
   resumenEnvios: async () => ({ ...(await enviosStarken.resumen()), lecturaDeEtiquetas: await etiquetasStarken.estado().catch(() => null) }),
+  // Las ideas de anuncios con imágenes de Higgsfield (más abajo, ideasAnuncios).
+  ideasAnuncios: () => ideasAnuncios.paraLaIA(),
   ejecutarAccion: async a => {
     if (a.tipo === 'pausar_campana') return metaAds.setStatus(a.campanaId, 'PAUSED');
     if (a.tipo === 'activar_campana') return metaAds.setStatus(a.campanaId, 'ACTIVE');
@@ -1872,6 +1875,31 @@ app.get('/admin/metricas/envios', async (req, res) => {
       ultimos60Pedidos: { pagados: pagados.length, conNumeroStarken: pagados.filter(p => p.enStarken).length, sinEnviarNiNumero: pagados.filter(p => !p.enviado).length }
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Ideas de anuncios con imágenes de Higgsfield (services/ideas-anuncios.js):
+// una tarea programada de Claude mira los anuncios de Meta 3 veces al día,
+// escribe ideas y genera sus imágenes en la cuenta de Higgsfield del dueño
+// (tope: 1.000 créditos por semana). Primero pregunta cuánto queda del tope y
+// qué ideas ya dio; al final manda la tanda. Usa la clave de métricas porque
+// esa tarea corre en el mismo entorno que la lee; esta es la única ruta con esa
+// clave que escribe, y solo agrega ideas (no toca anuncios, pedidos ni clientes).
+const ideasAnuncios = ideasAnuncios_.crearIdeas({ load: persist.load, save: persist.save, novedad: n => asistente.novedad(n) });
+app.get('/admin/metricas/ideas-anuncios', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await ideasAnuncios.paraLaTarea()); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/admin/ideas-anuncios', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await ideasAnuncios.recibir(req.body)); }
+  catch (e) {
+    if (!(e instanceof ideasAnuncios_.ErrorIdeas)) console.error('[ideas-anuncios]', e.message);
+    res.status(e instanceof ideasAnuncios_.ErrorIdeas ? 400 : 500).json({ error: e instanceof ideasAnuncios_.ErrorIdeas ? e.message : 'No se pudo guardar la tanda.' });
+  }
+});
+app.get('/admin/ideas-anuncios', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try { res.json(await ideasAnuncios.estado()); } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/admin/metricas/utilidad', async (req, res) => {

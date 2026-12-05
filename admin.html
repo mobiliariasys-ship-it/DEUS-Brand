@@ -666,6 +666,22 @@
   .ia-send svg{width:17px;height:17px;}
   .ia-pie{font-size:.62rem;color:#6f7890;margin-top:7px;text-align:center;}
   .ped-of{white-space:nowrap;user-select:all;-webkit-user-select:all;}
+  /* 🎨 Ideas de anuncios (IA + Higgsfield, 5-dic-2026) */
+  .ia-tanda{border-top:1px solid var(--border);padding:14px 0 4px;}
+  .ia-tanda:first-of-type{border-top:none;padding-top:4px;}
+  .ia-tanda-h{display:flex;justify-content:space-between;gap:8px;font-size:.78rem;color:var(--muted);margin-bottom:8px;}
+  .ia-analisis{font-size:.8rem;color:var(--muted);margin:0 0 10px;}
+  .ia-analisis summary{cursor:pointer;color:var(--ink);}
+  .idea-a{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;}
+  .idea-a h3{margin:0 0 6px;font-size:.95rem;}
+  .idea-a p{margin:0 0 8px;font-size:.82rem;color:var(--muted);}
+  .idea-a .idea-copy{color:var(--ink);background:var(--card);border-radius:8px;padding:8px 10px;}
+  .idea-imgs{display:flex;gap:8px;overflow-x:auto;margin:0 0 10px;-webkit-overflow-scrolling:touch;}
+  .idea-imgs a{flex:0 0 auto;}
+  .idea-imgs img{display:block;height:220px;width:auto;max-width:80vw;border-radius:10px;background:#000;object-fit:cover;}
+  .idea-acc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+  .idea-acc details{font-size:.75rem;color:var(--faint);width:100%;}
+  .idea-acc details summary{cursor:pointer;}
   /* Imágenes para la IA: botón para adjuntar, las elegidas antes de mandar y las del chat. */
   .ia-adj{background:#2b303a;border:1px solid #383e4b;color:#c3c9d4;width:36px;height:36px;border-radius:10px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:border-color .15s,color .15s;}
   .ia-adj:hover{border-color:#495162;color:#fff;}
@@ -837,6 +853,7 @@
       <button class="nav-i" onclick="irA('sec-checkout',this)"><span class="ico">🧾</span> Checkout</button>
       <button class="nav-i" onclick="irA('sec-gastoh',this)"><span class="ico">⏱️</span> Gasto por hora</button>
       <button class="nav-i" onclick="irA('sec-ads',this)"><span class="ico">📣</span> Ads</button>
+      <button class="nav-i" onclick="irA('sec-ideas',this)"><span class="ico">🎨</span> Ideas de anuncios</button>
       <button class="nav-i" onclick="irA('sec-canales',this)"><span class="ico">💸</span> Canales</button>
       <button class="nav-i" onclick="irA('sec-conducta',this)"><span class="ico">🧭</span> Conducta</button>
       <button class="nav-i" onclick="irA('sec-convierte',this)"><span class="ico">🎯</span> Convierte</button>
@@ -1258,6 +1275,17 @@
         <div class="ctr-nota" id="hora-nota"></div>
       </div>
       <div class="ads-grid" id="ads-grid"></div>
+    </section>
+
+    <!-- 🎨 Ideas de anuncios (pedido del dueño, 5-dic-2026): 3 veces al día una
+         tarea programada de Claude mira las fotos y resultados de los anuncios
+         de Meta, escribe ideas y genera sus imágenes en Higgsfield (tope de
+         1.000 créditos por semana). Llegan a /admin/ideas-anuncios
+         (services/ideas-anuncios.js). Nada se publica solo en Meta. -->
+    <section id="sec-ideas" class="plegable cerrada">
+      <div class="sec-h"><h2>🎨 Ideas de anuncios · IA + Higgsfield</h2><div class="sec-h-acc"><span class="pill" id="ideas-pill"></span><button class="btn ghost solo-abierta" onclick="cargarIdeasAnuncios()">Actualizar</button><button class="btn ghost plegar-btn" onclick="plegar('sec-ideas')">Mostrar ▾</button></div></div>
+      <p style="color:#777;font-size:.78rem;margin:0 0 12px">Llegan solas 3 veces al día: la IA mira las fotos y los resultados de tus anuncios y crea ideas con imágenes en tu cuenta de Higgsfield. Toca una imagen para verla grande y descargarla. Nada se sube solo a Meta: tú eliges cuál probar.</p>
+      <div id="ideas-lista"><p style="color:var(--muted);font-size:.82rem">Cargando…</p></div>
     </section>
 
     <!-- Conversión por fuente y dispositivo. El dato ya se guardaba (cuando
@@ -3985,6 +4013,49 @@
       btn.disabled = false; btn.textContent = 'Enviar';
     });
   }
+  // 🎨 Ideas de anuncios con imágenes de Higgsfield (services/ideas-anuncios.js).
+  var ideasAnuncios = [];
+  function cargarIdeasAnuncios(){
+    var caja=document.getElementById('ideas-lista'); if(!caja) return;
+    fetch(BASE+'/admin/ideas-anuncios?clave='+encodeURIComponent(clave)).then(function(r){ return r.json(); }).then(function(d){
+      if(d.error) throw new Error(d.error);
+      var p=d.presupuesto||{};
+      document.getElementById('ideas-pill').textContent=(p.gastadoSemana||0).toLocaleString('es-CL')+' de '+(p.tope||0).toLocaleString('es-CL')+' créditos · 7 días';
+      pintarIdeasAnuncios(d.tandas||[]);
+    }).catch(function(){ caja.innerHTML='<p style="color:var(--muted);font-size:.82rem">No se pudieron cargar las ideas. Revisa la conexión.</p>'; });
+  }
+  function urlImagenIdea(u){ return /^https:\/\//.test(String(u||'')) ? String(u).replace(/"/g,'%22') : ''; }
+  function pintarIdeasAnuncios(tandas){
+    var caja=document.getElementById('ideas-lista');
+    ideasAnuncios=[];
+    if(!tandas.length){ caja.innerHTML='<p style="color:var(--muted);font-size:.82rem">Todavía no llega ninguna tanda. La primera llega en la próxima vuelta de la IA.</p>'; return; }
+    caja.innerHTML=tandas.slice(0,10).map(function(t){
+      var f=new Date(t.fecha);
+      var h='<div class="ia-tanda"><div class="ia-tanda-h"><b>'+esc(f.toLocaleString('es-CL',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</b><span>'+(t.anuncios?esc(t.anuncios)+' anuncios mirados · ':'')+esc(t.creditos||0)+' créditos</span></div>';
+      if(t.analisis) h+='<details class="ia-analisis"><summary>Qué vio en tus anuncios</summary><p>'+esc(t.analisis)+'</p></details>';
+      (t.ideas||[]).forEach(function(i){
+        var k=ideasAnuncios.push(i)-1;
+        h+='<div class="idea-a"><h3>'+esc(i.titulo)+'</h3>';
+        var imgs=(i.imagenes||[]).map(function(im){ var u=urlImagenIdea(im.url); return u?'<a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt="'+esc(i.titulo)+'" loading="lazy"></a>':''; }).join('');
+        if(imgs) h+='<div class="idea-imgs">'+imgs+'</div>';
+        if(i.porque) h+='<p>'+esc(i.porque)+'</p>';
+        if(i.basadoEn) h+='<p style="font-size:.75rem">Basada en: '+esc(i.basadoEn)+'</p>';
+        if(i.texto||i.titular) h+='<p class="idea-copy">'+(i.titular?'<b>'+esc(i.titular)+'</b><br>':'')+esc(i.texto||'')+'</p>';
+        h+='<div class="idea-acc">'+((i.texto||i.titular)?'<button class="btn ghost" onclick="copiarIdeaAnuncio(this,'+k+')">Copiar texto</button>':'')+'<span style="font-size:.72rem;color:var(--faint)">Formato '+esc(i.formato||'')+'</span>';
+        if(i.prompt) h+='<details><summary>Instrucción que usó en Higgsfield</summary>'+esc(i.prompt)+'</details>';
+        h+='</div></div>';
+      });
+      return h+'</div>';
+    }).join('');
+  }
+  function copiarIdeaAnuncio(btn, k){
+    var i=ideasAnuncios[k]; if(!i) return;
+    var t=[i.titular, i.texto].filter(Boolean).join('\n\n');
+    var txt=btn.textContent;
+    var hecho=function(){ btn.textContent='¡Copiado!'; setTimeout(function(){ btn.textContent=txt; }, 1600); };
+    try { navigator.clipboard.writeText(t).then(hecho, function(){ prompt('Copia:', t); }); }
+    catch(e){ prompt('Copia:', t); }
+  }
   function copiarCodigosRuleta(btn, i){
     var t = i < 0
       ? codigosGenerados.map(function(c){ return c.codigo + ' — ' + c.premio.etiqueta; }).join('\n')
@@ -4025,7 +4096,7 @@
   function cargar(primera){
     fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(respuestaStats).then(function(d){
       intentosStats=0;
-      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); else if(puedeFijarIA() && prefFijaIA()) abrirIA(true); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
+      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarIdeasAnuncios(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); else if(puedeFijarIA() && prefFijaIA()) abrirIA(true); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
       // Con el chat de la IA abierto no se repinta el panel cada 5 s (trababa
       // la escritura en la web y en el celular): se guarda lo último y se
       // pinta al cerrarlo (cerrarIA). Los avisos de venta siguen igual.

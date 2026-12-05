@@ -57,12 +57,18 @@ test('la clave de métricas tolera espacios y un "Bearer " delante (así la mand
 test('las rutas de métricas son solo GET, con su propia clave por cabecera', () => {
   const rutas = SRV.match(/app\.(get|post|put|patch|delete|use)\('\/admin\/metricas[^']*'/g) || [];
   assert.deepStrictEqual(rutas.sort(), [
-    "app.get('/admin/metricas'", "app.get('/admin/metricas/anuncios'", "app.get('/admin/metricas/correos'", "app.get('/admin/metricas/envios'", "app.get('/admin/metricas/panel'", "app.get('/admin/metricas/seguridad'", "app.get('/admin/metricas/utilidad'"
+    "app.get('/admin/metricas'", "app.get('/admin/metricas/anuncios'", "app.get('/admin/metricas/correos'", "app.get('/admin/metricas/envios'", "app.get('/admin/metricas/ideas-anuncios'", "app.get('/admin/metricas/panel'", "app.get('/admin/metricas/seguridad'", "app.get('/admin/metricas/utilidad'"
   ]);
   assert.match(SRV, /process\.env\.METRICAS_KEY/);
   assert.match(SRV, /req\.get\('x-metricas-key'\)/, 'la clave va en la cabecera, no en la URL');
   assert.match(SRV, /req\.get\('authorization'\)/, 'también como Authorization: Bearer (secretos de red)');
   assert.ok(!/req\.query\.(clave|key)[^\n]*metricas/i.test(SRV), 'nunca por la URL');
+  // La única ruta que escribe con la clave de métricas: la tanda de ideas de
+  // anuncios de la tarea programada (5-dic-2026; solo agrega ideas e imágenes).
+  const escriben = [...SRV.matchAll(/app\.(post|put|patch|delete)\('([^']+)'[\s\S]{0,200}?claveMetricasOk/g)]
+    .filter(m => !/app\.(get|post|put|patch|delete|use)\(/.test(m[0].slice(5)))
+    .map(m => m[1] + ' ' + m[2]);
+  assert.deepStrictEqual(escriben, ['post /admin/ideas-anuncios']);
   // Las rutas que modifican siguen exigiendo la clave admin, no la de métricas
   for (const r of ['/admin/ads/budget', '/admin/ads/status', '/stock/ajustar', '/admin/resenas']) {
     const i = SRV.indexOf("'" + r + "'");

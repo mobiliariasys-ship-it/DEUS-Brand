@@ -146,6 +146,17 @@ Los N° de seguimiento de Starken (leídos de las etiquetas que manda el script
 se revisan igual, solo cantidades: `curl -sS https://deusbrand.cl/admin/metricas/envios`
 (tandas leídas, en espera, último error y cuántos pedidos pagados ya tienen su N°).
 
+Las ideas de anuncios con imágenes de Higgsfield (`services/ideas-anuncios.js`,
+pedido del dueño del 5-dic-2026: ideas + imágenes solas, sin videos, tope de
+1.000 créditos de Higgsfield por semana, 3 tandas al día) las hace una tarea
+programada de Claude con los conectores de Meta Ads y Higgsfield. Antes de
+generar lee cuánto queda del tope y qué ideas ya dio:
+`curl -sS https://deusbrand.cl/admin/metricas/ideas-anuncios`; al final manda la
+tanda con `POST https://deusbrand.cl/admin/ideas-anuncios` (misma clave de
+métricas: es la única ruta con esa clave que escribe, y solo agrega ideas).
+Salen en el panel («🎨 Ideas de anuncios») y la IA DEUS las lee con
+`ideas_anuncios`. Nunca crea, cambia ni publica anuncios en Meta.
+
 Los correos (por qué un aviso de venta no llegó) se leen igual:
 `curl -sS https://deusbrand.cl/admin/metricas/correos`. Trae `diagnostico` en
 palabras, si cada correo de venta llegó (`entrega`: en Resend «sent» NO es

@@ -61,6 +61,12 @@
       "area": "correos",
       "cambio": "El tope de correos masivos a Gmail (recordatorios y rescates de la ruleta) subió de 25 a 50 por hora desde la tarde del 5-dic, y mañana sigue en 50; desde el tercer día no tiene tope. Lo pidió el dueño tras el aviso de la IA: había 343 esperando y Gmail entregaba 69 de 73. Los rescates que no alcancen a salir antes de las 21:00 salen en la vuelta de mañana a las 14:00.",
       "mide": "recordatorios y rescates a Gmail en espera (debería vaciarse antes); que Gmail siga entregando (frenoGmail sin activarse)"
+    },
+    {
+      "fecha": "2026-12-05",
+      "area": "ia",
+      "cambio": "Nueva sección del panel «🎨 Ideas de anuncios»: 3 veces al día una tarea programada mira las fotos y resultados de los anuncios de Meta, escribe ideas y genera sus imágenes en Higgsfield (sin videos, tope de 1.000 créditos por semana). La IA DEUS las lee con ideas_anuncios. Nada se sube solo a Meta: el dueño elige cuál probar.",
+      "mide": "CTR y costo por compra de los anuncios nuevos hechos con estas ideas, comparados con los anteriores"
     }
   ]
 }
