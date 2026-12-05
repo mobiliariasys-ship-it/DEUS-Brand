@@ -132,7 +132,7 @@ test('cupo: cuenta los rechazos de Resend (sin la cuota ni las direcciones mal e
   await cupo.ajustarFreno({ total: 20, sin: 2 });
   await cupo.puedeMarketing('alguien@gmail.com', true);
   res = await cupo.resumen();
-  assert.deepStrictEqual(res.frenoGmail.rampa, { porHora: 25, enLaHora: 1, sube: new Date(suelto + 24 * HORA).toISOString(), luego: 50 }, 'el tope que eligió el dueño: 25 por hora');
+  assert.deepStrictEqual(res.frenoGmail.rampa, { porHora: 50, enLaHora: 1, sube: new Date(suelto + 24 * HORA).toISOString(), luego: 50 }, 'el tope que eligió el dueño: 50 por hora (lo subió de 25 el 5-dic-2026 en la tarde)');
   t = suelto + 24 * HORA + 1000;
   assert.deepStrictEqual((await cupo.resumen()).frenoGmail.rampa, { porHora: 50, enLaHora: 0, sube: new Date(suelto + 48 * HORA).toISOString(), luego: 0 }, 'el segundo día 50, y después sin tope');
   t = suelto + 2 * 24 * HORA + 1000;

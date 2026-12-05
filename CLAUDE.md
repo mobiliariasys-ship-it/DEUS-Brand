@@ -159,9 +159,9 @@ las promos salen desde ahí y su reputación no arrastra a los avisos de venta.
 marketing masivo a Gmail (recordatorios, rescate, carrito abandonado) espera
 solo, y el premio de un giro nuevo de la ruleta a Gmail no se manda: el código
 queda en la pantalla, que pide guardarlo (`correoEnPausa`, suma a `frenados`).
-Cuando Gmail vuelve a entregar, se reanuda de a poco: como mucho 25 y 50
+Cuando Gmail vuelve a entregar, se reanuda de a poco: como mucho 50
 correos masivos a Gmail por hora los dos primeros días (`vuelveDeAPoco`,
-`rampa`; el dueño eligió 25 el 5-dic-2026) y desde el tercero sin tope
+`rampa`; el dueño eligió 25 el 5-dic-2026 y esa tarde lo subió a 50) y desde el tercero sin tope
 (`FRENO_GMAIL=0` apaga todo esto). Si se estancan, el vigía de correos
 (`services/vigia-correos.js`) le avisa al dueño por la IA DEUS. La ruleta además
 pregunta «¿Quisiste decir …@gmail.com?» si el dominio parece mal escrito.

@@ -37,10 +37,12 @@ const MAX_ADJUNTOS = 1024 * 1024; // fotos de una reseña: si pesan más, se rei
 const FRENO_MIN = 10, FRENO_ON = 0.5, FRENO_OFF = 0.25;
 // Al soltarse el freno, el marketing masivo a Gmail vuelve de a poco: Google
 // pide no subir el volumen de golpe después de una pausa (Postmaster, 4-dic-2026).
-// Como mucho 25 por hora el primer día y 50 el segundo; desde el tercero, sin
-// tope (el dueño eligió 25 por hora el 5-dic-2026, antes 4, 8 y 16). Lo que no
-// alcanza a salir espera su turno en la próxima vuelta.
-const RAMPA_GMAIL = [25, 50];
+// Como mucho 50 por hora el primer día y el segundo; desde el tercero, sin
+// tope. El dueño eligió 25 por hora el 5-dic-2026 en la mañana (antes 4, 8 y
+// 16) y esa misma tarde lo subió a 50 desde ya: Gmail entregaba 69 de 73 y la
+// IA DEUS avisó que a 25 los rescates no alcanzaban a salir antes de las 21:00.
+// Lo que no alcanza a salir espera su turno en la próxima vuelta.
+const RAMPA_GMAIL = [50, 50];
 const HORA_MS = 60 * 60 * 1000;
 function proveedorDe(correo) {
   const d = String(correo || '').toLowerCase().split('@')[1] || '';

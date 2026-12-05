@@ -1646,7 +1646,7 @@ alFrenoGmail(f => {
   const g = f.gmail || {};
   const texto = f.activo
     ? 'Gmail está reteniendo los correos de la tienda (' + g.sinEntregar + ' de los últimos ' + g.total + ' sin entregar). Pausé los recordatorios, el rescate y el carrito abandonado a Gmail para no empeorarlo y que pasen los de las ventas. Se reanudan solos cuando Gmail vuelva a entregar.'
-    : 'Gmail volvió a entregar los correos de la tienda: el carrito abandonado a Gmail sale otra vez, y los recordatorios y el rescate a Gmail vuelven de a poco (como mucho 25 por hora el primer día y 50 el segundo; desde el tercero sin tope).';
+    : 'Gmail volvió a entregar los correos de la tienda: el carrito abandonado a Gmail sale otra vez, y los recordatorios y el rescate a Gmail vuelven de a poco (como mucho 50 por hora los dos primeros días; desde el tercero sin tope).';
   avisosPush.enviar({ tipo: 'correo', tag: 'deus-freno-gmail', title: f.activo ? '⏸️ Marketing a Gmail en pausa' : '▶️ Marketing a Gmail reanudado', body: texto })
     .catch(e => console.error('[push] freno:', e.message));
   asistente.novedad({ tipo: 'correos', alta: !!f.activo, texto }).catch(e => console.error('[asistente] freno:', e.message));
