@@ -507,4 +507,74 @@ async function getGastoHorario(desde, hasta, { campanas } = {}) {
   return { filas: Object.values(mapa), via: 'campañas', errorCuenta };
 }
 
-module.exports = { listCampaigns, listCampaignsConGasto, listAds, getInsights, getInsightsDiarios, getCtrHorario, getGastoDiarioCuenta, getGastoHorario, setStatus, updateBudget, duplicateCampaign };
+// ── Los anuncios con gasto y sus imágenes (ideas de anuncios, 5-dic-2026) ──
+// Para la tarea programada que mira las fotos y los resultados de los anuncios
+// y genera ideas en Higgsfield (services/ideas-anuncios.js). Desde el entorno
+// de esa tarea no se llega a las imágenes de Meta (fbcdn): el servidor las trae
+// y las entrega por /admin/metricas/creativos/:id/imagen. Solo lectura.
+const MAX_ANUNCIOS_CREATIVOS = 15;
+const MAX_BYTES_IMAGEN = 8 * 1024 * 1024;
+
+async function anunciosConCreativo(dias = 7) {
+  const { adAccountId } = creds();
+  const filas = await insightsCompletos(`/${adAccountId}/insights`, {
+    level: 'ad',
+    fields: 'ad_id,ad_name,campaign_name,spend,impressions,ctr,cpc,inline_link_clicks,frequency,actions,cost_per_action_type',
+    time_range: rangoHastaHoy(dias, 7)
+  });
+  const conGasto = filas.filter(f => Number(f.spend) > 0)
+    .sort((a, b) => Number(b.spend) - Number(a.spend))
+    .slice(0, MAX_ANUNCIOS_CREATIVOS);
+  if (!conGasto.length) return [];
+  const det = await llamar('/', { params: { ids: conGasto.map(f => f.ad_id).join(','), fields: 'effective_status,creative{id,object_type,body,title,image_url,video_id}' } });
+  return conGasto.map(f => {
+    const d = (det && det[f.ad_id]) || {};
+    const c = d.creative || {};
+    const { resultados, costoPorResultado } = extraerCompras(f);
+    return {
+      id: f.ad_id,
+      nombre: f.ad_name || '',
+      campana: f.campaign_name || '',
+      estado: d.effective_status || null,
+      tipo: c.video_id || c.object_type === 'VIDEO' ? 'video' : 'imagen',
+      texto: String(c.body || '').slice(0, 1200),
+      titular: String(c.title || '').slice(0, 200),
+      creativo: c.id || null,
+      gasto: Math.round(Number(f.spend) || 0),
+      impresiones: Number(f.impressions) || 0,
+      ctr: Math.round((Number(f.ctr) || 0) * 100) / 100,
+      cpc: Math.round(Number(f.cpc) || 0),
+      clicsEnlace: Number(f.inline_link_clicks) || 0,
+      frecuencia: Math.round((Number(f.frequency) || 0) * 100) / 100,
+      compras: resultados,
+      costoPorCompra: costoPorResultado != null ? Math.round(costoPorResultado) : null
+    };
+  });
+}
+
+// La imagen de un creativo: la foto del anuncio o, si es video, su portada más
+// grande (si Meta no la da, la miniatura a 1080). Devuelve { tipo, datos }.
+async function imagenCreativo(creativoId) {
+  if (!/^\d{5,25}$/.test(String(creativoId || ''))) throw new Error('Creativo inválido');
+  const c = await llamar(`/${creativoId}`, { params: { fields: 'object_type,image_url,video_id,thumbnail_url', thumbnail_width: 1080, thumbnail_height: 1080 } });
+  let url = c.image_url || '';
+  if (!url && c.video_id) {
+    try {
+      const v = await llamar(`/${c.video_id}`, { params: { fields: 'thumbnails{uri,width,height,is_preferred}' } });
+      const ts = (v.thumbnails && v.thumbnails.data) || [];
+      const t = ts.find(x => x.is_preferred) || ts.slice().sort((a, b) => (b.width || 0) - (a.width || 0))[0];
+      if (t && t.uri) url = t.uri;
+    } catch { /* sin permiso sobre el video: queda la miniatura */ }
+  }
+  if (!url) url = c.thumbnail_url || '';
+  if (!/^https:\/\//.test(url)) throw new Error('Ese anuncio no tiene imagen');
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Meta no entregó la imagen (${r.status})`);
+  const tipo = String(r.headers.get('content-type') || '').split(';')[0].trim();
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(tipo)) throw new Error('Meta no entregó una imagen');
+  const datos = Buffer.from(await r.arrayBuffer());
+  if (datos.length > MAX_BYTES_IMAGEN) throw new Error('La imagen pesa demasiado');
+  return { tipo, datos };
+}
+
+module.exports = { anunciosConCreativo, imagenCreativo, listCampaigns, listCampaignsConGasto, listAds, getInsights, getInsightsDiarios, getCtrHorario, getGastoDiarioCuenta, getGastoHorario, setStatus, updateBudget, duplicateCampaign };

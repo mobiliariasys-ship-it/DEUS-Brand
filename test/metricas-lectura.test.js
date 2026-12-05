@@ -57,7 +57,7 @@ test('la clave de métricas tolera espacios y un "Bearer " delante (así la mand
 test('las rutas de métricas son solo GET, con su propia clave por cabecera', () => {
   const rutas = SRV.match(/app\.(get|post|put|patch|delete|use)\('\/admin\/metricas[^']*'/g) || [];
   assert.deepStrictEqual(rutas.sort(), [
-    "app.get('/admin/metricas'", "app.get('/admin/metricas/anuncios'", "app.get('/admin/metricas/correos'", "app.get('/admin/metricas/envios'", "app.get('/admin/metricas/ideas-anuncios'", "app.get('/admin/metricas/panel'", "app.get('/admin/metricas/seguridad'", "app.get('/admin/metricas/utilidad'"
+    "app.get('/admin/metricas'", "app.get('/admin/metricas/anuncios'", "app.get('/admin/metricas/correos'", "app.get('/admin/metricas/creativos'", "app.get('/admin/metricas/creativos/:id/imagen'", "app.get('/admin/metricas/envios'", "app.get('/admin/metricas/ideas-anuncios'", "app.get('/admin/metricas/panel'", "app.get('/admin/metricas/seguridad'", "app.get('/admin/metricas/utilidad'"
   ]);
   assert.match(SRV, /process\.env\.METRICAS_KEY/);
   assert.match(SRV, /req\.get\('x-metricas-key'\)/, 'la clave va en la cabecera, no en la URL');

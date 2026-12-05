@@ -1884,6 +1884,34 @@ app.get('/admin/metricas/envios', async (req, res) => {
 // qué ideas ya dio; al final manda la tanda. Usa la clave de métricas porque
 // esa tarea corre en el mismo entorno que la lee; esta es la única ruta con esa
 // clave que escribe, y solo agrega ideas (no toca anuncios, pedidos ni clientes).
+// Los anuncios con gasto (últimos N días, 7 por defecto) con sus números y la
+// imagen de cada uno, para que la tarea de ideas mire las fotos: desde su
+// entorno no se llega a las imágenes de Meta, así que el servidor las trae.
+// Solo lectura y sin datos de clientes.
+app.get('/admin/metricas/creativos', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try {
+    const dias = Math.min(30, Math.max(1, parseInt(req.query.dias, 10) || 7));
+    const anuncios = await metaAds.anunciosConCreativo(dias);
+    res.json({ dias, anuncios: anuncios.map(a => ({ ...a, imagen: a.creativo ? '/admin/metricas/creativos/' + a.creativo + '/imagen' : null })) });
+  } catch (e) { errorAds(res, e); }
+});
+const imagenesCreativos = new Map();
+app.get('/admin/metricas/creativos/:id/imagen', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  const id = String(req.params.id || '');
+  if (!/^\d{5,25}$/.test(id)) return res.status(400).json({ error: 'Creativo inválido' });
+  try {
+    let img = imagenesCreativos.get(id);
+    if (!img || Date.now() - img.t > 60 * 60 * 1000) {
+      img = { t: Date.now(), ...(await metaAds.imagenCreativo(id)) };
+      imagenesCreativos.set(id, img);
+      if (imagenesCreativos.size > 40) imagenesCreativos.delete(imagenesCreativos.keys().next().value);
+    }
+    res.set('Cache-Control', 'private, max-age=600');
+    res.type(img.tipo).send(img.datos);
+  } catch (e) { res.status(502).json({ error: e.message }); }
+});
 const ideasAnuncios = ideasAnuncios_.crearIdeas({ load: persist.load, save: persist.save, novedad: n => asistente.novedad(n) });
 app.get('/admin/metricas/ideas-anuncios', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;

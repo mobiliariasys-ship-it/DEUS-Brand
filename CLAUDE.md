@@ -151,7 +151,10 @@ pedido del dueño del 5-dic-2026: ideas + imágenes solas, sin videos, tope de
 1.000 créditos de Higgsfield por semana, 3 tandas al día) las hace una tarea
 programada de Claude con los conectores de Meta Ads y Higgsfield. Antes de
 generar lee cuánto queda del tope y qué ideas ya dio:
-`curl -sS https://deusbrand.cl/admin/metricas/ideas-anuncios`; al final manda la
+`curl -sS https://deusbrand.cl/admin/metricas/ideas-anuncios`; los anuncios con
+gasto, sus números y la imagen de cada uno (desde aquí no se llega a las
+imágenes de Meta, las trae el servidor):
+`curl -sS https://deusbrand.cl/admin/metricas/creativos` y su `imagen`; al final manda la
 tanda con `POST https://deusbrand.cl/admin/ideas-anuncios` (misma clave de
 métricas: es la única ruta con esa clave que escribe, y solo agrega ideas).
 Salen en el panel («🎨 Ideas de anuncios») y la IA DEUS las lee con

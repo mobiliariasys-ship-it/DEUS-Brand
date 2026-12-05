@@ -165,3 +165,46 @@ test('el panel tiene la sección, la carga con su clave y pinta sin abrirle la p
   ctx.pintarIdeasAnuncios([]);
   assert.match(caja.innerHTML, /Todavía no llega ninguna tanda/);
 });
+
+test('el servidor entrega los anuncios con gasto, sus números y la imagen de cada uno (videos: su portada)', async () => {
+  process.env.META_ADS_ACCESS_TOKEN = 'token-de-prueba';
+  process.env.META_AD_ACCOUNT_ID = 'act_prueba';
+  const meta = require('../services/meta-ads');
+  const orig = global.fetch;
+  const pedidas = [];
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  global.fetch = async url => {
+    const u = new URL(String(url));
+    pedidas.push(u.pathname + u.search);
+    const json = d => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => d });
+    if (u.pathname.endsWith('/act_prueba/insights')) return json({ data: [
+      { ad_id: '111', ad_name: 'Video ventas', campaign_name: 'solid', spend: '788344', impressions: '222916', ctr: '1.2812', cpc: '275.3', inline_link_clicks: '2091', frequency: '1.93', actions: [{ action_type: 'omni_purchase', value: '23' }], cost_per_action_type: [{ action_type: 'omni_purchase', value: '34276.7' }] },
+      { ad_id: '222', ad_name: 'Sin gasto', spend: '0' },
+      { ad_id: '333', ad_name: 'Foto', campaign_name: 'solid', spend: '194680', impressions: '66054', ctr: '0.73', cpc: '401', actions: [] }
+    ] });
+    if (u.pathname.endsWith('/v26.0/') && u.searchParams.get('ids') === '111,333') return json({
+      111: { effective_status: 'ACTIVE', creative: { id: '90001', object_type: 'VIDEO', body: 'Potencia tu rendimiento', video_id: '7001' } },
+      333: { effective_status: 'PAUSED', creative: { id: '90003', object_type: 'SHARE', body: 'Foto', title: 'DEUS Band', image_url: 'https://scontent.ejemplo.net/foto.jpg' } }
+    });
+    if (u.pathname.endsWith('/90001')) return json({ object_type: 'VIDEO', video_id: '7001', thumbnail_url: 'https://scontent.ejemplo.net/mini.jpg' });
+    if (u.pathname.endsWith('/7001')) return json({ thumbnails: { data: [{ uri: 'https://scontent.ejemplo.net/chica.jpg', width: 200 }, { uri: 'https://scontent.ejemplo.net/portada.jpg', width: 1080, is_preferred: true }] } });
+    if (u.hostname === 'scontent.ejemplo.net') return { ok: true, status: 200, headers: { get: k => (k === 'content-type' ? 'image/jpeg' : null) }, arrayBuffer: async () => PNG };
+    throw new Error('pedido inesperado ' + u);
+  };
+  try {
+    const lista = await meta.anunciosConCreativo(7);
+    assert.deepStrictEqual(lista.map(a => [a.id, a.tipo, a.estado, a.creativo]), [['111', 'video', 'ACTIVE', '90001'], ['333', 'imagen', 'PAUSED', '90003']], 'solo los con gasto, el que más gastó primero');
+    assert.deepStrictEqual([lista[0].gasto, lista[0].ctr, lista[0].cpc, lista[0].compras, lista[0].costoPorCompra, lista[0].frecuencia], [788344, 1.28, 275, 23, 34277, 1.93]);
+    assert.strictEqual(lista[1].compras, 0);
+    assert.strictEqual(lista[1].costoPorCompra, null);
+    const img = await meta.imagenCreativo('90001');
+    assert.strictEqual(img.tipo, 'image/jpeg');
+    assert.ok(pedidas.some(p => p.includes('/portada.jpg')), 'del video trae la portada grande');
+    await assert.rejects(meta.imagenCreativo('../act_prueba'), /Creativo inválido/);
+  } finally { global.fetch = orig; }
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  for (const r of ['/admin/metricas/creativos', '/admin/metricas/creativos/:id/imagen']) {
+    const i = server.indexOf("app.get('" + r + "'");
+    assert.ok(i > 0 && /claveMetricasOk\(req, res\)/.test(server.slice(i, i + 200)), r);
+  }
+});
