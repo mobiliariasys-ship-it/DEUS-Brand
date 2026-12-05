@@ -137,7 +137,9 @@ function crearCupo({
   // ¿Puede salir un correo de marketing? { ok } o { ok:false, motivo } (el
   // motivo dice "quota" para que los envíos en tanda se detengan como cuando
   // Resend se queda sin cupo, y sigan en su próxima vuelta).
-  async function puedeMarketing(to, masivo) {
+  // `opciones.sinRampa`: el carrito abandonado (uno por persona, lo provoca ella
+  // misma al empezar a pagar) no espera la vuelta de a poco, pero cuenta en ella.
+  async function puedeMarketing(to, masivo, opciones = {}) {
     await cargar();
     const t = ahora();
     podar(t);
@@ -147,7 +149,7 @@ function crearCupo({
       return { ok: false, motivo: 'Gmail está reteniendo los correos del dominio (quota): el marketing a Gmail espera para que pasen los de las ventas' };
     }
     const tope = masivo && proveedorDe(to) === 'gmail' ? topeRampa(t) : 0;
-    if (tope && st.gmailMasivo.length >= tope) {
+    if (tope && !opciones.sinRampa && st.gmailMasivo.length >= tope) {
       return { ok: false, motivo: 'Gmail recién volvió a entregar (quota): el marketing a Gmail vuelve de a poco, ' + tope + ' por hora' };
     }
     let motivo = '';
@@ -165,6 +167,19 @@ function crearCupo({
     st.retenidos.push(t);
     guardar();
     return { ok: false, motivo };
+  }
+
+  // ¿Ya salieron a Gmail los correos masivos que permite esta hora de la vuelta
+  // de a poco? El rescate y los recordatorios lo miran antes de preparar cada
+  // correo: ese espera su turno (sin gastar un código ni contar como falla) y
+  // siguen con los que no son de Gmail (5-dic-2026: antes el primero que
+  // chocaba con el tope detenía la tanda entera).
+  function rampaLlena(to) {
+    if (proveedorDe(to) !== 'gmail') return false;
+    if (!st) { cargar().catch(() => {}); return false; }
+    const t = ahora();
+    const tope = topeRampa(t);
+    return !!tope && st.gmailMasivo.filter(x => t - x < HORA_MS).length >= tope;
   }
 
   // Lo que respondió Resend a un correo ('venta' o 'marketing'). `extra.alDueno`:
@@ -318,7 +333,7 @@ function crearCupo({
     };
   }
 
-  return { puedeMarketing, registrar, encolar, reintentar, resumen, ventaPorOtroLado, ventasPorRevisar, prueba, frenoActivo, ajustarFreno, anotarFrenado, _estado: () => st };
+  return { puedeMarketing, registrar, encolar, reintentar, resumen, ventaPorOtroLado, ventasPorRevisar, prueba, frenoActivo, rampaLlena, ajustarFreno, anotarFrenado, _estado: () => st };
 }
 
 let instancia = null;

@@ -79,8 +79,10 @@ async function enviarCorreoRecuperacion(pedido) {
       </div>
     </div>`;
   const ref = String(pedido.preference_id || Date.now()).slice(-6);
-  await enviarCorreo(`${nombre}, tu DEUS Band te está esperando 🖤 #${ref}`, html, null, pedido.customer.email, undefined, 'masivo');
-  console.log(`[recovery] correo de recuperación enviado a ${pedido.customer.email}`);
+  // 'carrito': respeta el freno de Gmail, pero no espera la vuelta de a poco
+  // (es uno por persona y, si no sale ahora, se pierde).
+  const ok = await enviarCorreo(`${nombre}, tu DEUS Band te está esperando 🖤 #${ref}`, html, null, pedido.customer.email, undefined, 'carrito');
+  console.log(ok ? `[recovery] correo de recuperación enviado a ${pedido.customer.email}` : `[recovery] no salió el correo de recuperación a ${pedido.customer.email}`);
 }
 
 module.exports = { programarRecuperacion, marcarPagado, marcarPagadoPorEmail };

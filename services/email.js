@@ -32,7 +32,7 @@ const filaResend = { venta: [], marketing: [] };
 let ultimaLlamada = 0, atendiendo = false;
 function turnoResend(clase) {
   return new Promise(resolve => {
-    filaResend[clase === 'marketing' ? 'marketing' : 'venta'].push(resolve);
+    filaResend[clase === 'venta' ? 'venta' : 'marketing'].push(resolve); // 'masivo' y 'carrito' no se adelantan a las ventas
     atenderFila();
   });
 }
@@ -56,13 +56,15 @@ function enviarViaResend(subject, html, attachments, to, cabeceras, clase) {
 
 // Igual que enviarViaResend, pero dice QUÉ respondió Resend ({ ok, status,
 // cuerpo, id }). `clase`: 'venta' (por defecto: pedidos, pagos, confirmación
-// y envío) o 'marketing' (ruleta, recordatorios, rescate, 11:11, carrito
-// abandonado). Los de venta pasan primero y se reintentan al momento.
+// y envío), 'marketing' (el premio de la ruleta), 'masivo' (recordatorios,
+// rescate, 11:11) o 'carrito' (carrito abandonado: como el masivo, pero no
+// espera la vuelta de a poco a Gmail). Los de venta pasan primero y se
+// reintentan al momento.
 async function resendDetallado(subject, html, attachments, to, cabeceras, clase = 'venta') {
   if (!process.env.RESEND_API_KEY) return llamarResend(subject, html, attachments, to, cabeceras); // sin Resend no hay fila ni cupo
-  const marketing = clase === 'marketing' || clase === 'masivo';
+  const marketing = clase === 'marketing' || clase === 'masivo' || clase === 'carrito';
   if (marketing) {
-    const p = await cupo.puedeMarketing(to, clase === 'masivo');
+    const p = await cupo.puedeMarketing(to, clase !== 'marketing', { sinRampa: clase === 'carrito' });
     if (!p.ok) return { ok: false, status: 429, cuerpo: p.motivo };
   }
   let r;
@@ -175,7 +177,7 @@ async function enviarCorreo(subject, html, attachments, to, cabeceras, clase = '
   }
   const r = await resendDetallado(subject, html, attachments, to, cabeceras, clase);
   if (r.ok) return true;
-  if (clase === 'marketing' || clase === 'masivo') return false;
+  if (clase === 'marketing' || clase === 'masivo' || clase === 'carrito') return false;
   // El Gmail del dueño solo le escribe al dueño: a un cliente, nunca (lo pidió
   // el dueño, 4-dic-2026: lo que recibe el cliente sale siempre de DEUS). Si
   // Resend falla, el correo del cliente queda en cola y se reintenta por Resend.
@@ -467,8 +469,11 @@ function avisarFreno(f) {
   console.log('[email] freno por Gmail:', f.activo ? 'puesto' : 'suelto', JSON.stringify(f.gmail));
   for (const cb of alFrenoGmailCbs) { try { cb(f); } catch (e) { console.error('[email] alFrenoGmail:', e.message); } }
 }
-// Para el rescate y los recordatorios: ¿el marketing a este correo espera?
+// ¿El marketing a este correo espera por el freno de Gmail? (premio de la ruleta)
 const frenadoPara = correo => cupo.frenoActivo() && proveedorDe(correo) === 'gmail';
+// Para el rescate y los recordatorios: ¿este correo espera su turno? Por el
+// freno o porque ya salieron los de esta hora de la vuelta de a poco a Gmail.
+const esperaGmailPara = correo => frenadoPara(correo) || cupo.rampaLlena(correo);
 // El premio de un giro nuevo, con el freno puesto y un correo de Gmail: no se
 // manda (el código ya sale en la pantalla con «Copiar») y se suma a los
 // frenados. Cada correo que Gmail retiene le sigue bajando la reputación al
@@ -1409,4 +1414,4 @@ async function enviarGanadorSorteo(datos) {
   return ok;
 }
 
-module.exports = { alFrenoGmail, frenadoPara, premioEnPausa, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };
+module.exports = { alFrenoGmail, frenadoPara, esperaGmailPara, premioEnPausa, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };

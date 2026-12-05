@@ -30,6 +30,7 @@ const MAX_FALLOS_SEGUIDOS = 3;
 const DIA_MS = 24 * 60 * 60 * 1000;
 const HORA_DIARIA = 14;          // la vuelta diaria sale a las 14:00 de Chile…
 const HASTA_HORA = 16;           // …o hasta las 16:00 si el servidor estaba dormido (si no, al otro día)
+const HASTA_REINTENTO = 21;      // los de Gmail que esperaron su turno se reintentan ese día hasta las 21:00
 const diaChile = t => { const p = partesChile(t); return `${p.y}-${String(p.mo).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`; };
 
 // Mediodía del día siguiente (hora de Chile): cuándo vence el código.
@@ -102,10 +103,12 @@ function crearRescate({ load, save, ruleta, enviar, ahora = () => Date.now(), es
 
   async function correr(cola) {
     let seguidos = 0;
+    const esperan = [];
     for (const p of cola) {
-      // Freno por Gmail (services/cupo-correos.js): sin código ni correo; queda
-      // para la vuelta de otro día.
-      if (frenadoPara(p.email)) { trabajo.frenados = (trabajo.frenados || 0) + 1; continue; }
+      // Freno por Gmail o su vuelta de a poco (services/cupo-correos.js): sin
+      // código ni correo; espera su turno y se reintenta en las vueltas
+      // siguientes del mismo día (revisarDiario) o en la de otro día.
+      if (frenadoPara(p.email)) { trabajo.frenados = (trabajo.frenados || 0) + 1; esperan.push(p.clave); continue; }
       const t1 = ahora(), vence = venceRescate(t1);
       let r;
       try {
@@ -124,15 +127,18 @@ function crearRescate({ load, save, ruleta, enviar, ahora = () => Date.now(), es
       await esperar(PAUSA_MS);
     }
     if (trabajo.estado === 'enviando') trabajo.estado = 'listo';
-    if (trabajo.frenados && !trabajo.motivo) trabajo.motivo = trabajo.frenados + ' a Gmail quedaron para otro día: Gmail está reteniendo los correos de la tienda y el marketing espera para que pasen los de las ventas.';
+    if (trabajo.frenados && !trabajo.motivo) trabajo.motivo = trabajo.frenados + ' a Gmail esperan su turno: Gmail está reteniendo los correos de la tienda o recién vuelve a entregar, y el marketing a Gmail sale de a poco. Se reintentan solos hasta las 21:00 (si no, en la vuelta de mañana).';
     trabajo.fin = new Date(ahora()).toISOString();
+    estado.esperan = esperan.length ? { dia: diaChile(ahora()), claves: esperan } : null;
+    await guardar();
   }
 
   // El dueño aprieta "Enviar": salen los primeros correos, de a uno.
-  async function iniciar(fuentes, { maximo } = {}) {
+  async function iniciar(fuentes, { maximo, solo } = {}) {
     await cargar();
     if (trabajo && trabajo.estado === 'enviando') return publico();
     let lista = audiencia(fuentes, { bajas: await bajasDe(), yaRescatados: Object.keys(estado.enviados), ahora: ahora() });
+    if (Array.isArray(solo)) { const s = new Set(solo); lista = lista.filter(p => s.has(p.clave)); }
     const n = Number(maximo);
     if (Number.isInteger(n) && n > 0) lista = lista.slice(0, n);
     trabajo = { estado: 'enviando', total: lista.length, enviados: 0, fallidos: 0, motivo: '', inicio: new Date(ahora()).toISOString(), fin: null };
@@ -168,8 +174,17 @@ function crearRescate({ load, save, ruleta, enviar, ahora = () => Date.now(), es
   async function revisarDiario(fuentes) {
     await cargar();
     const t = ahora(), h = partesChile(t).h, hoy = diaChile(t);
-    if (h < HORA_DIARIA || h >= HASTA_HORA || estado.ultimoDiario === hoy) return false;
     if (trabajo && trabajo.estado === 'enviando') return false;
+    // Ya salió la de hoy: los de Gmail que esperaron su turno (freno o vuelta
+    // de a poco) se reintentan en cada vuelta hasta las 21:00, solo ellos.
+    if (estado.ultimoDiario === hoy) {
+      const e = estado.esperan;
+      if (!e || e.dia !== hoy || !e.claves || !e.claves.length || h < HORA_DIARIA || h >= HASTA_REINTENTO) return false;
+      if (e.claves.every(c => frenadoPara(c))) return false;   // todos siguen esperando: no hay a quién mandar
+      await iniciar(fuentes, { solo: e.claves });
+      return true;
+    }
+    if (h < HORA_DIARIA || h >= HASTA_HORA) return false;
     estado.ultimoDiario = hoy;
     await guardar();
     await iniciar(fuentes);
@@ -186,7 +201,7 @@ function rescate() {
   if (!unico) {
     const persist = require('./persist');
     const { enviarRescate } = require('./email');
-    unico = crearRescate({ load: persist.load, save: persist.save, ruleta: require('./ruleta').servicio(), enviar: enviarRescate, frenadoPara: correo => require('./email').frenadoPara(correo) });
+    unico = crearRescate({ load: persist.load, save: persist.save, ruleta: require('./ruleta').servicio(), enviar: enviarRescate, frenadoPara: correo => require('./email').esperaGmailPara(correo) });
   }
   return unico;
 }
@@ -199,4 +214,4 @@ function iniciar(fuentes) {
   setInterval(vuelta, 10 * 60 * 1000).unref();
 }
 
-module.exports = { audiencia, crearRescate, rescate, iniciar, venceRescate, momentoSegundo, CAMPANA, PREMIO, SEGUNDO_MS, HORA_DIARIA };
+module.exports = { audiencia, crearRescate, rescate, iniciar, venceRescate, momentoSegundo, CAMPANA, PREMIO, SEGUNDO_MS, HORA_DIARIA, HASTA_REINTENTO };

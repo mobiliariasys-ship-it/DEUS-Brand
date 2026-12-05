@@ -448,7 +448,8 @@ test('cada correo va con su clase: marketing marcado, ventas sin marcar (van pri
     const i = src.indexOf('async function ' + f + '(');
     assert.match(src.slice(i, src.indexOf('\nasync function ', i + 10)), /'marketing'\);/, f + ': el premio lo pidió la persona, sale igual');
   }
-  assert.match(fs.readFileSync(path.join(RAIZ, 'services', 'recovery.js'), 'utf8'), /pedido\.customer\.email, undefined, 'masivo'\);/);
+  // El carrito abandonado: respeta el freno por Gmail, pero no espera la vuelta de a poco (5-dic-2026).
+  assert.match(fs.readFileSync(path.join(RAIZ, 'services', 'recovery.js'), 'utf8'), /pedido\.customer\.email, undefined, 'carrito'\);/);
   for (const f of ['enviarPedidoNuevo', 'enviarPagoConfirmado', 'enviarConfirmacionCliente', 'enviarEnvioDespachado', 'enviarPagoFallido']) {
     const i = src.indexOf('async function ' + f + '(');
     assert.ok(i > 0, f);
@@ -458,7 +459,10 @@ test('cada correo va con su clase: marketing marcado, ventas sin marcar (van pri
   }
   const rec = fs.readFileSync(path.join(RAIZ, 'services', 'recordatorios.js'), 'utf8');
   assert.ok(rec.indexOf('if (frenadoPara(datos.email)) continue;') > 0 && rec.indexOf('if (frenadoPara(datos.email)) continue;') < rec.indexOf('r = await enviar(datos);'), 'el recordatorio a Gmail espera sin contar falla');
-  assert.match(fs.readFileSync(path.join(RAIZ, 'services', 'rescate.js'), 'utf8'), /frenadoPara: correo => require\('\.\/email'\)\.frenadoPara\(correo\)/);
+  // El rescate y los recordatorios esperan por el freno o por la vuelta de a poco a Gmail.
+  for (const f of ['rescate.js', 'recordatorios.js']) {
+    assert.match(fs.readFileSync(path.join(RAIZ, 'services', f), 'utf8'), /frenadoPara: correo => require\('\.\/email'\)\.esperaGmailPara\(correo\)/, f);
+  }
   const srv = fs.readFileSync(path.join(RAIZ, 'server.js'), 'utf8');
   assert.match(srv, /alFrenoGmail\(f => \{/);
   assert.match(srv, /app\.get\('\/admin\/metricas\/correos', async \(req, res\) => \{\n {2}if \(!claveMetricasOk\(req, res\)\) return;/);
