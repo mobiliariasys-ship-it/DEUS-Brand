@@ -531,6 +531,7 @@
   .stat .t-d{font-size:.78rem;color:#9aa6aa;margin-top:7px;line-height:1.4;min-height:1.1em;}
   .stat .t-sp svg{display:block;width:100%;height:30px;margin-top:8px;}
   .t-up{color:#69c46d;font-weight:700;} .t-down{color:#e07a6a;font-weight:700;}
+  .stat .t-d small{font-size:.92em;color:#7f8b90;}
   .alerta.verde{background:rgba(105,196,109,.10);border-color:rgba(105,196,109,.4);border-left-color:#69c46d;}
   .alerta.ambar{background:rgba(242,193,78,.10);border-color:rgba(242,193,78,.4);border-left-color:#f2c14e;}
   .alerta.verde b{color:#7fd589;} .alerta.ambar b{color:#f2c14e;}
@@ -844,7 +845,9 @@
       <div class="stat hero" style="cursor:pointer" onclick="irA('sec-ruleta')" title="Ver los correos por día"><div class="k">Correos hoy</div><div class="v" id="s-correos-hoy">— <small id="s-correos-pct"></small></div><div class="t-d" id="s-correos-hoy-m"></div><div class="t-sp" id="t-correos-sp"></div></div>
       <!-- Fila 2: tráfico en vivo, ventas y stock. Ventas del periodo = el
            elegido en la barra de abajo (semana, mes, etc.). -->
-      <div class="stat live"><div class="k"><span class="dot on"></span>Viendo ahora</div><div class="v" id="s-live">0</div></div>
+      <!-- Abajo, la última hora vs el promedio de ese tramo del día (pedido
+           del dueño, 5-dic-2026). Ver pintarUltimaHora(). -->
+      <div class="stat live"><div class="k"><span class="dot on"></span>Viendo ahora</div><div class="v" id="s-live">0</div><div class="t-d" id="t-hora"></div></div>
       <div class="stat"><div class="k">Visitas hoy</div><div class="v" id="s-vhoy">0</div><div class="t-d" id="t-vis-d"></div><div class="t-sp" id="t-vis-sp"></div></div>
       <div class="stat"><div class="k">Tiempo promedio <span onclick="resetTiempo()" title="Reiniciar el promedio (limpia tu tiempo)" style="margin-left:auto;cursor:pointer;color:#777;font-size:.8rem">⟳</span></div><div class="v" id="s-tprom">—</div></div>
       <div class="stat gold"><div class="k" id="s-perv-k">Ventas del periodo</div><div class="v" id="s-perv">— <small id="s-perv-m"></small></div></div>
@@ -2992,8 +2995,24 @@
     document.addEventListener('visibilitychange', function(){ if (!document.hidden && clave && IA.st) cargarAsistente(); });
   })();
 
+  // Visitas de los últimos 60 minutos y si son más o menos que el promedio de
+  // ese mismo tramo del día en los días anteriores (lo calcula el servidor:
+  // metrics.ultimaHora). Con pocos días de historia, lo dice.
+  function pintarUltimaHora(u){
+    if (!u) { ponerHTML('t-hora', ''); return; }
+    var tramo = u.desde + '–' + u.hasta;
+    var txt = 'Última hora: <b>' + num0(u.visitas) + '</b>' + (u.completa ? '' : ' <small>(cuenta desde las ' + u.desde + ')</small>');
+    if (u.promedio == null) txt += '<br><small>El promedio de esta hora sale cuando haya un día completo medido.</small>';
+    else {
+      var prom = u.promedio < 10 ? u.promedio.toLocaleString('es-CL', { maximumFractionDigits: 1 }) : num0(u.promedio);
+      txt += '<br>' + (u.promedio > 0 ? deltaHTML(u.visitas, u.promedio, 'vs su promedio (' + prom + ')') : 'promedio de este tramo: 0') +
+        '<br><small>' + tramo + ' · promedio de ' + u.dias + (u.dias === 1 ? ' día' : ' días') + '</small>';
+    }
+    ponerHTML('t-hora', txt);
+  }
   function pintarTodo(d, conducta, visitasBase){
     document.getElementById('s-live').textContent=d.visitantesEnVivo;
+    pintarUltimaHora(d.ultimaHora);
     document.getElementById('s-vhoy').textContent=d.vistasHoy;
     document.getElementById('s-tprom').textContent=tiempo(d.tiempoPromedioSeg);
     document.getElementById('s-vent-hoy').childNodes[0].nodeValue=d.ventas.hoy.count+' ';

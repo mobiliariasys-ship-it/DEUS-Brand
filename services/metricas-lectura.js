@@ -19,7 +19,7 @@ const CAMPOS = [
   'ventas', 'ultimos30', 'ventas30', 'ticketsTotal', 'conversion', 'embudo',
   'conducta', 'conductaPorDia', 'vistasPorDia', 'conversionAccion', 'conversionesN',
   'ticketPromedio', 'ventasPorMomento', 'ventasPorMetodo', 'conversionPorDia',
-  'ventasRecientes', 'fallosChat'
+  'ventasRecientes', 'fallosChat', 'ultimaHora'
 ];
 
 // Comparación en tiempo constante: no deja adivinar la clave por cuánto tarda.

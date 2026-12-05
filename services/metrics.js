@@ -12,10 +12,17 @@ const sesionesOwner = new Set(); // sids del dueño: no cuentan como visitantes 
 let vistasTotal = 0;
 const vistasPorDia = {};   // 'YYYY-MM-DD' (Chile) -> N
 // Las mismas visitas por hora de Chile ('YYYY-MM-DD' -> [24]), para que el
-// panel compare "hoy vs ayer a esta hora" (pedido del dueño, 2-dic-2026). Se
-// guardan solo los últimos días: alcanza para hoy y ayer.
+// panel compare "hoy vs ayer a esta hora" (pedido del dueño, 2-dic-2026) y la
+// última hora contra el promedio histórico de esa hora (5-dic-2026). Por eso
+// se guarda más de un año: son 24 números por día.
 const vistasPorHora = {};
-const DIAS_POR_HORA = 9;
+const DIAS_POR_HORA = 400;
+// Visitas por minuto de las últimas 2 horas (minuto desde 1970 -> N), para
+// contar "la última hora" exacta y no por hora de reloj. Se guardan con lo
+// demás: un deploy no la deja en cero. minutosDesde: desde cuándo se cuentan.
+const vistasPorMinuto = {};
+const MINUTOS_GUARDADOS = 120;
+let minutosDesde = 0;
 let duracionTotalMs = 0;   // suma de duración de sesiones ya terminadas (sin el dueño)
 let duracionN = 0;         // cuántas sesiones terminadas acumula duracionTotalMs
 let checkoutsTotal = 0;    // cuántas veces se abrió el checkout (paso medio del embudo, sin el dueño)
@@ -73,6 +80,8 @@ async function init() {
   vistasTotal = guardado.vistasTotal || 0;
   Object.assign(vistasPorDia, guardado.vistasPorDia || {});
   Object.assign(vistasPorHora, guardado.vistasPorHora || {});
+  Object.assign(vistasPorMinuto, guardado.vistasPorMinuto || {});
+  minutosDesde = Number(guardado.minutosDesde) || Date.now();
   duracionTotalMs = guardado.duracionTotalMs || 0;
   duracionN = guardado.duracionN || 0;
   checkoutsTotal = guardado.checkoutsTotal || 0;
@@ -89,7 +98,7 @@ async function init() {
 }
 
 function guardar() {
-  persist.save(DATA_FILE, { vistasTotal, vistasPorDia, vistasPorHora, duracionTotalMs, duracionN, checkoutsTotal, eventos, eventosPorDia, conversiones, conversionesPorDia, conversionesN, conversionesOrdenes, ventas, tickets, ventasExternas, importacionesML })
+  persist.save(DATA_FILE, { vistasTotal, vistasPorDia, vistasPorHora, vistasPorMinuto, minutosDesde, duracionTotalMs, duracionN, checkoutsTotal, eventos, eventosPorDia, conversiones, conversionesPorDia, conversionesN, conversionesOrdenes, ventas, tickets, ventasExternas, importacionesML })
     .catch(e => console.error('[metrics] Error guardando:', e.message));
 }
 
@@ -109,6 +118,60 @@ function contarVistaHora(ms) {
   vistasPorHora[d][h] = (vistasPorHora[d][h] || 0) + 1;
   const dias = Object.keys(vistasPorHora).sort();
   while (dias.length > DIAS_POR_HORA) delete vistasPorHora[dias.shift()];
+  const m = Math.floor(ms / 60000);
+  vistasPorMinuto[m] = (vistasPorMinuto[m] || 0) + 1;
+  for (const k of Object.keys(vistasPorMinuto)) if (Number(k) <= m - MINUTOS_GUARDADOS) delete vistasPorMinuto[k];
+}
+
+// Promedio de visitas de la hora h (0-23, Chile) en los días anteriores a
+// `antesDe` ('YYYY-MM-DD'). El primer día guardado empezó a medio día: sus
+// horas hasta la primera visita (incluida, que pudo quedar a medias) no
+// cuentan, porque todavía no se medían.
+function promedioDeLaHora(h, antesDe) {
+  const dias = Object.keys(vistasPorHora).filter(d => d < antesDe).sort();
+  if (!dias.length) return null;
+  const desdeH = (vistasPorHora[dias[0]] || []).findIndex(x => x > 0);
+  let suma = 0, n = 0;
+  for (const d of dias) {
+    if (d === dias[0] && (desdeH < 0 || h <= desdeH)) continue;
+    suma += Number(vistasPorHora[d][h]) || 0;
+    n++;
+  }
+  return n ? { promedio: suma / n, dias: n } : null;
+}
+
+// La última hora (pedido del dueño, 5-dic-2026): cuántas visitas entraron en
+// los últimos 60 minutos y cuántas entran en promedio en ese mismo tramo del
+// día (p. ej. de 20:35 a 21:35), según los días anteriores. El tramo cruza
+// dos horas de reloj: el promedio de cada una pesa por los minutos que pone.
+// Recién instalado, cuenta desde minutosDesde y compara el mismo tramo corto.
+function ultimaHora(ahora = Date.now()) {
+  const ini = minutosDesde ? Math.max(ahora - 3600000, minutosDesde) : ahora - 3600000;
+  const mIni = Math.floor(ini / 60000), mFin = Math.floor(ahora / 60000);
+  let visitas = 0;
+  for (const k of Object.keys(vistasPorMinuto)) {
+    const m = Number(k);
+    if (m >= mIni && m <= mFin) visitas += vistasPorMinuto[k];
+  }
+  // Tramos dentro de una misma hora de reloj (Chile cambia de hora en horas
+  // enteras: los cortes caen en el minuto 0 UTC).
+  let esperado = 0, dias = Infinity, t = ini;
+  while (t < ahora) {
+    const corte = Math.min(ahora, (Math.floor(t / 3600000) + 1) * 3600000);
+    const p = promedioDeLaHora(horaChileDe(t), diaChileDe(t));
+    if (!p) { esperado = null; break; }
+    esperado += p.promedio * (corte - t) / 3600000;
+    dias = Math.min(dias, p.dias);
+    t = corte;
+  }
+  const hhmm = ms => new Date(ms).toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return {
+    visitas,
+    promedio: esperado == null ? null : Math.round(esperado * 10) / 10,
+    dias: esperado == null ? 0 : dias,
+    desde: hhmm(ini), hasta: hhmm(ahora),
+    completa: ahora - ini >= 3600000 - 60000
+  };
 }
 
 // Registra actividad de un visitante. `nueva` = primera carga de la sesión.
@@ -777,6 +840,8 @@ function snapshot() {
     vistasPorDia: { ...vistasPorDia },               // base de visitas por día, para el mismo filtro
     // Visitas por hora de hoy y de ayer, para "vs ayer a esta hora" en el panel.
     vistasHora: { hoy: vistasPorHora[hoyChile()] || [], ayer: vistasPorHora[diaChileDe(Date.now() - 86400000)] || [] },
+    // Visitas de los últimos 60 minutos vs el promedio de ese tramo del día.
+    ultimaHora: ultimaHora(),
     conversionAccion: { ...conversiones },           // compradores que hicieron cada acción
     conversionesN,                                   // total de compras rastreadas
     ticketPromedio: comprasN ? Math.round(resVentas.total.monto / comprasN) : 0,
@@ -796,5 +861,5 @@ module.exports = {
   init, ping, registrarVenta, ordenConfirmada, buscarVenta, snapshot, visitantesEnVivo, ventasPorDia,
   asignarTicket, reclamarInstagram, obtenerTickets, ticketsTotal, buscarTicketPorOrden, ventaYaRegistrada, importarMercadoLibre,
   quitarMLNetasCargadasAMano, ML_PRECIO_COMPLETO_DESDE, ventasManualesDelDia, quitarVentaManual, resetTiempoPromedio, resetConducta, registrarCheckout, registrarEvento, registrarConversion,
-  registrarFalloChat, ventasPorHora, alVender, resumenVentas, ventasDesde
+  registrarFalloChat, ventasPorHora, alVender, resumenVentas, ventasDesde, ultimaHora, promedioDeLaHora
 };
