@@ -1661,7 +1661,18 @@ app.get('/admin/asistente', async (req, res) => {
 app.post('/admin/asistente/mensaje', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
   res.set('Cache-Control', 'no-store');
-  try { res.json(await asistente.mensaje(req.body && req.body.texto)); } catch (e) { errorAsistente(res, e); }
+  try { res.json(await asistente.mensaje(req.body && req.body.texto, req.body && req.body.imagenes)); } catch (e) { errorAsistente(res, e); }
+});
+// Una imagen que el dueño le mandó a la IA, para verla en el chat del panel.
+app.get('/admin/asistente/imagen/:id', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try {
+    const img = await asistente.imagen(req.params.id);
+    if (!img) return res.status(404).json({ error: 'Esa imagen ya no está guardada.' });
+    res.set('Cache-Control', 'private, max-age=604800, immutable');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.type(img.tipo).send(Buffer.from(img.datos, 'base64'));
+  } catch (e) { errorAsistente(res, e); }
 });
 
 app.post('/admin/asistente/accion', async (req, res) => {

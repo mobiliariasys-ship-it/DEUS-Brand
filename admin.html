@@ -665,6 +665,22 @@
   .ia-send:disabled{opacity:.4;cursor:default;}
   .ia-send svg{width:17px;height:17px;}
   .ia-pie{font-size:.62rem;color:#6f7890;margin-top:7px;text-align:center;}
+  /* Imágenes para la IA: botón para adjuntar, las elegidas antes de mandar y las del chat. */
+  .ia-adj{background:#2b303a;border:1px solid #383e4b;color:#c3c9d4;width:36px;height:36px;border-radius:10px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:border-color .15s,color .15s;}
+  .ia-adj:hover{border-color:#495162;color:#fff;}
+  .ia-adj svg{width:18px;height:18px;}
+  .ia-fotos{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:9px;}
+  .ia-fotos[hidden]{display:none;}
+  .ia-foto{position:relative;width:60px;height:60px;border-radius:9px;overflow:hidden;border:1px solid #383e4b;background:#2b303a;display:flex;align-items:center;justify-content:center;color:#79839b;font-size:.8rem;}
+  .ia-foto img{width:100%;height:100%;object-fit:cover;display:block;}
+  .ia-foto button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:none;background:rgba(0,0,0,.7);color:#fff;font-size:.95rem;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;}
+  .ia-foto button::after{content:'';position:absolute;inset:-6px;}
+  .ia-imgs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;white-space:normal;}
+  .ia-imgs a{display:block;line-height:0;}
+  .ia-imgs img{width:116px;height:116px;object-fit:cover;border-radius:9px;background:#1d3a27;display:block;}
+  .ia-imgs.una img{width:200px;height:150px;}
+  .ia-sinimg{font-size:.7rem;color:#9cc8aa;}
+  .ia-panel.ia-soltar{outline:2px dashed #46b26a;outline-offset:-6px;}
   @media(max-width:600px),(max-height:520px) and (pointer:coarse){
     .ia-fab{padding:12px 16px;font-size:.76rem;bottom:16px;right:16px;border-radius:14px;}
     .ia-fab svg{width:22px;height:22px;}
@@ -1427,7 +1443,12 @@
        <button onclick="sugerenciaIA(this)">¿Qué tengo pendiente?</button>
      </div>
      <div class="ia-foot">
+       <div class="ia-fotos" id="ia-fotos" hidden></div>
        <div class="ia-input-row">
+         <button class="ia-adj" id="ia-adj" type="button" onclick="elegirFotosIA()" aria-label="Adjuntar imagen" title="Mándale una imagen (también puedes pegarla o arrastrarla al chat)">
+           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+         </button>
+         <input type="file" id="ia-file" accept="image/*" multiple hidden>
          <textarea class="ia-input" id="ia-input" rows="1" maxlength="2000" placeholder="Escríbele a tu IA…" aria-label="Escríbele a la IA"></textarea>
          <button class="ia-send" id="ia-send" onclick="enviarIA()" aria-label="Enviar">
            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
@@ -2737,9 +2758,24 @@
     }
     return h + '</span>';
   }
+  // Las imágenes de un mensaje del dueño: las recién elegidas (m.locales, al
+  // tiro) o las guardadas en el servidor (se abren grandes al tocarlas).
+  function imgsHtmlIA(m){
+    var h = '', n = 0;
+    if (m.locales && m.locales.length) { n = m.locales.length; h = m.locales.map(function(d){ return '<img src="' + esc(d) + '" alt="Imagen que mandaste">'; }).join(''); }
+    else if (m.imagenes && m.imagenes.length) {
+      n = m.imagenes.length;
+      h = m.imagenes.map(function(im){
+        if (!im.guardada) return '<span class="ia-sinimg">🖼️ Imagen que ya no está guardada</span>';
+        var u = esc(urlIA('/imagen/' + Number(im.id)));
+        return '<a href="' + u + '" target="_blank" rel="noopener" title="Ver grande"><img src="' + u + '" alt="Imagen que le mandaste a la IA" loading="lazy"></a>';
+      }).join('');
+    }
+    return h ? '<div class="ia-imgs' + (n === 1 ? ' una' : '') + '">' + h + '</div>' : '';
+  }
   function msgHtmlIA(m){
     if (m.rol === 'aviso') return '<div class="ia-msg aviso">' + esc(m.texto) + '</div>';
-    if (m.rol === 'dueno') return '<div class="ia-msg yo">' + esc(m.texto) + '<div class="ia-meta">' + esc(horaIA(m.fecha)) + '</div></div>';
+    if (m.rol === 'dueno') return '<div class="ia-msg yo">' + imgsHtmlIA(m) + esc(m.texto) + '<div class="ia-meta">' + esc(horaIA(m.fecha)) + '</div></div>';
     var id = Number(m.id), idea = m.idea;
     var cab = '', pie = '';
     var nivel = idea ? (NIVEL_IA[idea.nivel] ? idea.nivel : 'silver') : '';
@@ -2919,28 +2955,82 @@
       inp.style.height = Math.min(inp.scrollHeight, 110) + 'px';
     });
   }
+  // Imágenes para la IA (pedido del dueño, 5-dic-2026): se eligen con el
+  // botón, se pegan en la cajita o se arrastran al chat. Antes de mandarlas se
+  // achican acá (lado mayor 1568 px, en JPG): pesan poco y la IA las ve igual.
+  var MAX_FOTOS_IA = 4, LADO_FOTO_IA = 1568;
+  IA.fotos = [];   // [{ datos: 'data:image/jpeg;base64,…' }] ('' mientras se achica)
+  function elegirFotosIA(){ var f = document.getElementById('ia-file'); if (f) f.click(); }
+  function achicarFotoIA(archivo){
+    return new Promise(function(ok, mal){
+      var url = URL.createObjectURL(archivo), img = new Image();
+      img.onload = function(){
+        var w = img.naturalWidth || 1, h = img.naturalHeight || 1, k = Math.min(1, LADO_FOTO_IA / Math.max(w, h));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        var cx = c.getContext('2d');
+        cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);   // lo transparente queda blanco
+        cx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = function(){ URL.revokeObjectURL(url); mal(new Error('No pude abrir esa imagen.')); };
+      img.src = url;
+    });
+  }
+  function agregarFotosIA(archivos){
+    var lista = Array.prototype.filter.call(archivos || [], function(a){ return /^image\//.test(a.type || ''); });
+    if (!lista.length) { if (archivos && archivos.length) avisoLocalIA('⚠ Solo puedo mandarle imágenes.'); return; }
+    var libres = MAX_FOTOS_IA - IA.fotos.length;
+    if (libres <= 0) { avisoLocalIA('Puedes mandar hasta ' + MAX_FOTOS_IA + ' imágenes por mensaje.'); return; }
+    if (lista.length > libres) avisoLocalIA('Van ' + (libres === 1 ? 'la primera' : 'las primeras ' + libres) + ': el máximo es ' + MAX_FOTOS_IA + ' imágenes por mensaje.');
+    lista.slice(0, libres).forEach(function(a){
+      var f = { datos: '' };
+      IA.fotos.push(f);
+      achicarFotoIA(a).then(function(d){ f.datos = d; pintarFotosIA(); })
+        .catch(function(e){ IA.fotos = IA.fotos.filter(function(x){ return x !== f; }); pintarFotosIA(); avisoLocalIA('⚠ ' + e.message); });
+    });
+    pintarFotosIA();
+    var inp = document.getElementById('ia-input');
+    if (inp && window.matchMedia && window.matchMedia('(min-width:601px)').matches) inp.focus();
+  }
+  function quitarFotoIA(i){ IA.fotos.splice(i, 1); pintarFotosIA(); }
+  function pintarFotosIA(){
+    var caja = document.getElementById('ia-fotos');
+    if (!caja) return;
+    caja.hidden = !IA.fotos.length;
+    caja.innerHTML = IA.fotos.map(function(f, i){
+      return '<div class="ia-foto">' + (f.datos ? '<img src="' + esc(f.datos) + '" alt="Imagen ' + (i + 1) + ' para la IA">' : '…') +
+        '<button type="button" onclick="quitarFotoIA(' + i + ')" aria-label="Quitar la imagen ' + (i + 1) + '" title="Quitar">&times;</button></div>';
+    }).join('');
+  }
   function enviarIA(texto){
     var inp = document.getElementById('ia-input');
     var tx = String(texto != null ? texto : (inp ? inp.value : '')).trim();
-    if (!tx || IA.enviando) return;
+    // Las imágenes van con lo que escribe (no con las sugerencias de abajo).
+    var fotos = texto == null ? IA.fotos.slice() : [];
+    if (IA.enviando || (!tx && !fotos.length)) return;
+    if (fotos.some(function(f){ return !f.datos; })) { avisoLocalIA('Un segundo: estoy preparando las imágenes.'); return; }
     IA.enviando = true;
     var btn = document.getElementById('ia-send');
     if (btn) btn.disabled = true;
     if (inp && texto == null) { inp.value = ''; ajustarInputIA(); }
+    if (fotos.length) { IA.fotos = []; pintarFotosIA(); }
     // Se muestra al tiro; la respuesta del servidor vuelve a pintar todo.
     var body = document.getElementById('ia-body');
     if (body) {
-      body.insertAdjacentHTML('beforeend', msgHtmlIA({ rol: 'dueno', texto: tx, fecha: new Date().toISOString() }) + '<div class="ia-typing"><i></i><i></i><i></i></div>');
+      body.insertAdjacentHTML('beforeend', msgHtmlIA({ rol: 'dueno', texto: tx, fecha: new Date().toISOString(), locales: fotos.map(function(f){ return f.datos; }) }) + '<div class="ia-typing"><i></i><i></i><i></i></div>');
       body.scrollTop = body.scrollHeight;
       IA.html = '';
     }
     IA.alBajar = true;
-    postIA('/mensaje', { texto: tx })
+    postIA('/mensaje', fotos.length ? { texto: tx, imagenes: fotos.map(function(f){ return { datos: f.datos }; }) } : { texto: tx })
       .then(pintarIA)
       .catch(function(e){
         if (IA.st) pintarIA(Object.assign({}, IA.st, { sinCambios: false }));
         avisoLocalIA('⚠ ' + e.message);
         if (inp && !inp.value) { inp.value = tx; ajustarInputIA(); }
+        if (fotos.length && !IA.fotos.length) { IA.fotos = fotos; pintarFotosIA(); }
       })
       .then(function(){ IA.enviando = false; if (btn) btn.disabled = false; programarIA(); });
   }
@@ -3037,6 +3127,12 @@
     if (inp) {
       inp.addEventListener('input', ajustarInputIA);
       inp.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviarIA(); } });
+      // Pegar una captura (Ctrl+V, o mantener apretado → Pegar en el celular).
+      inp.addEventListener('paste', function(e){
+        var fs = e.clipboardData && e.clipboardData.files;
+        var imgs = fs ? Array.prototype.filter.call(fs, function(a){ return /^image\//.test(a.type || ''); }) : [];
+        if (imgs.length) { e.preventDefault(); agregarFotosIA(imgs); }
+      });
       // IA fija: mientras escribe, el fondo quieto y el panel sin repintar.
       inp.addEventListener('input', function(){
         if (!IA.fija) return;
@@ -3050,7 +3146,19 @@
     if (pnl) {
       pnl.addEventListener('mouseenter', function(){ IA.sobre = true; IA.ultUso = Date.now(); });
       pnl.addEventListener('mouseleave', function(){ IA.sobre = false; });
+      // Arrastrar imágenes al chat.
+      var conArchivos = function(e){ return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; };
+      pnl.addEventListener('dragover', function(e){ if (!conArchivos(e)) return; e.preventDefault(); pnl.classList.add('ia-soltar'); });
+      pnl.addEventListener('dragleave', function(e){ if (!e.relatedTarget || !pnl.contains(e.relatedTarget)) pnl.classList.remove('ia-soltar'); });
+      pnl.addEventListener('drop', function(e){
+        pnl.classList.remove('ia-soltar');
+        if (!conArchivos(e)) return;
+        e.preventDefault();
+        agregarFotosIA(e.dataTransfer.files);
+      });
     }
+    var fi = document.getElementById('ia-file');
+    if (fi) fi.addEventListener('change', function(){ var l = Array.prototype.slice.call(fi.files || []); fi.value = ''; agregarFotosIA(l); });
     // Fija, Escape no la esconde (se esconde con la ✕).
     document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && IA.abierto && !IA.fija) cerrarIA(); });
     // Si la ventana cambia de tamaño: se fija al agrandarla (si no la había

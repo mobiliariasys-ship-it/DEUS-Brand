@@ -489,7 +489,8 @@ test('lo que escribe la IA se muestra como texto: solo se permite la negrita', (
   };
   const ctx = vm.createContext({});
   vm.runInContext([HTML.match(/var IA_ICONO_ACC = \{[^}]*\};/)[0], HTML.match(/var IA_ESTADO_ACC = \{[^}]*\};/)[0],
-    ...['esc', 'formatoIA', 'diaCL', 'horaIA', 'accionHtmlIA', 'fuentesHtmlIA', 'estrellasHtmlIA', 'msgHtmlIA'].map(extraer)].join('\n'), ctx);
+    "function urlIA(r){ return '/admin/asistente' + r + '?clave=k&x=1'; }",
+    ...['esc', 'formatoIA', 'diaCL', 'horaIA', 'accionHtmlIA', 'fuentesHtmlIA', 'estrellasHtmlIA', 'imgsHtmlIA', 'msgHtmlIA'].map(extraer)].join('\n'), ctx);
   const html = vm.runInContext(`msgHtmlIA({ id: 7, rol: 'ia', texto: '**Ojo** <img src=x onerror=alert(1)>', fecha: new Date().toISOString(),
     accion: { id: 8, tipo: 'pausar_campana', texto: '<b>x</b>', motivo: '<script>', estado: 'propuesta' } })`, ctx);
   assert.ok(html.includes('<b>Ojo</b>'), 'la negrita sí');
@@ -500,4 +501,9 @@ test('lo que escribe la IA se muestra como texto: solo se permite la negrita', (
   assert.match(html, /title="3 estrellas: Súper inteligente: que se guíe por esto">★<\/button>/);
   const dueno = vm.runInContext(`msgHtmlIA({ id: 9, rol: 'dueno', texto: '**no** <i>', fecha: new Date().toISOString() })`, ctx);
   assert.ok(dueno.includes('**no** &lt;i&gt;'), 'lo del dueño va tal cual, sin formato');
+  // Sus imágenes: la guardada se ve (y se abre grande); la reciclada, con una nota.
+  const conImg = vm.runInContext(`msgHtmlIA({ id: 10, rol: 'dueno', texto: '', fecha: new Date().toISOString(), imagenes: [{ id: 3, guardada: true }, { id: 1, guardada: false }] })`, ctx);
+  assert.ok(conImg.includes('<img src="/admin/asistente/imagen/3?clave=k&amp;x=1"'), 'la imagen guardada, con la clave del panel');
+  assert.ok(conImg.includes('target="_blank"'));
+  assert.ok(conImg.includes('Imagen que ya no está guardada'));
 });
