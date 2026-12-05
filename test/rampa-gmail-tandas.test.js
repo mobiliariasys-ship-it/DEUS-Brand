@@ -1,6 +1,6 @@
 'use strict';
-// Mientras Gmail vuelve de a poco después del freno (4, 8 y 16 correos masivos
-// por hora), las tandas no se pierden ni se traban (5-dic-2026, antes de un día
+// Mientras Gmail vuelve de a poco después del freno (25 y 50 correos masivos
+// por hora los dos primeros días), las tandas no se pierden ni se traban (5-dic-2026, antes de un día
 // de ventas):
 //  - el recordatorio a Gmail que ya no cabe en la hora espera su turno y la
 //    vuelta sigue con los que no son de Gmail (antes el primero que chocaba con
@@ -30,7 +30,7 @@ function almacen() {
     save: async (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); }
   };
 }
-// Un cupo recién soltado del freno: el primer día, 4 por hora a Gmail.
+// Un cupo recién soltado del freno: el primer día, 25 por hora a Gmail.
 async function cupoEnRampa(reloj) {
   delete process.env.FRENO_GMAIL;
   delete process.env.RESEND_LIMITE_DIA;
@@ -47,7 +47,7 @@ test('rampaLlena: dice cuándo ya salieron los de la hora, solo para Gmail; el c
   const reloj = { t: chile(5, 12) };
   const { a, cupo } = await cupoEnRampa(reloj);
   assert.strictEqual(cupo.rampaLlena('alguien@gmail.com'), false);
-  for (let i = 0; i < 3; i++) assert.ok((await cupo.puedeMarketing('alguien@gmail.com', true)).ok);
+  for (let i = 0; i < 24; i++) assert.ok((await cupo.puedeMarketing('alguien@gmail.com', true)).ok);
   assert.strictEqual(cupo.rampaLlena('alguien@gmail.com'), false, 'quedaba uno');
   assert.ok((await cupo.puedeMarketing('cliente@gmail.com', true, { sinRampa: true })).ok, 'el carrito sale');
   assert.strictEqual(cupo.rampaLlena('otro@gmail.com'), true, 'y cuenta en la hora');
@@ -73,8 +73,8 @@ test('carrito abandonado: no espera la vuelta de a poco a Gmail, pero sí el fre
   delete process.env.GMAIL_APP_PASSWORD;
   const asuntos = [];
   email._probar({ cupo, espacio: 0, dormir: async () => {}, llamar: async subject => { asuntos.push(subject); return { ok: true, status: 200 }; } });
-  for (let i = 0; i < 4; i++) assert.strictEqual(await email.enviarCorreo('Recordatorio ' + i, '<p>x</p>', null, 'uno@gmail.com', null, 'masivo'), true);
-  assert.strictEqual(await email.enviarCorreo('Recordatorio 5', '<p>x</p>', null, 'uno@gmail.com', null, 'masivo'), false, 'el quinto masivo de la hora espera');
+  for (let i = 0; i < 25; i++) assert.strictEqual(await email.enviarCorreo('Recordatorio ' + i, '<p>x</p>', null, 'uno@gmail.com', null, 'masivo'), true);
+  assert.strictEqual(await email.enviarCorreo('Recordatorio 26', '<p>x</p>', null, 'uno@gmail.com', null, 'masivo'), false, 'el masivo 26 de la hora espera');
   assert.strictEqual(await email.enviarCorreo('Tu DEUS Band te está esperando', '<p>x</p>', null, 'dos@gmail.com', undefined, 'carrito'), true, 'el carrito sale');
   assert.strictEqual((await cupo.resumen()).colaVentas.pendientes, 0, 'el carrito no entra a la cola de ventas');
   // Con el freno puesto, el carrito a Gmail también espera.
@@ -82,7 +82,7 @@ test('carrito abandonado: no espera la vuelta de a poco a Gmail, pero sí el fre
   assert.strictEqual(await email.enviarCorreo('Tu DEUS Band te está esperando', '<p>x</p>', null, 'tres@gmail.com', undefined, 'carrito'), false);
   assert.strictEqual(await email.enviarCorreo('Tu DEUS Band te está esperando', '<p>x</p>', null, 'tres@hotmail.com', undefined, 'carrito'), true, 'a otros proveedores sale');
   assert.strictEqual((await cupo.resumen()).colaVentas.pendientes, 0);
-  assert.ok(!asuntos.includes('Recordatorio 5'));
+  assert.ok(!asuntos.includes('Recordatorio 26'));
   email._probar({});
 });
 

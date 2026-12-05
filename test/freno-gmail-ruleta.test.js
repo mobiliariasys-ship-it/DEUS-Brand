@@ -2,8 +2,8 @@
 // Paso 4 contra la retención de Gmail (aprobado por el dueño el 4-dic-2026):
 // mientras el freno por Gmail esté puesto, el premio de un giro nuevo a Gmail
 // no se manda (el código queda en la pantalla, que pide guardarlo); al soltarse,
-// el marketing masivo a Gmail vuelve de a poco (4, 8 y 16 por hora los tres
-// primeros días); y la ruleta pregunta «¿Quisiste decir …@gmail.com?» cuando el
+// el marketing masivo a Gmail vuelve de a poco (25 y 50 por hora los dos
+// primeros días; el dueño eligió 25 el 5-dic-2026, antes 4, 8 y 16); y la ruleta pregunta «¿Quisiste decir …@gmail.com?» cuando el
 // dominio parece mal escrito. Los correos de estas pruebas son inventados.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -35,7 +35,7 @@ async function cuantosSalen(cupo, n, correo = 'alguien@gmail.com') {
   return ok;
 }
 
-test('al soltarse el freno, el marketing masivo a Gmail vuelve de a poco: 4, 8 y 16 por hora, y desde el cuarto día sin tope', async () => {
+test('al soltarse el freno, el marketing masivo a Gmail vuelve de a poco: 25 y 50 por hora, y desde el tercer día sin tope', async () => {
   delete process.env.FRENO_GMAIL;
   let ahora = Date.parse('2026-12-04T18:00:00Z');
   const a = almacen();
@@ -45,13 +45,13 @@ test('al soltarse el freno, el marketing masivo a Gmail vuelve de a poco: 4, 8 y
   const suelto = await cupo.ajustarFreno({ total: 20, sin: 2 });
   assert.deepStrictEqual([suelto.activo, suelto.cambio, suelto.suelto], [false, true, new Date(ahora).toISOString()], 'anota cuándo se soltó');
 
-  assert.strictEqual(await cuantosSalen(cupo, 10), 4, 'el primer día, 4 por hora');
+  assert.strictEqual(await cuantosSalen(cupo, 30), 25, 'el primer día, 25 por hora');
   const no = await cupo.puedeMarketing('alguien@gmail.com', true);
-  assert.match(no.motivo, /vuelve de a poco, 4 por hora/);
+  assert.match(no.motivo, /vuelve de a poco, 25 por hora/);
   assert.match(no.motivo, /quota/, 'las tandas lo leen como "sin cupo" y siguen en su próxima vuelta');
   assert.ok((await cupo.puedeMarketing('alguien@gmail.com', false)).ok, 'lo que pidió la persona no cuenta para el tope');
   assert.ok((await cupo.puedeMarketing('alguien@hotmail.com', true)).ok, 'a Microsoft sale sin tope');
-  assert.match((await cupo.resumen()).frenoGmail.vuelveDeAPoco, /como mucho 4 por hora \(4 en la última hora\)/, 'el dueño y la IA lo ven');
+  assert.match((await cupo.resumen()).frenoGmail.vuelveDeAPoco, /como mucho 25 por hora \(25 en la última hora\); sube cada día y desde el día 3 no tiene tope/, 'el dueño y la IA lo ven');
 
   // Un reinicio no se salta el tope ni olvida cuándo se soltó.
   await tic();
@@ -59,13 +59,11 @@ test('al soltarse el freno, el marketing masivo a Gmail vuelve de a poco: 4, 8 y
   assert.strictEqual(await cuantosSalen(tras, 3), 0, 'un reinicio no se salta el tope');
 
   ahora += HORA + 1000;
-  assert.strictEqual(await cuantosSalen(cupo, 10), 4, 'a la hora siguiente, otros 4');
+  assert.strictEqual(await cuantosSalen(cupo, 30), 25, 'a la hora siguiente, otros 25');
   ahora += DIA;
-  assert.strictEqual(await cuantosSalen(cupo, 20), 8, 'el segundo día, 8 por hora');
+  assert.strictEqual(await cuantosSalen(cupo, 60), 50, 'el segundo día, 50 por hora');
   ahora += DIA;
-  assert.strictEqual(await cuantosSalen(cupo, 30), 16, 'el tercero, 16');
-  ahora += DIA;
-  assert.strictEqual(await cuantosSalen(cupo, 40), 40, 'desde el cuarto día, sin tope');
+  assert.strictEqual(await cuantosSalen(cupo, 80), 80, 'desde el tercer día, sin tope');
   assert.strictEqual((await cupo.resumen()).frenoGmail.vuelveDeAPoco, undefined);
 });
 
@@ -77,7 +75,7 @@ test('la vuelta gradual se borra si el freno se vuelve a poner, y FRENO_GMAIL=0 
   assert.strictEqual(await cuantosSalen(cupo, 12), 12, 'sin freno nunca puesto, sin tope');
   await cupo.ajustarFreno({ total: 76, sin: 75 });
   await cupo.ajustarFreno({ total: 20, sin: 2 });
-  assert.strictEqual(await cuantosSalen(cupo, 6), 4);
+  assert.strictEqual(await cuantosSalen(cupo, 30), 25);
   const otraVez = await cupo.ajustarFreno({ total: 30, sin: 25 });
   assert.strictEqual(otraVez.activo, true);
   assert.strictEqual(otraVez.suelto, undefined, 'puesto de nuevo: ya no está volviendo');

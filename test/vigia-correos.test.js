@@ -132,9 +132,11 @@ test('cupo: cuenta los rechazos de Resend (sin la cuota ni las direcciones mal e
   await cupo.ajustarFreno({ total: 20, sin: 2 });
   await cupo.puedeMarketing('alguien@gmail.com', true);
   res = await cupo.resumen();
-  assert.deepStrictEqual(res.frenoGmail.rampa, { porHora: 4, enLaHora: 1, sube: new Date(suelto + 24 * HORA).toISOString(), luego: 8 });
-  t = suelto + 3 * 24 * HORA + 1000;
-  assert.strictEqual((await cupo.resumen()).frenoGmail.rampa, undefined, 'desde el cuarto día, sin tope');
+  assert.deepStrictEqual(res.frenoGmail.rampa, { porHora: 25, enLaHora: 1, sube: new Date(suelto + 24 * HORA).toISOString(), luego: 50 }, 'el tope que eligió el dueño: 25 por hora');
+  t = suelto + 24 * HORA + 1000;
+  assert.deepStrictEqual((await cupo.resumen()).frenoGmail.rampa, { porHora: 50, enLaHora: 0, sube: new Date(suelto + 48 * HORA).toISOString(), luego: 0 }, 'el segundo día 50, y después sin tope');
+  t = suelto + 2 * 24 * HORA + 1000;
+  assert.strictEqual((await cupo.resumen()).frenoGmail.rampa, undefined, 'desde el tercer día, sin tope');
 });
 
 test('la IA lee el estado de Resend con ver_estado_correos y sabe que tiene que avisar cuando se estancan', async () => {

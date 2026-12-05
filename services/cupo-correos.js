@@ -37,9 +37,10 @@ const MAX_ADJUNTOS = 1024 * 1024; // fotos de una reseña: si pesan más, se rei
 const FRENO_MIN = 10, FRENO_ON = 0.5, FRENO_OFF = 0.25;
 // Al soltarse el freno, el marketing masivo a Gmail vuelve de a poco: Google
 // pide no subir el volumen de golpe después de una pausa (Postmaster, 4-dic-2026).
-// Como mucho 4 por hora el primer día, 8 el segundo y 16 el tercero; desde el
-// cuarto, sin tope. Lo que no alcanza a salir espera la próxima vuelta.
-const RAMPA_GMAIL = [4, 8, 16];
+// Como mucho 25 por hora el primer día y 50 el segundo; desde el tercero, sin
+// tope (el dueño eligió 25 por hora el 5-dic-2026, antes 4, 8 y 16). Lo que no
+// alcanza a salir espera su turno en la próxima vuelta.
+const RAMPA_GMAIL = [25, 50];
 const HORA_MS = 60 * 60 * 1000;
 function proveedorDe(correo) {
   const d = String(correo || '').toLowerCase().split('@')[1] || '';
@@ -342,7 +343,7 @@ function crearCupo({
       frenoGmail: st.freno ? {
         ...st.freno, activo: frenoActivo(),
         ...(frenoApagado() ? { nota: 'apagado con FRENO_GMAIL=0' } : {}),
-        ...(topeRampa(t) ? { vuelveDeAPoco: 'el marketing masivo a Gmail sale como mucho ' + topeRampa(t) + ' por hora (' + st.gmailMasivo.length + ' en la última hora); sube cada día y desde el cuarto no tiene tope', rampa: rampaAhora(t) } : {})
+        ...(topeRampa(t) ? { vuelveDeAPoco: 'el marketing masivo a Gmail sale como mucho ' + topeRampa(t) + ' por hora (' + st.gmailMasivo.length + ' en la última hora); sube cada día y desde el día ' + (RAMPA_GMAIL.length + 1) + ' no tiene tope', rampa: rampaAhora(t) } : {})
       } : null,
       colaVentas: { pendientes: st.cola.length, masAntiguo: masAntiguo ? new Date(masAntiguo).toISOString() : null }
     };
