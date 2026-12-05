@@ -526,9 +526,10 @@ async function anunciosConCreativo(dias = 7) {
     .sort((a, b) => Number(b.spend) - Number(a.spend))
     .slice(0, MAX_ANUNCIOS_CREATIVOS);
   if (!conGasto.length) return [];
-  const det = await llamar('/', { params: { ids: conGasto.map(f => f.ad_id).join(','), fields: 'effective_status,creative{id,object_type,body,title,image_url,video_id}' } });
-  return conGasto.map(f => {
-    const d = (det && det[f.ad_id]) || {};
+  // De a uno (5 a la vez): desde v26.0 Meta ya no acepta ?ids= para pedir varios juntos.
+  const det = await enTandas(conGasto, 5, f => llamar(`/${f.ad_id}`, { params: { fields: 'effective_status,creative{id,object_type,body,title,image_url,video_id}' } }).catch(() => ({})));
+  return conGasto.map((f, i) => {
+    const d = det[i] || {};
     const c = d.creative || {};
     const { resultados, costoPorResultado } = extraerCompras(f);
     return {

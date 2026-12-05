@@ -182,10 +182,9 @@ test('el servidor entrega los anuncios con gasto, sus números y la imagen de ca
       { ad_id: '222', ad_name: 'Sin gasto', spend: '0' },
       { ad_id: '333', ad_name: 'Foto', campaign_name: 'solid', spend: '194680', impressions: '66054', ctr: '0.73', cpc: '401', actions: [] }
     ] });
-    if (u.pathname.endsWith('/v26.0/') && u.searchParams.get('ids') === '111,333') return json({
-      111: { effective_status: 'ACTIVE', creative: { id: '90001', object_type: 'VIDEO', body: 'Potencia tu rendimiento', video_id: '7001' } },
-      333: { effective_status: 'PAUSED', creative: { id: '90003', object_type: 'SHARE', body: 'Foto', title: 'DEUS Band', image_url: 'https://scontent.ejemplo.net/foto.jpg' } }
-    });
+    assert.ok(!u.searchParams.has('ids'), 'Meta ya no acepta ?ids= desde v26.0');
+    if (u.pathname.endsWith('/111')) return json({ effective_status: 'ACTIVE', creative: { id: '90001', object_type: 'VIDEO', body: 'Potencia tu rendimiento', video_id: '7001' } });
+    if (u.pathname.endsWith('/333')) return json({ effective_status: 'PAUSED', creative: { id: '90003', object_type: 'SHARE', body: 'Foto', title: 'DEUS Band', image_url: 'https://scontent.ejemplo.net/foto.jpg' } });
     if (u.pathname.endsWith('/90001')) return json({ object_type: 'VIDEO', video_id: '7001', thumbnail_url: 'https://scontent.ejemplo.net/mini.jpg' });
     if (u.pathname.endsWith('/7001')) return json({ thumbnails: { data: [{ uri: 'https://scontent.ejemplo.net/chica.jpg', width: 200 }, { uri: 'https://scontent.ejemplo.net/portada.jpg', width: 1080, is_preferred: true }] } });
     if (u.hostname === 'scontent.ejemplo.net') return { ok: true, status: 200, headers: { get: k => (k === 'content-type' ? 'image/jpeg' : null) }, arrayBuffer: async () => PNG };
