@@ -141,6 +141,11 @@ curl -sS https://deusbrand.cl/admin/metricas/panel
 La seguridad (lo que vigila el servidor, sin IPs) se lee igual:
 `curl -sS https://deusbrand.cl/admin/metricas/seguridad`.
 
+Los N° de seguimiento de Starken (leídos de las etiquetas que manda el script
+`automatizacion/gmail-etiquetas-starken.gs`, ver `services/etiquetas-starken.js`)
+se revisan igual, solo cantidades: `curl -sS https://deusbrand.cl/admin/metricas/envios`
+(tandas leídas, en espera, último error y cuántos pedidos pagados ya tienen su N°).
+
 Los correos (por qué un aviso de venta no llegó) se leen igual:
 `curl -sS https://deusbrand.cl/admin/metricas/correos`. Trae `diagnostico` en
 palabras, si cada correo de venta llegó (`entrega`: en Resend «sent» NO es

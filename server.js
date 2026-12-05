@@ -1857,6 +1857,23 @@ app.get('/admin/metricas/correos', async (req, res) => {
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// Cómo va la lectura de las etiquetas de Starken (solo cantidades, sin nombres
+// ni N°): cuántas tandas leyó, cuántas esperan, el último error y cuántos
+// pedidos pagados quedaron con su N° de seguimiento.
+app.get('/admin/metricas/envios', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try {
+    const filas = enviosStarken.filasEnMemoria();
+    const recientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos, 60)), 60, filas);
+    const pagados = recientes.filter(p => p.pagado);
+    res.json({
+      lecturaDeEtiquetas: await etiquetasStarken.estado(),
+      envios: { guardados: filas.length, deEtiquetas: filas.filter(f => f.etiqueta).length, conEstadoDelDashboard: filas.filter(f => f.visto).length },
+      ultimos60Pedidos: { pagados: pagados.length, conNumeroStarken: pagados.filter(p => p.enStarken).length, sinEnviarNiNumero: pagados.filter(p => !p.enviado).length }
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/admin/metricas/utilidad', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try {

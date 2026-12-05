@@ -191,6 +191,10 @@ test('el servidor recibe los PDF con la clave del panel y el script de Gmail no 
   assert.match(gs, /subject:"Solicitud creada" has:attachment/);
   assert.match(gs, /DIAS_PRIMERA_VEZ: 150/);
   assert.ok(!/var CONFIG =/.test(gs), 'CONFIG con otro nombre: puede ir en el mismo proyecto que los otros scripts');
+  // La métrica de solo lectura (con la clave de métricas): cantidades, sin nombres ni N°.
+  const met = server.slice(server.indexOf("app.get('/admin/metricas/envios'"));
+  assert.match(met.slice(0, 120), /claveMetricasOk\(req, res\)/);
+  assert.match(met.slice(0, 1200), /lecturaDeEtiquetas: await etiquetasStarken\.estado\(\)/);
 });
 
 test('si la API rechaza la salida estructurada, pide el JSON en el texto; y entiende la respuesta', async () => {
