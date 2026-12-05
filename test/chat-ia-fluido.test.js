@@ -26,7 +26,7 @@ function funcion(nombre) {
 
 test('con el chat abierto el refresco de 5 s no repinta el panel, pero avisa las ventas', () => {
   const cargar = funcion('cargar');
-  assert.match(cargar, /if \(IA\.abierto && !primera\) \{ statsPendientes = d; avisarVentas\(d\); return; \}/);
+  assert.match(cargar, /if \(!primera && \(\(IA\.abierto && !IA\.fija\) \|\| iaEscribiendo\(\)\)\) \{ statsPendientes = d; avisarVentas\(d\); return; \}/);
   assert.ok(cargar.indexOf('statsPendientes = d') < cargar.indexOf('pintarSiCambio(d, primera)'), 'se corta antes de pintar');
   // Al cerrar el chat se pone al día con lo último que llegó.
   const cerrar = funcion('cerrarIA');
@@ -55,9 +55,11 @@ test('con el chat abierto, sin vidrio esmerilado y con el fondo animado quieto',
   assert.ok(HTML.includes('html.ia-abierta section,html.ia-abierta .stat,html.ia-abierta .vm-caja,html.ia-abierta .sidebar{-webkit-backdrop-filter:none;backdrop-filter:none;}'));
   // La regla va después de las del vidrio (también la del celular), para ganarles.
   assert.ok(HTML.indexOf('html.ia-abierta section,') > HTML.lastIndexOf('backdrop-filter:blur('));
-  assert.ok(funcion('abrirIA').includes("document.documentElement.classList.add('ia-abierta');"));
-  assert.ok(funcion('cerrarIA').includes("document.documentElement.classList.remove('ia-abierta');"));
-  assert.ok(funcion('cuadro').includes("if (document.documentElement.classList.contains('ia-abierta')) return;"));
+  // Flotante (la IA tapa el panel): sin vidrio. Fija al lado en el PC
+  // (5-dic-2026): el vidrio sigue y solo el fondo se aquieta mientras escribe.
+  assert.ok(funcion('abrirIA').includes("document.documentElement.classList.toggle('ia-abierta', !fijar);"));
+  assert.ok(funcion('cerrarIA').includes("document.documentElement.classList.remove('ia-abierta', 'ia-fija', 'ia-escribe');"));
+  assert.ok(funcion('cuadro').includes("if (cl.contains('ia-abierta') || cl.contains('ia-escribe')) return;"));
 });
 
 test('la altura de la cajita se mide como mucho una vez por cuadro, y escribiendo solo al pasar de línea', () => {

@@ -76,7 +76,7 @@ test('el panel llama al aviso en cada actualización y tiene el botón para acti
   // En cada actualización, se repinte o no el panel (con el chat de la IA
   // abierto no se repinta, pero el aviso de venta sigue).
   assert.match(SRC, /pintarSiCambio\(d, primera\);\s*avisarVentas\(d\);/);
-  assert.match(SRC, /if \(IA\.abierto && !primera\) \{ statsPendientes = d; avisarVentas\(d\); return; \}/);
+  assert.match(SRC, /if \(!primera && \(\(IA\.abierto && !IA\.fija\) \|\| iaEscribiendo\(\)\)\) \{ statsPendientes = d; avisarVentas\(d\); return; \}/);
   assert.match(SRC, /id="aviso-btn"[^>]*onclick="activarAvisoVentas\(\)"/);
 });
 

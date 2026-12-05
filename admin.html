@@ -766,6 +766,28 @@
   html.ia-abierta section,html.ia-abierta .stat,html.ia-abierta .vm-caja,html.ia-abierta .sidebar{-webkit-backdrop-filter:none;backdrop-filter:none;}
   html.ia-abierta section,html.ia-abierta .stat,html.ia-abierta .vm-caja{background:linear-gradient(160deg,#0b2226,#040c0f);}
   html.ia-abierta .sidebar{background:#050e12;}
+  /* IA fija al lado del Dashboard en el PC y el monitor (pedido del dueño,
+     5-dic-2026: "así aprovechamos el espacio del PC y monitor"). Iba y volvía
+     entre el Dashboard y la IA unas 9 veces por visita, abriéndola y
+     cerrándola. Con pantalla ancha queda abierta a la derecha, en el espacio
+     que sobraba al lado del panel (que mide como mucho 1300 px), y el panel
+     se sigue actualizando. La ✕ la esconde y el botón «IA DEUS» la vuelve a
+     fijar (se recuerda). En pantallas más chicas sigue flotando como antes.
+     Ver abrirIA() y puedeFijarIA(). */
+  :root{--ia-ancho:420px;}
+  @media(min-width:1800px){ :root{--ia-ancho:460px;} }
+  html.ia-fija .shell{padding-right:var(--ia-ancho);}
+  html.ia-fija .ia-panel{top:0;right:0;bottom:0;width:var(--ia-ancho);height:auto;border-radius:0;border-width:0 0 0 1px;box-shadow:-14px 0 40px rgba(0,0,0,.32);z-index:800;}
+  html.ia-fija .ia-fab{display:none;}
+  html.ia-fija .vm-fondo{right:var(--ia-ancho);}
+  /* Con la IA al lado, el panel queda más angosto: las tarjetas se ordenan
+     como en una pantalla mediana (igual que el corte de 1180 px). */
+  @media(max-width:1600px){
+    html.ia-fija .grid.bento{grid-template-columns:repeat(6,minmax(0,1fr));}
+    html.ia-fija .bento .stat,html.ia-fija .bento .stat.hero,html.ia-fija .bento .stat.ancha{grid-column:span 2;}
+    html.ia-fija .bento .stat.hero,html.ia-fija .bento .stat.cuarto{grid-column:span 3;}
+    html.ia-fija .bento .stat.hero .v{font-size:2.3rem;}
+  }
 </style>
 </head>
 <body>
@@ -2854,7 +2876,7 @@
   function programarIA(){
     clearTimeout(IA.timer);
     var pensando = IA.st && IA.st.estado === 'pensando';
-    var ms = pensando ? 2500 : (IA.abierto ? 20000 : 60000);
+    var ms = pensando ? 2500 : (IA.abierto && (!IA.fija || Date.now() - (IA.ultUso || 0) < 120000) ? 20000 : 60000);
     if (document.hidden && !pensando) ms = 180000;
     IA.timer = setTimeout(cargarAsistente, ms);
   }
@@ -2959,27 +2981,52 @@
       .then(function(j){ IA.seg = j; pintarMemIA(); })
       .catch(function(e){ if (b) b.disabled = false; avisoLocalIA('⚠ ' + e.message); });
   }
-  function abrirIA(){
+  // IA fija al lado (ver el CSS de html.ia-fija): con pantalla ancha y mouse.
+  var IA_FIJA_MQ = '(min-width:1500px) and (hover:hover) and (pointer:fine)';
+  function puedeFijarIA(){ try { return !!(window.matchMedia && matchMedia(IA_FIJA_MQ).matches); } catch(e) { return false; } }
+  function prefFijaIA(){ try { return localStorage.getItem('deus-ia-fija') !== '0'; } catch(e) { return true; } }
+  function guardarPrefFijaIA(v){ try { localStorage.setItem('deus-ia-fija', v ? '1' : '0'); } catch(e) {} }
+  // Escribiendo en la IA fija (la última tecla hace menos de 2,5 s): mientras
+  // tanto el panel no se repinta y el fondo se queda quieto, como pasaba con la
+  // IA flotante (eso trababa la escritura). Al parar de escribir se pone al día.
+  function iaEscribiendo(){ return !!IA.fija && Date.now() - (IA.ultTecla || 0) < 2500; }
+  // La IA fija cuenta como "en uso" solo si la está mirando o escribiendo.
+  function iaEnUso(){ return IA.abierto && (!IA.fija || IA.sobre || iaEscribiendo()); }
+  function ponerseAlDiaIA(){
+    if (statsPendientes) { var d = statsPendientes; statsPendientes = null; pintarSiCambio(d); cargarChats(); }
+  }
+  function abrirIA(sola){
     var p = document.getElementById('ia-panel');
     if (!p) return;
-    if (!IA.abierto) marcarUso('ia','a');
+    var fijar = puedeFijarIA();
+    if (!IA.abierto && !sola) marcarUso('ia','a');
     p.classList.add('show');
     IA.abierto = true;
     IA.alBajar = true;
-    // Sin vidrio esmerilado ni fondo animado mientras se chatea (ver el CSS de
-    // html.ia-abierta): así escribir no se traba.
-    document.documentElement.classList.add('ia-abierta');
+    IA.fija = fijar;
+    // Flotante: sin vidrio esmerilado ni fondo animado mientras se chatea (ver
+    // el CSS de html.ia-abierta), así escribir no se traba. Fija: el panel
+    // sigue como siempre y solo se aquieta mientras escribe (iaEscribiendo).
+    document.documentElement.classList.toggle('ia-fija', fijar);
+    document.documentElement.classList.toggle('ia-abierta', !fijar);
+    if (fijar) { guardarPrefFijaIA(true); ponerseAlDiaIA(); window.dispatchEvent(new Event('resize')); }
     if (IA.st) pintarIA(Object.assign({}, IA.st, { sinCambios: false }));
     var body = document.getElementById('ia-body'); if (body) body.scrollTop = body.scrollHeight;
-    // En el celular no se abre el teclado solo: tapa el chat.
-    if (window.matchMedia && window.matchMedia('(min-width:601px)').matches) { var inp = document.getElementById('ia-input'); if (inp) inp.focus(); }
+    // En el celular no se abre el teclado solo: tapa el chat. Al fijarse sola
+    // (al entrar al panel) tampoco: no le quita el foco a nada.
+    if (!sola && window.matchMedia && window.matchMedia('(min-width:601px)').matches) { var inp = document.getElementById('ia-input'); if (inp) inp.focus(); }
     cargarAsistente();
   }
-  function cerrarIA(){
+  // porTamano: la ventana se achicó y ya no cabe al lado (no cambia la preferencia).
+  function cerrarIA(porTamano){
     var p = document.getElementById('ia-panel');
     if (p) p.classList.remove('show');
+    var eraFija = !!IA.fija;
     IA.abierto = false;
-    document.documentElement.classList.remove('ia-abierta');
+    IA.fija = false;
+    IA.sobre = false;
+    document.documentElement.classList.remove('ia-abierta', 'ia-fija', 'ia-escribe');
+    if (eraFija) { if (porTamano !== true) guardarPrefFijaIA(false); window.dispatchEvent(new Event('resize')); }
     // El panel no se repintó mientras el chat estaba abierto (ver cargar()):
     // se pone al día con lo último que llegó.
     if (statsPendientes) { var d = statsPendientes; statsPendientes = null; pintarSiCambio(d); cargarChats(); }
@@ -2990,8 +3037,31 @@
     if (inp) {
       inp.addEventListener('input', ajustarInputIA);
       inp.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviarIA(); } });
+      // IA fija: mientras escribe, el fondo quieto y el panel sin repintar.
+      inp.addEventListener('input', function(){
+        if (!IA.fija) return;
+        IA.ultTecla = IA.ultUso = Date.now();
+        document.documentElement.classList.add('ia-escribe');
+        clearTimeout(IA.tEscribe);
+        IA.tEscribe = setTimeout(function(){ document.documentElement.classList.remove('ia-escribe'); if (IA.fija) ponerseAlDiaIA(); }, 2600);
+      });
     }
-    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && IA.abierto) cerrarIA(); });
+    var pnl = document.getElementById('ia-panel');
+    if (pnl) {
+      pnl.addEventListener('mouseenter', function(){ IA.sobre = true; IA.ultUso = Date.now(); });
+      pnl.addEventListener('mouseleave', function(){ IA.sobre = false; });
+    }
+    // Fija, Escape no la esconde (se esconde con la ✕).
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && IA.abierto && !IA.fija) cerrarIA(); });
+    // Si la ventana cambia de tamaño: se fija al agrandarla (si no la había
+    // escondido) y vuelve a flotar al achicarla.
+    try {
+      matchMedia(IA_FIJA_MQ).addEventListener('change', function(e){
+        if (!panelListo) return;
+        if (e.matches) { if (IA.abierto || prefFijaIA()) abrirIA(true); }
+        else if (IA.fija) cerrarIA(true);
+      });
+    } catch(e) {}
     document.addEventListener('visibilitychange', function(){ if (!document.hidden && clave && IA.st) cargarAsistente(); });
   })();
 
@@ -3845,11 +3915,12 @@
   function cargar(primera){
     fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(respuestaStats).then(function(d){
       intentosStats=0;
-      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
+      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); else if(puedeFijarIA() && prefFijaIA()) abrirIA(true); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
       // Con el chat de la IA abierto no se repinta el panel cada 5 s (trababa
       // la escritura en la web y en el celular): se guarda lo último y se
       // pinta al cerrarlo (cerrarIA). Los avisos de venta siguen igual.
-      if (IA.abierto && !primera) { statsPendientes = d; avisarVentas(d); return; }
+      // Con la IA fija al lado sí se repinta, salvo mientras escribe.
+      if (!primera && ((IA.abierto && !IA.fija) || iaEscribiendo())) { statsPendientes = d; avisarVentas(d); return; }
       pintarSiCambio(d, primera);
       avisarVentas(d);
       cargarChats();
@@ -5870,7 +5941,7 @@
   setInterval(function(){
     var p=document.getElementById('panel');
     if(!panelListo || !p || p.style.display==='none' || document.visibilityState!=='visible') return;
-    if(IA.abierto){ marcarUso('ia','v',5); }
+    if(iaEnUso()){ marcarUso('ia','v',5); }
     else {
       var el=document.elementFromPoint(innerWidth/2, innerHeight/2), id=null;
       while(el && el!==document.body){ if(el.id && /^sec-/.test(el.id)){ id=el.id; break; } if(el.id==='top'){ id='top'; break; } el=el.parentElement; }
@@ -5958,7 +6029,7 @@
     if(t.closest('.sidebar .nav-i,#atajos .at,[onclick*="irA("]')) SCR.salto=ahora;
   }, true);
   function idCentroUso(){
-    if(IA.abierto) return 'ia';
+    if(IA.abierto && !IA.fija) return 'ia';
     var el=document.elementFromPoint(innerWidth/2, innerHeight/2);
     while(el && el!==document.body){ if(el.id && /^sec-/.test(el.id)) return el.id; if(el.id==='top') return 'top'; el=el.parentElement; }
     return null;
@@ -6025,7 +6096,7 @@
   // guarda la lectura de Meta 55 s, así que esto no multiplica las llamadas.
   var MIN_MS = 60000, utilLeido = 0;
   // (El del minuto se salta con el chat de la IA abierto: anima el gráfico.)
-  setInterval(function(){ if(panelAbierto() && !document.hidden && !IA.abierto) cargarGastoHora(); }, MIN_MS);
+  setInterval(function(){ if(panelAbierto() && !document.hidden && (!IA.abierto || (IA.fija && !iaEscribiendo()))) cargarGastoHora(); }, MIN_MS);
   setInterval(function(){ if(panelAbierto() && !document.hidden){ utilLeido = Date.now(); cargarUtilidad(); cargarAds(true); } }, 5 * MIN_MS);
   document.addEventListener('visibilitychange', function(){
     if(document.hidden || !panelAbierto()) return;
@@ -6136,7 +6207,8 @@
       if (ahora - ultimo < 33) return;   // 30 cuadros por segundo alcanzan para humo
       // Con el chat de la IA abierto la tinta se queda quieta: cada cuadro
       // competía con la escritura (ver html.ia-abierta en el CSS).
-      if (document.documentElement.classList.contains('ia-abierta')) return;
+      var cl = document.documentElement.classList;
+      if (cl.contains('ia-abierta') || cl.contains('ia-escribe')) return;
       ultimo = ahora;
       medir();
       gl.uniform2f(uRes, cv.width, cv.height);
