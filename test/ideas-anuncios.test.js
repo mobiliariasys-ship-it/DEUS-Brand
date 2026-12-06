@@ -606,7 +606,7 @@ test('el dueño pide imágenes desde el panel y la tarea las ve en pedidosDeImag
   assert.strictEqual(tarea.pedidosDeImagenes[0].descripcion, 'Mujer trotando de noche con la banda rosada');
 });
 
-test('los vistazos a novedades van con Haiku, sin avisar lo que es rutina, y el resumen de estrellas cuenta por tipo y modelo', async () => {
+test('los vistazos a novedades van con el modelo principal (sus mensajes son los mejor calificados), sin avisar rutina, y el resumen de estrellas cuenta por tipo y modelo', async () => {
   const a = require('../services/asistente');
   const st = almacen();
   const llamadas = [];
@@ -623,7 +623,8 @@ test('los vistazos a novedades van con Haiku, sin avisar lo que es rutina, y el 
   await asis.esperar();
   assert.strictEqual(llamadas[1].model, a.MODELO, 'el chat sigue con el modelo principal');
   const c = await asis.calificaciones();
-  assert.strictEqual(c.porModelo[a.MODELO_EVENTOS].mensajes, 1);
+  assert.strictEqual(a.MODELO_EVENTOS, a.MODELO, 'Haiku se probó y se volvió atrás (6-dic-2026)');
+  assert.strictEqual(c.porModelo[a.MODELO].mensajes, 2);
   assert.strictEqual(c.porTipo.evento.mensajes, 1);
   assert.strictEqual(c.porTipo.chat.mensajes, 1);
 });

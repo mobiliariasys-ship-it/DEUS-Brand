@@ -158,8 +158,9 @@ encarga imágenes a la tarea de ideas (`pedidosDeImagenes` en
 `/admin/metricas/ideas-anuncios`, que la tanda hace primero).
 
 Qué mensajes de la IA DEUS califica mejor el dueño (estrellas por tipo y por
-modelo, solo cuentas; los vistazos a novedades van con Haiku 5.5 desde el
-6-dic-2026, `ASISTENTE_MODELO_EVENTOS`): `curl -sS https://deusbrand.cl/admin/metricas/ia-deus`.
+modelo, solo cuentas; antes de cambiar el modelo de la IA DEUS mirá esto: el
+6-dic-2026 se probó Haiku en los vistazos y se volvió atrás porque esos
+mensajes son los mejor calificados; `ASISTENTE_MODELO_EVENTOS`): `curl -sS https://deusbrand.cl/admin/metricas/ia-deus`.
 
 La seguridad (lo que vigila el servidor, sin IPs) se lee igual:
 `curl -sS https://deusbrand.cl/admin/metricas/seguridad`.

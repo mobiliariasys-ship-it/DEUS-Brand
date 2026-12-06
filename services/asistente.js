@@ -52,11 +52,12 @@ const path = require('path');
 const Anthropic = require('@anthropic-ai/sdk');
 
 const MODELO = (process.env.ASISTENTE_MODELO || 'claude-opus-5-5').trim();
-// Los vistazos a las novedades solo deciden si avisar o no (y el dueño pidió
-// el 6-dic-2026 menos avisos de rutina y gastar menos sin perder inteligencia):
-// van con Haiku 5.5. Las revisiones, la lectura y el chat siguen con MODELO,
-// que es el que hizo los análisis que más le gustaron.
-const MODELO_EVENTOS = (process.env.ASISTENTE_MODELO_EVENTOS || 'claude-haiku-5-5').trim();
+// Modelo de los vistazos a las novedades. Se probó Haiku 5.5 para ahorrar, pero
+// las estrellas del dueño (6-dic-2026, /admin/metricas/ia-deus) mostraron que
+// esos mensajes son los que mejor califica (3 de sus 7 joyas, promedio 2,29),
+// así que siguen con el modelo principal; ya van con esfuerzo bajo y son
+// baratos. ASISTENTE_MODELO_EVENTOS permite probar otro.
+const MODELO_EVENTOS = (process.env.ASISTENTE_MODELO_EVENTOS || MODELO).trim();
 const MAX_DIA = Math.max(1, parseInt(process.env.ASISTENTE_MAX_DIA, 10) || 60);
 // Turnos por novedades (ventas, correos, errores al pagar…): aparte del tope
 // del chat, para que no se coman los turnos del dueño.
