@@ -3398,7 +3398,18 @@
     if (!u) { ponerHTML('t-hora', ''); return; }
     var tramo = u.desde + '–' + u.hasta;
     var txt = 'Última hora: <b>' + num0(u.visitas) + '</b>' + (u.completa ? '' : ' <small>(cuenta desde las ' + u.desde + ')</small>');
-    if (u.promedio == null) txt += '<br><small>El promedio de esta hora sale cuando haya un día completo medido.</small>';
+    // Desde el 6-dic-2026 (pedido del dueño) se compara con el promedio
+    // HISTÓRICO: las visitas por día desde el primer día, repartidas por hora
+    // con los días medidos hora a hora. Si todavía no se puede, el de antes.
+    var h = u.historico;
+    if (h && h.promedio != null) {
+      var promH = h.promedio < 10 ? h.promedio.toLocaleString('es-CL', { maximumFractionDigits: 1 }) : num0(h.promedio);
+      var desdeH = h.desde ? new Date(h.desde + 'T12:00:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }) : '';
+      txt += '<br>' + (h.promedio > 0 ? deltaHTML(u.visitas, h.promedio, 'vs su promedio histórico (' + promH + ')') : 'promedio histórico de este tramo: 0') +
+        '<br><small title="Promedio de visitas por día desde el primer día, repartido por hora según los ' + h.diasPorHora + ' días medidos hora a hora. Se afina solo cada día.">' +
+        tramo + ' · histórico de ' + h.dias + ' días' + (desdeH ? ' (desde el ' + desdeH + ')' : '') + '</small>';
+    }
+    else if (u.promedio == null) txt += '<br><small>El promedio de esta hora sale cuando haya un día completo medido.</small>';
     else {
       var prom = u.promedio < 10 ? u.promedio.toLocaleString('es-CL', { maximumFractionDigits: 1 }) : num0(u.promedio);
       txt += '<br>' + (u.promedio > 0 ? deltaHTML(u.visitas, u.promedio, 'vs su promedio (' + prom + ')') : 'promedio de este tramo: 0') +

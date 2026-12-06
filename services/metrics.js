@@ -140,6 +140,31 @@ function promedioDeLaHora(h, antesDe) {
   return n ? { promedio: suma / n, dias: n } : null;
 }
 
+// El promedio HISTÓRICO de una hora (pedido del dueño, 6-dic-2026: «no de 3
+// días, el histórico»). Las visitas hora a hora se miden recién desde el
+// 3-dic, pero las visitas por día vienen desde el primer día de la tienda. Se
+// toma el promedio diario de toda esa historia y se reparte por hora según
+// cómo se reparten las visitas en los días medidos hora a hora (completos: el
+// primero empezó a medio día). Es una estimación, y se afina sola cada día.
+function repartoDeLaHora(h, antesDe) {
+  const dias = Object.keys(vistasPorHora).filter(d => d < antesDe).sort().slice(1);
+  let enH = 0, total = 0;
+  for (const d of dias) {
+    const a = vistasPorHora[d] || [];
+    enH += Number(a[h]) || 0;
+    for (const x of a) total += Number(x) || 0;
+  }
+  return total > 0 ? { parte: enH / total, dias: dias.length } : null;
+}
+function promedioDiarioHistorico(antesDe) {
+  // El primer día guardado pudo empezar a medio día: no cuenta.
+  const dias = Object.keys(vistasPorDia).filter(d => d < antesDe).sort().slice(1);
+  if (!dias.length) return null;
+  let suma = 0;
+  for (const d of dias) suma += Number(vistasPorDia[d]) || 0;
+  return { promedio: suma / dias.length, dias: dias.length, desde: dias[0] };
+}
+
 // La última hora (pedido del dueño, 5-dic-2026): cuántas visitas entraron en
 // los últimos 60 minutos y cuántas entran en promedio en ese mismo tramo del
 // día (p. ej. de 20:35 a 21:35), según los días anteriores. El tramo cruza
@@ -164,11 +189,26 @@ function ultimaHora(ahora = Date.now()) {
     dias = Math.min(dias, p.dias);
     t = corte;
   }
+  // El mismo tramo con el promedio histórico (todos los días con visitas,
+  // repartidos por hora): es el que muestra el panel desde el 6-dic-2026.
+  let hist = 0, histDias = 0, histDesde = null, diasPorHora = Infinity;
+  t = ini;
+  while (t < ahora) {
+    const corte = Math.min(ahora, (Math.floor(t / 3600000) + 1) * 3600000);
+    const dia = diaChileDe(t);
+    const pd = promedioDiarioHistorico(dia), r = repartoDeLaHora(horaChileDe(t), dia);
+    if (!pd || !r) { hist = null; break; }
+    hist += pd.promedio * r.parte * (corte - t) / 3600000;
+    histDias = pd.dias; histDesde = pd.desde;
+    diasPorHora = Math.min(diasPorHora, r.dias);
+    t = corte;
+  }
   const hhmm = ms => new Date(ms).toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return {
     visitas,
     promedio: esperado == null ? null : Math.round(esperado * 10) / 10,
     dias: esperado == null ? 0 : dias,
+    historico: (hist == null || !histDias) ? null : { promedio: Math.round(hist * 10) / 10, dias: histDias, desde: histDesde, diasPorHora },
     desde: hhmm(ini), hasta: hhmm(ahora),
     completa: ahora - ini >= 3600000 - 60000
   };

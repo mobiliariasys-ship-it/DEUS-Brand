@@ -11,6 +11,9 @@ const MIN = 60000;
 const AHORA = Date.parse('2026-12-05T00:35:00Z');
 const hora = (vals) => { const a = new Array(24).fill(0); for (const [h, n] of Object.entries(vals)) a[h] = n; return a; };
 const guardado = {
+  // Visitas por día desde antes de medir hora a hora (el 27-nov es el primero
+  // guardado y no cuenta en el promedio histórico).
+  vistasPorDia: { '2026-11-27': 5, '2026-11-28': 1000, '2026-11-29': 1000, '2026-11-30': 1000, '2026-12-01': 42, '2026-12-02': 54, '2026-12-03': 108 },
   vistasPorHora: {
     // Primer día medido: empezó a las 15 (sus horas hasta las 15 no cuentan).
     '2026-12-01': hora({ 15: 2, 20: 10, 21: 30 }),
@@ -81,4 +84,25 @@ test('el panel lo muestra en «Viendo ahora» y la lectura de métricas lo trae'
   assert.match(admin, /id="s-live">0<\/div><div class="t-d" id="t-hora"><\/div>/);
   assert.match(admin, /pintarUltimaHora\(d\.ultimaHora\);/);
   assert.ok(require('../services/metricas-lectura').CAMPOS.includes('ultimaHora'));
+});
+
+test('el promedio histórico usa todas las visitas por día, repartidas por hora (pedido del 6-dic-2026)', async () => {
+  persist.load = async () => JSON.parse(JSON.stringify(guardado));
+  await metrics.init();
+  const u = metrics.ultimaHora(AHORA);
+  // Reparto por hora con los días completos medidos (2 y 3-dic; el 1-dic
+  // empezó a medio día): hora 20 = 60/162, hora 21 = 90/162.
+  // Promedio diario: del 28-nov al 3-dic (6 días) = (3000+42+54+108)/6.
+  const diario = (3000 + 42 + 54 + 108) / 6;
+  const esperado = diario * (60 / 162) * 25 / 60 + diario * (90 / 162) * 35 / 60;
+  assert.deepStrictEqual(u.historico, { promedio: Math.round(esperado * 10) / 10, dias: 6, desde: '2026-11-28', diasPorHora: 2 });
+  // El de los días medidos hora a hora sigue igual (lo usa la IA).
+  assert.strictEqual(u.dias, 3);
+});
+
+test('el panel muestra el promedio histórico y cuántos días abarca', () => {
+  const fs = require('fs');
+  const html = fs.readFileSync(require('path').join(__dirname, '..', 'admin.html'), 'utf8');
+  assert.ok(html.includes("'vs su promedio histórico (' + promH + ')'"));
+  assert.ok(html.includes("' · histórico de ' + h.dias + ' días'"));
 });
