@@ -195,8 +195,12 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       if (typeof b.gusta !== 'boolean') throw new ErrorIdeas('Falta decir si te gusta o no.');
       const e = b.estrellas == null || b.estrellas === '' ? null : Number(b.estrellas);
       if (e !== null && !(Number.isInteger(e) && e >= 1 && e <= 5)) throw new ErrorIdeas('Las estrellas van de 1 a 5.');
+      // Cómo quedó el texto escrito en la imagen (pedido del dueño, 6-dic-2026):
+      // aparte de la banda, y solo si la imagen lleva texto.
+      const et = b.texto == null || b.texto === '' ? null : Number(b.texto);
+      if (et !== null && !(Number.isInteger(et) && et >= 1 && et <= 5)) throw new ErrorIdeas('Las estrellas del texto van de 1 a 5.');
       const nota = texto(b.nota, 200);
-      im.calificacion = { gusta: b.gusta, estrellas: e, ...(nota ? { nota } : {}), fecha: new Date(ahora()).toISOString() };
+      im.calificacion = { gusta: b.gusta, estrellas: e, ...(et !== null && idea.textoEnImagen ? { texto: et } : {}), ...(nota ? { nota } : {}), fecha: new Date(ahora()).toISOString() };
     }
     await guardar();
     return { ok: true, calificacion: im.calificacion || null, resumen: resumen() };
@@ -217,16 +221,25 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       .sort((a, b) => b.promedioEstrellas - a.promedioEstrellas || b.calificadas - a.calificadas).slice(0, 12);
   }
 
-  // Con texto escrito o sin texto, y por tipografía: qué le gusta más al dueño.
+  // Con texto escrito o sin texto, y por tipografía: qué le gusta más al dueño
+  // (estrellas de la banda) y cómo quedó el texto (sus estrellas aparte).
   function porTexto(cal) {
-    const conE = cal.filter(x => x.im.calificacion.estrellas);
-    const grupo = l => (l.length ? { calificadas: l.length, promedioEstrellas: redondo(l.reduce((s, x) => s + x.im.calificacion.estrellas, 0) / l.length), gustan: l.filter(x => x.im.calificacion.gusta).length } : { calificadas: 0 });
+    const grupo = l => {
+      const e = l.filter(x => x.im.calificacion.estrellas), t = l.filter(x => x.im.calificacion.texto);
+      const prom = (v, f) => redondo(v.reduce((s, x) => s + f(x), 0) / v.length);
+      return {
+        calificadas: e.length,
+        ...(e.length ? { promedioEstrellas: prom(e, x => x.im.calificacion.estrellas), gustan: e.filter(x => x.im.calificacion.gusta).length } : {}),
+        ...(t.length ? { textoCalificado: t.length, promedioTexto: prom(t, x => x.im.calificacion.texto), textoBien: Math.round(100 * t.filter(x => x.im.calificacion.texto >= 4).length / t.length) } : {})
+      };
+    };
     const m = {};
-    conE.filter(x => x.i.tipografia).forEach(x => { const k = x.i.tipografia.toLowerCase(); (m[k] || (m[k] = { tipografia: x.i.tipografia, l: [] })).l.push(x); });
+    cal.filter(x => x.i.tipografia).forEach(x => { const k = x.i.tipografia.toLowerCase(); (m[k] || (m[k] = { tipografia: x.i.tipografia, l: [] })).l.push(x); });
     return {
-      conTexto: grupo(conE.filter(x => x.i.textoEnImagen)),
-      sinTexto: grupo(conE.filter(x => !x.i.textoEnImagen)),
-      porTipografia: Object.values(m).map(g => ({ tipografia: g.tipografia, ...grupo(g.l) })).sort((a, b) => b.promedioEstrellas - a.promedioEstrellas || b.calificadas - a.calificadas).slice(0, 8)
+      conTexto: grupo(cal.filter(x => x.i.textoEnImagen)),
+      sinTexto: grupo(cal.filter(x => !x.i.textoEnImagen)),
+      porTipografia: Object.values(m).map(g => ({ tipografia: g.tipografia, ...grupo(g.l) }))
+        .sort((a, b) => (b.promedioTexto || 0) - (a.promedioTexto || 0) || (b.promedioEstrellas || 0) - (a.promedioEstrellas || 0) || b.calificadas - a.calificadas).slice(0, 8)
     };
   }
 
@@ -259,6 +272,7 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       idea: x.i.titulo, formato: x.i.formato, modelo: x.im.modelo || undefined, posicion: posicionDe(x) || undefined,
       textoEnImagen: x.i.textoEnImagen || undefined, tipografia: x.i.tipografia || undefined,
       estrellas: x.im.calificacion.estrellas, gusta: x.im.calificacion.gusta,
+      ...(x.im.calificacion.texto ? { estrellasTexto: x.im.calificacion.texto } : {}),
       ...(x.im.calificacion.nota ? { nota: x.im.calificacion.nota } : {}),
       ...(conPrompt ? { prompt: String(x.i.prompt || '').slice(0, 700), url: x.im.url } : {})
     });
@@ -283,6 +297,7 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
     'En cada prompt describe con precisión cómo va puesta la banda en esa posición. Mientras no haya calificaciones: ajustada justo arriba del hueso de la muñeca (no sobre la mano ni suelta), con el módulo centrado arriba de la muñeca y la correa plana contra la piel.',
     'Al revisar cada imagen, rehaz una vez la que tenga la banda mal puesta (suelta, sobre la mano, torcida o flotando).',
     'textos: compara las imágenes con texto escrito y sin texto, y cada tipografía (porTipografia): usa más la letra y el tipo de texto que sacan más estrellas.',
+    'estrellasTexto (aparte de las de la banda): cómo quedó el texto escrito en la imagen. 5 = perfecto (bien escrito, con la letra pedida y se lee de un vistazo), 4 = bien pero le falta algo (lee la nota), 1 a 3 = mal (con errores, con otra letra o no se lee). Repite los textos y letras de 5; si una letra o un largo de texto sale mal seguido, cámbialo.',
     'En el POST agrega a cada idea el campo "posicion" (cómo sale la banda en la muñeca, en pocas palabras); si sus 2 imágenes salen en posiciones distintas, ponle "posicion" también a cada imagen.'
   ];
 
@@ -371,7 +386,7 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       url: x.im.url, idea: x.i.titulo, formato: x.i.formato, posicion: posicionDe(x) || undefined, prompt: String(x.i.prompt || '').slice(0, 400),
       textoEnImagen: x.i.textoEnImagen || undefined, tipografia: x.i.tipografia || undefined,
       fecha: x.t.fecha, ...(x.i.pedido ? { pedido: x.i.pedido } : {}),
-      calificacion: x.im.calificacion ? { estrellas: x.im.calificacion.estrellas, gusta: x.im.calificacion.gusta, ...(x.im.calificacion.nota ? { nota: x.im.calificacion.nota } : {}) } : null
+      calificacion: x.im.calificacion ? { estrellas: x.im.calificacion.estrellas, gusta: x.im.calificacion.gusta, ...(x.im.calificacion.texto ? { texto: x.im.calificacion.texto } : {}), ...(x.im.calificacion.nota ? { nota: x.im.calificacion.nota } : {}) } : null
     }));
   }
 
@@ -399,7 +414,7 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
         ideas: x.ideas.map(i => ({
           titulo: i.titulo, porque: i.porque, basadoEn: i.basadoEn, texto: i.texto, titular: i.titular, formato: i.formato, imagenes: i.imagenes.length,
           textoEnImagen: i.textoEnImagen || undefined, tipografia: i.tipografia || undefined,
-          calificaciones: i.imagenes.filter(im => im.calificacion).map(im => ({ estrellas: im.calificacion.estrellas, gusta: im.calificacion.gusta, ...(im.calificacion.nota ? { nota: im.calificacion.nota } : {}) }))
+          calificaciones: i.imagenes.filter(im => im.calificacion).map(im => ({ estrellas: im.calificacion.estrellas, gusta: im.calificacion.gusta, ...(im.calificacion.texto ? { texto: im.calificacion.texto } : {}), ...(im.calificacion.nota ? { nota: im.calificacion.nota } : {}) }))
         }))
       })),
       calificaciones: paraAprender(false),
@@ -422,7 +437,7 @@ const PEDIDOS_NUEVOS = [
   'Textos y letras (pedido del dueño, 6-dic-2026): en al menos 2 de las 6 imágenes pon un texto corto y llamativo escrito en la imagen (2 a 5 palabras, en español, en MAYÚSCULAS, bien escrito y con tildes), con letra estilo Eurostile Bold Extended: ancha, gruesa, geométrica y de esquinas cuadradas (en el prompt descríbela así, además del nombre). Puedes probar otras letras llamativas en alguna, pero la principal es esa. Textos nuevos, no los mismos de siempre: un beneficio concreto, una pregunta que pique o un dato fuerte. Revisa que el texto salga bien escrito; si sale con errores, rehazla una vez o cambia esa imagen por una sin texto. En el POST pon en esa idea "textoEnImagen" (el texto tal cual) y "tipografia" (la letra).',
   'Tipografía de tus fotos de Meta: al mirar la biblioteca y los anuncios con gasto, fíjate en las fotos que llevan texto: qué letra usan (estilo, grosor, ancho), mayúsculas o no, color, dónde va y cuánto texto, y cómo vendieron esas comparadas con las sin texto. Escríbelo en el POST en "tipografias" (en pocas líneas, con los números) y úsalo en tus prompts.',
   'Referencia de letra y orden que le gusta al dueño (6-dic-2026): un anuncio de autos con titular de 2 líneas en letra ancha y gruesa tipo Eurostile Extended (una línea fina arriba y otra gruesa abajo), un subtítulo en mayúsculas muy espaciadas dentro de un marco, fondo de noche con luces en movimiento y reflejos, el precio grande y un sello con un beneficio. Úsalo como guía de orden y estilo (sin copiar su marca); si pones un precio «antes» tachado, que sea un precio real que la tienda haya cobrado.',
-  'Tendencias y temáticas (pedido del dueño, 6-dic-2026): en cada tanda, al menos 1 idea montada en algo que esté de moda o a la vanguardia AHORA: un juego o película que se está estrenando (por ejemplo la estética tipo GTA 6: atardecer neón rosado, naranjo y turquesa, palmeras, playa, estilo Los Ángeles), deporte extremo y energía tipo bebida energética, eventos de tecnología o fechas comerciales. Antes de elegir, busca en internet qué está de moda esta semana. El dueño ya probó un anuncio con colores tipo GTA 6 y estilo Los Ángeles: búscalo entre los anuncios con gasto y mira cómo le fue antes de repetir esa línea. Toma la estética, los colores y la vibra, NUNCA logos, personajes, nombres ni marcas de otros (Meta rechaza anuncios con marcas ajenas y es un riesgo legal). En basadoEn pon «Tendencia: <cuál y por qué ahora>».'
+  'Tendencias nuevas (pedido del dueño, 6-dic-2026): estate atento a lo que está empezando a sonar AHORA (lanzamientos de juegos, películas y series, eventos de tecnología, deportes, música, memes y estéticas que están subiendo en Instagram y TikTok, fechas comerciales) y súbete a la ola mientras sube, no cuando ya pasó. Busca en internet qué es tendencia esta semana antes de elegir. El estilo GTA 6 fue solo un ejemplo del dueño de cómo aprovechar una ola: ya salió y su boom pasó, así que no lo repitas ni lo uses de plantilla. Como mucho 1 idea de tendencia por tanda, y solo si hay una clara que calce con el público de la tienda; si no hay ninguna, no la fuerces. Toma la estética, los colores y la vibra, NUNCA logos, personajes, nombres ni marcas de otros (Meta rechaza anuncios con marcas ajenas y es un riesgo legal). En basadoEn pon «Tendencia: <cuál y por qué ahora>».'
 ];
 
 const publica = i => ({

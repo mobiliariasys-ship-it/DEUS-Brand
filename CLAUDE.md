@@ -191,9 +191,11 @@ vendieron y 8 distintas del resto en cada tanda; la imagen en su `imagen`).
 Desde el 6-dic-2026 la tanda también pone textos cortos y llamativos en al
 menos 2 imágenes, con letra estilo Eurostile Bold Extended (`textoEnImagen` y
 `tipografia` en cada idea), anota las letras de las fotos de Meta que más
-vendieron (`tipografias`) y hace al menos 1 idea de una tendencia del momento
-(estética tipo GTA 6 / Los Ángeles, deporte extremo, eventos de tecnología),
-tomando solo la vibra y nunca logos ni marcas ajenas. La IA DEUS ve esas
+vendieron (`tipografias`) y, si hay una tendencia nueva clara que esté
+subiendo esa semana, hace como mucho 1 idea con ella (el estilo GTA 6 fue solo
+un ejemplo del dueño y ya pasó: lo que importa es lo que viene), tomando solo
+la vibra y nunca logos ni marcas ajenas. El dueño califica aparte, con
+estrellas, cómo quedó el texto de cada imagen (`texto` en la calificación). La IA DEUS ve esas
 fotos de Meta con `ver_imagenes` (`meta_mas_vendieron` / `meta_otras`, el
 servidor las baja en base64) y cada martes revisa competencia y productos
 nuevos del nicho. Nunca crea, cambia ni publica anuncios en Meta. La tarea

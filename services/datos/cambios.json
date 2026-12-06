@@ -115,6 +115,12 @@
       "area": "ia",
       "cambio": "Las tandas de imágenes ahora llevan textos llamativos con letra estilo Eurostile Bold Extended, anotan las letras de las fotos de Meta que más vendieron y hacen al menos una idea de tendencia (estilo GTA 6 / Los Ángeles, deporte, tecnología) sin marcas ajenas. La IA DEUS mira las fotos de Meta y cada martes revisa competencia y productos nuevos.",
       "mide": "promedio de estrellas de las imágenes con texto contra sin texto y de las ideas de tendencia"
+    },
+    {
+      "fecha": "2026-12-06",
+      "area": "panel",
+      "cambio": "Al calificar una imagen que lleva texto, el panel y el chat muestran el texto y la letra, y piden estrellas aparte para cómo quedó el texto (bien escrito, con la letra pedida y que se lea). Tendencias: el estilo GTA 6 fue solo un ejemplo y ya pasó; la tarea busca las tendencias nuevas de cada semana, como mucho 1 idea por tanda y solo si hay una clara.",
+      "mide": "promedio de estrellas del texto y % de textos bien hechos de una tanda a la siguiente"
     }
   ]
 }

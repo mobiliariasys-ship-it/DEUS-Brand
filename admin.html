@@ -720,6 +720,23 @@
   .calif-sig{text-align:center;font-size:.78rem;min-height:1.25em;color:#f5c518;}
   .calif-nota{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:10px;color:inherit;padding:9px 11px;font:16px 'DM Sans',sans-serif;}
   .calif-nota[hidden]{display:none;}
+  /* El texto escrito en la imagen y sus estrellas aparte (6-dic-2026). */
+  .calif-info .calif-txt{display:block;margin-top:3px;font-size:.74rem;color:#7fe3ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .calif-est.txt button{font-size:1.55rem;min-width:42px;min-height:42px;}
+  .calif-est.txt button.on{color:#4fd1ff;}
+  .calif-sig.txt{color:#4fd1ff;}
+  /* Que ninguna fila se aplaste (el texto de las estrellas se montaba sobre la
+     siguiente): la que cede espacio es la foto. */
+  .calif > *{flex-shrink:0;}
+  .calif-q.txt{font-size:.76rem;margin-top:2px;}
+  #ideas-calif .calif.con-txt .calif-pila{height:min(46vh,400px);}
+  /* Con texto: cada fila de estrellas lleva su etiqueta al lado, en vez de una
+     pregunta arriba, y en el chat la foto cede alto para que entren los botones. */
+  .ia-calif .calif.con-txt{height:100%;min-height:0;}
+  .ia-calif .calif.con-txt .calif-pila{min-height:170px;}
+  .calif-lbl{align-self:center;width:52px;font-size:.72rem;color:var(--muted,#9aa3b5);text-align:right;padding-right:6px;}
+  .calif.con-txt .calif-est{justify-content:center;}
+  .calif.con-txt .calif-sig{font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .calif-btns{display:flex;justify-content:center;align-items:center;gap:20px;padding-top:2px;}
   .calif-btns button{width:60px;height:60px;border-radius:50%;border:2px solid;background:rgba(255,255,255,.03);font-size:1.5rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s;}
   .calif-btns button:active{transform:scale(.9);}
@@ -1338,7 +1355,7 @@
          (services/ideas-anuncios.js). Nada se publica solo en Meta. -->
     <section id="sec-ideas" class="plegable cerrada">
       <div class="sec-h"><h2>🎨 Ideas de anuncios · IA + Higgsfield</h2><div class="sec-h-acc"><span class="pill" id="ideas-pill"></span><button class="btn ghost solo-abierta" onclick="cargarIdeasAnuncios()">Actualizar</button><button class="btn ghost plegar-btn" onclick="plegar('sec-ideas')">Mostrar ▾</button></div></div>
-      <p style="color:#777;font-size:.78rem;margin:0 0 12px">Llegan solas 3 veces al día: la IA mira las fotos y los resultados de tus anuncios y crea ideas con imágenes en tu cuenta de Higgsfield. Toca una imagen para verla grande y descargarla. Califica cada una deslizando (→ me gusta, ← no me gusta) y con estrellas según cómo quedó puesta la banda: la IA aprende de eso. Nada se sube solo a Meta: tú eliges cuál probar.</p>
+      <p style="color:#777;font-size:.78rem;margin:0 0 12px">Llegan solas 3 veces al día: la IA mira las fotos y los resultados de tus anuncios y crea ideas con imágenes en tu cuenta de Higgsfield. Toca una imagen para verla grande y descargarla. Califica cada una deslizando (→ me gusta, ← no me gusta) y con estrellas según cómo quedó puesta la banda (y, si lleva texto, cómo quedó el texto): la IA aprende de eso. Nada se sube solo a Meta: tú eliges cuál probar.</p>
       <div id="ideas-calif"></div>
       <div id="ideas-lista"><p style="color:var(--muted);font-size:.82rem">Cargando…</p></div>
     </section>
@@ -4124,13 +4141,14 @@
   // tarea que genera las imágenes lo lee para ir poniendo bien la banda.
   // El mismo mazo se abre en «🎨 Ideas de anuncios» (ideas-calif) o en el chat de
   // la IA (ia-calif), uno a la vez.
-  var CALIF = { tandas: [], cola: [], hechas: [], donde: null, est: 0, nota: '', envio: Promise.resolve(), resumen: null,
+  var CALIF = { tandas: [], cola: [], hechas: [], donde: null, est: 0, estTxt: 0, nota: '', envio: Promise.resolve(), resumen: null,
+    sigTxt: { 5: 'Texto perfecto: bien escrito, con la letra pedida y se lee al tiro.', 4: 'El texto está bien, pero le falta algo.', 3: 'El texto quedó mal: con errores, otra letra o no se lee.', 2: 'El texto quedó mal: con errores, otra letra o no se lee.', 1: 'El texto quedó mal: con errores, otra letra o no se lee.' },
     sig: { 5: 'Perfecta: la banda está bien puesta.', 4: 'Bien puesta, pero le falta algo.', 3: 'La banda está mal puesta en la muñeca.', 2: 'La banda está mal puesta en la muñeca.', 1: 'La banda está mal puesta en la muñeca.' } };
   function colaCalif(primero){
     var c=[];
     CALIF.tandas.forEach(function(t){ (t.ideas||[]).forEach(function(i, ii){ (i.imagenes||[]).forEach(function(im, k){
       var u=urlImagenIdea(im.url); if(!u) return;
-      var it={ tanda:t.id, idea:ii, imagen:k, url:u, titulo:i.titulo, formato:i.formato, posicion:im.posicion||i.posicion||'', cal:im.calificacion||null };
+      var it={ tanda:t.id, idea:ii, imagen:k, url:u, titulo:i.titulo, formato:i.formato, posicion:im.posicion||i.posicion||'', texto:i.textoEnImagen||'', tipografia:i.tipografia||'', cal:im.calificacion||null };
       if(primero && primero.tanda===t.id && primero.idea===ii && primero.imagen===k) c.unshift(it);
       else if(!im.calificacion) c.push(it);
     }); }); });
@@ -4142,7 +4160,7 @@
   function chipCalif(tid, ii, k, cal){
     var a=' onclick="calificarUna(\''+String(tid).replace(/[^a-z0-9]/gi,'')+'\','+Number(ii)+','+Number(k)+')"';
     if(!cal) return '<button class="cal-chip pend"'+a+' aria-label="Calificar esta imagen">☆ Calificar</button>';
-    return '<button class="cal-chip"'+a+' aria-label="Cambiar la calificación">'+(cal.gusta?'♥':'✖')+(cal.estrellas?' '+'★'.repeat(cal.estrellas):'')+'</button>';
+    return '<button class="cal-chip"'+a+' aria-label="Cambiar la calificación">'+(cal.gusta?'♥':'✖')+(cal.estrellas?' '+'★'.repeat(cal.estrellas):'')+(cal.texto?' · 🔤'+Number(cal.texto):'')+'</button>';
   }
   function pintarResumenCalif(){
     var el=document.getElementById('ideas-calif'); if(!el) return;
@@ -4150,14 +4168,15 @@
     var n=pendientesCalif(), r=CALIF.resumen||{};
     if(!n && !r.calificadas){ el.innerHTML=''; return; }
     el.innerHTML='<div class="calif-resumen">'+(n?'<button class="btn" onclick="abrirCalif(\'panel\')">⭐ Calificar imágenes ('+n+')</button>':'<span>✅ Calificaste todas las imágenes.</span>')+
-      (r.calificadas?'<span>'+r.calificadas+' calificadas'+(r.promedioEstrellas!=null?' · promedio '+String(r.promedioEstrellas).replace('.',',')+' ★':'')+(r.bienPuesta!=null?' · banda bien puesta en el '+r.bienPuesta+'%':'')+'</span>':'')+'</div>';
+      (r.calificadas?'<span>'+r.calificadas+' calificadas'+(r.promedioEstrellas!=null?' · promedio '+String(r.promedioEstrellas).replace('.',',')+' ★':'')+(r.bienPuesta!=null?' · banda bien puesta en el '+r.bienPuesta+'%':'')+textoBienCalif(r)+'</span>':'')+'</div>';
   }
+  function textoBienCalif(r){ var t=r&&r.textos&&r.textos.conTexto; return t&&t.textoCalificado?' · texto bien hecho en el '+Number(t.textoBien)+'%':''; }
   function calificarUna(tid, ii, k){ colaCalif({ tanda:tid, idea:ii, imagen:k }); abrirCalif('panel', true); }
   function abrirCalif(donde, conCola){
     if(!conCola) colaCalif();
     if(CALIF.donde && CALIF.donde!==donde) cerrarCalif(true);
     CALIF.donde=donde; CALIF.hechas=[];
-    var c=CALIF.cola[0]; CALIF.est=c&&c.cal?(c.cal.estrellas||0):0; CALIF.nota=c&&c.cal?(c.cal.nota||''):'';
+    var c=CALIF.cola[0]; CALIF.est=c&&c.cal?(c.cal.estrellas||0):0; CALIF.estTxt=c&&c.cal?(c.cal.texto||0):0; CALIF.nota=c&&c.cal?(c.cal.nota||''):'';
     if(donde==='ia'){
       var p=document.getElementById('ia-panel'); if(p) p.classList.add('calificando');
       var box=document.getElementById('ia-calif'); if(box) box.hidden=false;
@@ -4180,7 +4199,7 @@
     var info=[c.formato, c.posicion].filter(Boolean).map(esc).join(' · ');
     return '<div class="calif-card'+(atras?' atras':'')+'"'+(atras?' aria-hidden="true"':' id="calif-card"')+'><img src="'+c.url+'" alt="'+escA(c.titulo)+'" draggable="false">'+
       (atras?'':'<div class="calif-sello si">ME GUSTA</div><div class="calif-sello no">NO</div>')+
-      '<div class="calif-info"><span><b>'+esc(c.titulo)+'</b>'+info+'</span>'+(atras?'':'<a href="'+c.url+'" target="_blank" rel="noopener" onpointerdown="event.stopPropagation()">🔍 Grande</a>')+'</div></div>';
+      '<div class="calif-info"><span><b>'+esc(c.titulo)+'</b>'+info+(c.texto?'<span class="calif-txt">🔤 «'+esc(c.texto)+'»'+(c.tipografia?' · '+esc(c.tipografia):'')+'</span>':'')+'</span>'+(atras?'':'<a href="'+c.url+'" target="_blank" rel="noopener" onpointerdown="event.stopPropagation()">🔍 Grande</a>')+'</div></div>';
   }
   function pintarCalif(){
     var el=contCalif(); if(!el) return;
@@ -4189,18 +4208,22 @@
     if(!c){
       var r=CALIF.resumen||{};
       el.innerHTML='<div class="calif">'+top+'<div class="calif-fin"><b>¡Calificaste todas! 🙌</b>La próxima tanda aprende de esto para poner la banda bien en la muñeca.'+
-        (r.promedioEstrellas!=null?'<br><br>Promedio: '+String(r.promedioEstrellas).replace('.',',')+' ★ · banda bien puesta en el '+r.bienPuesta+'%':'')+
+        (r.promedioEstrellas!=null?'<br><br>Promedio: '+String(r.promedioEstrellas).replace('.',',')+' ★ · banda bien puesta en el '+r.bienPuesta+'%'+textoBienCalif(r):'')+
         '</div><div class="calif-btns"><button class="volver" onclick="deshacerCalif()" aria-label="Deshacer la última" title="Deshacer la última"'+(CALIF.hechas.length?'':' disabled')+'>↶</button></div></div>';
       return;
     }
     var est='';
     for(var n=1;n<=5;n++) est+='<button type="button" role="radio" aria-checked="'+(CALIF.est===n)+'" aria-label="'+n+(n===1?' estrella':' estrellas')+'" class="'+(n<=CALIF.est?'on':'')+'" onclick="estrellasCalif('+n+')">★</button>';
-    el.innerHTML='<div class="calif">'+top+
+    var estTxt='';
+    for(var m=1;m<=5;m++) estTxt+='<button type="button" role="radio" aria-checked="'+(CALIF.estTxt===m)+'" aria-label="Texto: '+m+(m===1?' estrella':' estrellas')+'" class="'+(m<=CALIF.estTxt?'on':'')+'" onclick="estrellasTextoCalif('+m+')">★</button>';
+    el.innerHTML='<div class="calif'+(c.texto?' con-txt':'')+'">'+top+
       '<div class="calif-pila">'+htmlCartaCalif(CALIF.cola[1], true)+htmlCartaCalif(c, false)+'</div>'+
-      '<div class="calif-q">¿Cómo quedó puesta la banda en la muñeca?</div>'+
-      '<div class="calif-est" role="radiogroup" aria-label="Estrellas">'+est+'</div>'+
+      (c.texto?'':'<div class="calif-q">¿Cómo quedó puesta la banda en la muñeca?</div>')+
+      '<div class="calif-est" role="radiogroup" aria-label="Cómo quedó puesta la banda en la muñeca">'+(c.texto?'<span class="calif-lbl">Banda</span>':'')+est+'</div>'+
       '<div class="calif-sig" id="calif-sig">'+(CALIF.est?esc(CALIF.sig[CALIF.est]||''):'5 perfecta · 4 le falta algo · 1 a 3 mal puesta')+'</div>'+
-      '<input class="calif-nota" id="calif-nota" maxlength="200" placeholder="'+(CALIF.est===4?'¿Qué le falta? (opcional)':'¿Qué está mal? (opcional)')+'"'+(CALIF.est&&CALIF.est<5?'':' hidden')+'>'+
+      (c.texto?'<div class="calif-est txt" role="radiogroup" aria-label="Cómo quedó el texto: letra, bien escrito y que se lea"><span class="calif-lbl">Texto</span>'+estTxt+'</div>'+
+        '<div class="calif-sig txt" id="calif-sig-txt">'+(CALIF.estTxt?esc(CALIF.sigTxt[CALIF.estTxt]||''):'5 perfecto · 4 le falta algo · 1 a 3 mal hecho')+'</div>':'')+
+      '<input class="calif-nota" id="calif-nota" maxlength="200" placeholder="'+placeholderCalif()+'"'+(notaVisibleCalif()?'':' hidden')+'>'+
       '<div class="calif-btns"><button class="no" onclick="decidirCalif(false)" aria-label="No me gusta">✖</button>'+
       '<button class="volver" onclick="deshacerCalif()" aria-label="Deshacer la última" title="Deshacer la última"'+(CALIF.hechas.length?'':' disabled')+'>↶</button>'+
       '<button class="si" onclick="decidirCalif(true)" aria-label="Me gusta">♥</button></div></div>';
@@ -4211,10 +4234,25 @@
   function estrellasCalif(n){
     CALIF.est = CALIF.est===n ? 0 : n;
     var el=contCalif(); if(!el) return;
-    Array.prototype.forEach.call(el.querySelectorAll('.calif-est button'), function(b, i){ b.classList.toggle('on', i<CALIF.est); b.setAttribute('aria-checked', String(i+1===CALIF.est)); });
+    Array.prototype.forEach.call(el.querySelectorAll('.calif-est:not(.txt) button'), function(b, i){ b.classList.toggle('on', i<CALIF.est); b.setAttribute('aria-checked', String(i+1===CALIF.est)); });
     var sg=document.getElementById('calif-sig'); if(sg) sg.textContent=CALIF.est?(CALIF.sig[CALIF.est]||''):'5 perfecta · 4 le falta algo · 1 a 3 mal puesta';
     var nota=document.getElementById('calif-nota');
-    if(nota){ nota.hidden=!(CALIF.est && CALIF.est<5); nota.placeholder=CALIF.est===4?'¿Qué le falta? (opcional)':'¿Qué está mal? (opcional)'; }
+    if(nota){ nota.hidden=!notaVisibleCalif(); nota.placeholder=placeholderCalif(); }
+  }
+  // Estrellas aparte para el texto escrito en la imagen (solo si lleva texto).
+  function estrellasTextoCalif(n){
+    CALIF.estTxt = CALIF.estTxt===n ? 0 : n;
+    var el=contCalif(); if(!el) return;
+    Array.prototype.forEach.call(el.querySelectorAll('.calif-est.txt button'), function(b, i){ b.classList.toggle('on', i<CALIF.estTxt); b.setAttribute('aria-checked', String(i+1===CALIF.estTxt)); });
+    var sg=document.getElementById('calif-sig-txt'); if(sg) sg.textContent=CALIF.estTxt?(CALIF.sigTxt[CALIF.estTxt]||''):'5 perfecto · 4 le falta algo · 1 a 3 mal hecho';
+    var nota=document.getElementById('calif-nota');
+    if(nota){ nota.hidden=!notaVisibleCalif(); nota.placeholder=placeholderCalif(); }
+  }
+  function notaVisibleCalif(){ return !!((CALIF.est && CALIF.est<5) || (CALIF.estTxt && CALIF.estTxt<5)); }
+  function placeholderCalif(){
+    var b=CALIF.est&&CALIF.est<5, t=CALIF.estTxt&&CALIF.estTxt<5;
+    if(t && !b) return CALIF.estTxt===4?'¿Qué le falta al texto? (opcional)':'¿Qué está mal en el texto? (opcional)';
+    return CALIF.est===4?'¿Qué le falta? (opcional)':'¿Qué está mal? (opcional)';
   }
   // Arrastre con el dedo o el mouse: pasado ~1/4 del ancho (o un tirón rápido) cuenta.
   function arrastreCalif(card){
@@ -4239,13 +4277,13 @@
   function decidirCalif(gusta){
     var c=CALIF.cola[0]; if(!c) return;
     var card=document.getElementById('calif-card');
-    var cuerpo={ tanda:c.tanda, idea:c.idea, imagen:c.imagen, gusta:gusta, estrellas:CALIF.est||null, nota:CALIF.est&&CALIF.est<5?String(CALIF.nota||'').trim():'' };
+    var cuerpo={ tanda:c.tanda, idea:c.idea, imagen:c.imagen, gusta:gusta, estrellas:CALIF.est||null, texto:c.texto&&CALIF.estTxt?CALIF.estTxt:null, nota:notaVisibleCalif()?String(CALIF.nota||'').trim():'' };
     var antes=c.cal;
-    CALIF.hechas.push({ c:c, antes:antes, est:CALIF.est, nota:CALIF.nota });
+    CALIF.hechas.push({ c:c, antes:antes, est:CALIF.est, estTxt:CALIF.estTxt, nota:CALIF.nota });
     CALIF.cola.shift();
-    var im=imagenCalif(c); if(im) im.calificacion={ gusta:gusta, estrellas:cuerpo.estrellas, nota:cuerpo.nota||undefined, fecha:new Date().toISOString() };
+    var im=imagenCalif(c); if(im) im.calificacion={ gusta:gusta, estrellas:cuerpo.estrellas, texto:cuerpo.texto||undefined, nota:cuerpo.nota||undefined, fecha:new Date().toISOString() };
     c.cal=im?im.calificacion:null;
-    var sig=CALIF.cola[0]; CALIF.est=sig&&sig.cal?(sig.cal.estrellas||0):0; CALIF.nota=sig&&sig.cal?(sig.cal.nota||''):'';
+    var sig=CALIF.cola[0]; CALIF.est=sig&&sig.cal?(sig.cal.estrellas||0):0; CALIF.estTxt=sig&&sig.cal?(sig.cal.texto||0):0; CALIF.nota=sig&&sig.cal?(sig.cal.nota||''):'';
     enviarCalif(cuerpo, function(){ if(im) im.calificacion=antes||undefined; c.cal=antes; CALIF.cola.unshift(c); CALIF.hechas.pop(); pintarCalif(); });
     var seguir=function(){ pintarCalif(); };
     if(card && !(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches)){
@@ -4260,8 +4298,8 @@
     var im=imagenCalif(h.c);
     if(im){ if(h.antes) im.calificacion=h.antes; else delete im.calificacion; }
     h.c.cal=h.antes;
-    CALIF.cola.unshift(h.c); CALIF.est=h.est; CALIF.nota=h.nota;
-    enviarCalif(h.antes ? { tanda:h.c.tanda, idea:h.c.idea, imagen:h.c.imagen, gusta:h.antes.gusta, estrellas:h.antes.estrellas||null, nota:h.antes.nota||'' } : { tanda:h.c.tanda, idea:h.c.idea, imagen:h.c.imagen, gusta:null });
+    CALIF.cola.unshift(h.c); CALIF.est=h.est; CALIF.estTxt=h.estTxt||0; CALIF.nota=h.nota;
+    enviarCalif(h.antes ? { tanda:h.c.tanda, idea:h.c.idea, imagen:h.c.imagen, gusta:h.antes.gusta, estrellas:h.antes.estrellas||null, texto:h.antes.texto||null, nota:h.antes.nota||'' } : { tanda:h.c.tanda, idea:h.c.idea, imagen:h.c.imagen, gusta:null });
     pintarCalif();
   }
   function imagenCalif(c){

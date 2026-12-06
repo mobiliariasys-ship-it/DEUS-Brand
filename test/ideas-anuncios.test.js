@@ -463,7 +463,8 @@ test('la IA DEUS mira las imágenes: la última tanda, sin calificar, las mejore
 
 // ── Textos, letras y tendencias (pedido del dueño, 6-dic-2026: «textos nuevos
 // llamativos con letra estilo Eurostile Bold Extended», «analiza las letras de
-// las fotos de Meta» y «tendencias como GTA 6, estilo Los Ángeles») ──
+// las fotos de Meta» y «atento a las tendencias nuevas»: GTA 6 fue solo un
+// ejemplo y ya pasó) ──
 test('la tarea anota el texto y la letra de cada imagen, y se aprende cuáles gustan', async () => {
   const h = armar();
   const r = await h.ideas.recibir({
@@ -494,8 +495,10 @@ test('la tarea anota el texto y la letra de cada imagen, y se aprende cuáles gu
   assert.match(pn, /Eurostile Bold Extended: ancha, gruesa, geométrica y de esquinas cuadradas/);
   assert.match(pn, /"textoEnImagen".*"tipografia"/);
   assert.match(pn, /"tipografias"/);
-  assert.match(pn, /Tendencias y temáticas/);
-  assert.match(pn, /estética tipo GTA 6: atardecer neón rosado, naranjo y turquesa, palmeras, playa, estilo Los Ángeles/);
+  assert.match(pn, /Tendencias nuevas \(pedido del dueño, 6-dic-2026\): estate atento a lo que está empezando a sonar AHORA/);
+  assert.match(pn, /El estilo GTA 6 fue solo un ejemplo del dueño.*ya salió y su boom pasó, así que no lo repitas/);
+  assert.match(pn, /Como mucho 1 idea de tendencia por tanda, y solo si hay una clara/);
+  assert.ok(!/al menos 1 idea montada/.test(pn));
   assert.match(pn, /NUNCA logos, personajes, nombres ni marcas de otros/);
   assert.match(pn, /precio «antes» tachado, que sea un precio real/);
   assert.ok(tarea.calificaciones.comoUsarlas.some(x => /porTipografia/.test(x)));
@@ -524,4 +527,40 @@ test('la IA DEUS mira las fotos de Meta: las que más vendieron u otras, liviana
 test('el panel muestra el texto y la letra que lleva cada imagen, escapados', () => {
   const ADMIN = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
   assert.match(ADMIN, /if\(i\.textoEnImagen\) h\+='<p style="font-size:\.75rem">🔤 En la imagen: «'\+esc\(i\.textoEnImagen\)\+'»'\+\(i\.tipografia\?' · letra '\+esc\(i\.tipografia\):''\)\+'<\/p>';/);
+});
+
+test('el dueño califica aparte cómo quedó el texto, y la tarea aprende qué letra sale bien', async () => {
+  const h = armar();
+  const r = await h.ideas.recibir({ ideas: [
+    { ...idea('Con texto', [img(1), img(2)]), textoEnImagen: 'DUERME MEJOR', tipografia: 'Eurostile Bold Extended' },
+    { ...idea('Otra letra', [img(3)]), textoEnImagen: 'SIN MENSUALIDAD', tipografia: 'Script' },
+    idea('Sin texto', [img(4)])
+  ] });
+  await h.ideas.calificar({ tanda: r.id, idea: 0, imagen: 0, gusta: true, estrellas: 5, texto: 5 });
+  await h.ideas.calificar({ tanda: r.id, idea: 0, imagen: 1, gusta: true, estrellas: 4, texto: 4, nota: 'Le falta contraste al texto' });
+  await h.ideas.calificar({ tanda: r.id, idea: 1, imagen: 0, gusta: false, estrellas: null, texto: 2, nota: 'Dice MENSUALIDA' });
+  // Sin texto en la imagen, las estrellas del texto no se guardan.
+  await h.ideas.calificar({ tanda: r.id, idea: 2, imagen: 0, gusta: true, estrellas: 5, texto: 3 });
+  await assert.rejects(h.ideas.calificar({ tanda: r.id, idea: 0, imagen: 0, gusta: true, texto: 9 }), /Las estrellas del texto van de 1 a 5/);
+  const g = h.st.datos[ia.ARCHIVO].tandas[0];
+  assert.deepStrictEqual(g.ideas.flatMap(i => i.imagenes.map(im => im.calificacion.texto)), [5, 4, 2, undefined]);
+  const t = (await h.ideas.estado()).calificaciones.textos;
+  assert.deepStrictEqual(t.conTexto, { calificadas: 2, promedioEstrellas: 4.5, gustan: 2, textoCalificado: 3, promedioTexto: 3.67, textoBien: 67 });
+  assert.deepStrictEqual(t.porTipografia.map(x => [x.tipografia, x.promedioTexto, x.textoBien]), [['Eurostile Bold Extended', 4.5, 100], ['Script', 2, 0]]);
+  const tarea = await h.ideas.paraLaTarea();
+  assert.strictEqual(tarea.calificaciones.perfectas[0].estrellasTexto, 5);
+  assert.ok(tarea.calificaciones.comoUsarlas.some(x => /estrellasTexto \(aparte de las de la banda\)/.test(x)));
+  assert.strictEqual((await h.ideas.imagenesParaVer('mejor_calificadas'))[0].calificacion.texto, 5);
+  assert.deepStrictEqual((await h.ideas.paraLaIA()).tandas[0].ideas[1].calificaciones, [{ estrellas: null, gusta: false, texto: 2, nota: 'Dice MENSUALIDA' }]);
+});
+
+test('el mazo muestra el texto y la letra, y pide estrellas del texto solo si la imagen lleva texto', () => {
+  const ADMIN = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  assert.match(ADMIN, /texto:i\.textoEnImagen\|\|'', tipografia:i\.tipografia\|\|''/);
+  assert.match(ADMIN, /\(c\.texto\?'<span class="calif-txt">🔤 «'\+esc\(c\.texto\)\+'»'\+\(c\.tipografia\?' · '\+esc\(c\.tipografia\):''\)/);
+  assert.match(ADMIN, /\(c\.texto\?'<div class="calif-est txt" role="radiogroup" aria-label="Cómo quedó el texto: letra, bien escrito y que se lea"><span class="calif-lbl">Texto<\/span>'/);
+  assert.match(ADMIN, /querySelectorAll\('\.calif-est:not\(\.txt\) button'\)/, 'las estrellas de la banda no apagan las del texto');
+  assert.match(ADMIN, /texto:c\.texto&&CALIF\.estTxt\?CALIF\.estTxt:null/);
+  assert.match(ADMIN, /texto:h\.antes\.texto\|\|null/, 'deshacer devuelve también las estrellas del texto');
+  assert.match(ADMIN, /function estrellasTextoCalif\(n\)/);
 });
