@@ -103,6 +103,12 @@
       "area": "ia",
       "cambio": "La tarea de ideas de anuncios ahora también mira todas las fotos guardadas en la cuenta de Meta (de campañas activas y pasadas, más de 100), con lo que vendió cada una: en cada tanda las que más vendieron y 8 distintas del resto, y saca al menos una idea de ahí.",
       "mide": "ideas basadas en la biblioteca de Meta y su promedio de estrellas comparado con las demás"
+    },
+    {
+      "fecha": "2026-12-06",
+      "area": "ia",
+      "cambio": "La IA DEUS ahora mira las imágenes de las tandas y explica por qué la banda quedó bien o mal puesta, encarga imágenes a la tarea (salen primero en la tanda siguiente) y deja pedidos de cambios en la web con su dato e impacto. Tiene como norte vender más con buen margen, estudia qué le gusta al visitante y las tendencias, y piensa más en plata, ventas, web, imágenes y revisiones.",
+      "mide": "promedio de estrellas de las imágenes, conversión y utilidad tras cada cambio web que pida"
     }
   ]
 }

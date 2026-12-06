@@ -138,6 +138,25 @@ curl -sS https://deusbrand.cl/admin/metricas/panel
   respalda. Al hacer uno, la entrada de `cambios.json` dice qué pedido de la
   IA resolvió (por su título) para que la IA lo cierre.
 
+## Tienda: mirá lo que pide la IA ANTES de tocar index.html
+
+El dueño pidió (6-dic-2026) que la IA DEUS lo ayude a vender más con cambios en
+la web, para un negocio rentable a mediano plazo y sostenible: estudia qué le
+gusta al visitante (`queLlevaAComprar`, `actividadWeb`, embudo, ruleta, color)
+y las tendencias del nicho, y deja pedidos concretos con el dato que los
+respalda y qué número deberían mover. Antes de cambiar la tienda, el checkout,
+la ruleta, los correos o los envíos, leelos (misma clave de métricas):
+
+```bash
+curl -sS https://deusbrand.cl/admin/metricas/pedidos-web
+```
+
+Proponéselos al dueño antes de hacerlos. Al hacer uno, la entrada de
+`cambios.json` dice qué pedido de la IA resolvió (por su título) para que la IA
+lo cierre. La IA también mira las imágenes de las tandas (`ver_imagenes`) y le
+encarga imágenes a la tarea de ideas (`pedidosDeImagenes` en
+`/admin/metricas/ideas-anuncios`, que la tanda hace primero).
+
 La seguridad (lo que vigila el servidor, sin IPs) se lee igual:
 `curl -sS https://deusbrand.cl/admin/metricas/seguridad`.
 

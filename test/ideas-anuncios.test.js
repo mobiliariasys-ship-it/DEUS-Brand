@@ -409,3 +409,54 @@ test('cada tanda mira las fotos que más vendieron y una parte distinta del rest
     assert.ok(i > 0 && /claveMetricasOk\(req, res\)/.test(server.slice(i, i + 200)), r);
   }
 });
+
+// ── La IA DEUS pide imágenes y las mira (pedido del dueño, 6-dic-2026:
+// «ver y pedir imágenes») ──
+test('la IA DEUS pide imágenes: la próxima tanda las hace primero y quedan hechas', async () => {
+  const h = armar();
+  const r1 = await h.ideas.pedirImagenes({ descripcion: 'Banda rosada <b>colgando</b> de un gancho, fondo negro', posicion: 'colgando', formato: '1:1', cantidad: 9, porque: 'El dueño la pidió' });
+  assert.strictEqual(r1.ok, true);
+  assert.match(r1.nota, /la próxima tanda \(8:40, 14:40 o 19:40 de Chile\) lo hace primero/);
+  const r2 = await h.ideas.pedirImagenes({ descripcion: 'Puño cerrado con la banda negra', formato: 'raro' });
+  const tarea = await h.ideas.paraLaTarea();
+  assert.deepStrictEqual(tarea.pedidosDeImagenes.map(p => [p.id, p.formato, p.cantidad]), [[r1.id, '1:1', 4], [r2.id, '4:5', 2]]);
+  assert.strictEqual(tarea.pedidosDeImagenes[0].descripcion, 'Banda rosada bcolgando/b de un gancho, fondo negro', 'sin etiquetas');
+  assert.ok(tarea.pedidosNuevosDelDueno.some(t => /pedidosDeImagenes/.test(t) && /PRIMERO/.test(t)));
+
+  // Sin descripción no va; con 6 pendientes, no entra otro.
+  await assert.rejects(h.ideas.pedirImagenes({ descripcion: '  ' }), ia.ErrorIdeas);
+  for (let k = 0; k < 4; k++) await h.ideas.pedirImagenes({ descripcion: 'Otra ' + k });
+  await assert.rejects(h.ideas.pedirImagenes({ descripcion: 'La séptima' }), /Ya hay 6 pedidos/);
+  // Cancelar uno libera lugar.
+  assert.strictEqual((await h.ideas.pedirImagenes({ cancelar: r2.id })).ok, true);
+  await assert.rejects(h.ideas.pedirImagenes({ cancelar: r2.id }), /ya está cancelado/);
+  assert.strictEqual((await h.ideas.paraLaTarea()).pedidosDeImagenes.length, 5);
+
+  // La tanda trae la idea con "pedido": queda hecho y la IA recibe el aviso.
+  const t = await h.ideas.recibir({ ideas: [{ ...idea('Rosada colgando'), pedido: r1.id }, idea('Otra cosa')] });
+  assert.ok(!(await h.ideas.paraLaTarea()).pedidosDeImagenes.some(p => p.id === r1.id));
+  const deLaIA = await h.ideas.paraLaIA();
+  assert.deepStrictEqual(deLaIA.pedidosDeImagenes.hechosRecientes.map(p => [p.id, p.tanda]), [[r1.id, t.id]]);
+  assert.match(h.novedades.at(-1).texto, new RegExp('Trae lo que pediste con pedir_imagenes: #' + r1.id + ' «Banda rosada'));
+  assert.match(h.novedades.at(-1).texto, /ver_imagenes/);
+});
+
+test('la IA DEUS mira las imágenes: la última tanda, sin calificar, las mejores o las peores', async () => {
+  const h = armar();
+  const t1 = await h.ideas.recibir({ ideas: [idea('Vieja', [img(1), img(2)])] });
+  h.reloj.t += 1000;
+  const t2 = await h.ideas.recibir({ ideas: [{ ...idea('Nueva', [img(3), img(4)]), posicion: 'puño cerrado' }] });
+  await h.ideas.calificar({ tanda: t1.id, idea: 0, imagen: 0, gusta: true, estrellas: 5 });
+  await h.ideas.calificar({ tanda: t1.id, idea: 0, imagen: 1, gusta: false, estrellas: 2, nota: 'La banda queda salida' });
+  await h.ideas.calificar({ tanda: t2.id, idea: 0, imagen: 0, gusta: true, estrellas: 4 });
+  const urls = l => l.map(x => x.url.replace(/.*\//, ''));
+  assert.deepStrictEqual(urls(await h.ideas.imagenesParaVer('ultima_tanda')), ['3.png', '4.png']);
+  assert.deepStrictEqual(urls(await h.ideas.imagenesParaVer('sin_calificar')), ['4.png']);
+  assert.deepStrictEqual(urls(await h.ideas.imagenesParaVer('mejor_calificadas')), ['1.png', '3.png']);
+  const peores = await h.ideas.imagenesParaVer('peor_calificadas');
+  assert.deepStrictEqual(urls(peores), ['2.png']);
+  assert.deepStrictEqual(peores[0].calificacion, { estrellas: 2, gusta: false, nota: 'La banda queda salida' });
+  assert.strictEqual((await h.ideas.imagenesParaVer('ultima_tanda', 1))[0].posicion, 'puño cerrado');
+  assert.strictEqual((await h.ideas.imagenesParaVer('ultima_tanda', 99)).length, 2);
+  await assert.rejects(h.ideas.imagenesParaVer('todas'), ia.ErrorIdeas);
+});

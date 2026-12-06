@@ -2926,6 +2926,14 @@
       var ap = p.aparato === 'movil' ? '📱 celular' : p.aparato === 'pc' ? '💻 PC' : '📱💻 los dos';
       return '<li><span>' + esc(p.titulo) + '<small>' + esc(ap) + ' · ' + esc(p.dato) + '</small></span><button onclick="borrarMemIA(' + Number(p.id) + ')" aria-label="Descartar este pedido" title="Descartar">×</button></li>';
     }).join('') + '</ul>';
+    // 🛒 Lo que pidió para la tienda (pedido del dueño, 6-dic-2026: vender más
+    // con cambios en la web, con buen margen). Claude Code lo lee antes de tocarla.
+    var cw = st.cambiosWeb || [];
+    h += '<h4>🛒 Lo que le pidió a Claude Code para la tienda (' + cw.length + ')</h4>';
+    if (!cw.length) h += '<p>Estudia qué hacen y qué les gusta a tus visitantes y las tendencias del rubro. Cuando vea un cambio en la web que puede vender más sin comerse el margen, se lo deja pedido a Claude Code con el dato y el número que debería mover. Tú decides cuándo se hace.</p>';
+    else h += '<ul>' + cw.map(function(p){
+      return '<li><span>' + esc(p.titulo) + '<small>' + esc(p.area) + ' · ' + esc(p.impacto) + '</small></span><button onclick="borrarMemIA(' + Number(p.id) + ')" aria-label="Descartar este pedido" title="Descartar">×</button></li>';
+    }).join('') + '</ul>';
     h += '<h4>🔎 Por revisar si funcionó (' + st.seguimientos.length + ')</h4>';
     if (!st.seguimientos.length) h += '<p>Nada agendado. Cuando te recomiende un cambio, lo agenda para revisar después si funcionó.</p>';
     else h += '<ul>' + st.seguimientos.map(function(s){

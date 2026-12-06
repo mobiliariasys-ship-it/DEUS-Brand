@@ -86,7 +86,7 @@ test('cada día lee sobre el tema del día: guarda lo útil, deja ideas en tarje
   assert.strictEqual(await h.asis.revisarAgenda(), false, 'una lectura al día');
 
   const p = h.pedidos[0];
-  assert.strictEqual(p.output_config.effort, 'high', 'investigar piensa más');
+  assert.strictEqual(p.output_config.effort, 'xhigh', 'investigar piensa al máximo útil (pedido del dueño, 6-dic-2026)');
   const web = p.tools.filter(x => x.type);
   assert.deepStrictEqual(web.map(x => [x.type, x.max_uses]), [['web_search_20260209', 8], ['web_fetch_20260209', 6]]);
   const pedido = p.messages.at(-1).content[0].text;

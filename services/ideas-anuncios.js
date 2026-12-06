@@ -84,6 +84,8 @@ function limpiarIdea(i, n) {
     // así se ve qué posiciones le salen bien y cuáles hay que practicar.
     posicion: texto(i.posicion, 80),
     prompt: texto(i.prompt, 2500),
+    // El id del pedido de imágenes de la IA DEUS que cumple esta idea, si es uno.
+    ...(Number.isInteger(i.pedido) && i.pedido > 0 ? { pedido: i.pedido } : {}),
     imagenes
   };
 }
@@ -144,6 +146,12 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
     st.recibidas = (Number.isInteger(st.recibidas) ? st.recibidas : st.tandas.length) + 1;
     st.tandas.unshift(tanda);
     st.tandas = st.tandas.slice(0, MAX_TANDAS);
+    // Los pedidos de imágenes de la IA DEUS que esta tanda cumplió.
+    const cumplidos = [];
+    for (const i of ideas) {
+      const pe = i.pedido && (st.pedidos || []).find(x => x.id === i.pedido && x.estado === 'pendiente');
+      if (pe && i.imagenes.length) { pe.estado = 'hecho'; pe.tanda = tanda.id; pe.cerrado = tanda.fecha; cumplidos.push(pe); }
+    }
     await guardar();
     const p = presupuesto(t);
     const nImg = ideas.reduce((s, i) => s + i.imagenes.length, 0);
@@ -151,7 +159,8 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       await novedad({
         tipo: 'anuncios',
         texto: 'Llegaron ' + ideas.length + ' ideas nuevas de anuncios' + (nImg ? ' con ' + nImg + ' imágenes de Higgsfield (' + creditos + ' créditos; van ' + p.gastadoSemana + ' de ' + p.tope + ' en 7 días)' : '') +
-          ': ' + ideas.map(i => '«' + i.titulo + '»').join(', ') + '. Están en el panel, en «🎨 Ideas de anuncios»' + (nImg ? ', y en tu chat para que las califique deslizando' : '') + '. Míralas con ideas_anuncios y dile al dueño cuál probarías primero y por qué.'
+          ': ' + ideas.map(i => '«' + i.titulo + '»').join(', ') + '. Están en el panel, en «🎨 Ideas de anuncios»' + (nImg ? ', y en tu chat para que las califique deslizando' : '') + '. Míralas con ideas_anuncios y dile al dueño cuál probarías primero y por qué.' +
+          (cumplidos.length ? ' Trae lo que pediste con pedir_imagenes: ' + cumplidos.map(x => '#' + x.id + ' «' + x.descripcion.slice(0, 60) + '»').join(', ') + '. Míralas con ver_imagenes y cuéntale al dueño.' : '')
       });
     } catch (e) { /* sin IA */ }
     return { ok: true, id: tanda.id, ideas: ideas.length, imagenes: nImg, creditos, presupuesto: p, ...(tanda.pasoTope ? { aviso: 'Esta tanda pasó el tope semanal.' } : {}) };
@@ -276,10 +285,71 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       // solo se cambian desde la sesión despachador, y el dueño prefirió no
       // recrearla: las novedades le llegan por aquí).
       pedidosNuevosDelDueno: PEDIDOS_NUEVOS,
+      // Imágenes concretas que pidió la IA DEUS (o el dueño por ella): primero.
+      pedidosDeImagenes: pedidosPendientes(),
       // Lo que el dueño calificó: imitar las de 5 estrellas, corregir lo que le
       // faltó a las de 4 y no repetir cómo quedó la banda en las de 1 a 3.
       calificaciones: paraAprender(true)
     };
+  }
+
+  // La IA DEUS pide imágenes concretas (el dueño se las pidió en el chat o
+  // ella vio que faltan): la próxima tanda las hace primero, dentro de sus 6
+  // imágenes de siempre (no gasta más créditos). cancelar: id de uno pendiente.
+  const pedirImagenes = cuerpo => enSerie(() => pedirImagenesYa(cuerpo));
+  async function pedirImagenesYa(cuerpo) {
+    await cargar();
+    const b = cuerpo && typeof cuerpo === 'object' ? cuerpo : {};
+    st.pedidos = Array.isArray(st.pedidos) ? st.pedidos : [];
+    if (b.cancelar) {
+      const pe = st.pedidos.find(x => x.id === Number(b.cancelar));
+      if (!pe) throw new ErrorIdeas('No hay un pedido de imágenes #' + b.cancelar + '.');
+      if (pe.estado !== 'pendiente') throw new ErrorIdeas('Ese pedido ya está ' + pe.estado + '.');
+      pe.estado = 'cancelado'; pe.cerrado = new Date(ahora()).toISOString();
+      await guardar();
+      return { ok: true, nota: 'Pedido #' + pe.id + ' cancelado.' };
+    }
+    const descripcion = texto(b.descripcion, 600);
+    if (!descripcion) throw new ErrorIdeas('Falta describir qué imagen hacer.');
+    const pendientes = st.pedidos.filter(x => x.estado === 'pendiente');
+    if (pendientes.length >= MAX_PEDIDOS_PENDIENTES) throw new ErrorIdeas('Ya hay ' + MAX_PEDIDOS_PENDIENTES + ' pedidos de imágenes esperando la próxima tanda: espera a que salgan o cancela alguno.');
+    const cantidad = Math.max(1, Math.min(MAX_IMAGENES, Math.floor(Number(b.cantidad) || 2)));
+    const pe = {
+      id: (st.pedidos.reduce((m, x) => Math.max(m, x.id || 0), 0)) + 1,
+      fecha: new Date(ahora()).toISOString(),
+      descripcion,
+      posicion: texto(b.posicion, 80),
+      formato: FORMATOS.includes(b.formato) ? b.formato : '4:5',
+      cantidad,
+      porque: texto(b.porque, 300),
+      estado: 'pendiente'
+    };
+    st.pedidos.push(pe);
+    st.pedidos = st.pedidos.slice(-40);
+    await guardar();
+    const enCola = pendientes.reduce((n, x) => n + x.cantidad, 0) + cantidad;
+    return { ok: true, id: pe.id, nota: 'Pedido #' + pe.id + ' guardado: la próxima tanda (8:40, 14:40 o 19:40 de Chile) lo hace primero' + (enCola > 6 ? '; hay ' + enCola + ' imágenes pedidas y cada tanda hace 6, así que una parte sale en la tanda siguiente' : '') + '. Llegan al Tinder del chat para que el dueño las califique.' };
+  }
+  const pedidosPendientes = () => (st.pedidos || []).filter(x => x.estado === 'pendiente')
+    .map(x => ({ id: x.id, fecha: x.fecha, descripcion: x.descripcion, posicion: x.posicion || undefined, formato: x.formato, cantidad: x.cantidad, porque: x.porque || undefined }));
+
+  // Imágenes para que la IA DEUS las mire (con su calificación y la nota del
+  // dueño): las de la última tanda, las que faltan por calificar, las mejores o
+  // las peores calificadas. Hasta 6.
+  async function imagenesParaVer(cuales = 'ultima_tanda', cantidad = 4) {
+    await cargar();
+    const n = Math.max(1, Math.min(6, Math.floor(Number(cantidad) || 4)));
+    let lista = imagenes();
+    if (cuales === 'ultima_tanda') lista = lista.filter(x => st.tandas[0] && x.t.id === st.tandas[0].id);
+    else if (cuales === 'sin_calificar') lista = lista.filter(x => !x.im.calificacion);
+    else if (cuales === 'mejor_calificadas') lista = lista.filter(x => x.im.calificacion && x.im.calificacion.estrellas >= 4).sort((a, b) => b.im.calificacion.estrellas - a.im.calificacion.estrellas);
+    else if (cuales === 'peor_calificadas') lista = lista.filter(x => x.im.calificacion && x.im.calificacion.estrellas && x.im.calificacion.estrellas <= 3).sort((a, b) => a.im.calificacion.estrellas - b.im.calificacion.estrellas);
+    else throw new ErrorIdeas('No sé cuáles imágenes son «' + cuales + '».');
+    return lista.slice(0, n).map(x => ({
+      url: x.im.url, idea: x.i.titulo, formato: x.i.formato, posicion: posicionDe(x) || undefined, prompt: String(x.i.prompt || '').slice(0, 400),
+      fecha: x.t.fecha, ...(x.i.pedido ? { pedido: x.i.pedido } : {}),
+      calificacion: x.im.calificacion ? { estrellas: x.im.calificacion.estrellas, gusta: x.im.calificacion.gusta, ...(x.im.calificacion.nota ? { nota: x.im.calificacion.nota } : {}) } : null
+    }));
   }
 
   // Las fotos de la biblioteca de Meta para esta tanda: las que más vendieron y
@@ -308,20 +378,23 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
           calificaciones: i.imagenes.filter(im => im.calificacion).map(im => ({ estrellas: im.calificacion.estrellas, gusta: im.calificacion.gusta, ...(im.calificacion.nota ? { nota: im.calificacion.nota } : {}) }))
         }))
       })),
-      calificaciones: paraAprender(false)
+      calificaciones: paraAprender(false),
+      pedidosDeImagenes: { pendientes: pedidosPendientes(), hechosRecientes: (st.pedidos || []).filter(x => x.estado === 'hecho').slice(-5).map(x => ({ id: x.id, descripcion: x.descripcion, tanda: x.tanda })) }
     };
   }
 
-  return { recibir, calificar, paraLaTarea, paraLaBiblioteca, estado, paraLaIA };
+  return { recibir, calificar, pedirImagenes, imagenesParaVer, paraLaTarea, paraLaBiblioteca, estado, paraLaIA };
 }
 
 // ── Biblioteca de Meta (pedido del dueño, 6-dic-2026) ──
 const POR_TANDA_BIBLIOTECA = 8;
+const MAX_PEDIDOS_PENDIENTES = 6;
 const MAX_MEJORES = 4;
 const PEDIDOS_NUEVOS = [
   'Biblioteca de Meta (6-dic-2026): además de los anuncios con gasto, mira las fotos guardadas en la cuenta de Meta, de campañas activas y pasadas: curl -sS https://deusbrand.cl/admin/metricas/imagenes-meta → «mejores» (las que más vendieron en toda la historia de la cuenta, con sus números) y «paraMirar» (una parte distinta en cada tanda, hasta pasar por todas). Baja cada una con curl -sS -o <archivo> https://deusbrand.cl<imagen> y mírala con Read.',
   'Saca al menos 1 de las 3 ideas de la biblioteca (por ejemplo, reaprovechar una foto vieja que vendió, o un ángulo que se usó antes y se dejó de lado) y en basadoEn pon «Biblioteca Meta: <nombre o fecha de la foto>». En el POST agrega "bibliotecaMirada": <cuántas fotos de la biblioteca miraste>.',
-  'Calificaciones del dueño: lee calificaciones.comoUsarlas antes de escribir los prompts (la posición de la banda en la muñeca es lo que más mira).'
+  'Calificaciones del dueño: lee calificaciones.comoUsarlas antes de escribir los prompts (la posición de la banda en la muñeca es lo que más mira).',
+  'Pedidos de imágenes (pedidosDeImagenes): los pidió el dueño a través de la IA DEUS. Hazlos PRIMERO en esta tanda, cada uno como una de tus ideas, con la descripción, posición, formato y cantidad que dice (cuentan dentro de las 6 imágenes; si no caben todos, los más antiguos primero y el resto queda para la tanda siguiente). En el POST pon en esa idea "pedido": <id del pedido>.'
 ];
 
 const publica = i => ({

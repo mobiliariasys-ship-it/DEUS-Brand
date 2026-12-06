@@ -1573,6 +1573,8 @@ const asistente = asistente_.crearAsistente({
   resumenEnvios: async () => ({ ...(await enviosStarken.resumen()), lecturaDeEtiquetas: await etiquetasStarken.estado().catch(() => null) }),
   // Las ideas de anuncios con imágenes de Higgsfield (más abajo, ideasAnuncios).
   ideasAnuncios: () => ideasAnuncios.paraLaIA(),
+  verImagenes: (cuales, cantidad) => ideasAnuncios.imagenesParaVer(cuales, cantidad),
+  pedirImagenes: cuerpo => ideasAnuncios.pedirImagenes(cuerpo),
   ejecutarAccion: async a => {
     if (a.tipo === 'pausar_campana') return metaAds.setStatus(a.campanaId, 'PAUSED');
     if (a.tipo === 'activar_campana') return metaAds.setStatus(a.campanaId, 'ACTIVE');
@@ -1841,6 +1843,20 @@ app.get('/admin/metricas/panel', async (req, res) => {
       nota: 'Cómo usa el dueño el panel (admin.html), últimos 14 días por aparato, y lo que la IA DEUS pide cambiar en su diseño. Solo cuentas: sin textos ni datos de clientes.',
       uso: await usoPanel.resumen(),
       pedidosDeLaIA: await asistente.pedidosDiseno()
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Lo que la IA DEUS pide cambiar en la tienda (checkout, ruleta, correos,
+// envíos) para vender más con buen margen. Claude Code lo lee antes de tocar
+// index.html (ver CLAUDE.md). Solo lectura, sin datos de clientes.
+app.get('/admin/metricas/pedidos-web', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try {
+    res.json({
+      nota: 'Pedidos de cambios en la tienda que deja la IA DEUS, con el dato que los respalda y qué número deberían mover. El dueño decide cuándo se hacen; al hacer uno, la entrada de cambios.json dice qué pedido resolvió (por su título).',
+      ...(await asistente.pedidosWeb())
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });

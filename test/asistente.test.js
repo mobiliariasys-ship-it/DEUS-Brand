@@ -365,7 +365,7 @@ test('la revisión sola sale a su hora, una vez, con aviso al celular que abre e
   assert.strictEqual(st.ultimaRevision, new Date(H1305).toISOString());
   assert.strictEqual(st.proximaRevision, '17:00');
   assert.match(h.ia.pedidos[0].messages.at(-1).content[0].text, /\[Revisión automática de las 13:00 — el dueño no escribió nada\]/);
-  assert.strictEqual(h.ia.pedidos[0].output_config.effort, 'high', 'las revisiones piensan más');
+  assert.strictEqual(h.ia.pedidos[0].output_config.effort, 'xhigh', 'las revisiones piensan al máximo útil (pedido del dueño, 6-dic-2026)');
   assert.strictEqual(h.avisos.length, 1);
   assert.deepStrictEqual(h.avisos[0], { tipo: 'ia', title: '🤖 IA DEUS · 13:00', body: 'Vas con 2 ventas y $15.000 en anuncios. Todo en orden.', tag: 'deus-ia-' + m.id, url: '/admin.html#ia' });
 
