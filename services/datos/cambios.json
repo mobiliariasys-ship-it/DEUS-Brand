@@ -91,6 +91,12 @@
       "area": "correos",
       "cambio": "El rescate (a quien se le venció el premio sin comprar) ahora regala $10.000 OFF en vez de 10% OFF, para seguir siendo mejor que la ruleta. El recordatorio de las 5 horas queda igual: a quien ya tiene 10% no le cambia el premio.",
       "mide": "compras con códigos del rescate (resc1 y resc2)"
+    },
+    {
+      "fecha": "2026-12-06",
+      "area": "ia",
+      "cambio": "Las imágenes de Higgsfield se califican estilo Tinder, en «🎨 Ideas de anuncios» y en el chat de la IA: deslizar a la derecha si gusta, a la izquierda si no, y de 1 a 5 estrellas según cómo quedó puesta la banda en la muñeca (5 perfecta, 4 bien puesta pero le falta algo, 1 a 3 mal puesta). La tarea que genera las imágenes lee esas calificaciones, imita las de 5 y prueba posiciones distintas de la muñeca.",
+      "mide": "promedio de estrellas y % de imágenes con la banda bien puesta (4 o 5) de una tanda a la siguiente"
     }
   ]
 }

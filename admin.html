@@ -682,6 +682,59 @@
   .idea-acc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
   .idea-acc details{font-size:.75rem;color:var(--faint);width:100%;}
   .idea-acc details summary{cursor:pointer;}
+  /* ⭐ Calificar las imágenes de la IA estilo Tinder (6-dic-2026): desliza a la
+     derecha si te gusta, a la izquierda si no; estrellas = cómo quedó puesta la
+     banda en la muñeca. Va en «🎨 Ideas de anuncios» y en el chat de la IA. */
+  .idea-imgs .idea-img{position:relative;flex:0 0 auto;}
+  .idea-img .cal-chip{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.72);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:4px 9px;font:600 .72rem 'DM Sans',sans-serif;cursor:pointer;min-height:30px;}
+  .idea-img .cal-chip.pend{background:#f5c518;color:#111;border-color:#f5c518;}
+  .calif-resumen{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:.8rem;color:var(--muted);margin:0 0 12px;}
+  .calif-resumen .btn{font-weight:700;}
+  .calif{display:flex;flex-direction:column;gap:9px;width:100%;max-width:420px;margin:0 auto;color:var(--ink,#eef);}
+  #ideas-calif .calif{margin-bottom:18px;}
+  .ia-calif{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px 15px 14px;display:flex;}
+  #ideas-calif{overflow-x:hidden;overflow-x:clip;}
+  .ia-calif[hidden]{display:none;}
+  .ia-panel.calificando .ia-body,.ia-panel.calificando .ia-sug,.ia-panel.calificando .ia-foot{display:none;}
+  .ia-calif .calif{min-height:100%;}
+  .calif-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.78rem;color:var(--muted,#9aa3b5);}
+  .calif-top button{background:none;border:1px solid rgba(255,255,255,.2);color:inherit;border-radius:999px;padding:6px 13px;font:inherit;cursor:pointer;min-height:34px;}
+  .calif-pila{position:relative;height:min(56vh,440px);}
+  .ia-calif .calif-pila{flex:1;height:auto;min-height:210px;}
+  .calif-card{position:absolute;inset:0;border-radius:16px;overflow:hidden;background:#0d0d0d;box-shadow:0 10px 30px rgba(0,0,0,.45);touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;}
+  .calif-card.arrastrando{cursor:grabbing;}
+  .calif-card.atras{transform:scale(.94) translateY(10px);opacity:.55;pointer-events:none;box-shadow:none;}
+  .calif-card img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;-webkit-user-drag:none;}
+  .calif-info{position:absolute;left:0;right:0;bottom:0;padding:28px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.85));color:#fff;font-size:.76rem;display:flex;align-items:flex-end;gap:8px;}
+  .calif-info span{flex:1;min-width:0;}
+  .calif-info b{display:block;font-size:.86rem;}
+  .calif-info a{color:#fff;text-decoration:none;background:rgba(255,255,255,.16);border-radius:999px;padding:6px 10px;white-space:nowrap;pointer-events:auto;}
+  .calif-sello{position:absolute;top:18px;padding:4px 12px;border:3px solid;border-radius:8px;font:800 1.15rem 'DM Sans',sans-serif;letter-spacing:.05em;opacity:0;pointer-events:none;}
+  .calif-sello.si{left:16px;color:#3ddc84;border-color:#3ddc84;transform:rotate(-14deg);}
+  .calif-sello.no{right:16px;color:#ff5a5f;border-color:#ff5a5f;transform:rotate(14deg);}
+  .calif-q{text-align:center;font-size:.8rem;color:var(--muted,#9aa3b5);}
+  .calif-est{display:flex;justify-content:center;gap:2px;}
+  .calif-est button{background:none;border:none;font-size:2rem;line-height:1;color:rgba(255,255,255,.22);cursor:pointer;min-width:46px;min-height:46px;padding:0;transition:color .12s,transform .12s;}
+  .calif-est button.on{color:#f5c518;}
+  .calif-est button:active{transform:scale(.88);}
+  .calif-sig{text-align:center;font-size:.78rem;min-height:1.25em;color:#f5c518;}
+  .calif-nota{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:10px;color:inherit;padding:9px 11px;font:16px 'DM Sans',sans-serif;}
+  .calif-nota[hidden]{display:none;}
+  .calif-btns{display:flex;justify-content:center;align-items:center;gap:20px;padding-top:2px;}
+  .calif-btns button{width:60px;height:60px;border-radius:50%;border:2px solid;background:rgba(255,255,255,.03);font-size:1.5rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s;}
+  .calif-btns button:active{transform:scale(.9);}
+  .calif-btns .no{border-color:#ff5a5f;color:#ff5a5f;}
+  .calif-btns .si{border-color:#3ddc84;color:#3ddc84;}
+  .calif-btns .volver{width:44px;height:44px;border-color:rgba(255,255,255,.25);color:inherit;font-size:1.1rem;}
+  .calif-btns .volver:disabled{opacity:.3;cursor:default;}
+  .calif-fin{text-align:center;padding:26px 8px;font-size:.88rem;color:var(--muted,#9aa3b5);}
+  .calif-fin b{display:block;font-size:1.05rem;color:var(--ink,#fff);margin-bottom:6px;}
+  .ia-calif-msg .ia-calif-mini{display:flex;gap:6px;margin:8px 0;}
+  .ia-calif-mini img{width:58px;height:72px;object-fit:cover;border-radius:8px;background:#000;}
+  .ia-calif-msg .ia-calif-acc{display:flex;gap:8px;flex-wrap:wrap;}
+  .ia-calif-msg button{background:#f5c518;color:#111;border:none;border-radius:999px;padding:8px 14px;font:700 .8rem 'DM Sans',sans-serif;cursor:pointer;min-height:36px;}
+  .ia-calif-msg button.ghost{background:none;color:inherit;border:1px solid rgba(255,255,255,.22);font-weight:500;}
+  @media(prefers-reduced-motion:reduce){ .calif-card{transition:none !important;} }
   /* Imágenes para la IA: botón para adjuntar, las elegidas antes de mandar y las del chat. */
   .ia-adj{background:#2b303a;border:1px solid #383e4b;color:#c3c9d4;width:36px;height:36px;border-radius:10px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:border-color .15s,color .15s;}
   .ia-adj:hover{border-color:#495162;color:#fff;}
@@ -1285,7 +1338,8 @@
          (services/ideas-anuncios.js). Nada se publica solo en Meta. -->
     <section id="sec-ideas" class="plegable cerrada">
       <div class="sec-h"><h2>🎨 Ideas de anuncios · IA + Higgsfield</h2><div class="sec-h-acc"><span class="pill" id="ideas-pill"></span><button class="btn ghost solo-abierta" onclick="cargarIdeasAnuncios()">Actualizar</button><button class="btn ghost plegar-btn" onclick="plegar('sec-ideas')">Mostrar ▾</button></div></div>
-      <p style="color:#777;font-size:.78rem;margin:0 0 12px">Llegan solas 3 veces al día: la IA mira las fotos y los resultados de tus anuncios y crea ideas con imágenes en tu cuenta de Higgsfield. Toca una imagen para verla grande y descargarla. Nada se sube solo a Meta: tú eliges cuál probar.</p>
+      <p style="color:#777;font-size:.78rem;margin:0 0 12px">Llegan solas 3 veces al día: la IA mira las fotos y los resultados de tus anuncios y crea ideas con imágenes en tu cuenta de Higgsfield. Toca una imagen para verla grande y descargarla. Califica cada una deslizando (→ me gusta, ← no me gusta) y con estrellas según cómo quedó puesta la banda: la IA aprende de eso. Nada se sube solo a Meta: tú eliges cuál probar.</p>
+      <div id="ideas-calif"></div>
       <div id="ideas-lista"><p style="color:var(--muted);font-size:.82rem">Cargando…</p></div>
     </section>
 
@@ -1466,6 +1520,7 @@
      </div>
      <div class="ia-mem" id="ia-mem" hidden></div>
      <div class="ia-body" id="ia-body" aria-live="polite"></div>
+     <div class="ia-calif" id="ia-calif" hidden></div>
      <div class="ia-sug" id="ia-sug">
        <button onclick="sugerenciaIA(this)">¿Cómo vamos hoy?</button>
        <button onclick="sugerenciaIA(this)">¿Qué hago ahora?</button>
@@ -2915,6 +2970,7 @@
     if (body) {
       var html = st.mensajes.length ? '' : '<div class="ia-msg bot">' + formatoIA(bienvenidaIA(st)) + '</div>';
       st.mensajes.forEach(function(m){ html += msgHtmlIA(m); });
+      html += califBurbujaIA();
       if (pensando) html += '<div class="ia-typing"><i></i><i></i><i></i><span>' + (st.haciendo === 'revision' ? 'Revisando la tienda…' : st.haciendo === 'lectura' ? 'Leyendo internet…' : 'Pensando…') + '</span></div>';
       if (html !== IA.html) {
         var cerca = body.scrollHeight - body.scrollTop - body.clientHeight < 90;
@@ -3133,6 +3189,7 @@
     if (fijar) { guardarPrefFijaIA(true); ponerseAlDiaIA(); window.dispatchEvent(new Event('resize')); }
     if (IA.st) pintarIA(Object.assign({}, IA.st, { sinCambios: false }));
     var body = document.getElementById('ia-body'); if (body) body.scrollTop = body.scrollHeight;
+    if (!sola && CALIF.donde !== 'ia') cargarIdeasAnuncios();
     // En el celular no se abre el teclado solo: tapa el chat. Al fijarse sola
     // (al entrar al panel) tampoco: no le quita el foco a nada.
     if (!sola && window.matchMedia && window.matchMedia('(min-width:601px)').matches) { var inp = document.getElementById('ia-input'); if (inp) inp.focus(); }
@@ -3140,6 +3197,7 @@
   }
   // porTamano: la ventana se achicó y ya no cabe al lado (no cambia la preferencia).
   function cerrarIA(porTamano){
+    if (typeof CALIF !== 'undefined' && CALIF.donde === 'ia') cerrarCalif();
     var p = document.getElementById('ia-panel');
     if (p) p.classList.remove('show');
     var eraFija = !!IA.fija;
@@ -4022,7 +4080,9 @@
       if(d.error) throw new Error(d.error);
       var p=d.presupuesto||{};
       document.getElementById('ideas-pill').textContent=(p.gastadoSemana||0).toLocaleString('es-CL')+' de '+(p.tope||0).toLocaleString('es-CL')+' créditos · 7 días';
-      pintarIdeasAnuncios(d.tandas||[]);
+      CALIF.tandas=d.tandas||[]; if(d.estrellas) CALIF.sig=d.estrellas; CALIF.resumen=d.calificaciones||null;
+      pintarIdeasAnuncios(CALIF.tandas);
+      colaCalif(); pintarResumenCalif(); repintarChatIA();
     }).catch(function(){ caja.innerHTML='<p style="color:var(--muted);font-size:.82rem">No se pudieron cargar las ideas. Revisa la conexión.</p>'; });
   }
   function urlImagenIdea(u){ return /^https:\/\//.test(String(u||'')) ? String(u).replace(/"/g,'%22') : ''; }
@@ -4034,10 +4094,10 @@
       var f=new Date(t.fecha);
       var h='<div class="ia-tanda"><div class="ia-tanda-h"><b>'+esc(f.toLocaleString('es-CL',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</b><span>'+(t.anuncios?esc(t.anuncios)+' anuncios mirados · ':'')+esc(t.creditos||0)+' créditos</span></div>';
       if(t.analisis) h+='<details class="ia-analisis"><summary>Qué vio en tus anuncios</summary><p>'+esc(t.analisis)+'</p></details>';
-      (t.ideas||[]).forEach(function(i){
+      (t.ideas||[]).forEach(function(i, ii){
         var k=ideasAnuncios.push(i)-1;
         h+='<div class="idea-a"><h3>'+esc(i.titulo)+'</h3>';
-        var imgs=(i.imagenes||[]).map(function(im){ var u=urlImagenIdea(im.url); return u?'<a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt="'+esc(i.titulo)+'" loading="lazy"></a>':''; }).join('');
+        var imgs=(i.imagenes||[]).map(function(im, j){ var u=urlImagenIdea(im.url); return u?'<span class="idea-img"><a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt="'+escA(i.titulo)+'" loading="lazy"></a>'+chipCalif(t.id, ii, j, im.calificacion)+'</span>':''; }).join('');
         if(imgs) h+='<div class="idea-imgs">'+imgs+'</div>';
         if(i.porque) h+='<p>'+esc(i.porque)+'</p>';
         if(i.basadoEn) h+='<p style="font-size:.75rem">Basada en: '+esc(i.basadoEn)+'</p>';
@@ -4049,6 +4109,196 @@
       return h+'</div>';
     }).join('');
   }
+  // ⭐ Calificar las imágenes de la IA estilo Tinder (pedido del dueño, 6-dic-2026):
+  // → me gusta, ← no me gusta, y de 1 a 5 estrellas según cómo quedó puesta la
+  // DEUS Band en la muñeca. Se guarda en POST /admin/ideas-anuncios/calificar y la
+  // tarea que genera las imágenes lo lee para ir poniendo bien la banda.
+  // El mismo mazo se abre en «🎨 Ideas de anuncios» (ideas-calif) o en el chat de
+  // la IA (ia-calif), uno a la vez.
+  var CALIF = { tandas: [], cola: [], hechas: [], donde: null, est: 0, nota: '', envio: Promise.resolve(), resumen: null,
+    sig: { 5: 'Perfecta: la banda está bien puesta.', 4: 'Bien puesta, pero le falta algo.', 3: 'La banda está mal puesta en la muñeca.', 2: 'La banda está mal puesta en la muñeca.', 1: 'La banda está mal puesta en la muñeca.' } };
+  function colaCalif(primero){
+    var c=[];
+    CALIF.tandas.forEach(function(t){ (t.ideas||[]).forEach(function(i, ii){ (i.imagenes||[]).forEach(function(im, k){
+      var u=urlImagenIdea(im.url); if(!u) return;
+      var it={ tanda:t.id, idea:ii, imagen:k, url:u, titulo:i.titulo, formato:i.formato, posicion:im.posicion||i.posicion||'', cal:im.calificacion||null };
+      if(primero && primero.tanda===t.id && primero.idea===ii && primero.imagen===k) c.unshift(it);
+      else if(!im.calificacion) c.push(it);
+    }); }); });
+    CALIF.cola=c;
+  }
+  function pendientesCalif(){ var n=0; CALIF.tandas.forEach(function(t){ (t.ideas||[]).forEach(function(i){ (i.imagenes||[]).forEach(function(im){ if(!im.calificacion && urlImagenIdea(im.url)) n++; }); }); }); return n; }
+  // Para atributos HTML (esc no escapa comillas).
+  function escA(s){ return esc(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  function chipCalif(tid, ii, k, cal){
+    var a=' onclick="calificarUna(\''+String(tid).replace(/[^a-z0-9]/gi,'')+'\','+Number(ii)+','+Number(k)+')"';
+    if(!cal) return '<button class="cal-chip pend"'+a+' aria-label="Calificar esta imagen">☆ Calificar</button>';
+    return '<button class="cal-chip"'+a+' aria-label="Cambiar la calificación">'+(cal.gusta?'♥':'✖')+(cal.estrellas?' '+'★'.repeat(cal.estrellas):'')+'</button>';
+  }
+  function pintarResumenCalif(){
+    var el=document.getElementById('ideas-calif'); if(!el) return;
+    if(CALIF.donde==='panel') return;
+    var n=pendientesCalif(), r=CALIF.resumen||{};
+    if(!n && !r.calificadas){ el.innerHTML=''; return; }
+    el.innerHTML='<div class="calif-resumen">'+(n?'<button class="btn" onclick="abrirCalif(\'panel\')">⭐ Calificar imágenes ('+n+')</button>':'<span>✅ Calificaste todas las imágenes.</span>')+
+      (r.calificadas?'<span>'+r.calificadas+' calificadas'+(r.promedioEstrellas!=null?' · promedio '+String(r.promedioEstrellas).replace('.',',')+' ★':'')+(r.bienPuesta!=null?' · banda bien puesta en el '+r.bienPuesta+'%':'')+'</span>':'')+'</div>';
+  }
+  function calificarUna(tid, ii, k){ colaCalif({ tanda:tid, idea:ii, imagen:k }); abrirCalif('panel', true); }
+  function abrirCalif(donde, conCola){
+    if(!conCola) colaCalif();
+    if(CALIF.donde && CALIF.donde!==donde) cerrarCalif(true);
+    CALIF.donde=donde; CALIF.hechas=[];
+    var c=CALIF.cola[0]; CALIF.est=c&&c.cal?(c.cal.estrellas||0):0; CALIF.nota=c&&c.cal?(c.cal.nota||''):'';
+    if(donde==='ia'){
+      var p=document.getElementById('ia-panel'); if(p) p.classList.add('calificando');
+      var box=document.getElementById('ia-calif'); if(box) box.hidden=false;
+    }
+    pintarCalif();
+    var cont=contCalif(); if(cont && donde==='panel' && cont.scrollIntoView) cont.scrollIntoView({ block:'start', behavior:'smooth' });
+  }
+  function cerrarCalif(sinRepintar){
+    var d=CALIF.donde; CALIF.donde=null;
+    if(d==='ia'){
+      var p=document.getElementById('ia-panel'); if(p) p.classList.remove('calificando');
+      var box=document.getElementById('ia-calif'); if(box){ box.hidden=true; box.innerHTML=''; }
+      IA.alBajar=true;
+    } else if(d==='panel'){ var el=document.getElementById('ideas-calif'); if(el) el.innerHTML=''; }
+    if(!sinRepintar){ colaCalif(); pintarResumenCalif(); repintarChatIA(); if(d==='panel') pintarIdeasAnuncios(CALIF.tandas); }
+  }
+  function contCalif(){ return document.getElementById(CALIF.donde==='ia'?'ia-calif':'ideas-calif'); }
+  function htmlCartaCalif(c, atras){
+    if(!c) return '';
+    var info=[c.formato, c.posicion].filter(Boolean).map(esc).join(' · ');
+    return '<div class="calif-card'+(atras?' atras':'')+'"'+(atras?' aria-hidden="true"':' id="calif-card"')+'><img src="'+c.url+'" alt="'+escA(c.titulo)+'" draggable="false">'+
+      (atras?'':'<div class="calif-sello si">ME GUSTA</div><div class="calif-sello no">NO</div>')+
+      '<div class="calif-info"><span><b>'+esc(c.titulo)+'</b>'+info+'</span>'+(atras?'':'<a href="'+c.url+'" target="_blank" rel="noopener" onpointerdown="event.stopPropagation()">🔍 Grande</a>')+'</div></div>';
+  }
+  function pintarCalif(){
+    var el=contCalif(); if(!el) return;
+    var c=CALIF.cola[0], total=CALIF.cola.length+CALIF.hechas.length;
+    var top='<div class="calif-top"><span>'+(c?'Imagen '+(CALIF.hechas.length+1)+' de '+total:'Listo')+'</span><button onclick="cerrarCalif()">'+(CALIF.donde==='ia'?'← Volver al chat':'Cerrar')+'</button></div>';
+    if(!c){
+      var r=CALIF.resumen||{};
+      el.innerHTML='<div class="calif">'+top+'<div class="calif-fin"><b>¡Calificaste todas! 🙌</b>La próxima tanda aprende de esto para poner la banda bien en la muñeca.'+
+        (r.promedioEstrellas!=null?'<br><br>Promedio: '+String(r.promedioEstrellas).replace('.',',')+' ★ · banda bien puesta en el '+r.bienPuesta+'%':'')+
+        '</div><div class="calif-btns"><button class="volver" onclick="deshacerCalif()" aria-label="Deshacer la última" title="Deshacer la última"'+(CALIF.hechas.length?'':' disabled')+'>↶</button></div></div>';
+      return;
+    }
+    var est='';
+    for(var n=1;n<=5;n++) est+='<button type="button" role="radio" aria-checked="'+(CALIF.est===n)+'" aria-label="'+n+(n===1?' estrella':' estrellas')+'" class="'+(n<=CALIF.est?'on':'')+'" onclick="estrellasCalif('+n+')">★</button>';
+    el.innerHTML='<div class="calif">'+top+
+      '<div class="calif-pila">'+htmlCartaCalif(CALIF.cola[1], true)+htmlCartaCalif(c, false)+'</div>'+
+      '<div class="calif-q">¿Cómo quedó puesta la banda en la muñeca?</div>'+
+      '<div class="calif-est" role="radiogroup" aria-label="Estrellas">'+est+'</div>'+
+      '<div class="calif-sig" id="calif-sig">'+(CALIF.est?esc(CALIF.sig[CALIF.est]||''):'5 perfecta · 4 le falta algo · 1 a 3 mal puesta')+'</div>'+
+      '<input class="calif-nota" id="calif-nota" maxlength="200" placeholder="'+(CALIF.est===4?'¿Qué le falta? (opcional)':'¿Qué está mal? (opcional)')+'"'+(CALIF.est&&CALIF.est<5?'':' hidden')+'>'+
+      '<div class="calif-btns"><button class="no" onclick="decidirCalif(false)" aria-label="No me gusta">✖</button>'+
+      '<button class="volver" onclick="deshacerCalif()" aria-label="Deshacer la última" title="Deshacer la última"'+(CALIF.hechas.length?'':' disabled')+'>↶</button>'+
+      '<button class="si" onclick="decidirCalif(true)" aria-label="Me gusta">♥</button></div></div>';
+    var nota=document.getElementById('calif-nota');
+    if(nota){ nota.value=CALIF.nota; nota.oninput=function(){ CALIF.nota=nota.value; }; }
+    arrastreCalif(document.getElementById('calif-card'));
+  }
+  function estrellasCalif(n){
+    CALIF.est = CALIF.est===n ? 0 : n;
+    var el=contCalif(); if(!el) return;
+    Array.prototype.forEach.call(el.querySelectorAll('.calif-est button'), function(b, i){ b.classList.toggle('on', i<CALIF.est); b.setAttribute('aria-checked', String(i+1===CALIF.est)); });
+    var sg=document.getElementById('calif-sig'); if(sg) sg.textContent=CALIF.est?(CALIF.sig[CALIF.est]||''):'5 perfecta · 4 le falta algo · 1 a 3 mal puesta';
+    var nota=document.getElementById('calif-nota');
+    if(nota){ nota.hidden=!(CALIF.est && CALIF.est<5); nota.placeholder=CALIF.est===4?'¿Qué le falta? (opcional)':'¿Qué está mal? (opcional)'; }
+  }
+  // Arrastre con el dedo o el mouse: pasado ~1/4 del ancho (o un tirón rápido) cuenta.
+  function arrastreCalif(card){
+    if(!card) return;
+    var x0=0, y0=0, dx=0, t0=0, activo=false, sello={ si:card.querySelector('.calif-sello.si'), no:card.querySelector('.calif-sello.no') };
+    function mover(){ card.style.transform='translateX('+dx+'px) rotate('+(dx/18)+'deg)'; var o=Math.min(1, Math.abs(dx)/90); sello.si.style.opacity=dx>0?o:0; sello.no.style.opacity=dx<0?o:0; }
+    card.addEventListener('pointerdown', function(e){
+      if(e.button>0) return;
+      activo=true; x0=e.clientX; y0=e.clientY; dx=0; t0=Date.now(); card.style.transition='none'; card.classList.add('arrastrando');
+      try{ card.setPointerCapture(e.pointerId); }catch(er){}
+    });
+    card.addEventListener('pointermove', function(e){ if(!activo) return; dx=e.clientX-x0; if(Math.abs(dx)<6 && Math.abs(e.clientY-y0)>10){ activo=false; dx=0; mover(); return; } mover(); });
+    function soltar(){
+      if(!activo) return; activo=false; card.classList.remove('arrastrando');
+      var rapido=Math.abs(dx)>40 && Math.abs(dx)/Math.max(1, Date.now()-t0)>0.6;
+      if(Math.abs(dx)>Math.max(80, card.offsetWidth/4) || rapido){ decidirCalif(dx>0); return; }
+      card.style.transition='transform .25s cubic-bezier(.2,.8,.2,1)'; dx=0; mover();
+    }
+    card.addEventListener('pointerup', soltar);
+    card.addEventListener('pointercancel', function(){ if(!activo) return; activo=false; dx=0; card.style.transition='transform .2s'; mover(); });
+  }
+  function decidirCalif(gusta){
+    var c=CALIF.cola[0]; if(!c) return;
+    var card=document.getElementById('calif-card');
+    var cuerpo={ tanda:c.tanda, idea:c.idea, imagen:c.imagen, gusta:gusta, estrellas:CALIF.est||null, nota:CALIF.est&&CALIF.est<5?String(CALIF.nota||'').trim():'' };
+    var antes=c.cal;
+    CALIF.hechas.push({ c:c, antes:antes, est:CALIF.est, nota:CALIF.nota });
+    CALIF.cola.shift();
+    var im=imagenCalif(c); if(im) im.calificacion={ gusta:gusta, estrellas:cuerpo.estrellas, nota:cuerpo.nota||undefined, fecha:new Date().toISOString() };
+    c.cal=im?im.calificacion:null;
+    var sig=CALIF.cola[0]; CALIF.est=sig&&sig.cal?(sig.cal.estrellas||0):0; CALIF.nota=sig&&sig.cal?(sig.cal.nota||''):'';
+    enviarCalif(cuerpo, function(){ if(im) im.calificacion=antes||undefined; c.cal=antes; CALIF.cola.unshift(c); CALIF.hechas.pop(); pintarCalif(); });
+    var seguir=function(){ pintarCalif(); };
+    if(card && !(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches)){
+      var s=card.querySelector(gusta?'.calif-sello.si':'.calif-sello.no'); if(s) s.style.opacity=1;
+      card.style.transition='transform .28s ease-in, opacity .28s ease-in';
+      card.style.transform='translateX('+(gusta?1:-1)*(card.offsetWidth*1.4)+'px) rotate('+(gusta?22:-22)+'deg)'; card.style.opacity='0';
+      setTimeout(seguir, 260);
+    } else seguir();
+  }
+  function deshacerCalif(){
+    var h=CALIF.hechas.pop(); if(!h) return;
+    var im=imagenCalif(h.c);
+    if(im){ if(h.antes) im.calificacion=h.antes; else delete im.calificacion; }
+    h.c.cal=h.antes;
+    CALIF.cola.unshift(h.c); CALIF.est=h.est; CALIF.nota=h.nota;
+    enviarCalif(h.antes ? { tanda:h.c.tanda, idea:h.c.idea, imagen:h.c.imagen, gusta:h.antes.gusta, estrellas:h.antes.estrellas||null, nota:h.antes.nota||'' } : { tanda:h.c.tanda, idea:h.c.idea, imagen:h.c.imagen, gusta:null });
+    pintarCalif();
+  }
+  function imagenCalif(c){
+    var t=CALIF.tandas.filter(function(x){ return x.id===c.tanda; })[0];
+    var i=t&&t.ideas&&t.ideas[c.idea];
+    return i&&i.imagenes?i.imagenes[c.imagen]:null;
+  }
+  // De a una, en orden (al deslizar rápido): si una falla, vuelve al mazo.
+  function enviarCalif(cuerpo, siFalla){
+    CALIF.envio=CALIF.envio.then(function(){
+      return fetch(BASE+'/admin/ideas-anuncios/calificar?clave='+encodeURIComponent(clave), { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(cuerpo) })
+        .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||'No se pudo guardar'); return j; }); })
+        .then(function(j){ if(j.resumen) CALIF.resumen=j.resumen; if(!CALIF.donde){ pintarResumenCalif(); repintarChatIA(); } })
+        .catch(function(e){ if(siFalla) siFalla(); var t='⚠ No se guardó la calificación: '+e.message; if(CALIF.donde==='ia') avisoLocalIA(t); else alert(t); });
+    });
+  }
+  // En el chat de la IA: un mensaje con las imágenes que faltan por calificar.
+  function califBurbujaIA(){
+    if(CALIF.donde==='ia') return '';
+    var p=[]; CALIF.tandas.forEach(function(t){ (t.ideas||[]).forEach(function(i){ (i.imagenes||[]).forEach(function(im){ var u=urlImagenIdea(im.url); if(u && !im.calificacion) p.push(u); }); }); });
+    if(!p.length) return '';
+    var oculto=''; try{ oculto=localStorage.getItem('deus-calif-oculto')||''; }catch(e){}
+    if(oculto===String(p.length)+'|'+p[0]) return '';
+    return '<div class="ia-msg bot ia-calif-msg">🎨 Tienes <b>'+p.length+(p.length===1?' imagen':' imágenes')+'</b> de la IA por calificar. Desliza → si te gusta y ← si no, y dale estrellas según cómo quedó puesta la banda en la muñeca: así aprende a ponerla bien.'+
+      '<div class="ia-calif-mini">'+p.slice(0,4).map(function(u){ return '<img src="'+u+'" alt="" loading="lazy">'; }).join('')+'</div>'+
+      '<div class="ia-calif-acc"><button onclick="abrirCalif(\'ia\')">⭐ Calificar ahora</button><button class="ghost" onclick="ocultarBurbujaCalif()">Después</button></div></div>';
+  }
+  function ocultarBurbujaCalif(){
+    var p=[]; CALIF.tandas.forEach(function(t){ (t.ideas||[]).forEach(function(i){ (i.imagenes||[]).forEach(function(im){ var u=urlImagenIdea(im.url); if(u && !im.calificacion) p.push(u); }); }); });
+    try{ localStorage.setItem('deus-calif-oculto', String(p.length)+'|'+(p[0]||'')); }catch(e){}
+    repintarChatIA();
+  }
+  function repintarChatIA(){ if(typeof IA!=='undefined' && IA.st) pintarIA(Object.assign({}, IA.st, { sinCambios:false })); }
+  document.addEventListener('keydown', function(e){
+    if(!CALIF.donde || e.ctrlKey || e.metaKey || e.altKey) return;
+    // Solo si el mazo está a la vista (en el panel puede haber bajado a otra sección).
+    var el=contCalif(), r=el&&el.getBoundingClientRect();
+    if(!r || r.bottom<80 || r.top>window.innerHeight-80) return;
+    var tag=(e.target && e.target.tagName)||'';
+    if(tag==='INPUT' || tag==='TEXTAREA'){ if(e.key==='Escape' && e.target.blur) e.target.blur(); return; }
+    if(e.key==='ArrowRight'){ e.preventDefault(); decidirCalif(true); }
+    else if(e.key==='ArrowLeft'){ e.preventDefault(); decidirCalif(false); }
+    else if(/^[1-5]$/.test(e.key)){ estrellasCalif(Number(e.key)); }
+    else if(e.key==='Backspace' || e.key==='z'){ e.preventDefault(); deshacerCalif(); }
+    else if(e.key==='Escape'){ cerrarCalif(); }
+  });
   function copiarIdeaAnuncio(btn, k){
     var i=ideasAnuncios[k]; if(!i) return;
     var t=[i.titular, i.texto].filter(Boolean).join('\n\n');

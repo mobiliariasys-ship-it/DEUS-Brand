@@ -15,6 +15,14 @@
 //    Ideas de anuncios» y la IA DEUS las lee con su herramienta ideas_anuncios.
 // Nada de esto publica ni cambia anuncios en Meta: el dueño decide cuáles sube.
 // Sin datos de clientes: solo nombres de anuncios, números y las imágenes.
+//
+// Calificaciones (pedido del dueño, 6-dic-2026): cada imagen se califica en el
+// panel o en el chat de la IA DEUS, estilo Tinder: desliza a la derecha si le
+// gusta, a la izquierda si no, y le pone de 1 a 5 estrellas según cómo quedó
+// puesta la DEUS Band en la muñeca (ver ESTRELLAS). La tarea programada las lee
+// en paraLaTarea() para imitar las de 5 y no repetir las mal puestas, y así va
+// aprendiendo a poner la banda bien en distintas posiciones de la muñeca: cada
+// idea dice en qué posición sale (posicion) y el resumen las compara.
 
 const ARCHIVO = 'ideas-anuncios.json';
 const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
@@ -22,6 +30,15 @@ const MAX_TANDAS = 60;            // 3 al día: unos 20 días
 const MAX_IDEAS = 6;
 const MAX_IMAGENES = 4;           // por idea
 const FORMATOS = ['1:1', '4:5', '9:16'];
+// Qué significa cada estrella, en palabras del dueño (6-dic-2026): se fija
+// sobre todo en la posición en que sale la banda en la muñeca.
+const ESTRELLAS = {
+  5: 'Perfecta: la DEUS Band está bien puesta y la imagen no necesita nada más.',
+  4: 'La banda está bien puesta en la muñeca, pero le falta algo para quedar perfecta.',
+  3: 'La DEUS Band está mal puesta en la muñeca.',
+  2: 'La DEUS Band está mal puesta en la muñeca.',
+  1: 'La DEUS Band está mal puesta en la muñeca.'
+};
 
 class ErrorIdeas extends Error {}
 
@@ -53,7 +70,8 @@ function limpiarIdea(i, n) {
     if (!url) throw new ErrorIdeas('La imagen ' + (k + 1) + ' de la idea ' + n + ' no trae un link https válido.');
     const creditos = Number(im.creditos);
     if (!Number.isFinite(creditos) || creditos < 0 || creditos > 100) throw new ErrorIdeas('La imagen ' + (k + 1) + ' de la idea ' + n + ' no dice cuántos créditos costó.');
-    return { url, creditos: redondo(creditos), modelo: texto(im.modelo, 60) };
+    const posicion = texto(im.posicion, 80);
+    return { url, creditos: redondo(creditos), modelo: texto(im.modelo, 60), ...(posicion ? { posicion } : {}) };
   });
   return {
     titulo,
@@ -62,6 +80,9 @@ function limpiarIdea(i, n) {
     texto: texto(i.texto, 700),
     titular: texto(i.titular, 120),
     formato: FORMATOS.includes(i.formato) ? i.formato : '4:5',
+    // Cómo sale la banda en la muñeca (de frente, de perfil, puño cerrado...):
+    // así se ve qué posiciones le salen bien y cuáles hay que practicar.
+    posicion: texto(i.posicion, 80),
     prompt: texto(i.prompt, 2500),
     imagenes
   };
@@ -79,6 +100,14 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
     return st;
   }
   const guardar = () => Promise.resolve(save(ARCHIVO, st));
+  // De a uno: al deslizar rápido llegan varias calificaciones casi juntas y,
+  // si se leyeran y guardaran a la vez, la segunda borraría la primera.
+  let cola = Promise.resolve();
+  function enSerie(fn) {
+    const p = cola.then(() => fn());
+    cola = p.catch(() => {});
+    return p;
+  }
 
   // Créditos de Higgsfield gastados en los últimos 7 días y cuánto queda del tope.
   function presupuesto(t = ahora()) {
@@ -88,7 +117,8 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
   }
 
   // Llega una tanda de la tarea programada.
-  async function recibir(cuerpo) {
+  const recibir = cuerpo => enSerie(() => recibirYa(cuerpo));
+  async function recibirYa(cuerpo) {
     await cargar();
     const b = cuerpo && typeof cuerpo === 'object' ? cuerpo : {};
     const ideasIn = Array.isArray(b.ideas) ? b.ideas : [];
@@ -116,10 +146,118 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       await novedad({
         tipo: 'anuncios',
         texto: 'Llegaron ' + ideas.length + ' ideas nuevas de anuncios' + (nImg ? ' con ' + nImg + ' imágenes de Higgsfield (' + creditos + ' créditos; van ' + p.gastadoSemana + ' de ' + p.tope + ' en 7 días)' : '') +
-          ': ' + ideas.map(i => '«' + i.titulo + '»').join(', ') + '. Están en el panel, en «🎨 Ideas de anuncios». Míralas con ideas_anuncios y dile al dueño cuál probarías primero y por qué.'
+          ': ' + ideas.map(i => '«' + i.titulo + '»').join(', ') + '. Están en el panel, en «🎨 Ideas de anuncios»' + (nImg ? ', y en tu chat para que las califique deslizando' : '') + '. Míralas con ideas_anuncios y dile al dueño cuál probarías primero y por qué.'
       });
     } catch (e) { /* sin IA */ }
     return { ok: true, id: tanda.id, ideas: ideas.length, imagenes: nImg, creditos, presupuesto: p, ...(tanda.pasoTope ? { aviso: 'Esta tanda pasó el tope semanal.' } : {}) };
+  }
+
+  // Todas las imágenes guardadas, la más nueva primero, con su calificación.
+  function imagenes() {
+    const out = [];
+    st.tandas.forEach(t => (t.ideas || []).forEach((i, ii) => (i.imagenes || []).forEach((im, k) => out.push({ t, i, ii, im, k }))));
+    return out;
+  }
+
+  // El dueño califica una imagen: gusta (derecha) o no (izquierda), estrellas
+  // de 1 a 5 (opcionales) y una nota corta (opcional). gusta: null la borra
+  // (el botón de deshacer).
+  const calificar = cuerpo => enSerie(() => calificarYa(cuerpo));
+  async function calificarYa(cuerpo) {
+    await cargar();
+    const b = cuerpo && typeof cuerpo === 'object' ? cuerpo : {};
+    const tanda = st.tandas.find(t => t.id === String(b.tanda || ''));
+    const idea = tanda && Number.isInteger(b.idea) ? tanda.ideas[b.idea] : null;
+    const im = idea && Number.isInteger(b.imagen) ? idea.imagenes[b.imagen] : null;
+    if (!im) throw new ErrorIdeas('No encontré esa imagen (puede que ya sea muy antigua).');
+    if (b.gusta === null) delete im.calificacion;
+    else {
+      if (typeof b.gusta !== 'boolean') throw new ErrorIdeas('Falta decir si te gusta o no.');
+      const e = b.estrellas == null || b.estrellas === '' ? null : Number(b.estrellas);
+      if (e !== null && !(Number.isInteger(e) && e >= 1 && e <= 5)) throw new ErrorIdeas('Las estrellas van de 1 a 5.');
+      const nota = texto(b.nota, 200);
+      im.calificacion = { gusta: b.gusta, estrellas: e, ...(nota ? { nota } : {}), fecha: new Date(ahora()).toISOString() };
+    }
+    await guardar();
+    return { ok: true, calificacion: im.calificacion || null, resumen: resumen() };
+  }
+
+  const posicionDe = x => x.im.posicion || x.i.posicion || '';
+
+  // Cómo le va en cada posición de la muñeca (solo las que tienen estrellas).
+  function porPosicion(cal) {
+    const m = {};
+    cal.filter(x => x.im.calificacion.estrellas && posicionDe(x)).forEach(x => {
+      const k = posicionDe(x).toLowerCase();
+      const g = m[k] || (m[k] = { posicion: posicionDe(x), calificadas: 0, suma: 0, bienPuestas: 0 });
+      g.calificadas++; g.suma += x.im.calificacion.estrellas;
+      if (x.im.calificacion.estrellas >= 4) g.bienPuestas++;
+    });
+    return Object.values(m).map(g => ({ posicion: g.posicion, calificadas: g.calificadas, promedioEstrellas: redondo(g.suma / g.calificadas), bienPuestas: g.bienPuestas }))
+      .sort((a, b) => b.promedioEstrellas - a.promedioEstrellas || b.calificadas - a.calificadas).slice(0, 12);
+  }
+
+  // Cuántas van, cuántas faltan y qué aprendió (para el panel y la IA DEUS).
+  function resumen() {
+    const todas = imagenes();
+    const cal = todas.filter(x => x.im.calificacion);
+    const conE = cal.filter(x => x.im.calificacion.estrellas);
+    const porEstrellas = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    conE.forEach(x => { porEstrellas[x.im.calificacion.estrellas]++; });
+    return {
+      calificadas: cal.length,
+      pendientes: todas.length - cal.length,
+      gustan: cal.filter(x => x.im.calificacion.gusta).length,
+      noGustan: cal.filter(x => !x.im.calificacion.gusta).length,
+      porEstrellas,
+      promedioEstrellas: conE.length ? redondo(conE.reduce((s, x) => s + x.im.calificacion.estrellas, 0) / conE.length) : null,
+      bienPuesta: conE.length ? Math.round(100 * conE.filter(x => x.im.calificacion.estrellas >= 4).length / conE.length) : null,
+      porPosicion: porPosicion(cal)
+    };
+  }
+
+  // Ejemplos para aprender: las de 5 (imitar), las de 4 (casi) y las mal puestas
+  // (no repetir), las calificadas más recientes primero.
+  function ejemplos(conPrompt) {
+    const cal = imagenes().filter(x => x.im.calificacion)
+      .sort((a, b) => String(b.im.calificacion.fecha).localeCompare(String(a.im.calificacion.fecha)));
+    const uno = x => ({
+      idea: x.i.titulo, formato: x.i.formato, modelo: x.im.modelo || undefined, posicion: posicionDe(x) || undefined,
+      estrellas: x.im.calificacion.estrellas, gusta: x.im.calificacion.gusta,
+      ...(x.im.calificacion.nota ? { nota: x.im.calificacion.nota } : {}),
+      ...(conPrompt ? { prompt: String(x.i.prompt || '').slice(0, 700), url: x.im.url } : {})
+    });
+    const e = n => x => x.im.calificacion.estrellas === n;
+    return {
+      perfectas: cal.filter(e(5)).slice(0, 4).map(uno),
+      lesFaltaAlgo: cal.filter(e(4)).slice(0, 4).map(uno),
+      malPuestas: cal.filter(x => x.im.calificacion.estrellas && x.im.calificacion.estrellas <= 3).slice(0, 5).map(uno),
+      noLeGustaron: cal.filter(x => !x.im.calificacion.gusta && !x.im.calificacion.estrellas).slice(0, 3).map(uno)
+    };
+  }
+
+  // Cómo usar las calificaciones, para la tarea que genera las imágenes. Va en
+  // la respuesta que la tarea ya lee al empezar cada tanda (así llega aunque sus
+  // instrucciones guardadas no lo digan).
+  const COMO_USARLAS = [
+    'Antes de escribir los prompts, usa estas calificaciones del dueño: es como aprendes a poner bien la DEUS Band en la muñeca.',
+    'perfectas (5 estrellas): imítalas. Importa la url de una con media_import_url y súmala como referencia (role "image_references") de cómo va puesta la banda, además de la foto real del producto.',
+    'lesFaltaAlgo (4 estrellas): la banda está bien puesta; corrige lo que dice su nota.',
+    'malPuestas (1 a 3 estrellas) y noLeGustaron: no repitas esa posición ni ese prompt de esa forma; lee la nota.',
+    'porPosicion: cada tanda usa posiciones de la muñeca distintas (de frente, de perfil, puño cerrado, brazo en alto, mano en el volante...). Repite una que salga bien y practica al menos una que salga mal o no se haya probado, apoyándote en las perfectas.',
+    'En cada prompt describe con precisión cómo va puesta la banda en esa posición. Mientras no haya calificaciones: ajustada justo arriba del hueso de la muñeca (no sobre la mano ni suelta), con el módulo centrado arriba de la muñeca y la correa plana contra la piel.',
+    'Al revisar cada imagen, rehaz una vez la que tenga la banda mal puesta (suelta, sobre la mano, torcida o flotando).',
+    'En el POST agrega a cada idea el campo "posicion" (cómo sale la banda en la muñeca, en pocas palabras); si sus 2 imágenes salen en posiciones distintas, ponle "posicion" también a cada imagen.'
+  ];
+
+  function paraAprender(conPrompt) {
+    return {
+      ...(conPrompt ? { comoUsarlas: COMO_USARLAS } : {}),
+      queSignificaCadaEstrella: ESTRELLAS,
+      fijateEn: 'La posición en que sale la DEUS Band en la muñeca: es lo que más mira el dueño al calificar. Prueba distintas posiciones (de frente, de perfil, puño cerrado, brazo en alto...) y apóyate en las que ya salieron con 5 estrellas.',
+      ...resumen(),
+      ...ejemplos(conPrompt)
+    };
   }
 
   // Para la tarea programada: cuánto queda y qué ideas ya se dieron (para no repetirlas).
@@ -128,14 +266,17 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
     return {
       presupuesto: presupuesto(),
       porTanda: { ideas: 3, versiones: 2, formatos: FORMATOS },
-      recientes: st.tandas.slice(0, 12).map(x => ({ fecha: x.fecha, ideas: x.ideas.map(i => i.titulo) }))
+      recientes: st.tandas.slice(0, 12).map(x => ({ fecha: x.fecha, ideas: x.ideas.map(i => i.titulo) })),
+      // Lo que el dueño calificó: imitar las de 5 estrellas, corregir lo que le
+      // faltó a las de 4 y no repetir cómo quedó la banda en las de 1 a 3.
+      calificaciones: paraAprender(true)
     };
   }
 
   // Para el panel: las tandas completas, la más nueva primero.
   async function estado(n = 30) {
     await cargar();
-    return { presupuesto: presupuesto(), tandas: st.tandas.slice(0, n) };
+    return { presupuesto: presupuesto(), tandas: st.tandas.slice(0, n), calificaciones: resumen(), estrellas: ESTRELLAS };
   }
 
   // Para la IA DEUS: las últimas tandas, sin los prompts largos.
@@ -145,12 +286,16 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       presupuesto: presupuesto(),
       tandas: st.tandas.slice(0, n).map(x => ({
         fecha: x.fecha, anunciosMirados: x.anuncios, analisis: x.analisis, creditos: x.creditos,
-        ideas: x.ideas.map(i => ({ titulo: i.titulo, porque: i.porque, basadoEn: i.basadoEn, texto: i.texto, titular: i.titular, formato: i.formato, imagenes: i.imagenes.length }))
-      }))
+        ideas: x.ideas.map(i => ({
+          titulo: i.titulo, porque: i.porque, basadoEn: i.basadoEn, texto: i.texto, titular: i.titular, formato: i.formato, imagenes: i.imagenes.length,
+          calificaciones: i.imagenes.filter(im => im.calificacion).map(im => ({ estrellas: im.calificacion.estrellas, gusta: im.calificacion.gusta, ...(im.calificacion.nota ? { nota: im.calificacion.nota } : {}) }))
+        }))
+      })),
+      calificaciones: paraAprender(false)
     };
   }
 
-  return { recibir, paraLaTarea, estado, paraLaIA };
+  return { recibir, calificar, paraLaTarea, estado, paraLaIA };
 }
 
-module.exports = { crearIdeas, ErrorIdeas, ARCHIVO, FORMATOS, MAX_IDEAS, MAX_IMAGENES, topeSemanal, urlSegura };
+module.exports = { crearIdeas, ErrorIdeas, ARCHIVO, ESTRELLAS, FORMATOS, MAX_IDEAS, MAX_IMAGENES, topeSemanal, urlSegura };

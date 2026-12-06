@@ -1929,6 +1929,17 @@ app.get('/admin/ideas-anuncios', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
   try { res.json(await ideasAnuncios.estado()); } catch (e) { res.status(500).json({ error: e.message }); }
 });
+// El dueño califica las imágenes (estrellas + me gusta / no me gusta, estilo
+// Tinder) desde el panel o el chat de la IA. Con la clave del panel, no con la
+// de métricas: la tarea programada solo lee estas calificaciones.
+app.post('/admin/ideas-anuncios/calificar', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try { res.json(await ideasAnuncios.calificar(req.body)); }
+  catch (e) {
+    if (!(e instanceof ideasAnuncios_.ErrorIdeas)) console.error('[ideas-anuncios]', e.message);
+    res.status(e instanceof ideasAnuncios_.ErrorIdeas ? 400 : 500).json({ error: e instanceof ideasAnuncios_.ErrorIdeas ? e.message : 'No se pudo guardar la calificación.' });
+  }
+});
 
 app.get('/admin/metricas/utilidad', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;

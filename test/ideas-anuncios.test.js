@@ -170,7 +170,7 @@ test('el panel tiene la sección, la carga con su clave y pinta sin abrirle la p
   };
   const caja = { innerHTML: '' };
   const ctx = { document: { getElementById: () => caja }, ideasAnuncios: [] };
-  vm.runInNewContext(['esc', 'urlImagenIdea', 'pintarIdeasAnuncios'].map(fn).join('\n'), ctx);
+  vm.runInNewContext(['esc', 'escA', 'urlImagenIdea', 'chipCalif', 'pintarIdeasAnuncios'].map(fn).join('\n'), ctx);
   ctx.pintarIdeasAnuncios([{ fecha: '2026-12-05T18:00:00Z', anuncios: 5, creditos: 1.5, analisis: 'Vio <script>x</script>',
     ideas: [{ titulo: 'Negra <img src=x onerror=alert(1)>', porque: 'Porque sí', texto: 'Texto', titular: 'Titular', formato: '4:5', prompt: 'p',
       imagenes: [{ url: 'https://cdn.ejemplo.com/1.png' }, { url: 'javascript:alert(1)' }] }] }]);
@@ -222,4 +222,91 @@ test('el servidor entrega los anuncios con gasto, sus números y la imagen de ca
     const i = server.indexOf("app.get('" + r + "'");
     assert.ok(i > 0 && /claveMetricasOk\(req, res\)/.test(server.slice(i, i + 200)), r);
   }
+});
+
+// Calificaciones estilo Tinder (pedido del dueño, 6-dic-2026): → me gusta,
+// ← no me gusta, y estrellas según cómo quedó puesta la banda en la muñeca
+// (5 perfecta, 4 bien puesta pero le falta algo, 1 a 3 mal puesta). La tarea
+// las lee para ir poniendo bien la banda en distintas posiciones.
+test('el dueño califica cada imagen y la tarea aprende qué imitar y qué no repetir', async () => {
+  const h = armar();
+  const conPos = (titulo, posicion, imagenes) => ({ ...idea(titulo, imagenes), posicion, prompt: 'Prompt de «' + titulo + '»' });
+  const r = await h.ideas.recibir({ ideas: [conPos('Puño cerrado', 'puño cerrado', [img(1), img(2)]), conPos('De perfil', 'de perfil', [img(3), { ...img(4), posicion: 'brazo en alto' }])] });
+
+  // Al deslizar rápido llegan juntas: ninguna pisa a la otra.
+  await Promise.all([
+    h.ideas.calificar({ tanda: r.id, idea: 0, imagen: 0, gusta: true, estrellas: 5 }),
+    h.ideas.calificar({ tanda: r.id, idea: 0, imagen: 1, gusta: true, estrellas: 4, nota: 'Le falta luz en la pantalla' }),
+    h.ideas.calificar({ tanda: r.id, idea: 1, imagen: 0, gusta: false, estrellas: 2, nota: 'La banda flota <b>sobre</b> la muñeca' }),
+    h.ideas.calificar({ tanda: r.id, idea: 1, imagen: 1, gusta: false })
+  ]);
+  const guardada = h.st.datos[ia.ARCHIVO].tandas[0];
+  assert.deepStrictEqual(guardada.ideas.flatMap(i => i.imagenes.map(im => im.calificacion && [im.calificacion.gusta, im.calificacion.estrellas])), [[true, 5], [true, 4], [false, 2], [false, null]]);
+  assert.strictEqual(guardada.ideas[1].imagenes[0].calificacion.nota, 'La banda flota bsobre/b la muñeca', 'la nota va sin etiquetas');
+
+  const t = (await h.ideas.paraLaTarea()).calificaciones;
+  assert.match(t.queSignificaCadaEstrella[5], /Perfecta/);
+  assert.match(t.queSignificaCadaEstrella[4], /bien puesta.*le falta algo/);
+  assert.match(t.queSignificaCadaEstrella[2], /mal puesta en la muñeca/);
+  assert.match(t.fijateEn, /posición/);
+  // Las instrucciones para usarlas van en la misma respuesta que la tarea ya lee.
+  assert.match(t.comoUsarlas.join(' '), /image_references/);
+  assert.match(t.comoUsarlas.join(' '), /"posicion"/);
+  assert.deepStrictEqual([t.calificadas, t.pendientes, t.gustan, t.noGustan, t.promedioEstrellas, t.bienPuesta], [4, 0, 2, 2, 3.67, 67]);
+  assert.deepStrictEqual(t.porEstrellas, { 1: 0, 2: 1, 3: 0, 4: 1, 5: 1 });
+  assert.deepStrictEqual(t.porPosicion.map(p => [p.posicion, p.promedioEstrellas]), [['puño cerrado', 4.5], ['de perfil', 2]]);
+  assert.strictEqual(t.perfectas[0].prompt, 'Prompt de «Puño cerrado»');
+  assert.strictEqual(t.perfectas[0].url, 'https://cdn.ejemplo.com/higgsfield/1.png');
+  assert.strictEqual(t.lesFaltaAlgo[0].nota, 'Le falta luz en la pantalla');
+  assert.strictEqual(t.malPuestas[0].posicion, 'de perfil');
+  assert.strictEqual(t.noLeGustaron[0].posicion, 'brazo en alto', 'la posición de la imagen manda sobre la de la idea');
+
+  // La IA DEUS ve el resumen, sin los prompts.
+  const paraIA = await h.ideas.paraLaIA();
+  assert.strictEqual(paraIA.calificaciones.calificadas, 4);
+  assert.ok(!JSON.stringify(paraIA).includes('Prompt de'), 'sin prompts largos');
+  assert.strictEqual(paraIA.calificaciones.comoUsarlas, undefined);
+  assert.deepStrictEqual(paraIA.tandas[0].ideas[0].calificaciones.map(c => c.estrellas), [5, 4]);
+
+  // El panel recibe cuántas faltan y qué significa cada estrella.
+  const panel = await h.ideas.estado();
+  assert.strictEqual(panel.calificaciones.pendientes, 0);
+  assert.match(panel.estrellas[4], /le falta algo/);
+
+  // Deshacer (gusta: null) la deja otra vez pendiente.
+  await h.ideas.calificar({ tanda: r.id, idea: 0, imagen: 0, gusta: null });
+  assert.strictEqual(h.st.datos[ia.ARCHIVO].tandas[0].ideas[0].imagenes[0].calificacion, undefined);
+  assert.strictEqual((await h.ideas.estado()).calificaciones.pendientes, 1);
+});
+
+test('una calificación rara no se guarda', async () => {
+  const h = armar();
+  const r = await h.ideas.recibir({ ideas: [idea('Negra')] });
+  const mal = async (cuerpo, re) => { await assert.rejects(h.ideas.calificar(cuerpo), e => e instanceof ia.ErrorIdeas && re.test(e.message)); };
+  await mal({ tanda: r.id, idea: 0, imagen: 0, gusta: true, estrellas: 6 }, /de 1 a 5/);
+  await mal({ tanda: r.id, idea: 0, imagen: 0, gusta: true, estrellas: 2.5 }, /de 1 a 5/);
+  await mal({ tanda: r.id, idea: 0, imagen: 0, gusta: 'sí' }, /si te gusta/);
+  await mal({ tanda: r.id, idea: 0, imagen: 9, gusta: true }, /No encontré/);
+  await mal({ tanda: 'otra', idea: 0, imagen: 0, gusta: true }, /No encontré/);
+  await mal({ tanda: r.id, idea: '0', imagen: 0, gusta: true }, /No encontré/);
+  assert.ok(!h.st.datos[ia.ARCHIVO].tandas[0].ideas[0].imagenes.some(im => im.calificacion));
+});
+
+test('el panel y el chat de la IA tienen el mazo para calificar, con la clave del panel', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const i = server.indexOf("app.post('/admin/ideas-anuncios/calificar'");
+  assert.ok(i > 0, 'ruta para calificar');
+  assert.match(server.slice(i, i + 200), /clavePanelOk\(req, res\)/);
+
+  const html = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  assert.match(html, /<div id="ideas-calif"><\/div>/);
+  assert.match(html, /<div class="ia-calif" id="ia-calif" hidden><\/div>/);
+  assert.match(html, /html \+= califBurbujaIA\(\);/, 'las imágenes por calificar salen en el chat');
+  assert.match(html, /\/admin\/ideas-anuncios\/calificar\?clave='\+encodeURIComponent\(clave\)/);
+  assert.match(html, /aria-label="No me gusta"/);
+  assert.match(html, /aria-label="Me gusta"/);
+  assert.match(html, /¿Cómo quedó puesta la banda en la muñeca\?/);
+
+  const asis = fs.readFileSync(path.join(__dirname, '..', 'services', 'asistente.js'), 'utf8');
+  assert.match(asis, /5 = perfecta, 4 = bien puesta pero le falta algo, 1 a 3 = la banda mal puesta/);
 });

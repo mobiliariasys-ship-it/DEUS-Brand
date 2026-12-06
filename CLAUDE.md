@@ -158,7 +158,13 @@ imágenes de Meta, las trae el servidor):
 tanda con `POST https://deusbrand.cl/admin/ideas-anuncios` (misma clave de
 métricas: es la única ruta con esa clave que escribe, y solo agrega ideas).
 Salen en el panel («🎨 Ideas de anuncios») y la IA DEUS las lee con
-`ideas_anuncios`. Nunca crea, cambia ni publica anuncios en Meta. La tarea
+`ideas_anuncios`. El dueño califica cada imagen estilo Tinder, en el panel y
+en el chat de la IA (6-dic-2026): → le gusta, ← no, y estrellas según cómo
+quedó puesta la banda en la muñeca (5 perfecta, 4 bien puesta pero le falta
+algo, 1 a 3 mal puesta). La tarea las recibe en `calificaciones` de esa misma
+ruta de métricas, con `comoUsarlas` (las instrucciones van ahí porque el prompt
+de la tarea solo se puede cambiar desde la sesión despachador). Nunca crea,
+cambia ni publica anuncios en Meta. La tarea
 programada se llama «Ideas de anuncios DEUS» (8:40, 14:40 y 19:40 de Chile).
 Las tareas programadas que se crean desde aquí no llevan conectores (esta
 organización no lo permite), así que la tarea despierta a una sesión
