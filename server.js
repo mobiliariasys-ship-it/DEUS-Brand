@@ -1952,6 +1952,15 @@ app.get('/admin/metricas/panel', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// Qué mensajes de la IA DEUS califica mejor el dueño, por tipo y por modelo
+// (6-dic-2026): para elegir el modelo que gasta menos sin perder calidad.
+// Solo cuentas, sin textos.
+app.get('/admin/metricas/ia-deus', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await asistente.calificaciones()); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // Lo que la IA DEUS pide cambiar en la tienda (checkout, ruleta, correos,
 // envíos) para vender más con buen margen. Claude Code lo lee antes de tocar
 // index.html (ver CLAUDE.md). Solo lectura, sin datos de clientes.
@@ -2101,6 +2110,19 @@ app.post('/admin/ideas-anuncios/pedir-video', async (req, res) => {
   } catch (e) {
     if (!(e instanceof ideasAnuncios_.ErrorIdeas)) console.error('[ideas-anuncios]', e.message);
     res.status(e instanceof ideasAnuncios_.ErrorIdeas ? 400 : 500).json({ error: e instanceof ideasAnuncios_.ErrorIdeas ? e.message : 'No se pudo pedir el video.' });
+  }
+});
+// El dueño pide imágenes desde el panel («🖼 Pedir imágenes», 6-dic-2026): las
+// hace la próxima tanda de la tarea de Claude Code (va por su plan), sin pasar
+// por la IA DEUS. Con la clave del panel.
+app.post('/admin/ideas-anuncios/pedir-imagenes', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try {
+    const b = req.body || {};
+    res.json(await ideasAnuncios.pedirImagenes(b.cancelar ? { cancelar: b.cancelar } : { descripcion: b.descripcion, posicion: b.posicion, formato: b.formato, cantidad: b.cantidad, porque: 'Lo pidió el dueño desde el panel.' }));
+  } catch (e) {
+    if (!(e instanceof ideasAnuncios_.ErrorIdeas)) console.error('[ideas-anuncios]', e.message);
+    res.status(e instanceof ideasAnuncios_.ErrorIdeas ? 400 : 500).json({ error: e instanceof ideasAnuncios_.ErrorIdeas ? e.message : 'No se pudieron pedir las imágenes.' });
   }
 });
 // El dueño califica las imágenes (estrellas + me gusta / no me gusta, estilo

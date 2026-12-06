@@ -708,6 +708,11 @@
   .vid-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;align-items:baseline;margin-bottom:8px;}
   .vid-h span,.vid-cola{font-size:.75rem;color:var(--muted);}
   .vid-cola{margin:0 0 8px;}
+  .ped-form{display:grid;gap:8px;}
+  .ped-form textarea{width:100%;min-height:70px;box-sizing:border-box;background:var(--card);color:inherit;border:1px solid var(--border);border-radius:8px;padding:8px;font:inherit;font-size:.85rem;}
+  .ped-fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+  .ped-fila input,.ped-fila select{background:var(--card);color:inherit;border:1px solid var(--border);border-radius:8px;padding:6px 8px;font:inherit;font-size:.82rem;}
+  .ped-fila input{flex:1 1 160px;min-width:0;}
   .vid-a{display:flex;flex-wrap:wrap;gap:12px;padding:10px 0;border-top:1px solid var(--border);}
   .vid-a:first-of-type{border-top:none;}
   .vid-a video{width:190px;max-width:100%;aspect-ratio:9/16;border-radius:10px;background:#000;object-fit:cover;}
@@ -1391,6 +1396,7 @@
       <div class="sec-h"><h2>🎨 Ideas de anuncios · IA + Higgsfield</h2><div class="sec-h-acc"><span class="pill" id="ideas-pill"></span><button class="btn ghost solo-abierta" onclick="cargarIdeasAnuncios()">Actualizar</button><button class="btn ghost plegar-btn" onclick="plegar('sec-ideas')">Mostrar ▾</button></div></div>
       <p style="color:#777;font-size:.78rem;margin:0 0 12px">Llegan solas 3 veces al día: la IA mira las fotos y los resultados de tus anuncios y crea ideas con imágenes en tu cuenta de Higgsfield. Toca una imagen para verla grande y descargarla. Califica cada una deslizando (→ me gusta, ← no me gusta) y con estrellas según cómo quedó puesta la banda (y, si lleva texto, cómo quedó el texto): la IA aprende de eso. Además llega 1 video del día, de deporte, hecho con las imágenes que mejor calificaste, y una vez al día un carrusel (🎠). Nada se sube solo a Meta: tú eliges cuál probar.</p>
       <div id="ideas-calif"></div>
+      <div id="ideas-pedir"></div>
       <div id="ideas-videos"></div>
       <div id="ideas-lista"><p style="color:var(--muted);font-size:.82rem">Cargando…</p></div>
     </section>
@@ -4205,7 +4211,8 @@
       document.getElementById('ideas-pill').textContent=(p.gastadoSemana||0).toLocaleString('es-CL')+' de '+(p.tope||0).toLocaleString('es-CL')+' créditos · 7 días';
       CALIF.tandas=d.tandas||[]; if(d.estrellas) CALIF.sig=d.estrellas; CALIF.resumen=d.calificaciones||null;
       VIDEOS.lista=d.videos||[]; VIDEOS.pedidos=d.pedidosDeVideo||[];
-      pintarVideosIdeas();
+      PEDIDOS_IMG=d.pedidosDeImagenes||[];
+      pintarPedirImagenes(); pintarVideosIdeas();
       pintarIdeasAnuncios(CALIF.tandas);
       colaCalif(); pintarResumenCalif(); repintarChatIA();
     }).catch(function(){ caja.innerHTML='<p style="color:var(--muted);font-size:.82rem">No se pudieron cargar las ideas. Revisa la conexión.</p>'; });
@@ -4505,6 +4512,38 @@
       .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||'No se pudo guardar'); return j; }); })
       .then(function(j){ VIDEOS.lista.forEach(function(v){ if(v.id===id) v.calificacion=j.calificacion; }); pintarVideosIdeas(); })
       .catch(function(e){ alert('⚠ No se guardó: '+e.message); });
+  }
+  // 🖼 Pedir imágenes (pedido del dueño, 6-dic-2026): las pide aquí, sin pasar
+  // por la IA DEUS, y las hace la próxima tanda de la tarea de Claude Code (va
+  // por su plan de Claude, no gasta la API). Llegan al Tinder para calificarlas.
+  var PEDIDOS_IMG = [];
+  function pintarPedirImagenes(){
+    var el=document.getElementById('ideas-pedir'); if(!el) return;
+    if(el.querySelector('textarea') && document.activeElement && el.contains(document.activeElement)) return;
+    var cola=PEDIDOS_IMG.map(function(p){ return '<p class="vid-cola">⏳ #'+esc(p.id)+' En cola: '+esc(p.descripcion)+(p.posicion?' · '+esc(p.posicion):'')+' · '+esc(p.formato||'4:5')+' · '+esc(p.cantidad||2)+' imágenes <button class="btn ghost" style="padding:2px 8px;font-size:.72rem" onclick="cancelarPedidoImg('+Number(p.id)+')">Cancelar</button></p>'; }).join('');
+    el.innerHTML='<div class="vid-box"><div class="vid-h"><b>🖼 Pedir imágenes</b><span>Las hace la próxima tanda (14:40) con tu plan de Claude, sin gastar la IA DEUS. Llegan aquí para calificarlas.</span></div>'+cola+
+      '<div class="ped-form"><textarea id="ped-desc" maxlength="600" placeholder="Qué quieres: escena, persona, color de la banda (negra, rosada o gris), luz y un texto corto si lleva. Ej: mujer trotando de noche en la ciudad, banda rosada, puño cerrado, texto «SIN MENSUALIDAD»"></textarea>'+
+      '<div class="ped-fila"><input id="ped-pos" maxlength="80" placeholder="Posición de la banda (ej: puño cerrado, de perfil)">'+
+      '<select id="ped-fmt" aria-label="Formato"><option value="4:5">4:5 feed</option><option value="9:16">9:16 historia</option><option value="1:1">1:1</option></select>'+
+      '<select id="ped-n" aria-label="Cantidad"><option value="1">1 imagen</option><option value="2" selected>2 imágenes</option><option value="3">3 imágenes</option><option value="4">4 imágenes</option></select>'+
+      '<button class="btn" id="ped-btn" onclick="pedirImagenesPanel(this)">🖼 Pedir</button></div></div></div>';
+  }
+  function pedirImagenesPanel(btn){
+    var d=(document.getElementById('ped-desc').value||'').trim();
+    if(!d){ alert('Escribe qué imagen quieres.'); return; }
+    btn.disabled=true; btn.textContent='Pidiendo…';
+    var cuerpo={ descripcion:d, posicion:(document.getElementById('ped-pos').value||'').trim(), formato:document.getElementById('ped-fmt').value, cantidad:Number(document.getElementById('ped-n').value) };
+    fetch(BASE+'/admin/ideas-anuncios/pedir-imagenes?clave='+encodeURIComponent(clave), { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(cuerpo) })
+      .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||'No se pudo pedir'); return j; }); })
+      .then(function(){ document.getElementById('ped-desc').value=''; btn.blur(); cargarIdeasAnuncios(); })
+      .catch(function(e){ btn.disabled=false; btn.textContent='🖼 Pedir'; alert('⚠ '+e.message); });
+  }
+  function cancelarPedidoImg(id){
+    if(!confirm('¿Cancelar el pedido #'+id+'?')) return;
+    fetch(BASE+'/admin/ideas-anuncios/pedir-imagenes?clave='+encodeURIComponent(clave), { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ cancelar:id }) })
+      .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||'No se pudo cancelar'); return j; }); })
+      .then(function(){ cargarIdeasAnuncios(); })
+      .catch(function(e){ alert('⚠ '+e.message); });
   }
   function pedirVideoIdea(btn, tid, ii){
     btn.disabled=true; btn.textContent='Pidiendo…';

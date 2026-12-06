@@ -157,6 +157,10 @@ lo cierre. La IA también mira las imágenes de las tandas (`ver_imagenes`) y le
 encarga imágenes a la tarea de ideas (`pedidosDeImagenes` en
 `/admin/metricas/ideas-anuncios`, que la tanda hace primero).
 
+Qué mensajes de la IA DEUS califica mejor el dueño (estrellas por tipo y por
+modelo, solo cuentas; los vistazos a novedades van con Haiku 5.5 desde el
+6-dic-2026, `ASISTENTE_MODELO_EVENTOS`): `curl -sS https://deusbrand.cl/admin/metricas/ia-deus`.
+
 La seguridad (lo que vigila el servidor, sin IPs) se lee igual:
 `curl -sS https://deusbrand.cl/admin/metricas/seguridad`.
 
@@ -203,11 +207,15 @@ vendieron (`tipografias`) y, si hay una tendencia nueva clara que esté
 subiendo esa semana, hace como mucho 1 idea con ella (el estilo GTA 6 fue solo
 un ejemplo del dueño y ya pasó: lo que importa es lo que viene), tomando solo
 la vibra y nunca logos ni marcas ajenas. El dueño califica aparte, con
-estrellas, cómo quedó el texto de cada imagen (`texto` en la calificación). La IA DEUS ve esas
+estrellas, cómo quedó el texto de cada imagen (`texto` en la calificación). Desde el 6-dic-2026 la IA DEUS ya NO tiene las herramientas de imágenes
+(`ASISTENTE_IMAGENES=si` las vuelve a prender): el dueño pide imágenes en el panel
+con «🖼 Pedir imágenes» (`POST /admin/ideas-anuncios/pedir-imagenes`, clave del
+panel) y la tanda (por su plan) las hace primero. Con ese interruptor prendido, la IA DEUS ve esas
 fotos de Meta con `ver_imagenes` (`meta_mas_vendieron` / `meta_otras`, el
 servidor las baja en base64) y cada martes revisa competencia y productos
 nuevos del nicho. Nunca crea, cambia ni publica anuncios en Meta. La tarea
-programada se llama «Ideas de anuncios DEUS» (8:40, 14:40 y 19:40 de Chile).
+programada se llama «Ideas de anuncios DEUS» (14:40 de Chile, 1 vez al día desde el
+6-dic-2026 para ahorrar).
 Las tareas programadas que se crean desde aquí no llevan conectores (esta
 organización no lo permite), así que la tarea despierta a una sesión
 «despachador» («Ideas de anuncios DEUS — despachador», etiqueta
@@ -220,8 +228,8 @@ sesión «Ideas de anuncios — tanda» con `list_sessions` y `list_events`.
 
 Video del día y carruseles (pedido del dueño del 6-dic-2026: «1 al día con un
 conjunto de imágenes que seleccione de las que me haga», números dorados sin
-abusar y carruseles). Otra tarea programada, «Video del día DEUS» (16:50 y
-21:50 de Chile, con su propio despachador «Video del día DEUS — despachador»,
+abusar y carruseles). Otra tarea programada, «Video del día DEUS» (16:50 de
+Chile, con su propio despachador «Video del día DEUS — despachador»,
 etiqueta `video-del-dia`), lee
 `curl -sS https://deusbrand.cl/admin/metricas/video-del-dia`: si toca hoy
 (`tocaHoy`: 1 al día, 2 si el dueño pidió uno, y nada si quedan menos de 100

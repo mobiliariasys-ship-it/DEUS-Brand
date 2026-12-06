@@ -81,7 +81,89 @@ window.deusLeerMatch = function () {
     return g.d;
   } catch (e) { return null; }
 };
+// ── Más señales para Meta (6-dic-2026, pedido del dueño: «mejorar el píxel
+// con nuestra base de datos»). Meta medía el clic del anuncio (_fbc) en solo
+// 67% de las compras y el email/teléfono en pocos AddToCart/InitiateCheckout.
+//
+// 1) Clic del anuncio: el píxel deja la cookie _fbc al llegar con ?fbclid=,
+//    pero Safari la borra a las 24 h y se pierde al pasar del navegador de
+//    Instagram a Safari. Se guarda una copia EXACTA (el mismo valor del píxel,
+//    sin tocar el fbclid) y, si la cookie falta, se repone antes de cargar el
+//    píxel. Nunca pisa una cookie que ya exista.
+var DEUS_FBC_TTL = 90 * 24 * 60 * 60 * 1000;   // lo mismo que dura la cookie del píxel
+var DEUS_FBC_OK = /^fb\.\d\.\d{10,13}\.[A-Za-z0-9_\-]{8,1000}$/;
+window.deusCookie = function (n) {
+  try { var m = document.cookie.match('(?:^|; )' + n + '=([^;]*)'); return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; }
+};
+window.deusFbcGuardado = function () {
+  try {
+    var g = JSON.parse(localStorage.getItem('deus-fbc') || 'null');
+    if (!g || !DEUS_FBC_OK.test(g.v || '') || Date.now() - g.ts > DEUS_FBC_TTL) return '';
+    return g.v;
+  } catch (e) { return ''; }
+};
+window.deusGuardarFbc = function (v) {
+  if (!DEUS_FBC_OK.test(v || '')) return;
+  try {
+    var g = JSON.parse(localStorage.getItem('deus-fbc') || 'null');
+    if (g && g.v === v) return;
+    localStorage.setItem('deus-fbc', JSON.stringify({ v: v, ts: Date.now() }));
+  } catch (e) {}
+};
+window.deusReponerFbc = function (v) {
+  if (!DEUS_FBC_OK.test(v || '') || window.deusCookie('_fbc')) return false;
+  // El mismo dominio que usa el píxel (.deusbrand.cl), para que si llega un
+  // clic nuevo el píxel la reemplace en vez de quedar dos cookies.
+  var dom = /(^|\.)deusbrand\.cl$/.test(location.hostname) ? '; domain=.deusbrand.cl' : '';
+  try { document.cookie = '_fbc=' + v + '; max-age=7776000; path=/' + dom + '; SameSite=Lax'; } catch (e) {}
+  return !!window.deusCookie('_fbc');
+};
+(function () {
+  var fbclid = '';
+  try { fbclid = new URLSearchParams(location.search).get('fbclid') || ''; } catch (e) {}
+  var ck = window.deusCookie('_fbc');
+  if (ck) window.deusGuardarFbc(ck);
+  else if (!fbclid) window.deusReponerFbc(window.deusFbcGuardado());
+  // Llegó de un anuncio: el píxel escribe su _fbc al cargar; se copia esa.
+  // Si el píxel no cargó (bloqueador), se arma con el mismo formato de Meta
+  // (fb.1.<ms>.<fbclid>) solo para el servidor, sin escribir la cookie.
+  if (fbclid) window.addEventListener('load', function () {
+    setTimeout(function () {
+      var c = window.deusCookie('_fbc');
+      if (c) window.deusGuardarFbc(c);
+      else if (/^[A-Za-z0-9_\-]{8,1000}$/.test(fbclid)) window.deusGuardarFbc('fb.1.' + Date.now() + '.' + fbclid);
+    }, 1500);
+  });
+})();
+// 2) Un identificador por navegador (external_id) para el visitante anónimo:
+//    64 caracteres al azar (formato de hash, el píxel no lo vuelve a cifrar).
+//    No es un dato personal. Cuando el cliente pone su RUT, manda el RUT.
+window.deusVisitante = (function () {
+  try {
+    var v = localStorage.getItem('deus-vid');
+    if (/^[0-9a-f]{64}$/.test(v || '')) return v;
+    var a = new Uint8Array(32); crypto.getRandomValues(a);
+    v = Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    localStorage.setItem('deus-vid', v);
+    return v;
+  } catch (e) { return ''; }
+})();
+// 3) Suma al emparejamiento lo que el cliente va escribiendo (correo de la
+//    ruleta o del checkout, teléfono) para que sus próximos eventos, y su
+//    próxima visita, viajen identificados. Si es otro correo, no mezcla datos.
+window.deusSumarMatch = function (p) {
+  var g = window.deusLeerMatch() || {};
+  if (p.em && g.em && g.em !== p.em) g = {};
+  var m = Object.assign({}, g);
+  Object.keys(p).forEach(function (k) { if (p[k]) m[k] = p[k]; });
+  if (!m.external_id && window.deusVisitante) m.external_id = window.deusVisitante;
+  window.deusGuardarMatch(m);
+  if (window.fbq) fbq('init', '2086346891978245', m);
+  return m;
+};
 var __deusMatch = window.deusLeerMatch();
+if (__deusMatch && !__deusMatch.external_id && window.deusVisitante) __deusMatch = Object.assign({}, __deusMatch, { external_id: window.deusVisitante });
+if (!__deusMatch && window.deusVisitante) __deusMatch = { external_id: window.deusVisitante };
 if (__deusMatch) fbq('init', '2086346891978245', __deusMatch);
 else fbq('init', '2086346891978245');
 fbq('track', 'PageView');
@@ -2734,6 +2816,14 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       // Gmail retiene los correos (freno): el premio no se mandó y el código
       // queda solo en la pantalla, que le pide guardarlo.
       e.sinCorreo = !!d.correoEnPausa; guardar(e);
+      // Lead para Meta (6-dic-2026): solo la primera vez que este correo gira,
+      // con el correo en el emparejamiento (el píxel lo cifra antes de mandarlo).
+      if (!d.yaGiro && window.fbq) {
+        try {
+          if (window.deusSumarMatch) window.deusSumarMatch({ em: String(correo).toLowerCase() });
+          fbq('track', 'Lead', { content_name: 'Ruleta' }, { eventID: 'lead-' + String(d.codigo || Date.now()) });
+        } catch (x) {}
+      }
       // Código nuevo y sin usar: ya se le puede ofrecer otro lanzamiento.
       if (d.codigo && !d.yaGiro && !d.usado) armarOtroLanzamiento(d.codigo);
       // El correo del premio ya va en camino: si es un descuento, queda
@@ -5146,7 +5236,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             ct: ciudad,
             st: region,
             country: 'cl',
-            external_id: (d.customerRut || '').replace(/[^0-9kK]/g, '').toLowerCase()
+            external_id: (d.customerRut || '').replace(/[^0-9kK]/g, '').toLowerCase() || window.deusVisitante || ''
           };
           if (window.fbq) fbq('init', '2086346891978245', matching);
           // Guardarlo también para que success.html (después del redirect al
@@ -5267,7 +5357,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             // la Conversions API para emparejar la compra con la sesión que vio
             // el anuncio. Mejora mucho la calidad del evento (EMQ).
             fbp: cookieDeus('_fbp'),
-            fbc: cookieDeus('_fbc'),
+            fbc: cookieDeus('_fbc') || (window.deusFbcGuardado ? window.deusFbcGuardado() : ''),
             // Ver nuevoApiEventId(): el backend lo usa como event_id del
             // AddPaymentInfo que manda por la Conversions API, para deduplicar
             // contra el que acaba de emitir el píxel de esta misma página.
@@ -5782,7 +5872,9 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
               customerName: d.customerName, customerRut: d.customerRut, customerEmail: d.customerEmail, customerPhone: d.customerPhone,
               shippingAddress: d.shippingAddress, cantidad: d.cantidad, colores: d.colores, selectedColor: d.selectedColor,
               correas: d.correas, soloTapones: d.soloTapones, codigoPremio: d.codigoPremio, colorPremio: d.colorPremio,
-              rescate: rescatePago || {}
+              rescate: rescatePago || {},
+              // El clic del anuncio viaja al otro navegador (ahí no está la cookie).
+              fbc: cookieDeus('_fbc') || (window.deusFbcGuardado ? window.deusFbcGuardado() : '')
             };
             if (!linkPedido) {
               const res = await fetchBackend('/checkout/llevar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ datos: datos }) });
@@ -5823,6 +5915,11 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             d = j && j.datos;
           } catch (e) { d = null; }
           if (!d) return;
+          // El clic del anuncio que traía del navegador de Instagram/Facebook:
+          // solo si este navegador no tiene uno propio.
+          if (d.fbc && window.deusFbcGuardado && !cookieDeus('_fbc') && !window.deusFbcGuardado()) {
+            window.deusGuardarFbc(d.fbc); window.deusReponerFbc(d.fbc);
+          }
           reponerPedido(d);
           const dir = d.shippingAddress || {};
           const campos = { 'co-nombre': d.customerName, 'co-rut': d.customerRut, 'co-email': d.customerEmail, 'co-fono': d.customerPhone, 'sh-region': dir.region, 'sh-commune': dir.commune, 'sh-address': dir.address };
@@ -5890,6 +5987,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             try { ya = sessionStorage.getItem('deus-co-correo') || ''; } catch (x) {}
             if (ya === clave) return;
             try { sessionStorage.setItem('deus-co-correo', clave); } catch (x) {}
+            try { if (window.deusSumarMatch) window.deusSumarMatch({ em: e.toLowerCase() }); } catch (x) {}
             try {
               fetch(api('/checkout/correo'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e, nombre: nombre }), keepalive: true }).catch(() => {});
             } catch (x) {}
@@ -5898,6 +5996,14 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           em.addEventListener('change', enviar);
           em.addEventListener('blur', enviar);
           if (no) no.addEventListener('change', () => { if (em.value) enviar(); });
+          // El teléfono también, con el mismo formato que usa el pago (56 9…).
+          const fo = document.getElementById('co-fono');
+          if (fo) fo.addEventListener('change', () => {
+            let tel = (fo.value || '').replace(/[^\d]/g, '');
+            if (tel.length === 9 && tel.startsWith('9')) tel = '56' + tel;
+            else if (tel.length === 8) tel = '569' + tel;
+            if (/^569\d{8}$/.test(tel)) { try { if (window.deusSumarMatch) window.deusSumarMatch({ ph: tel }); } catch (x) {} }
+          });
         })();
       </script>
       </div>

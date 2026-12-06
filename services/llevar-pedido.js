@@ -37,6 +37,9 @@ function limpiar(d = {}) {
     soloTapones: d.soloTapones === true,
     codigoPremio: txt(d.codigoPremio, 40),
     colorPremio: txt(d.colorPremio, 20),
+    // El clic del anuncio de Meta (cookie _fbc) para el otro navegador, solo si
+    // tiene el formato de Meta (fb.1.<ms>.<fbclid>).
+    fbc: /^fb\.\d\.\d{10,13}\.[A-Za-z0-9_-]{8,1000}$/.test(String(d.fbc || '')) ? String(d.fbc) : '',
     rescate: {
       medio: ['webpay', 'mercadopago'].includes(rescate.medio) ? rescate.medio : '',
       estado: ['rechazado', 'anulado', 'volvio'].includes(rescate.estado) ? rescate.estado : ''

@@ -91,7 +91,7 @@ test('cada llamada a la API lleva la bitácora en el system cacheado, y el panel
   await asis.mensaje('¿qué hemos hecho estos días?');
   await asis.esperar();
   assert.strictEqual(pedidos.length, 1);
-  assert.strictEqual(pedidos[0].system[0].text, a.SISTEMA);
+  assert.strictEqual(pedidos[0].system[0].text, a.SISTEMA_SIN_IMAGENES);
   assert.deepStrictEqual(pedidos[0].system[0].cache_control, { type: 'ephemeral' });
   const st = await asis.estado();
   assert.strictEqual(st.cambiosEnBitacora, a.BITACORA.length);

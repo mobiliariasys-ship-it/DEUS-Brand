@@ -7,19 +7,35 @@
 //
 // Variables de entorno en Render:
 //   ANTHROPIC_API_KEY = clave de la API (console.anthropic.com). SECRETA.
-//   CHAT_MODELO       = opcional; por defecto claude-opus-5.
+//   CHAT_MODELO       = opcional; por defecto claude-haiku-5-5 (el más barato:
+//                       el dueño pidió el 6-dic-2026 un chat básico que gaste
+//                       poco y dejar el gasto de IA para la IA DEUS del panel).
+//   CHAT_MODELO_COMPLEJO = opcional; por defecto claude-sonnet-5-5. Solo para
+//                       las preguntas largas o difíciles (ver esCompleja).
 //
 // Sin ANTHROPIC_API_KEY el módulo es inerte: devuelve null y la ruta le dice al
 // navegador que derive a WhatsApp. Desplegarlo sin la clave no rompe nada.
 const Anthropic = require('@anthropic-ai/sdk');
 const { llevaRegaloTapones } = require('./precio');
 
-const MODELO = (process.env.CHAT_MODELO || 'claude-opus-5').trim();
+const MODELO = (process.env.CHAT_MODELO || 'claude-haiku-5-5').trim();
+const MODELO_COMPLEJO = (process.env.CHAT_MODELO_COMPLEJO || 'claude-sonnet-5-5').trim();
+
+// Pregunta básica (precio, envío, colores, batería) → modelo barato. Pregunta
+// larga, con comparación, problema o reclamo, o conversación ya larga → el
+// modelo más capaz (pedido del dueño, 6-dic-2026: «para preguntas básicas que
+// gaste poco, para más complejas que gaste más»).
+const PALABRAS_COMPLEJAS = /compar|diferenc|whoop|garmin|xiaomi|amazfit|apple watch|por ?qu[eé]|c[oó]mo funciona|no (me )?funciona|no carga|no conecta|no sincroniza|falla|defect|reclam|devoluc|reembols|cambiar|garant[ií]a|problema|error|m[eé]dic|enfermedad|embaraz|marcapasos|empresa|factura|mayorista|por mayor/i;
+function esCompleja(mensajes) {
+  const ultimo = [...mensajes].reverse().find(m => m.role === 'user');
+  const texto = ultimo ? ultimo.content : '';
+  return texto.length > 220 || mensajes.length > 6 || PALABRAS_COMPLEJAS.test(texto);
+}
 const WHATSAPP = '56979777870';
 
 // Límite por IP: evita que alguien deje el bot conversando toda la noche y
 // dispare la cuenta. Ventana de 1 hora, en memoria (se reinicia con el deploy).
-const LIMITE_MENSAJES = 30;
+const LIMITE_MENSAJES = 15;
 const VENTANA_MS = 60 * 60 * 1000;
 const usoPorIp = new Map();
 
@@ -356,20 +372,20 @@ async function responder({ historial, precio, stock, ip }) {
 
   const mensajes = historial
     .filter(m => m && typeof m.texto === 'string' && m.texto.trim())
-    .slice(-12) // solo el tramo reciente: acota el costo y el contexto
+    .slice(-8) // solo el tramo reciente: acota el costo y el contexto
     .map(m => ({
       role: m.rol === 'bot' ? 'assistant' : 'user',
-      content: m.texto.trim().slice(0, 1000)
+      content: m.texto.trim().slice(0, 600)
     }));
 
   if (!mensajes.length || mensajes[0].role !== 'user') return { error: 'vacio' };
 
   try {
     const respuesta = await api.messages.create({
-      model: MODELO,
+      model: esCompleja(mensajes) ? MODELO_COMPLEJO : MODELO,
       // Deja espacio para el razonamiento (que en este modelo viene activo) más
       // la respuesta. El prompt ya pide respuestas cortas.
-      max_tokens: 2048,
+      max_tokens: 1024,
       // Esfuerzo bajo: es atención al cliente, prima la rapidez sobre la
       // profundidad. Mantener el pensamiento activo (en vez de desactivarlo)
       // evita que se filtren etiquetas internas en la respuesta.
@@ -410,4 +426,5 @@ async function responder({ historial, precio, stock, ip }) {
   }
 }
 
-module.exports = { responder, WHATSAPP };
+module.exports = {
+  esCompleja, responder, WHATSAPP };

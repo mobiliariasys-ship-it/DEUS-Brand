@@ -120,7 +120,7 @@ test('el dueño escribe, la IA lee los números, guarda lo que aprendió y conte
   const [p1, p2] = h.ia.pedidos;
   assert.strictEqual(p1.model, a.MODELO);
   assert.deepStrictEqual(p1.system[0].cache_control, { type: 'ephemeral' }, 'las instrucciones van al caché');
-  assert.deepStrictEqual(p1.tools.map(x => x.name), a.HERRAMIENTAS.concat(a.herramientasWeb('chat')).map(x => x.name), 'sus herramientas y las de internet');
+  assert.deepStrictEqual(p1.tools.map(x => x.name), a.HERRAMIENTAS.filter(x => !a.HERRAMIENTAS_IMAGENES.has(x.name)).concat(a.herramientasWeb('chat')).map(x => x.name), 'sus herramientas (sin las de imágenes, que van por el plan desde el 6-dic-2026) y las de internet');
   const final = p1.messages[p1.messages.length - 1];
   assert.strictEqual(final.role, 'user');
   assert.match(final.content[0].text, /^\[Contexto del panel/);

@@ -137,7 +137,7 @@ test('la IA DEUS lee las tandas con ideas_anuncios', async () => {
   const llamadas = [];
   let vuelta = 0;
   const asis = a.crearAsistente({
-    load: st.load, save: st.save, ahora: () => Date.parse('2026-12-05T18:00:00Z'), configurado: () => true, horas: [], horaLectura: null,
+    load: st.load, save: st.save, ahora: () => Date.parse('2026-12-05T18:00:00Z'), configurado: () => true, horas: [], horaLectura: null, imagenes: true,
     juntarDatos: async () => ({}),
     ideasAnuncios: async () => ({ presupuesto: { tope: 1000, gastadoSemana: 4.5, quedan: 995.5 }, tandas: [{ fecha: '2026-12-05T17:00:00Z', ideas: [{ titulo: 'Negra al gimnasio' }] }] }),
     crear: async params => {
@@ -572,4 +572,58 @@ test('mientras se califica en la sección, el botón flotante de la IA se escond
   assert.match(ADMIN, /CALIF\.donde=donde; CALIF\.hechas=\[\];\n    vigilarFabCalif\(donde==='panel'\);/);
   assert.match(ADMIN, /var d=CALIF\.donde; CALIF\.donde=null;\n    vigilarFabCalif\(false\);/);
   assert.match(ADMIN, /new IntersectionObserver\(function\(es\)\{ raiz\.classList\.toggle\('calif-abierto'/);
+});
+
+// Pedido del dueño (6-dic-2026): la generación de imágenes sale de la IA DEUS y
+// va por su plan (tarea de Claude Code); él las pide desde el panel.
+test('por defecto la IA DEUS no tiene las herramientas de imágenes ni la despiertan las tandas', async () => {
+  const a = require('../services/asistente');
+  const st = almacen();
+  const llamadas = [];
+  const asis = a.crearAsistente({
+    load: st.load, save: st.save, ahora: () => Date.parse('2026-12-05T18:00:00Z'), configurado: () => true, horas: [], horaLectura: null,
+    juntarDatos: async () => ({}),
+    crear: async params => { llamadas.push(params); return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Pídela en el panel, en «🖼 Pedir imágenes».' }] }; }
+  });
+  assert.strictEqual(await asis.novedad({ tipo: 'anuncios', alta: true, texto: 'Llegaron 3 ideas nuevas de anuncios.' }), false);
+  await asis.mensaje('hazme una imagen con la banda rosada');
+  await asis.esperar();
+  const nombres = llamadas[0].tools.map(x => x.name);
+  for (const n of ['ideas_anuncios', 'ver_imagenes', 'pedir_imagenes']) assert.ok(!nombres.includes(n), n);
+  assert.ok(!/Con pedir_imagenes le encargas|Con ver_imagenes MIRAS/.test(llamadas[0].system[0].text), 'sin las instrucciones de imágenes');
+  assert.match(llamadas[0].system[0].text, /Pedir imágenes/);
+});
+
+test('el dueño pide imágenes desde el panel y la tarea las ve en pedidosDeImagenes', async () => {
+  const st = almacen();
+  const ideas = ia.crearIdeas({ load: st.load, save: st.save, novedad: async () => {} });
+  const r = await ideas.pedirImagenes({ descripcion: 'Mujer trotando de noche con la banda rosada', posicion: 'puño cerrado', formato: '9:16', cantidad: 2, porque: 'Lo pidió el dueño desde el panel.' });
+  assert.ok(r.ok !== false);
+  const panel = await ideas.estado();
+  assert.strictEqual(panel.pedidosDeImagenes.length, 1);
+  assert.strictEqual(panel.pedidosDeImagenes[0].formato, '9:16');
+  const tarea = await ideas.paraLaTarea();
+  assert.strictEqual(tarea.pedidosDeImagenes[0].descripcion, 'Mujer trotando de noche con la banda rosada');
+});
+
+test('los vistazos a novedades van con Haiku, sin avisar lo que es rutina, y el resumen de estrellas cuenta por tipo y modelo', async () => {
+  const a = require('../services/asistente');
+  const st = almacen();
+  const llamadas = [];
+  const asis = a.crearAsistente({
+    load: st.load, save: st.save, ahora: () => Date.parse('2026-12-05T18:00:00Z'), configurado: () => true, horas: [23], horaLectura: null,
+    juntarDatos: async () => ({}),
+    crear: async params => { llamadas.push(params); return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Revisa la pasarela: tercer error de pago hoy.' }] }; }
+  });
+  await asis.novedad({ tipo: 'pago', alta: true, texto: 'Error al pagar con Webpay (3 hoy).' });
+  await asis.esperar();
+  assert.strictEqual(llamadas[0].model, a.MODELO_EVENTOS);
+  assert.match(llamadas[0].messages.at(-1).content.at(-1).text || JSON.stringify(llamadas[0].messages.at(-1)), /rutina/);
+  await asis.mensaje('¿cómo vamos?');
+  await asis.esperar();
+  assert.strictEqual(llamadas[1].model, a.MODELO, 'el chat sigue con el modelo principal');
+  const c = await asis.calificaciones();
+  assert.strictEqual(c.porModelo[a.MODELO_EVENTOS].mensajes, 1);
+  assert.strictEqual(c.porTipo.evento.mensajes, 1);
+  assert.strictEqual(c.porTipo.chat.mensajes, 1);
 });
