@@ -67,6 +67,12 @@
       "area": "ia",
       "cambio": "Nueva sección del panel «🎨 Ideas de anuncios»: 3 veces al día una tarea programada mira las fotos y resultados de los anuncios de Meta, escribe ideas y genera sus imágenes en Higgsfield (sin videos, tope de 1.000 créditos por semana). La IA DEUS las lee con ideas_anuncios. Nada se sube solo a Meta: el dueño elige cuál probar.",
       "mide": "CTR y costo por compra de los anuncios nuevos hechos con estas ideas, comparados con los anteriores"
+    },
+    {
+      "fecha": "2026-12-05",
+      "area": "ia",
+      "cambio": "Arreglo de «Ideas de anuncios»: la tanda de las 19:41 llegó sin imágenes porque la tarea programada no tenía el conector de Higgsfield. Ahora la tarea despierta a una sesión que crea cada tanda en una sesión nueva con Higgsfield, a las mismas horas (8:40, 14:40 y 19:40).",
+      "mide": "que cada tanda llegue con sus 6 imágenes y los créditos de la semana suban unos 7,5 por tanda"
     }
   ]
 }

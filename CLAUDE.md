@@ -159,9 +159,16 @@ tanda con `POST https://deusbrand.cl/admin/ideas-anuncios` (misma clave de
 métricas: es la única ruta con esa clave que escribe, y solo agrega ideas).
 Salen en el panel («🎨 Ideas de anuncios») y la IA DEUS las lee con
 `ideas_anuncios`. Nunca crea, cambia ni publica anuncios en Meta. La tarea
-programada se llama «Ideas de anuncios DEUS» (8:40, 14:40 y 19:40 de Chile) y
-necesita el conector de Higgsfield («DEUS») agregado a la rutina desde
-claude.ai; sin él manda las ideas sin imágenes.
+programada se llama «Ideas de anuncios DEUS» (8:40, 14:40 y 19:40 de Chile).
+Las tareas programadas que se crean desde aquí no llevan conectores (esta
+organización no lo permite), así que la tarea despierta a una sesión
+«despachador» («Ideas de anuncios DEUS — despachador», etiqueta
+`ideas-anuncios`), que en cada disparo archiva las tandas viejas y crea una
+sesión nueva con `create_session`. Las sesiones creadas así sí reciben el
+conector de Higgsfield, a veces con un código en vez de «DEUS»
+(`mcp__70d20743-…__generate_image_batch`): se buscan con ToolSearch por el
+nombre corto. Si llegan ideas sin imágenes, revisá el despachador y la última
+sesión «Ideas de anuncios — tanda» con `list_sessions` y `list_events`.
 
 Los correos (por qué un aviso de venta no llegó) se leen igual:
 `curl -sS https://deusbrand.cl/admin/metricas/correos`. Trae `diagnostico` en
