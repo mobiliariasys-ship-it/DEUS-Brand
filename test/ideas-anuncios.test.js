@@ -310,3 +310,102 @@ test('el panel y el chat de la IA tienen el mazo para calificar, con la clave de
   const asis = fs.readFileSync(path.join(__dirname, '..', 'services', 'asistente.js'), 'utf8');
   assert.match(asis, /5 = perfecta, 4 = bien puesta pero le falta algo, 1 a 3 = la banda mal puesta/);
 });
+
+// Biblioteca de Meta (pedido del dueño, 6-dic-2026): «que saque ideas de las
+// imágenes que están en la nube de Meta... de todas las imágenes subidas a la
+// cuenta, no necesariamente de campañas activas».
+test('la biblioteca de Meta trae todas las fotos de la cuenta con lo que vendió cada una', async () => {
+  process.env.META_ADS_ACCESS_TOKEN = 'token-de-prueba';
+  process.env.META_AD_ACCOUNT_ID = 'act_prueba';
+  const meta = require('../services/meta-ads');
+  const H = c => c.repeat(32);
+  const orig = global.fetch;
+  const JPG = Buffer.from([0xff, 0xd8, 0xff, 1, 2]);
+  let vencido = true;
+  global.fetch = async url => {
+    const u = new URL(String(url));
+    const json = d => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => d });
+    if (u.pathname.endsWith('/act_prueba/adimages')) {
+      if (!u.searchParams.get('after')) return json({ data: [
+        { hash: H('a'), name: 'IMG_8202.jpeg', url: 'https://scontent.ejemplo.net/a.jpg?v=' + (vencido ? 1 : 2), width: 1080, height: 1350, created_time: '2026-09-01T10:00:00-0300', status: 'ACTIVE' },
+        { hash: H('b'), name: 'untitled', url: 'https://scontent.ejemplo.net/b.jpg', created_time: '2026-08-01T10:00:00-0300' }
+      ], paging: { next: 'https://graph.facebook.com/v26.0/act_prueba/adimages?after=X' } });
+      return json({ data: [{ hash: H('c'), name: 'collage', url: 'https://scontent.ejemplo.net/c.jpg', created_time: '2026-10-01T10:00:00-0300' }, { hash: 'malo', name: 'x' }] });
+    }
+    if (u.pathname.endsWith('/act_prueba/insights')) {
+      assert.strictEqual(u.searchParams.get('date_preset'), 'maximum', 'toda la vida de la cuenta');
+      return json({ data: [
+        { ad_id: '1', spend: '100000', impressions: '50000', inline_link_clicks: '500', actions: [{ action_type: 'omni_purchase', value: '4' }] },
+        { ad_id: '2', spend: '30000', impressions: '10000', inline_link_clicks: '50', actions: [] },
+        { ad_id: '3', spend: '0' }
+      ] });
+    }
+    if (u.pathname.endsWith('/act_prueba/ads')) return json({ data: [
+      { id: '1', creative: { object_story_spec: { link_data: { image_hash: H('a') } } } },
+      { id: '2', creative: { asset_feed_spec: { images: [{ hash: H('a') }, { hash: H('c') }] } } },
+      { id: '3', creative: { image_hash: H('b') } }
+    ] });
+    if (u.hostname === 'scontent.ejemplo.net') {
+      if (u.pathname === '/a.jpg' && u.searchParams.get('v') === '1') return { ok: false, status: 403, headers: { get: () => null } };
+      return { ok: true, status: 200, headers: { get: k => (k === 'content-type' ? 'image/jpeg' : null) }, arrayBuffer: async () => JPG };
+    }
+    throw new Error('pedido inesperado ' + u);
+  };
+  try {
+    const bib = await meta.bibliotecaConResultados({ forzar: true });
+    assert.deepStrictEqual(bib.imagenes.map(i => i.hash), [H('b'), H('a'), H('c')], 'todas las páginas, de la más antigua a la más nueva, sin hashes raros');
+    const a = bib.imagenes.find(i => i.hash === H('a'));
+    assert.deepStrictEqual(a.resultados, { anuncios: 2, gasto: 130000, compras: 4, costoPorCompra: 32500, ctr: 0.92, conOtrasFotos: 1 });
+    assert.strictEqual(bib.imagenes.find(i => i.hash === H('b')).resultados, null, 'nunca tuvo gasto');
+    assert.strictEqual(bib.imagenes.find(i => i.hash === H('c')).resultados.conOtrasFotos, 1);
+    // El link de Meta venció: pide la lista de nuevo y la trae igual.
+    vencido = false;
+    const img = await meta.imagenBiblioteca(H('a'));
+    assert.strictEqual(img.tipo, 'image/jpeg');
+    await assert.rejects(meta.imagenBiblioteca('../x'), /Imagen inválida/);
+    await assert.rejects(meta.imagenBiblioteca(H('f')), /no está en la cuenta/);
+  } finally { global.fetch = orig; }
+});
+
+test('cada tanda mira las fotos que más vendieron y una parte distinta del resto', async () => {
+  const H = n => n.toString(16).padStart(32, '0');
+  const imgs = Array.from({ length: 20 }, (_, i) => ({ hash: H(i + 1), nombre: 'foto ' + (i + 1), resultados: null }));
+  imgs[5].resultados = { compras: 3, costoPorCompra: 20000, gasto: 60000, ctr: 1 };
+  imgs[9].resultados = { compras: 9, costoPorCompra: 15000, gasto: 135000, ctr: 1.2 };
+  imgs[12].resultados = { compras: 0, costoPorCompra: null, gasto: 9000, ctr: 2 };
+  const e0 = ia.elegirDeBiblioteca(imgs, 0, 8);
+  assert.deepStrictEqual(e0.mejores.map(i => i.nombre), ['foto 10', 'foto 6'], 'primero las que más vendieron');
+  assert.strictEqual(e0.paraMirar.length, 8);
+  assert.ok(!e0.paraMirar.some(i => i.nombre === 'foto 10'), 'sin repetir las mejores');
+  assert.strictEqual(e0.mejores[0].imagen, '/admin/metricas/imagenes-meta/' + H(10) + '/imagen');
+  assert.ok(!('url' in e0.mejores[0]), 'el link de Meta no sale: la imagen la entrega el servidor');
+  const e1 = ia.elegirDeBiblioteca(imgs, 1, 8);
+  const vistas = new Set(e0.paraMirar.map(i => i.hash));
+  assert.ok(!e1.paraMirar.some(i => vistas.has(i.hash)), 'la tanda siguiente mira otras');
+  const e2 = ia.elegirDeBiblioteca(imgs, 2, 8);
+  assert.strictEqual(new Set([...e0.paraMirar, ...e1.paraMirar, ...e2.paraMirar].map(i => i.hash)).size, 18, 'en 3 tandas pasa por las 18 restantes');
+  // Sin compras en ninguna: las de mejor CTR con gasto.
+  const sinVentas = imgs.map(i => ({ ...i, resultados: i.resultados && { ...i.resultados, compras: 0 } }));
+  assert.deepStrictEqual(ia.elegirDeBiblioteca(sinVentas, 0, 8).mejores.map(i => i.nombre), ['foto 13', 'foto 10', 'foto 6']);
+  assert.deepStrictEqual(ia.elegirDeBiblioteca([], 3, 8).paraMirar, []);
+
+  // La vuelta sale de cuántas tandas llegaron, y la tarea recibe el pedido.
+  const h = armar();
+  await h.ideas.recibir({ ideas: [idea('Una')], bibliotecaMirada: 10 });
+  await h.ideas.recibir({ ideas: [idea('Dos')] });
+  assert.strictEqual(h.st.datos[ia.ARCHIVO].recibidas, 2);
+  assert.strictEqual(h.st.datos[ia.ARCHIVO].tandas[1].bibliotecaMirada, 10);
+  const b = await h.ideas.paraLaBiblioteca({ imagenes: imgs, errorResultados: 'sin permiso' }, 8);
+  assert.strictEqual(b.vuelta, 2);
+  assert.match(b.avisoResultados, /sin permiso/);
+  const tarea = await h.ideas.paraLaTarea();
+  assert.match(tarea.pedidosNuevosDelDueno.join(' '), /admin\/metricas\/imagenes-meta/);
+  assert.match(tarea.pedidosNuevosDelDueno.join(' '), /Biblioteca Meta/);
+  assert.match(tarea.pedidosNuevosDelDueno.join(' '), /comoUsarlas/);
+
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  for (const r of ['/admin/metricas/imagenes-meta', '/admin/metricas/imagenes-meta/:hash/imagen']) {
+    const i = server.indexOf("app.get('" + r + "'");
+    assert.ok(i > 0 && /claveMetricasOk\(req, res\)/.test(server.slice(i, i + 200)), r);
+  }
+});

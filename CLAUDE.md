@@ -163,8 +163,13 @@ en el chat de la IA (6-dic-2026): → le gusta, ← no, y estrellas según cómo
 quedó puesta la banda en la muñeca (5 perfecta, 4 bien puesta pero le falta
 algo, 1 a 3 mal puesta). La tarea las recibe en `calificaciones` de esa misma
 ruta de métricas, con `comoUsarlas` (las instrucciones van ahí porque el prompt
-de la tarea solo se puede cambiar desde la sesión despachador). Nunca crea,
-cambia ni publica anuncios en Meta. La tarea
+de la tarea solo se puede cambiar desde la sesión despachador, y el dueño
+prefirió no recrearla: lo nuevo para la tarea va en `pedidosNuevosDelDueno`).
+También mira toda la biblioteca de fotos de la cuenta de Meta, de campañas
+activas y pasadas, con lo que vendió cada una:
+`curl -sS https://deusbrand.cl/admin/metricas/imagenes-meta` (las que más
+vendieron y 8 distintas del resto en cada tanda; la imagen en su `imagen`).
+Nunca crea, cambia ni publica anuncios en Meta. La tarea
 programada se llama «Ideas de anuncios DEUS» (8:40, 14:40 y 19:40 de Chile).
 Las tareas programadas que se crean desde aquí no llevan conectores (esta
 organización no lo permite), así que la tarea despierta a una sesión

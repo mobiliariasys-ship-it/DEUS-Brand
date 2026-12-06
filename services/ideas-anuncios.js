@@ -135,8 +135,13 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       anuncios: Math.max(0, Math.min(500, Math.floor(Number(b.anuncios) || 0))),
       ideas,
       creditos,
+      // Cuántas fotos de la biblioteca de Meta miró la tarea para esta tanda.
+      ...(Number(b.bibliotecaMirada) > 0 ? { bibliotecaMirada: Math.min(100, Math.floor(Number(b.bibliotecaMirada))) } : {}),
       ...(creditos > antes.quedan ? { pasoTope: true } : {})
     };
+    // Cuántas tandas llegaron en total (las guardadas tienen tope): con esto
+    // cada tanda mira una parte distinta de la biblioteca de Meta.
+    st.recibidas = (Number.isInteger(st.recibidas) ? st.recibidas : st.tandas.length) + 1;
     st.tandas.unshift(tanda);
     st.tandas = st.tandas.slice(0, MAX_TANDAS);
     await guardar();
@@ -267,10 +272,22 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       presupuesto: presupuesto(),
       porTanda: { ideas: 3, versiones: 2, formatos: FORMATOS },
       recientes: st.tandas.slice(0, 12).map(x => ({ fecha: x.fecha, ideas: x.ideas.map(i => i.titulo) })),
+      // Lo nuevo que pidió el dueño, para la tarea (sus instrucciones guardadas
+      // solo se cambian desde la sesión despachador, y el dueño prefirió no
+      // recrearla: las novedades le llegan por aquí).
+      pedidosNuevosDelDueno: PEDIDOS_NUEVOS,
       // Lo que el dueño calificó: imitar las de 5 estrellas, corregir lo que le
       // faltó a las de 4 y no repetir cómo quedó la banda en las de 1 a 3.
       calificaciones: paraAprender(true)
     };
+  }
+
+  // Las fotos de la biblioteca de Meta para esta tanda: las que más vendieron y
+  // una parte distinta del resto cada vez, hasta pasar por todas.
+  async function paraLaBiblioteca(bib, n = POR_TANDA_BIBLIOTECA) {
+    await cargar();
+    const vuelta = Number.isInteger(st.recibidas) ? st.recibidas : st.tandas.length;
+    return { ...elegirDeBiblioteca((bib && bib.imagenes) || [], vuelta, n), ...(bib && bib.errorResultados ? { avisoResultados: 'Meta no entregó los resultados históricos: ' + bib.errorResultados } : {}) };
   }
 
   // Para el panel: las tandas completas, la más nueva primero.
@@ -295,7 +312,44 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
     };
   }
 
-  return { recibir, calificar, paraLaTarea, estado, paraLaIA };
+  return { recibir, calificar, paraLaTarea, paraLaBiblioteca, estado, paraLaIA };
 }
 
-module.exports = { crearIdeas, ErrorIdeas, ARCHIVO, ESTRELLAS, FORMATOS, MAX_IDEAS, MAX_IMAGENES, topeSemanal, urlSegura };
+// ── Biblioteca de Meta (pedido del dueño, 6-dic-2026) ──
+const POR_TANDA_BIBLIOTECA = 8;
+const MAX_MEJORES = 4;
+const PEDIDOS_NUEVOS = [
+  'Biblioteca de Meta (6-dic-2026): además de los anuncios con gasto, mira las fotos guardadas en la cuenta de Meta, de campañas activas y pasadas: curl -sS https://deusbrand.cl/admin/metricas/imagenes-meta → «mejores» (las que más vendieron en toda la historia de la cuenta, con sus números) y «paraMirar» (una parte distinta en cada tanda, hasta pasar por todas). Baja cada una con curl -sS -o <archivo> https://deusbrand.cl<imagen> y mírala con Read.',
+  'Saca al menos 1 de las 3 ideas de la biblioteca (por ejemplo, reaprovechar una foto vieja que vendió, o un ángulo que se usó antes y se dejó de lado) y en basadoEn pon «Biblioteca Meta: <nombre o fecha de la foto>». En el POST agrega "bibliotecaMirada": <cuántas fotos de la biblioteca miraste>.',
+  'Calificaciones del dueño: lee calificaciones.comoUsarlas antes de escribir los prompts (la posición de la banda en la muñeca es lo que más mira).'
+];
+
+const publica = i => ({
+  hash: i.hash, nombre: i.nombre, ancho: i.ancho, alto: i.alto, creada: i.creada,
+  resultados: i.resultados || null,
+  imagen: '/admin/metricas/imagenes-meta/' + i.hash + '/imagen'
+});
+
+// Las que más vendieron (o, si ninguna tiene compras, las de mejor CTR con
+// gasto) más `n` del resto, empezando donde quedó la tanda anterior.
+function elegirDeBiblioteca(imagenes, vuelta, n = POR_TANDA_BIBLIOTECA) {
+  const todas = imagenes.filter(i => i && /^[0-9a-f]{32}$/.test(String(i.hash || '')));
+  const conCompras = todas.filter(i => i.resultados && i.resultados.compras > 0)
+    .sort((a, b) => b.resultados.compras - a.resultados.compras || (a.resultados.costoPorCompra || 0) - (b.resultados.costoPorCompra || 0));
+  const mejores = (conCompras.length ? conCompras : todas.filter(i => i.resultados && i.resultados.gasto > 0 && i.resultados.ctr != null)
+    .sort((a, b) => b.resultados.ctr - a.resultados.ctr)).slice(0, MAX_MEJORES);
+  const resto = todas.filter(i => !mejores.includes(i));
+  const k = Math.max(0, Math.min(n, resto.length));
+  const desde = resto.length ? ((Math.max(0, Math.floor(vuelta) || 0) * k) % resto.length) : 0;
+  const paraMirar = Array.from({ length: k }, (_, j) => resto[(desde + j) % resto.length]);
+  return {
+    total: todas.length,
+    conResultados: todas.filter(i => i.resultados).length,
+    vuelta,
+    mejores: mejores.map(publica),
+    paraMirar: paraMirar.map(publica),
+    nota: 'resultados = lo que lograron en toda la vida de la cuenta los anuncios que usaron esa foto (conOtrasFotos: en cuántos de esos anuncios iba junto a otras fotos, así que los números son compartidos). Sin resultados = nunca tuvo gasto.'
+  };
+}
+
+module.exports = { crearIdeas, elegirDeBiblioteca, ErrorIdeas, ARCHIVO, ESTRELLAS, POR_TANDA_BIBLIOTECA, FORMATOS, MAX_IDEAS, MAX_IMAGENES, topeSemanal, urlSegura };

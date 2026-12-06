@@ -578,4 +578,113 @@ async function imagenCreativo(creativoId) {
   return { tipo, datos };
 }
 
-module.exports = { anunciosConCreativo, imagenCreativo, listCampaigns, listCampaignsConGasto, listAds, getInsights, getInsightsDiarios, getCtrHorario, getGastoDiarioCuenta, getGastoHorario, setStatus, updateBudget, duplicateCampaign };
+// ── Todas las fotos de la cuenta, de campañas activas y pasadas (6-dic-2026) ──
+// Pedido del dueño: «que saque ideas de las imágenes que están en la nube de
+// Meta... de todas las imágenes subidas a la cuenta, no necesariamente de
+// campañas activas». La biblioteca (adimages) más lo que logró cada foto en
+// toda la vida de la cuenta (insights por anuncio, date_preset=maximum, unidos
+// por el hash de la imagen de cada anuncio). Solo lectura. Se guarda 6 horas en
+// memoria: es una consulta grande y la tarea la pide 3 veces al día.
+const BIBLIOTECA_MS = 6 * 60 * 60 * 1000;
+let biblioteca = null;
+
+// Los hashes de imagen de un creativo: el de la foto, los de un carrusel y los
+// de un anuncio dinámico (varias fotos en el mismo anuncio).
+function hashesDeCreativo(c) {
+  const h = new Set();
+  const poner = x => { if (/^[0-9a-f]{32}$/.test(String(x || ''))) h.add(String(x)); };
+  if (!c) return [];
+  poner(c.image_hash);
+  const oss = c.object_story_spec || {};
+  const ld = oss.link_data || {};
+  poner(ld.image_hash);
+  (ld.child_attachments || []).forEach(a => poner(a && a.image_hash));
+  poner((oss.photo_data || {}).image_hash);
+  ((c.asset_feed_spec || {}).images || []).forEach(i => poner(i && i.hash));
+  return [...h];
+}
+
+async function bibliotecaConResultados({ forzar = false } = {}) {
+  if (!forzar && biblioteca && Date.now() - biblioteca.t < BIBLIOTECA_MS) return biblioteca.datos;
+  const { adAccountId } = creds();
+  const imgs = await insightsCompletos(`/${adAccountId}/adimages`, { fields: 'hash,name,url,width,height,created_time,status' });
+  // Lo que logró cada anuncio en toda su vida, y qué fotos usaba.
+  let filas = [], anuncios = [], errorResultados = null;
+  try {
+    filas = await insightsCompletos(`/${adAccountId}/insights`, {
+      level: 'ad', date_preset: 'maximum',
+      fields: 'ad_id,spend,impressions,inline_link_clicks,actions,cost_per_action_type'
+    });
+    const pedirAds = estados => insightsCompletos(`/${adAccountId}/ads`, {
+      fields: 'id,creative{image_hash,object_story_spec,asset_feed_spec}', effective_status: JSON.stringify(estados)
+    });
+    try { anuncios = await pedirAds(ESTADOS_CON_GASTO); }
+    catch (e) { anuncios = await pedirAds(ESTADOS_CON_GASTO.filter(x => x !== 'DELETED')); }
+  } catch (e) { errorResultados = e.message; }
+  const fotosDe = new Map(anuncios.map(a => [String(a.id), hashesDeCreativo(a.creative)]));
+  const suma = new Map();
+  for (const f of filas) {
+    const gasto = Number(f.spend) || 0;
+    const hs = fotosDe.get(String(f.ad_id)) || [];
+    if (!gasto || !hs.length) continue;
+    const { resultados } = extraerCompras(f);
+    for (const h of hs) {
+      const g = suma.get(h) || { anuncios: 0, gasto: 0, compras: 0, impresiones: 0, clics: 0, conOtrasFotos: 0 };
+      g.anuncios++; g.gasto += gasto; g.compras += resultados || 0;
+      g.impresiones += Number(f.impressions) || 0; g.clics += Number(f.inline_link_clicks) || 0;
+      if (hs.length > 1) g.conOtrasFotos++;
+      suma.set(h, g);
+    }
+  }
+  const datos = {
+    errorResultados,
+    imagenes: imgs.filter(i => /^[0-9a-f]{32}$/.test(String(i.hash || '')) && (!i.status || i.status === 'ACTIVE')).map(i => {
+      const g = suma.get(i.hash);
+      return {
+        hash: i.hash,
+        nombre: String(i.name || '').slice(0, 120),
+        ancho: Number(i.width) || null,
+        alto: Number(i.height) || null,
+        creada: i.created_time || null,
+        url: /^https:\/\//.test(String(i.url || '')) ? i.url : '',
+        resultados: g ? {
+          anuncios: g.anuncios,
+          gasto: Math.round(g.gasto),
+          compras: g.compras,
+          costoPorCompra: g.compras ? Math.round(g.gasto / g.compras) : null,
+          ctr: g.impresiones ? Math.round(10000 * g.clics / g.impresiones) / 100 : null,
+          conOtrasFotos: g.conOtrasFotos
+        } : null
+      };
+    }).sort((a, b) => String(a.creada || '').localeCompare(String(b.creada || '')) || a.hash.localeCompare(b.hash))
+  };
+  biblioteca = { t: Date.now(), datos };
+  return datos;
+}
+
+// Una foto de la biblioteca por su hash (solo las que están en la lista).
+async function imagenBiblioteca(hash) {
+  if (!/^[0-9a-f]{32}$/.test(String(hash || ''))) throw new Error('Imagen inválida');
+  let bib = await bibliotecaConResultados();
+  let img = bib.imagenes.find(i => i.hash === hash);
+  if (!img) throw new Error('Esa imagen no está en la cuenta');
+  const bajar = async url => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`Meta no entregó la imagen (${r.status})`);
+    const tipo = String(r.headers.get('content-type') || '').split(';')[0].trim();
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(tipo)) throw new Error('Meta no entregó una imagen');
+    const datos = Buffer.from(await r.arrayBuffer());
+    if (datos.length > MAX_BYTES_IMAGEN) throw new Error('La imagen pesa demasiado');
+    return { tipo, datos };
+  };
+  try { return await bajar(img.url); }
+  catch (e) {
+    // Los links de Meta vencen: se pide la lista de nuevo una vez.
+    bib = await bibliotecaConResultados({ forzar: true });
+    img = bib.imagenes.find(i => i.hash === hash);
+    if (!img || !img.url) throw e;
+    return bajar(img.url);
+  }
+}
+
+module.exports = { anunciosConCreativo, imagenCreativo, bibliotecaConResultados, imagenBiblioteca, hashesDeCreativo, listCampaigns, listCampaignsConGasto, listAds, getInsights, getInsightsDiarios, getCtrHorario, getGastoDiarioCuenta, getGastoHorario, setStatus, updateBudget, duplicateCampaign };

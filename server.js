@@ -1913,6 +1913,33 @@ app.get('/admin/metricas/creativos/:id/imagen', async (req, res) => {
   } catch (e) { res.status(502).json({ error: e.message }); }
 });
 const ideasAnuncios = ideasAnuncios_.crearIdeas({ load: persist.load, save: persist.save, novedad: n => asistente.novedad(n) });
+// Todas las fotos de la cuenta de Meta, de campañas activas y pasadas, con lo
+// que vendió cada una (pedido del dueño, 6-dic-2026): la tarea de ideas mira
+// las que más vendieron y una parte distinta del resto en cada tanda. Solo
+// lectura; las imágenes las trae el servidor (desde la tarea no se llega a Meta).
+app.get('/admin/metricas/imagenes-meta', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try {
+    const n = Math.min(15, Math.max(1, parseInt(req.query.n, 10) || ideasAnuncios_.POR_TANDA_BIBLIOTECA));
+    res.json(await ideasAnuncios.paraLaBiblioteca(await metaAds.bibliotecaConResultados(), n));
+  } catch (e) { errorAds(res, e); }
+});
+const imagenesBiblioteca = new Map();
+app.get('/admin/metricas/imagenes-meta/:hash/imagen', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  const hash = String(req.params.hash || '');
+  if (!/^[0-9a-f]{32}$/.test(hash)) return res.status(400).json({ error: 'Imagen inválida' });
+  try {
+    let img = imagenesBiblioteca.get(hash);
+    if (!img || Date.now() - img.t > 60 * 60 * 1000) {
+      img = { t: Date.now(), ...(await metaAds.imagenBiblioteca(hash)) };
+      imagenesBiblioteca.set(hash, img);
+      if (imagenesBiblioteca.size > 30) imagenesBiblioteca.delete(imagenesBiblioteca.keys().next().value);
+    }
+    res.set('Cache-Control', 'private, max-age=600');
+    res.type(img.tipo).send(img.datos);
+  } catch (e) { res.status(502).json({ error: e.message }); }
+});
 app.get('/admin/metricas/ideas-anuncios', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try { res.json(await ideasAnuncios.paraLaTarea()); } catch (e) { res.status(500).json({ error: e.message }); }

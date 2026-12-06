@@ -95,8 +95,14 @@
     {
       "fecha": "2026-12-06",
       "area": "ia",
-      "cambio": "Las imágenes de Higgsfield se califican estilo Tinder, en «🎨 Ideas de anuncios» y en el chat de la IA: deslizar a la derecha si gusta, a la izquierda si no, y de 1 a 5 estrellas según cómo quedó puesta la banda en la muñeca (5 perfecta, 4 bien puesta pero le falta algo, 1 a 3 mal puesta). La tarea que genera las imágenes lee esas calificaciones, imita las de 5 y prueba posiciones distintas de la muñeca.",
+      "cambio": "Las imágenes de Higgsfield se califican estilo Tinder (en «🎨 Ideas de anuncios» y en el chat de la IA): derecha si gusta, izquierda si no, y estrellas según cómo quedó puesta la banda en la muñeca (5 perfecta, 4 le falta algo, 1 a 3 mal puesta). La tarea lee esas notas, imita las de 5 y prueba posiciones distintas.",
       "mide": "promedio de estrellas y % de imágenes con la banda bien puesta (4 o 5) de una tanda a la siguiente"
+    },
+    {
+      "fecha": "2026-12-06",
+      "area": "ia",
+      "cambio": "La tarea de ideas de anuncios ahora también mira todas las fotos guardadas en la cuenta de Meta (de campañas activas y pasadas, más de 100), con lo que vendió cada una: en cada tanda las que más vendieron y 8 distintas del resto, y saca al menos una idea de ahí.",
+      "mide": "ideas basadas en la biblioteca de Meta y su promedio de estrellas comparado con las demás"
     }
   ]
 }
