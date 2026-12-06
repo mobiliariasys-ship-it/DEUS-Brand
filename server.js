@@ -15,6 +15,11 @@ const correo_ = require('./services/correo');
 const ruleta_ = require('./services/ruleta');
 const promo_ = require('./services/promo');
 const intentos_ = require('./services/intentos');
+// Pedido #219 de la IA DEUS (6-dic-2026): por qué se cae cada pago, el correo
+// que se escribe en el checkout y el pedido que se lleva a Safari/Chrome.
+const motivos_ = require('./services/motivos-pago');
+const correosCheckout_ = require('./services/correos-checkout');
+const llevarPedido_ = require('./services/llevar-pedido');
 const recordatorios_ = require('./services/recordatorios');
 let recordatorios = null; // se arranca en arrancar(), con los datos ya cargados
 const utilidad_ = require('./services/utilidad');
@@ -307,11 +312,15 @@ app.post('/crear-preferencia', async (req, res) => {
     const isLocalhost = baseUrl.includes('localhost') || baseUrl.includes('127.0.0.1');
 
     const totalPedido = m.total;
+    // Id propio del intento (pedido #219): viaja en la metadata del pago, así
+    // el webhook sabe a qué intento corresponde un rechazo y su motivo.
+    const intentoMp = 'mp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
 
     const prefBody = {
       items,
       statement_descriptor: 'DEUS BAND',
       metadata: {
+        intento_pago: intentoMp,
         customer_name: customerName,
         customer_rut: customerRut,
         customer_email: correo_.normalizar(customerEmail),
@@ -355,7 +364,9 @@ app.post('/crear-preferencia', async (req, res) => {
       prefBody.back_urls = {
         // monto: total real (producto + envío) para que el píxel reporte el valor correcto
         success: `${baseUrl}/success.html?monto=${totalPedido}`,
-        failure: `${baseUrl}/failure.html`,
+        // Sin pagar vuelve a la tienda (pedido #219): el checkout se abre con
+        // sus datos, dice que no se cobró nada y ofrece el otro medio de pago.
+        failure: `${baseUrl}/?pago=no&medio=mercadopago`,
         pending: `${baseUrl}/pending.html`
       };
       prefBody.auto_return = 'approved';
@@ -418,8 +429,10 @@ app.post('/crear-preferencia', async (req, res) => {
 
     // Si en 10 min no hay pago confirmado, correo de recuperación al cliente
     programarRecuperacion(result.id, pedido);
+    // Por qué se cae cada pago (pedido #219), sin datos del cliente.
+    motivos_.inicio({ orden: intentoMp, medio: 'mercadopago', ua: req.headers['user-agent'], email: customerEmail });
 
-    res.json({ id: result.id, init_point: result.init_point });
+    res.json({ id: result.id, init_point: result.init_point, orden: intentoMp });
   } catch (error) {
     console.error('Error creando preferencia:', error);
     // Aviso al dueño: el cliente se quedó sin poder pagar (venta rescatable)
@@ -468,6 +481,51 @@ function limitador(max, ventanaMs) {
 // adelante; ahora la web sale directo de Render y esa cabecera la puede
 // inventar cualquiera para saltarse los límites.
 const ipCliente = seguridad_.ipDe;
+
+// ── Checkout (pedido #219 de la IA DEUS y del dueño, 6-dic-2026) ──
+// 1) El correo queda guardado apenas el cliente lo escribe bien en el checkout
+//    (antes llegaba recién al apretar Pagar). Solo se guarda: no entra en los
+//    correos masivos hasta que el dueño lo decida (services/correos-checkout.js).
+const limiteCorreoCheckout = limitador(20, 60 * 60000);
+app.post('/checkout/correo', (req, res) => {
+  const ip = ipCliente(req);
+  if (limiteCorreoCheckout.lleno(ip)) return res.status(429).json({ ok: false });
+  limiteCorreoCheckout.anotar(ip);
+  const b = req.body || {};
+  if (!correo_.esUsable(b.email)) return res.status(400).json({ ok: false });
+  correosCheckout_.registro().anotar({ email: correo_.normalizar(b.email), nombre: b.nombre });
+  res.json({ ok: true });
+});
+// 2) «Abrir en Safari/Chrome» desde el navegador de Instagram: el checkout deja
+//    su pedido 2 horas en memoria y el otro navegador lo lee con el id del link
+//    (services/llevar-pedido.js). Nada queda guardado.
+const limiteLlevar = limitador(10, 10 * 60000);
+const limiteLeerLlevar = limitador(30, 10 * 60000);
+app.post('/checkout/llevar', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const ip = ipCliente(req);
+  if (limiteLlevar.lleno(ip)) return res.status(429).json({ error: 'Espera un momento y vuelve a intentar.' });
+  limiteLlevar.anotar(ip);
+  const datos = req.body && req.body.datos;
+  if (!datos || typeof datos !== 'object') return res.status(400).json({ error: 'Faltan los datos del pedido.' });
+  res.json({ id: llevarPedido_.almacen().crear(datos) });
+});
+app.get('/checkout/llevar/:id', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const ip = ipCliente(req);
+  if (limiteLeerLlevar.lleno(ip)) return res.status(429).json({ error: 'Espera un momento y vuelve a intentar.' });
+  limiteLeerLlevar.anotar(ip);
+  const datos = llevarPedido_.almacen().leer(req.params.id);
+  if (!datos) return res.status(404).json({ error: 'Ese link ya venció: escribe tus datos de nuevo, por favor.' });
+  res.json({ datos });
+});
+// 3) Volvió a la tienda sin pagar (con «atrás» o cerrando la pasarela): se
+//    anota en el intento, si todavía no tenía otro resultado.
+app.post('/pago/volvio', (req, res) => {
+  const orden = String((req.body && req.body.orden) || '');
+  if (/^(deus-\d{10,16}|mp-\d{10,16}-[a-z0-9]{1,6})$/.test(orden)) motivos_.resultado(orden, { estado: 'volvio' });
+  res.json({ ok: true });
+});
 // Huella de la conexión para el sorteo mensual: sirve para ver si muchos
 // correos participaron desde un mismo lugar, sin guardar la IP. Lleva la clave
 // del panel como sal: sin ella no se puede volver de la huella a la IP.
@@ -739,6 +797,18 @@ app.post('/notificaciones', async (req, res) => {
       const payment = new Payment(client);
       const info = await payment.get({ id: data.id });
       console.log(`[webhook] Pago ${info.id} — estado: ${info.status}`);
+      // Por qué se cae cada pago (pedido #219): el intento viene en la
+      // metadata; el motivo, en status_detail (p. ej. sin saldo, 3DS).
+      const intentoMp = info.metadata && info.metadata.intento_pago;
+      const estadoMp = motivos_.estadoMP(info.status);
+      if (intentoMp && estadoMp) {
+        motivos_.resultado(intentoMp, {
+          estado: estadoMp,
+          codigo: estadoMp === 'pagado' ? '' : info.status_detail,
+          motivo: estadoMp === 'pagado' ? '' : motivos_.motivoMP(info.status_detail),
+          medioPasarela: info.payment_type_id || ''
+        });
+      }
 
       if (info.status === 'approved') {
         // Datos del pedido (metadata del pago + pedido en memoria) para tener
@@ -951,11 +1021,17 @@ app.get('/orden/estado', (req, res) => {
 
 // ── Panel de administración (protegido con STOCK_KEY) ──
 // Uso: /admin/stats?clave=MICLAVE
-app.get('/admin/stats', (req, res) => {
+app.get('/admin/stats', async (req, res) => {
   const clave = (process.env.STOCK_KEY || '').trim();
   if (!clave) return res.status(404).json({ error: 'No disponible' });
   if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
   const snap = metrics.snapshot();
+  // Pedido #219: por qué se cae cada pago y los correos que dejaron en el
+  // checkout (7 días). Si algo falla, el panel igual carga sin estos bloques.
+  const [pagosPerdidos, correosCheckout] = await Promise.all([
+    motivos_.registro().resumen({ dias: 7 }).catch(() => null),
+    correosCheckout_.registro().resumen({ dias: 7, compradores: metrics.obtenerTickets().map(t => t.email).filter(Boolean) }).catch(() => null)
+  ]);
   // Los últimos 15, con si están pagados y su botón a Starken (services/pedidos-panel.js).
   const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)), 15, enviosStarken.filasEnMemoria());
   // Agregados sobre TODOS los pedidos (la tabla solo muestra los últimos 15).
@@ -989,7 +1065,9 @@ app.get('/admin/stats', (req, res) => {
     pedidosTotal: pedidos.length,
     pedidosRecientes45,
     stock: getStock(),
-    stockSinContar: stockSinContar()
+    stockSinContar: stockSinContar(),
+    pagosPerdidos,
+    correosCheckout
   });
 });
 
@@ -1561,7 +1639,14 @@ const asistente = asistente_.crearAsistente({
       correos.ultimaLlegada().catch(() => null)
     ]);
     const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)), 15, enviosStarken.filasEnMemoria());
-    return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos, actividad: actividad.resumen(), ultimoCorreo, seguridad: seguridad.resumen() });
+    // Pedido #219: por qué se cae cada pago y cuántos dejaron su correo en el
+    // checkout (solo cuentas: la lista con correos queda en el panel).
+    const [pagosPerdidos, correosCo] = await Promise.all([
+      motivos_.registro().resumen({ dias: 7 }).catch(() => null),
+      correosCheckout_.registro().resumen({ dias: 7, compradores: metrics.obtenerTickets().map(t => t.email).filter(Boolean), lista: 0 }).catch(() => null)
+    ]);
+    const correosDelCheckout = correosCo ? { dias: correosCo.dias, dejaron: correosCo.dejaron, compraron: correosCo.compraron, sinComprar: correosCo.sinComprar } : null;
+    return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos, actividad: actividad.resumen(), ultimoCorreo, seguridad: seguridad.resumen(), pagosPerdidos, correosDelCheckout });
   },
   leerCorreos: n => correos.recientes(n),
   // Cómo van los correos que manda la tienda (Resend), sin correos de clientes.
@@ -1833,6 +1918,22 @@ function claveMetricasOk(req, res) {
 app.get('/admin/metricas', (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   res.json(metricasLectura.armar(metrics.snapshot(), pedidos, getStock()));
+});
+
+// Por qué se cae cada pago (pedido #219), ?dias=7|14|30, y cuántos dejaron su
+// correo en el checkout. Solo cuentas: sin órdenes, correos ni nombres.
+app.get('/admin/metricas/pagos', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  const dias = [7, 14, 30].includes(Number(req.query.dias)) ? Number(req.query.dias) : 7;
+  try {
+    const [pagos, correos] = await Promise.all([
+      motivos_.registro().resumen({ dias }),
+      correosCheckout_.registro().resumen({ dias, compradores: metrics.obtenerTickets().map(t => t.email).filter(Boolean), lista: 0 })
+    ]);
+    const { ultimosSinComprar, ...soloCuentas } = correos;
+    res.json({ pagosPerdidos: pagos, correosDelCheckout: soloCuentas });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // Utilidad día por día: ?dias=7|14|30|iva (igual que en el panel).

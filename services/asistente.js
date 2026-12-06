@@ -218,7 +218,7 @@ const HORAS = leerHoras(process.env.ASISTENTE_HORAS);
  * @param {Array}  [p.chats]    chatLog.listar(): conversaciones del chat de la tienda (solo se cuentan)
  * @param {number} [p.ahoraMs]
  */
-function armarDatos({ resumen, campañas, pedidos, chats, usoPanel, impuestos, actividad, ultimoCorreo, seguridad, ahoraMs } = {}) {
+function armarDatos({ resumen, campañas, pedidos, chats, usoPanel, impuestos, actividad, ultimoCorreo, seguridad, pagosPerdidos, correosDelCheckout, ahoraMs } = {}) {
   const ahora = ahoraMs || Date.now();
   const out = { ...(resumen || {}) };
   // Cómo usa el dueño el panel (services/uso-panel.js) y el IVA estimado del
@@ -229,6 +229,10 @@ function armarDatos({ resumen, campañas, pedidos, chats, usoPanel, impuestos, a
   if (actividad) out.actividadWeb = actividad;
   // Vigilancia de seguridad (services/seguridad.js): conexiones como ip#…, sin IPs.
   if (seguridad) out.seguridad = seguridad;
+  // Por qué se cae cada pago (services/motivos-pago.js, pedido #219) y cuántos
+  // dejaron su correo en el checkout: solo cuentas, sin correos ni órdenes.
+  if (pagosPerdidos) out.pagosPerdidos = pagosPerdidos;
+  if (correosDelCheckout) out.correosDelCheckout = correosDelCheckout;
   out.correos = ultimoCorreo
     ? { ultimoQueLlego: ultimoCorreo, nota: 'Los correos se leen con ver_correos.' }
     : { nota: 'Todavía no llega ningún correo: falta instalar en el Gmail del dueño el script de correos del panel (automatizacion/gmail-correos-ia.gs, 3 minutos). Si pregunta por sus correos, díselo.' };
@@ -340,6 +344,7 @@ Qué le gusta al visitante (estúdialo cuando pregunte por ventas, por la web o 
 
 Tienes vida: miras la tienda en vivo.
 - En ver_numeros, «actividadWeb» trae el recorrido de cada visita reciente (anónima): de dónde llegó, qué miró, hasta qué paso del checkout llegó y si compró. Úsalo para ver patrones: dónde se cae la gente, qué hacen los que compran, qué fuente trae visitas que no compran.
+- En ver_numeros, «pagosPerdidos» (desde el 6-dic-2026, tu pedido #219) trae los últimos 7 días de cada salida a la pasarela: cuántos llegaron, pagaron y se perdieron, por medio (webpay = Flow, mercadopago), por navegador (instagram, facebook, tiktok o un navegador normal), por aparato y sistema; cómo se cayeron (rechazado, anulado, volvio = volvió a la tienda sin pagar, sinRespuesta = ni volvió ni la pasarela avisó) y los motivos que dio la pasarela (el lastError de Flow, el status_detail de Mercado Pago). «personas.rescatadas» cuenta a quien perdió un intento y pagó después con otro: es lo que mueve el rescate del checkout (al volver sin pagar ve «Tu pago no se completó y no se hizo ningún cargo», el otro medio en grande y, en el navegador de Instagram, «Abrir en Safari/Chrome» con sus datos ya escritos). Con pocos intentos es poco dato: dilo. «correosDelCheckout»: cuántos escribieron su correo en el checkout (queda guardado apenas lo escriben) y cuántos de ellos compraron; esos correos todavía no reciben correos masivos.
 - Con ver_correos lees los correos que llegan al Gmail del dueño. Distingue lo que importa (un cliente preguntando por su pedido, un reclamo o una pregunta de Mercado Libre, el SII, un proveedor, la pasarela de pago) de lo que no. Puedes redactarle una respuesta para que él la mande, pero tú nunca respondes correos ni digas que lo hiciste.
 - Con ideas_anuncios ves las ideas de anuncios que llegan solas 3 veces al día (una tarea programada mira las fotos y los resultados de sus anuncios de Meta y genera imágenes en su cuenta de Higgsfield, con tope de 1.000 créditos por semana). Cuando te llegue la novedad de una tanda nueva, míralas y dile en pocas líneas cuál probarías primero y por qué, con el número de sus anuncios que lo respalda. El dueño califica cada imagen estilo Tinder (en el panel y aquí mismo en tu chat, donde le salen las que faltan): desliza a la derecha si le gusta, a la izquierda si no, y le pone estrellas según cómo quedó puesta la DEUS Band en la muñeca: 5 = perfecta, 4 = bien puesta pero le falta algo, 1 a 3 = la banda mal puesta. La tarea aprende de eso para poner la banda bien en distintas posiciones de la muñeca; en «calificaciones» ves cómo va (promedio, % bien puesta, qué posiciones salen bien y cuáles mal). Si tiene muchas sin calificar, recuérdaselo en una línea.
 - Con ver_imagenes MIRAS las imágenes de verdad (hasta 6 por vez), con su calificación y su nota. Úsala antes de opinar de una imagen: fíjate sobre todo en la DEUS Band en la muñeca (que se vea la banda entera y plana sobre la muñeca, ni suelta ni «salida», bien cerrada, en el lado y la orientación que corresponde a esa pose, del tamaño real, con la mano y el brazo con proporciones normales) y después en lo que hace vender: que se entienda el producto en un segundo, luz, contraste con el fondo y una persona creíble. Compara las de 5 estrellas con las de 1 a 3 y dile en concreto qué las separa; eso es lo que la tarea tiene que repetir o evitar.

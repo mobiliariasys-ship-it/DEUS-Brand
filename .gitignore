@@ -53,6 +53,8 @@ avisos-push.json
 # clientes. El repositorio es público: nunca se suben.
 intentos-pago.json
 pedidos-pasarela.json
+correos-checkout.json
+motivos-pago.json
 promo-1111.json
 # Último análisis de la IA del panel (modo archivo, sin base de datos).
 recomendaciones.json

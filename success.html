@@ -69,6 +69,9 @@ fbq('track', 'PageView');
   // tienda vuelve a mostrar el precio de siempre (si no, lo vería con el
   // descuento hasta que el servidor le diga que ya no sirve).
   if (ref) { try { localStorage.removeItem('deus-fb-match'); localStorage.removeItem('deus-checkout-borrador'); localStorage.removeItem('deus-ruleta-aplicado'); } catch (e) {} }
+  // Pagó: si vuelve a la tienda no tiene que ver «Tu pago quedó sin
+  // terminar» (la marca la deja index.html al salir a la pasarela).
+  try { sessionStorage.removeItem('deus-pago-salio'); } catch (e) {}
 })();
 </script>
 <noscript><img height="1" width="1" style="display:none"

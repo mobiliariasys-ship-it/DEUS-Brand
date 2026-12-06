@@ -71,5 +71,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <p>Tu pago está siendo procesado.<br>Te notificaremos por correo cuando se confirme.</p>
   <a href="/">Volver al inicio</a>
 </div>
+<script>
+// Pago en proceso (Mercado Pago): si vuelve a la tienda no tiene que ver
+// «Tu pago quedó sin terminar» (la marca la deja index.html al salir a pagar).
+try { sessionStorage.removeItem('deus-pago-salio'); } catch (e) {}
+</script>
 </body>
 </html>

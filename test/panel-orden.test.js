@@ -176,7 +176,7 @@ test('el checkout tiene su filtro propio: hoy, ayer, semana, mes y todo', () => 
   let pintado = null;
   const ctx = { Date, Number, String, Object, localStorage: { getItem: () => null, setItem() {} },
     document: { querySelectorAll: q => (q === '.co-rango' ? botones : []), getElementById: id => (id === 'co-nota' ? nota : null) },
-    pintarCheckout: c => { pintado = c; } };
+    pintarCheckout: c => { pintado = c; }, pintarPagosPerdidos() {} };
   vm.createContext(ctx);
   const rangoLbl = HTML.match(/var RANGO_LBL = \{[^}]*\};/)[0];
   vm.runInContext(rangoLbl + '\nvar ULT_DATA = null;\n' + ['diasChile', 'conductaRango', 'pintarCheckoutRango', 'setRangoCheckout'].map(extraer).join('\n') +

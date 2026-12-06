@@ -160,6 +160,13 @@ encarga imágenes a la tarea de ideas (`pedidosDeImagenes` en
 La seguridad (lo que vigila el servidor, sin IPs) se lee igual:
 `curl -sS https://deusbrand.cl/admin/metricas/seguridad`.
 
+Por qué se cae cada pago (pedido #219 de la IA, 6-dic-2026: medio, navegador
+de Instagram/Facebook/TikTok, aparato, cómo terminó y el motivo de Flow o
+Mercado Pago, ver `services/motivos-pago.js`) y cuántos dejaron su correo en
+el checkout, solo cuentas: `curl -sS "https://deusbrand.cl/admin/metricas/pagos?dias=7"`.
+El rescate al volver sin pagar (`/?pago=no`, «Abrir en Safari/Chrome» con
+`/?seguir=<id>`) vive en `index.html` (`revisarVueltaPago`).
+
 Los N° de seguimiento de Starken (leídos de las etiquetas que manda el script
 `automatizacion/gmail-etiquetas-starken.gs`, ver `services/etiquetas-starken.js`)
 se revisan igual, solo cantidades: `curl -sS https://deusbrand.cl/admin/metricas/envios`

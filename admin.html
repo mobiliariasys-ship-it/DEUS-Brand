@@ -132,6 +132,22 @@
   .rango-btn.active{background:#1e2f3a;border-color:#2b7fa8;color:#6fd0f5;font-weight:600;}
   .rango-nota{font-size:.7rem;color:#666;margin-left:4px;}
   .co-note{margin-top:12px;padding:11px 13px;background:#141414;border:1px solid #262626;border-radius:10px;font-size:.76rem;color:#c9c9c9;line-height:1.5;}
+  /* Pedido #219: por qué se caen los pagos y correos dejados en el checkout */
+  .co-pagos{margin-top:16px;}
+  .co-pagos h3{font-size:.86rem;margin:16px 0 6px;color:#eee;font-weight:600;}
+  .co-pagos h3 small{color:#777;font-weight:400;font-size:.7rem;margin-left:4px;}
+  .co-mini{font-size:.76rem;color:#c9c9c9;line-height:1.55;margin:4px 0 8px;}
+  .co-grupo{margin:8px 0 10px;}
+  .co-grupo-t{font-size:.66rem;letter-spacing:1px;text-transform:uppercase;color:#888;margin-bottom:4px;}
+  .co-fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:.75rem;color:#ccc;padding:4px 0;border-bottom:1px solid #1d1d1d;}
+  .co-fila .co-pbar{grid-column:1/-1;height:5px;background:#1d1d1d;border-radius:4px;overflow:hidden;}
+  .co-fila .co-pbar i{display:block;height:100%;background:linear-gradient(90deg,#d0433f,#f0736f);}
+  .co-fila b{font-variant-numeric:tabular-nums;}
+  .co-motivos{margin:2px 0 8px 18px;padding:0;font-size:.75rem;color:#ccc;line-height:1.6;}
+  .co-correos summary{cursor:pointer;font-size:.76rem;color:#9cc7e8;min-height:32px;display:flex;align-items:center;}
+  .co-correos ul{list-style:none;margin:6px 0 0;padding:0;font-size:.74rem;color:#ccc;}
+  .co-correos li{padding:5px 0;border-bottom:1px solid #1d1d1d;overflow-wrap:anywhere;}
+  .co-correos li small{color:#777;}
   .co-note small{color:#888;font-size:.68rem;}
   .cb-row{display:flex;align-items:center;gap:11px;margin:9px 0;}
   .cb-lbl{width:120px;flex:none;font-size:.8rem;color:#c9c9c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -1221,6 +1237,7 @@
       <p style="color:#777;font-size:.78rem;margin:0 0 14px">De los que abren el checkout, en qué paso se van. El escalón con la caída más grande es lo que hay que arreglar. (%=sobre los que abrieron)</p>
       <div id="co-funnel"></div>
       <div id="co-extra"></div>
+      <div id="co-pagos" class="co-pagos"></div>
       <div class="empty" id="co-empty" style="display:none">Nadie abrió el checkout en este periodo.</div>
     </section>
 
@@ -2322,6 +2339,69 @@
     var abrio=conducta['co:1abrio']||0, pago=conducta['co:5pago']||0;
     var nt=document.getElementById('co-nota');
     if(nt) nt.textContent=nota+' · '+abrio+(abrio===1?' abrió':' abrieron')+' · '+pago+(pago===1?' pagó':' pagaron');
+    pintarPagosPerdidos(d.pagosPerdidos, d.correosCheckout);
+  }
+
+  // Pedido #219 (6-dic-2026): por qué se cae cada pago en la pasarela y los
+  // correos que dejan en el checkout. Siempre los últimos 7 días (no siguen el
+  // filtro de arriba): lo arma el servidor (services/motivos-pago.js).
+  var CO_MEDIO={webpay:'Webpay (Flow)',mercadopago:'Mercado Pago',otro:'Otro'};
+  var CO_NAV={instagram:'Navegador de Instagram',facebook:'Navegador de Facebook',tiktok:'Navegador de TikTok',navegador:'Safari, Chrome u otro'};
+  var CO_APA={movil:'Celular',pc:'PC'};
+  function coHace(iso){
+    var t=Date.parse(iso); if(isNaN(t)) return '';
+    var m=Math.round((Date.now()-t)/60000);
+    if(m<60) return 'hace '+Math.max(m,1)+' min';
+    var h=Math.round(m/60); if(h<24) return 'hace '+h+' h';
+    var dd=Math.round(h/24); return 'hace '+dd+(dd===1?' día':' días');
+  }
+  function coGrupo(tit, obj, lbl){
+    var ks=Object.keys(obj||{}).sort(function(a,b){ return obj[b].llegaron-obj[a].llegaron; });
+    if(!ks.length) return '';
+    return '<div class="co-grupo"><div class="co-grupo-t">'+esc(tit)+'</div>'+ks.map(function(k){
+      var g=obj[k];
+      return '<div class="co-fila"><span>'+esc(lbl[k]||k)+'</span><span><b>'+g.perdidos+'</b> de '+g.llegaron+' perdidos · <b>'+g.pctPerdidos+'%</b></span>'+
+        '<span class="co-pbar"><i style="width:'+Math.min(100,g.pctPerdidos)+'%"></i></span></div>';
+    }).join('')+'</div>';
+  }
+  function pintarPagosPerdidos(pp, cc){
+    var box=document.getElementById('co-pagos'); if(!box) return;
+    var h='';
+    if(pp){
+      h+='<h3>💳 Por qué se caen los pagos <small>últimos 7 días</small></h3>';
+      if(!pp.llegaron){
+        h+='<p class="co-mini">Midiendo desde '+esc(pp.midiendoDesde||'hoy')+': todavía no hay intentos de pago terminados'+(pp.enCurso?' ('+pp.enCurso+' en curso)':'')+'.</p>';
+      } else {
+        var per=pp.personas||{};
+        h+='<p class="co-mini"><b>'+pp.llegaron+'</b> llegaron a la pasarela · <b>'+pp.pagaron+'</b> pagaron · <b style="color:#f0736f">'+pp.perdidos+' perdidos ('+pp.pctPerdidos+'%)</b>'+
+          (per.rescatadas?' · <b style="color:#6fbe89">'+per.rescatadas+(per.rescatadas===1?' rescatado':' rescatados')+'</b> (perdió un intento y pagó después)':'')+
+          (pp.enCurso?' · '+pp.enCurso+' en curso':'')+'</p>';
+        h+=coGrupo('Por medio de pago', pp.porMedio, CO_MEDIO)+coGrupo('Por navegador', pp.porNavegador, CO_NAV)+coGrupo('Por aparato', pp.porAparato, CO_APA);
+        var c=pp.comoSeCayeron||{}, partes=[];
+        if(c.rechazado) partes.push('<b>'+c.rechazado+'</b> rechazados por la pasarela');
+        if(c.anulado) partes.push('<b>'+c.anulado+'</b> anulados');
+        if(c.volvio) partes.push('<b>'+c.volvio+'</b> volvieron a la tienda sin pagar');
+        if(c.sinRespuesta) partes.push('<b>'+c.sinRespuesta+'</b> sin respuesta (cerraron, se les venció o quedaron en la app del banco)');
+        if(c.pendiente) partes.push('<b>'+c.pendiente+'</b> pendientes');
+        if(partes.length) h+='<p class="co-mini">Cómo se cayeron: '+partes.join(' · ')+'.</p>';
+        if(pp.motivos&&pp.motivos.length){
+          h+='<div class="co-grupo-t">Motivos que dio la pasarela</div><ul class="co-motivos">'+pp.motivos.map(function(m){
+            return '<li>'+esc(m.motivo)+' <small style="color:#777">('+esc(CO_MEDIO[m.medio]||m.medio)+')</small> · <b>'+m.veces+'</b></li>';
+          }).join('')+'</ul>';
+        }
+      }
+    }
+    if(cc){
+      h+='<h3>📧 Correos dejados en el checkout <small>últimos 7 días</small></h3>';
+      h+='<p class="co-mini">Quedan guardados apenas los escriben, aunque no aprieten Pagar. <b>'+cc.dejaron+'</b> lo escribieron · <b>'+cc.compraron+'</b> compraron · <b>'+cc.sinComprar+'</b> sin comprar.</p>';
+      var l=cc.ultimosSinComprar||[];
+      if(l.length){
+        h+='<details class="co-correos"><summary>Ver los que no compraron ('+l.length+')</summary><ul>'+l.map(function(x){
+          return '<li>'+esc(x.email)+(x.nombre?' · '+esc(x.nombre):'')+' <small>'+esc(coHace(x.fecha))+'</small></li>';
+        }).join('')+'</ul></details>';
+      }
+    }
+    box.innerHTML=h;
   }
 
   function setRango(n){

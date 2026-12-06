@@ -9,6 +9,7 @@ const { decrementStock, getStock } = require('../services/stock');
 const { programarRecuperacion, marcarPagado } = require('../services/recovery');
 const intentos_ = require('../services/intentos');
 const pasarela_ = require('../services/pedidos-pasarela');
+const motivos_ = require('../services/motivos-pago');
 const metrics = require('../services/metrics');
 const metaCapi = require('../services/meta-capi');
 
@@ -151,9 +152,13 @@ router.post('/flow/crear', async (req, res) => {
     programarRecuperacion(commerceOrder, pedido);
     // Guarda el pago empezado (sin esto se perdía al reiniciar): ver services/intentos.js
     intentos_.anotar({ email: customerEmail, nombre: customerName, pasarela: 'Flow', orden: commerceOrder });
+    // Por qué se cae cada pago (pedido #219): medio, navegador y, al volver,
+    // el motivo que da Flow. Sin datos del cliente (services/motivos-pago.js).
+    motivos_.inicio({ orden: commerceOrder, medio: 'webpay', ua: req.headers['user-agent'], email: customerEmail });
 
     console.log('[flow/crear] orden=' + commerceOrder + ' monto=' + amount);
-    res.json({ url: r.body.url + '?token=' + r.body.token });
+    // orden: el checkout la guarda para avisar si el cliente vuelve sin pagar.
+    res.json({ url: r.body.url + '?token=' + r.body.token, orden: commerceOrder });
   } catch (e) {
     console.error('[flow/crear] Error:', e.message);
     // Si lo que se quejo fue el correo (1620), se le dice al cliente para que
@@ -176,6 +181,29 @@ router.post('/flow/crear', async (req, res) => {
     res.status(500).json({ error: 'No se pudo iniciar el pago con Flow' });
   }
 });
+
+// El motivo de un pago que no se pagó (pedido #219 de la IA DEUS). getStatus
+// no lo trae; getStatusExtended sí: lastError {code, message, medium} y el
+// medio con que se intentó (Webpay, Mach, Onepay…). Va aparte y sin esperar:
+// nunca demora la confirmación ni la vuelta del cliente.
+// siPendiente: cómo anotar un pago que sigue pendiente (status 1): 'volvio' si
+// el cliente ya volvió a la tienda, 'pendiente' si lo avisó el webhook.
+async function anotarMotivoFlow(token, siPendiente) {
+  try {
+    const r = await flowReq('GET', '/payment/getStatusExtended', { apiKey: (process.env.FLOW_API_KEY || '').trim(), token });
+    const b = (r && r.body) || {};
+    if (!b.commerceOrder) return;
+    const le = b.lastError || {};
+    const estado = motivos_.estadoFlow(b.status, siPendiente);
+    if (!estado) return;
+    motivos_.resultado(b.commerceOrder, {
+      estado,
+      codigo: le.code != null ? String(le.code) : '',
+      motivo: le.message || '',
+      medioPasarela: (b.paymentData && b.paymentData.media) || le.medium || ''
+    });
+  } catch (e) { console.error('[flow/motivo] Error:', e.message); }
+}
 
 // Webhook servidor-a-servidor (Flow confirma el pago aquí)
 router.post('/flow/confirmacion', async (req, res) => {
@@ -202,6 +230,7 @@ router.post('/flow/confirmacion', async (req, res) => {
 
       if (pedido) pedido.status = 'paid';
       pasarela_.marcar('flow', st.commerceOrder, 'paid');
+      motivos_.resultado(st.commerceOrder, { estado: 'pagado' });
       marcarPagado(st.commerceOrder); // cancela el correo de recuperación
       if (!(pedido && pedido.soloTapones)) decrementStock(st.commerceOrder); // solo tapones no descuenta stock de banda
       // Registra la venta y asigna automáticamente el ticket del sorteo (1 por compra)
@@ -247,6 +276,7 @@ router.post('/flow/confirmacion', async (req, res) => {
     } else {
       if (pedido) pedido.status = 'rejected';
       if (st.status === 3 || st.status === 4) pasarela_.marcar('flow', st.commerceOrder, 'rejected');
+      anotarMotivoFlow(token, 'pendiente');
     }
   } catch (e) { console.error('[flow/confirmacion] Error:', e.message); }
 });
@@ -260,9 +290,15 @@ async function retorno(req, res) {
     if (r.body && r.body.status === 2) {
       const monto = Number(r.body.amount) || '';
       const orden = encodeURIComponent(r.body.commerceOrder || '');
+      motivos_.resultado(r.body.commerceOrder, { estado: 'pagado' });
       return res.redirect(`/success.html?monto=${monto}&orden=${orden}`);
     }
-    return res.redirect('/failure.html');
+    // No pagó (pedido #219): vuelve a la tienda, que abre el checkout con sus
+    // datos, le dice que no se cobró nada y le ofrece el otro medio de pago.
+    // Antes iba a failure.html, una página aparte con un solo botón al inicio.
+    const estado = (r.body && motivos_.estadoFlow(r.body.status, 'volvio')) || 'volvio';
+    anotarMotivoFlow(token, 'volvio');
+    return res.redirect('/?pago=no&medio=webpay&estado=' + encodeURIComponent(estado));
   } catch (e) { console.error('[flow/retorno] Error:', e.message); return res.redirect('/failure.html'); }
 }
 router.post('/flow/retorno', retorno);

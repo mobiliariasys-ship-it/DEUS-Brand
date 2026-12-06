@@ -1817,6 +1817,31 @@ body.sb-on .wa-float{bottom:82px;}
 #mp-btn .pay-logo{background:rgba(255,255,255,.18);}
 #mp-btn .pay-sub{color:rgba(255,255,255,.86);}
 @media(max-width:370px){.btn-pay{padding:12px 11px;gap:11px;}.btn-pay .pay-tit{font-size:15px;}.btn-pay .pay-sub{font-size:12px;}.btn-pay .pay-chev{margin:0;}.secure-badges{font-size:.68rem;}}
+/* Rescate del pago (pedido #219): arriba del checkout al volver sin pagar,
+   con el otro medio de pago en grande y, en el navegador de Instagram,
+   «Abrir en Safari/Chrome». Abajo, el botón sugerido lleva un aro verde. */
+.co-pagoresc{position:relative;margin:4px 0 16px;padding:16px 16px 14px;border:1px solid #35764b;border-radius:16px;background:rgba(53,118,75,.12);color:#e8ebe9;}
+.co-pagoresc[hidden]{display:none;}
+.cpr-tit{font-weight:700;font-size:15.5px;line-height:1.35;padding-right:30px;}
+.cpr-sub{font-size:13.5px;line-height:1.45;color:#c9ccd3;margin-top:5px;}
+.cpr-pagar:empty{display:none;}
+.cpr-pagar{margin-top:12px;}
+.cpr-pagar .btn-pay{box-shadow:0 0 0 2px #6fbe89,0 10px 26px rgba(0,0,0,.45);}
+.cpr-pagar .btn-pay .pay-tit{font-size:17px;}
+.cpr-pagar .cpr-webpay{background:#fff;color:#1f2228;}
+.cpr-pagar .cpr-webpay .pay-logo{background:#f3f0f7;}
+.cpr-pagar .cpr-webpay .pay-sub{color:#5f6470;}
+.cpr-pagar .cpr-mercadopago{background:linear-gradient(#14aef0,#008fd0);color:#fff;}
+.cpr-pagar .cpr-mercadopago .pay-logo{background:rgba(255,255,255,.18);}
+.cpr-pagar .cpr-mercadopago .pay-sub{color:rgba(255,255,255,.86);}
+.cpr-app{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);}
+.cpr-app[hidden],.cpr-planb[hidden]{display:none;}
+.cpr-abrir{display:block;width:100%;min-height:46px;border:1px solid #c9ccd3;border-radius:12px;background:transparent;color:#fff;font:600 15px 'DM Sans',sans-serif;cursor:pointer;}
+.cpr-abrir:disabled{opacity:.6;}
+.cpr-app small{display:block;margin-top:7px;font-size:12px;line-height:1.4;color:#9aa3b2;}
+.cpr-planb{margin-top:10px;font-size:12.5px;line-height:1.45;color:#e7cf9c;}
+.cpr-copiar{display:inline-block;margin-top:8px;min-height:38px;padding:0 14px;border:1px solid #e7cf9c;border-radius:10px;background:transparent;color:#e7cf9c;font:600 13px 'DM Sans',sans-serif;cursor:pointer;}
+.btn-pay.pay-sugerido{box-shadow:0 0 0 2px #6fbe89,0 8px 22px rgba(0,0,0,.4);}
 @media(max-width:350px){.btn-pay{padding:12px 10px;gap:10px;}.btn-pay .pay-tit{font-size:14px;letter-spacing:-.1px;}.btn-pay .pay-sub{font-size:11.5px;}}
 .secure-badges span{text-align:center;}
 .free-opt{border-color:#35764b !important;background:rgba(53,118,75,.08);}
@@ -3425,6 +3450,20 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       <div class="checkout-overlay" id="checkout-overlay" onclick="toqueFondoCheckout(event)">
         <div class="checkout-modal">
           <button class="checkout-close" onclick="cerrarCheckout()" aria-label="Cerrar">&times;</button>
+          <!-- Rescate del pago (pedido #219): al volver de Webpay o Mercado Pago
+               sin pagar. Lo llena mostrarRescatePago(). -->
+          <div class="co-pagoresc" id="co-pagoresc" role="status" hidden>
+            <div class="cpr-tit" id="cpr-tit"></div>
+            <div class="cpr-sub" id="cpr-sub"></div>
+            <div class="cpr-pagar" id="cpr-pagar"></div>
+            <div class="cpr-app" id="cpr-app" hidden>
+              <button type="button" class="cpr-abrir" id="cpr-abrir" onclick="abrirEnNavegador()">Abrir en Safari</button>
+              <small>El navegador de Instagram a veces traba el pago. Se abre con tus datos ya escritos.</small>
+              <div class="cpr-planb" id="cpr-planb" hidden>Si no se abrió: toca <b>•••</b> arriba a la derecha y elige <b>«Abrir en el navegador externo»</b>, o copia el link y pégalo en tu navegador.
+                <button type="button" class="cpr-copiar" onclick="copiarLinkPedido(this)">Copiar link</button>
+              </div>
+            </div>
+          </div>
           <div class="rescue-bar" id="rescue-bar">
             <div class="rescue-txt">¿Tienes dudas antes de comprar? Te respondemos al tiro por WhatsApp 👇</div>
             <div class="rescue-btns">
@@ -5456,6 +5495,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
               // Embudo — paso 4.5: la pasarela YA devolvió la URL y nos vamos
               // al gateway. Separa "murió en nuestro backend" de "murió allá".
               if (window.deusEvento) { window.deusEvento('co:45redir'); window.deusEvento('co:m-flow'); }
+              marcarSalidaPago('webpay', data.orden);
               window.location.href = data.url;
             } else if (errorDeCorreo(data, msg)) {
               pagoEnCurso = false;
@@ -5552,6 +5592,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             if (data.init_point) {
               // Embudo — paso 4.5: preferencia creada, saltamos a MercadoPago.
               if (window.deusEvento) { window.deusEvento('co:45redir'); window.deusEvento('co:m-mp'); }
+              marcarSalidaPago('mercadopago', data.orden);
               window.location.href = data.init_point;
             } else if (errorDeCorreo(data, msg)) {
               pagoEnCurso = false;
@@ -5586,6 +5627,278 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           if (habia && msg) { msg.textContent = ''; msg.style.display = 'none'; }
         }
         window.addEventListener('pageshow', restaurarBotonesPago);
+
+        // ── Rescate del pago que no se completó (pedido #219, 6-dic-2026) ──
+        // En la semana al 5-dic se perdió el 31% de los que llegaron a la
+        // pasarela, y el 94% de las visitas son de celular desde Instagram.
+        // Quien vuelve sin pagar (Flow y Mercado Pago lo mandan a /?pago=no, o
+        // vuelve con «atrás») ve arriba del checkout que no se le cobró nada,
+        // el otro medio de pago en grande y sus datos ya escritos. En el
+        // navegador de Instagram, Facebook o TikTok, además, «Abrir en
+        // Safari/Chrome» con el mismo pedido (services/llevar-pedido.js).
+        const UA_PAGO = navigator.userAgent || '';
+        const EN_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|musical_ly|BytedanceWebview/i.test(UA_PAGO);
+        const ES_IOS = /iPhone|iPad|iPod/i.test(UA_PAGO);
+        const ES_ANDROID = /Android/i.test(UA_PAGO);
+        const SALIDA_PAGO = 'deus-pago-salio';
+        const MEDIOS_PAGO = {
+          webpay: { nombre: 'Webpay', btn: 'wp-btn', pagar: () => iniciarPagoFlow() },
+          mercadopago: { nombre: 'Mercado Pago', btn: 'mp-btn', pagar: () => iniciarPago() }
+        };
+        const OTRO_MEDIO = { webpay: 'mercadopago', mercadopago: 'webpay' };
+        let rescatePago = null;   // { medio, estado } del aviso que se ve
+        let linkPedido = '';      // el link a Safari/Chrome, para copiarlo
+
+        // Antes de salir a la pasarela: qué pidió (para rearmarlo si vuelve) y
+        // el n° de intento (para anotar que volvió sin pagar).
+        function marcarSalidaPago(medio, orden) {
+          try {
+            const d = datosPedido();
+            sessionStorage.setItem(SALIDA_PAGO, JSON.stringify({
+              m: medio, o: orden || '', t: Date.now(),
+              p: { cantidad: d.cantidad, colores: d.colores, selectedColor: d.selectedColor, correas: d.correas, soloTapones: d.soloTapones }
+            }));
+          } catch (e) {}
+        }
+        function leerSalidaPago() {
+          let s = null;
+          try { s = JSON.parse(sessionStorage.getItem(SALIDA_PAGO) || 'null'); sessionStorage.removeItem(SALIDA_PAGO); } catch (e) { s = null; }
+          // Más de 3 horas: ya no es «acaba de volver».
+          return (s && s.t && Date.now() - s.t < 3 * 3600e3) ? s : null;
+        }
+        function avisarVolvio(orden) {
+          if (!orden) return;
+          try { fetch(api('/pago/volvio'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orden: orden }), keepalive: true }).catch(() => {}); } catch (e) {}
+        }
+
+        // Rearma el checkout como estaba: colores y cantidad.
+        function reponerPedido(p) {
+          p = p || {};
+          const valido = c => typeof c === 'string' && typeof bandThumbs !== 'undefined' && !!bandThumbs[c];
+          const solo = p.soloTapones === true;
+          const qty = Math.min(10, Math.max(1, parseInt(p.cantidad, 10) || 1));
+          const colores = (Array.isArray(p.colores) ? p.colores : []).filter(valido);
+          const principal = colores[0] || (valido(p.selectedColor) ? p.selectedColor : undefined);
+          if (!checkoutAbierto()) abrirCheckout(principal, qty, solo);
+          if (!solo && colores.length) {
+            while (colores.length < qty) colores.push(colores[colores.length - 1]);
+            checkoutColores = colores.slice(0, qty);
+            pintarColoresCheckout();
+            actualizarResumenColor();
+          }
+          // Las correas extra ya no se ofrecen (test/correas.test.js): no se reponen.
+          actualizarTotalCheckout();
+        }
+        function checkoutAbierto() {
+          const co = document.getElementById('checkout-overlay');
+          return !!(co && co.classList.contains('show'));
+        }
+
+        // estado: 'rechazado' | 'anulado' (la pasarela lo rechazó: seguro que
+        // no se cobró), 'volvio' (volvió sin terminar: podría estar aprobando
+        // en la app del banco, así que se dice con cuidado) o 'seguir' (abrió
+        // el link en Safari/Chrome).
+        function mostrarRescatePago(opc) {
+          const caja = document.getElementById('co-pagoresc');
+          if (!caja) return;
+          const medio = MEDIOS_PAGO[opc.medio] ? opc.medio : '';
+          const otro = medio ? OTRO_MEDIO[medio] : '';
+          const estado = opc.estado || 'volvio';
+          rescatePago = { medio: medio, estado: estado };
+          const nombreOtro = otro ? MEDIOS_PAGO[otro].nombre : '';
+          let tit, sub;
+          if (estado === 'seguir') {
+            tit = 'Listo: tus datos ya están escritos.';
+            sub = otro ? 'Revísalos y prueba con ' + nombreOtro + ':' : 'Revísalos y elige cómo pagar.';
+          } else if (estado === 'rechazado' || estado === 'anulado') {
+            tit = 'Tu pago no se completó y no se hizo ningún cargo.';
+            sub = otro ? 'Tus datos siguen escritos. Prueba con ' + nombreOtro + ':' : 'Tus datos siguen escritos: vuelve a intentarlo.';
+          } else {
+            tit = 'Tu pago quedó sin terminar.';
+            sub = 'Si no lo aprobaste en tu banco, no se hizo ningún cargo. Tus datos siguen escritos' + (otro ? ': prueba con ' + nombreOtro + '.' : '.');
+          }
+          document.getElementById('cpr-tit').textContent = tit;
+          document.getElementById('cpr-sub').textContent = sub;
+          // El otro medio, en grande: una copia de su botón (mismo logo y
+          // texto). Abajo, ese mismo botón queda marcado como sugerido.
+          const zona = document.getElementById('cpr-pagar');
+          zona.innerHTML = '';
+          ['wp-btn', 'mp-btn'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.remove('pay-sugerido'); });
+          if (otro) {
+            const orig = document.getElementById(MEDIOS_PAGO[otro].btn);
+            if (orig) {
+              orig.classList.add('pay-sugerido');
+              const copia = orig.cloneNode(true);
+              copia.removeAttribute('id');
+              copia.removeAttribute('onclick');
+              copia.disabled = false;
+              copia.classList.remove('abriendo', 'pay-sugerido');
+              copia.classList.add('cpr-' + otro);
+              const tt = copia.querySelector('.pay-tit');
+              if (tt && orig.dataset.titulo) tt.textContent = orig.dataset.titulo;
+              copia.addEventListener('click', () => pagarDesdeRescate(otro, copia));
+              zona.appendChild(copia);
+            }
+          }
+          const app = document.getElementById('cpr-app');
+          if (app) {
+            app.hidden = !(EN_APP && estado !== 'seguir');
+            const ab = document.getElementById('cpr-abrir');
+            if (ab) ab.textContent = ES_IOS ? 'Abrir en Safari' : (ES_ANDROID ? 'Abrir en Chrome' : 'Abrir en tu navegador');
+            const pb = document.getElementById('cpr-planb');
+            if (pb) pb.hidden = true;
+          }
+          caja.hidden = false;
+          const ov = document.getElementById('checkout-overlay');
+          if (ov) ov.scrollTop = 0;
+          if (window.deusEvento) window.deusEvento(estado === 'seguir' ? 'co:seguir' : 'co:rescate');
+        }
+        // Paga con el medio sugerido desde el aviso de arriba. Si falta un dato,
+        // el mensaje sale junto a los botones de abajo: se lleva hasta allá.
+        async function pagarDesdeRescate(medio, boton) {
+          const m = MEDIOS_PAGO[medio];
+          if (!m || pagoEnCurso) return;
+          if (window.deusEvento) window.deusEvento('co:rescate-pago');
+          botonAbriendo(boton, true, m.nombre);
+          try { await m.pagar(); } catch (e) {}
+          if (!pagoEnCurso) {
+            botonAbriendo(boton, false);
+            const msg = document.getElementById('mp-msg');
+            if (msg && msg.style.display !== 'none' && msg.textContent) msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          }
+        }
+
+        // «Abrir en Safari/Chrome»: deja el pedido 2 horas en el servidor y abre
+        // el link en el navegador del teléfono. iOS: x-safari-https (iOS 17+);
+        // Android: un intent a Chrome. Si a los 1,5 s la página sigue a la
+        // vista, no se abrió: se muestra cómo hacerlo a mano y el link.
+        async function abrirEnNavegador() {
+          const btn = document.getElementById('cpr-abrir');
+          const pb = document.getElementById('cpr-planb');
+          if (btn) { btn.disabled = true; btn.dataset.txt = btn.dataset.txt || btn.textContent; btn.textContent = 'Abriendo…'; }
+          try {
+            const d = datosPedido();
+            const datos = {
+              customerName: d.customerName, customerRut: d.customerRut, customerEmail: d.customerEmail, customerPhone: d.customerPhone,
+              shippingAddress: d.shippingAddress, cantidad: d.cantidad, colores: d.colores, selectedColor: d.selectedColor,
+              correas: d.correas, soloTapones: d.soloTapones, codigoPremio: d.codigoPremio, colorPremio: d.colorPremio,
+              rescate: rescatePago || {}
+            };
+            if (!linkPedido) {
+              const res = await fetchBackend('/checkout/llevar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ datos: datos }) });
+              const j = await res.json();
+              if (!j || !j.id) throw new Error((j && j.error) || 'sin id');
+              linkPedido = location.origin + '/?seguir=' + encodeURIComponent(j.id);
+            }
+            if (window.deusEvento) window.deusEvento('co:abrirnav');
+            if (ES_ANDROID) {
+              location.href = 'intent://' + linkPedido.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(linkPedido) + ';end';
+            } else if (ES_IOS) {
+              location.href = 'x-safari-' + linkPedido;
+            }
+            setTimeout(() => {
+              if (document.visibilityState === 'visible' && pb) pb.hidden = false;
+              if (btn) { btn.disabled = false; btn.textContent = btn.dataset.txt; }
+            }, 1500);
+          } catch (e) {
+            if (btn) { btn.disabled = false; btn.textContent = btn.dataset.txt; }
+            if (pb) { pb.hidden = false; }
+          }
+        }
+        async function copiarLinkPedido(boton) {
+          const url = linkPedido || (location.origin + '/');
+          let ok = false;
+          try { await navigator.clipboard.writeText(url); ok = true; } catch (e) {}
+          if (!ok) { try { window.prompt('Copia este link y pégalo en tu navegador:', url); ok = true; } catch (e) {} }
+          if (ok && boton) { boton.textContent = '✓ Link copiado'; setTimeout(() => { boton.textContent = 'Copiar link'; }, 2500); }
+        }
+
+        // Llegó desde Safari/Chrome con ?seguir=<id>: escribe sus datos y
+        // rearma el pedido.
+        async function seguirPedido(id) {
+          let d = null;
+          try {
+            const res = await fetchBackend('/checkout/llevar/' + encodeURIComponent(id), { cache: 'no-store' });
+            const j = await res.json();
+            d = j && j.datos;
+          } catch (e) { d = null; }
+          if (!d) return;
+          reponerPedido(d);
+          const dir = d.shippingAddress || {};
+          const campos = { 'co-nombre': d.customerName, 'co-rut': d.customerRut, 'co-email': d.customerEmail, 'co-fono': d.customerPhone, 'sh-region': dir.region, 'sh-commune': dir.commune, 'sh-address': dir.address };
+          Object.keys(campos).forEach(k => {
+            const el = document.getElementById(k);
+            if (el && !el.value && typeof campos[k] === 'string' && campos[k]) {
+              el.value = campos[k];
+              try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+            }
+          });
+          if (d.codigoPremio && !premioRuleta && typeof aplicarCodigoRuleta === 'function') {
+            aplicarCodigoRuleta(d.codigoPremio, { color: d.colorPremio || undefined, silencioso: true });
+          }
+          mostrarRescatePago({ medio: d.rescate && d.rescate.medio, estado: 'seguir' });
+        }
+
+        function revisarVueltaPago() {
+          let q = null;
+          try { q = new URLSearchParams(location.search); } catch (e) { return; }
+          const limpiar = () => { try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {} };
+          const seguir = q.get('seguir');
+          if (seguir) { limpiar(); seguirPedido(seguir); return; }
+          const salida = leerSalidaPago();
+          if (q.get('pago') === 'no') {
+            limpiar();
+            const medio = MEDIOS_PAGO[q.get('medio')] ? q.get('medio') : (salida && salida.m) || '';
+            // Flow manda el estado; Mercado Pago agrega el suyo (collection_status).
+            const mp = q.get('collection_status') || q.get('status');
+            let estado = q.get('estado') || (mp === 'rejected' ? 'rechazado' : (mp === 'cancelled' ? 'anulado' : 'volvio'));
+            if (['rechazado', 'anulado', 'volvio'].indexOf(estado) < 0) estado = 'volvio';
+            reponerPedido(salida && salida.p);
+            mostrarRescatePago({ medio: medio, estado: estado });
+            if (salida) avisarVolvio(salida.o);
+            return;
+          }
+          // Volvió con «atrás» o recargó: salió a pagar hace poco y no llegó
+          // a la página de compra exitosa (que borra la marca).
+          if (salida) {
+            reponerPedido(salida.p);
+            mostrarRescatePago({ medio: salida.m, estado: 'volvio' });
+            avisarVolvio(salida.o);
+          }
+        }
+        // «Atrás» desde la pasarela puede devolver la página desde la caché del
+        // historial (no se vuelve a cargar): ahí también se revisa.
+        window.addEventListener('pageshow', e => { if (e && e.persisted) revisarVueltaPago(); });
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', revisarVueltaPago);
+        else setTimeout(revisarVueltaPago, 0);
+
+        // ── El correo queda guardado apenas está bien escrito (pedido del
+        // dueño, 6-dic-2026), con el nombre si ya lo puso. Antes llegaba al
+        // servidor recién al apretar Pagar. Uno por correo y nombre en la sesión.
+        (function () {
+          const em = document.getElementById('co-email');
+          const no = document.getElementById('co-nombre');
+          if (!em) return;
+          let espera = null;
+          function enviar() {
+            clearTimeout(espera);
+            const e = normalizarEmail(em.value);
+            if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e) || tldImposible(e)) return;
+            const nombre = no ? no.value.trim().slice(0, 90) : '';
+            const clave = e + '|' + nombre;
+            let ya = '';
+            try { ya = sessionStorage.getItem('deus-co-correo') || ''; } catch (x) {}
+            if (ya === clave) return;
+            try { sessionStorage.setItem('deus-co-correo', clave); } catch (x) {}
+            try {
+              fetch(api('/checkout/correo'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e, nombre: nombre }), keepalive: true }).catch(() => {});
+            } catch (x) {}
+          }
+          em.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(enviar, 1500); });
+          em.addEventListener('change', enviar);
+          em.addEventListener('blur', enviar);
+          if (no) no.addEventListener('change', () => { if (em.value) enviar(); });
+        })();
       </script>
       </div>
 
