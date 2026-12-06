@@ -4109,6 +4109,7 @@
         if(imgs) h+='<div class="idea-imgs">'+imgs+'</div>';
         if(i.porque) h+='<p>'+esc(i.porque)+'</p>';
         if(i.basadoEn) h+='<p style="font-size:.75rem">Basada en: '+esc(i.basadoEn)+'</p>';
+        if(i.textoEnImagen) h+='<p style="font-size:.75rem">🔤 En la imagen: «'+esc(i.textoEnImagen)+'»'+(i.tipografia?' · letra '+esc(i.tipografia):'')+'</p>';
         if(i.texto||i.titular) h+='<p class="idea-copy">'+(i.titular?'<b>'+esc(i.titular)+'</b><br>':'')+esc(i.texto||'')+'</p>';
         h+='<div class="idea-acc">'+((i.texto||i.titular)?'<button class="btn ghost" onclick="copiarIdeaAnuncio(this,'+k+')">Copiar texto</button>':'')+'<span style="font-size:.72rem;color:var(--faint)">Formato '+esc(i.formato||'')+'</span>';
         if(i.prompt) h+='<details><summary>Instrucción que usó en Higgsfield</summary>'+esc(i.prompt)+'</details>';

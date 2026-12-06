@@ -86,6 +86,10 @@ function limpiarIdea(i, n) {
     prompt: texto(i.prompt, 2500),
     // El id del pedido de imágenes de la IA DEUS que cumple esta idea, si es uno.
     ...(Number.isInteger(i.pedido) && i.pedido > 0 ? { pedido: i.pedido } : {}),
+    // El texto que va escrito en la imagen y con qué letra (pedido del dueño,
+    // 6-dic-2026: textos llamativos, sobre todo estilo Eurostile Bold Extended).
+    ...(texto(i.textoEnImagen, 60) ? { textoEnImagen: texto(i.textoEnImagen, 60) } : {}),
+    ...(texto(i.tipografia, 80) ? { tipografia: texto(i.tipografia, 80) } : {}),
     imagenes
   };
 }
@@ -137,6 +141,8 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       anuncios: Math.max(0, Math.min(500, Math.floor(Number(b.anuncios) || 0))),
       ideas,
       creditos,
+      // Qué letras y textos llevan las fotos de Meta que más vendieron.
+      ...(texto(b.tipografias, 1200) ? { tipografias: texto(b.tipografias, 1200) } : {}),
       // Cuántas fotos de la biblioteca de Meta miró la tarea para esta tanda.
       ...(Number(b.bibliotecaMirada) > 0 ? { bibliotecaMirada: Math.min(100, Math.floor(Number(b.bibliotecaMirada))) } : {}),
       ...(creditos > antes.quedan ? { pasoTope: true } : {})
@@ -211,6 +217,19 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       .sort((a, b) => b.promedioEstrellas - a.promedioEstrellas || b.calificadas - a.calificadas).slice(0, 12);
   }
 
+  // Con texto escrito o sin texto, y por tipografía: qué le gusta más al dueño.
+  function porTexto(cal) {
+    const conE = cal.filter(x => x.im.calificacion.estrellas);
+    const grupo = l => (l.length ? { calificadas: l.length, promedioEstrellas: redondo(l.reduce((s, x) => s + x.im.calificacion.estrellas, 0) / l.length), gustan: l.filter(x => x.im.calificacion.gusta).length } : { calificadas: 0 });
+    const m = {};
+    conE.filter(x => x.i.tipografia).forEach(x => { const k = x.i.tipografia.toLowerCase(); (m[k] || (m[k] = { tipografia: x.i.tipografia, l: [] })).l.push(x); });
+    return {
+      conTexto: grupo(conE.filter(x => x.i.textoEnImagen)),
+      sinTexto: grupo(conE.filter(x => !x.i.textoEnImagen)),
+      porTipografia: Object.values(m).map(g => ({ tipografia: g.tipografia, ...grupo(g.l) })).sort((a, b) => b.promedioEstrellas - a.promedioEstrellas || b.calificadas - a.calificadas).slice(0, 8)
+    };
+  }
+
   // Cuántas van, cuántas faltan y qué aprendió (para el panel y la IA DEUS).
   function resumen() {
     const todas = imagenes();
@@ -226,7 +245,8 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       porEstrellas,
       promedioEstrellas: conE.length ? redondo(conE.reduce((s, x) => s + x.im.calificacion.estrellas, 0) / conE.length) : null,
       bienPuesta: conE.length ? Math.round(100 * conE.filter(x => x.im.calificacion.estrellas >= 4).length / conE.length) : null,
-      porPosicion: porPosicion(cal)
+      porPosicion: porPosicion(cal),
+      textos: porTexto(cal)
     };
   }
 
@@ -237,6 +257,7 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
       .sort((a, b) => String(b.im.calificacion.fecha).localeCompare(String(a.im.calificacion.fecha)));
     const uno = x => ({
       idea: x.i.titulo, formato: x.i.formato, modelo: x.im.modelo || undefined, posicion: posicionDe(x) || undefined,
+      textoEnImagen: x.i.textoEnImagen || undefined, tipografia: x.i.tipografia || undefined,
       estrellas: x.im.calificacion.estrellas, gusta: x.im.calificacion.gusta,
       ...(x.im.calificacion.nota ? { nota: x.im.calificacion.nota } : {}),
       ...(conPrompt ? { prompt: String(x.i.prompt || '').slice(0, 700), url: x.im.url } : {})
@@ -261,6 +282,7 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
     'porPosicion: cada tanda usa posiciones de la muñeca distintas (de frente, de perfil, puño cerrado, brazo en alto, mano en el volante...). Repite una que salga bien y practica al menos una que salga mal o no se haya probado, apoyándote en las perfectas.',
     'En cada prompt describe con precisión cómo va puesta la banda en esa posición. Mientras no haya calificaciones: ajustada justo arriba del hueso de la muñeca (no sobre la mano ni suelta), con el módulo centrado arriba de la muñeca y la correa plana contra la piel.',
     'Al revisar cada imagen, rehaz una vez la que tenga la banda mal puesta (suelta, sobre la mano, torcida o flotando).',
+    'textos: compara las imágenes con texto escrito y sin texto, y cada tipografía (porTipografia): usa más la letra y el tipo de texto que sacan más estrellas.',
     'En el POST agrega a cada idea el campo "posicion" (cómo sale la banda en la muñeca, en pocas palabras); si sus 2 imágenes salen en posiciones distintas, ponle "posicion" también a cada imagen.'
   ];
 
@@ -347,6 +369,7 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
     else throw new ErrorIdeas('No sé cuáles imágenes son «' + cuales + '».');
     return lista.slice(0, n).map(x => ({
       url: x.im.url, idea: x.i.titulo, formato: x.i.formato, posicion: posicionDe(x) || undefined, prompt: String(x.i.prompt || '').slice(0, 400),
+      textoEnImagen: x.i.textoEnImagen || undefined, tipografia: x.i.tipografia || undefined,
       fecha: x.t.fecha, ...(x.i.pedido ? { pedido: x.i.pedido } : {}),
       calificacion: x.im.calificacion ? { estrellas: x.im.calificacion.estrellas, gusta: x.im.calificacion.gusta, ...(x.im.calificacion.nota ? { nota: x.im.calificacion.nota } : {}) } : null
     }));
@@ -372,9 +395,10 @@ function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.n
     return {
       presupuesto: presupuesto(),
       tandas: st.tandas.slice(0, n).map(x => ({
-        fecha: x.fecha, anunciosMirados: x.anuncios, analisis: x.analisis, creditos: x.creditos,
+        fecha: x.fecha, anunciosMirados: x.anuncios, analisis: x.analisis, creditos: x.creditos, tipografias: x.tipografias || undefined,
         ideas: x.ideas.map(i => ({
           titulo: i.titulo, porque: i.porque, basadoEn: i.basadoEn, texto: i.texto, titular: i.titular, formato: i.formato, imagenes: i.imagenes.length,
+          textoEnImagen: i.textoEnImagen || undefined, tipografia: i.tipografia || undefined,
           calificaciones: i.imagenes.filter(im => im.calificacion).map(im => ({ estrellas: im.calificacion.estrellas, gusta: im.calificacion.gusta, ...(im.calificacion.nota ? { nota: im.calificacion.nota } : {}) }))
         }))
       })),
@@ -394,7 +418,11 @@ const PEDIDOS_NUEVOS = [
   'Biblioteca de Meta (6-dic-2026): además de los anuncios con gasto, mira las fotos guardadas en la cuenta de Meta, de campañas activas y pasadas: curl -sS https://deusbrand.cl/admin/metricas/imagenes-meta → «mejores» (las que más vendieron en toda la historia de la cuenta, con sus números) y «paraMirar» (una parte distinta en cada tanda, hasta pasar por todas). Baja cada una con curl -sS -o <archivo> https://deusbrand.cl<imagen> y mírala con Read.',
   'Saca al menos 1 de las 3 ideas de la biblioteca (por ejemplo, reaprovechar una foto vieja que vendió, o un ángulo que se usó antes y se dejó de lado) y en basadoEn pon «Biblioteca Meta: <nombre o fecha de la foto>». En el POST agrega "bibliotecaMirada": <cuántas fotos de la biblioteca miraste>.',
   'Calificaciones del dueño: lee calificaciones.comoUsarlas antes de escribir los prompts (la posición de la banda en la muñeca es lo que más mira).',
-  'Pedidos de imágenes (pedidosDeImagenes): los pidió el dueño a través de la IA DEUS. Hazlos PRIMERO en esta tanda, cada uno como una de tus ideas, con la descripción, posición, formato y cantidad que dice (cuentan dentro de las 6 imágenes; si no caben todos, los más antiguos primero y el resto queda para la tanda siguiente). En el POST pon en esa idea "pedido": <id del pedido>.'
+  'Pedidos de imágenes (pedidosDeImagenes): los pidió el dueño a través de la IA DEUS. Hazlos PRIMERO en esta tanda, cada uno como una de tus ideas, con la descripción, posición, formato y cantidad que dice (cuentan dentro de las 6 imágenes; si no caben todos, los más antiguos primero y el resto queda para la tanda siguiente). En el POST pon en esa idea "pedido": <id del pedido>.',
+  'Textos y letras (pedido del dueño, 6-dic-2026): en al menos 2 de las 6 imágenes pon un texto corto y llamativo escrito en la imagen (2 a 5 palabras, en español, en MAYÚSCULAS, bien escrito y con tildes), con letra estilo Eurostile Bold Extended: ancha, gruesa, geométrica y de esquinas cuadradas (en el prompt descríbela así, además del nombre). Puedes probar otras letras llamativas en alguna, pero la principal es esa. Textos nuevos, no los mismos de siempre: un beneficio concreto, una pregunta que pique o un dato fuerte. Revisa que el texto salga bien escrito; si sale con errores, rehazla una vez o cambia esa imagen por una sin texto. En el POST pon en esa idea "textoEnImagen" (el texto tal cual) y "tipografia" (la letra).',
+  'Tipografía de tus fotos de Meta: al mirar la biblioteca y los anuncios con gasto, fíjate en las fotos que llevan texto: qué letra usan (estilo, grosor, ancho), mayúsculas o no, color, dónde va y cuánto texto, y cómo vendieron esas comparadas con las sin texto. Escríbelo en el POST en "tipografias" (en pocas líneas, con los números) y úsalo en tus prompts.',
+  'Referencia de letra y orden que le gusta al dueño (6-dic-2026): un anuncio de autos con titular de 2 líneas en letra ancha y gruesa tipo Eurostile Extended (una línea fina arriba y otra gruesa abajo), un subtítulo en mayúsculas muy espaciadas dentro de un marco, fondo de noche con luces en movimiento y reflejos, el precio grande y un sello con un beneficio. Úsalo como guía de orden y estilo (sin copiar su marca); si pones un precio «antes» tachado, que sea un precio real que la tienda haya cobrado.',
+  'Tendencias y temáticas (pedido del dueño, 6-dic-2026): en cada tanda, al menos 1 idea montada en algo que esté de moda o a la vanguardia AHORA: un juego o película que se está estrenando (por ejemplo la estética tipo GTA 6: atardecer neón rosado, naranjo y turquesa, palmeras, playa, estilo Los Ángeles), deporte extremo y energía tipo bebida energética, eventos de tecnología o fechas comerciales. Antes de elegir, busca en internet qué está de moda esta semana. El dueño ya probó un anuncio con colores tipo GTA 6 y estilo Los Ángeles: búscalo entre los anuncios con gasto y mira cómo le fue antes de repetir esa línea. Toma la estética, los colores y la vibra, NUNCA logos, personajes, nombres ni marcas de otros (Meta rechaza anuncios con marcas ajenas y es un riesgo legal). En basadoEn pon «Tendencia: <cuál y por qué ahora>».'
 ];
 
 const publica = i => ({
@@ -425,4 +453,28 @@ function elegirDeBiblioteca(imagenes, vuelta, n = POR_TANDA_BIBLIOTECA) {
   };
 }
 
-module.exports = { crearIdeas, elegirDeBiblioteca, ErrorIdeas, ARCHIVO, ESTRELLAS, POR_TANDA_BIBLIOTECA, FORMATOS, MAX_IDEAS, MAX_IMAGENES, topeSemanal, urlSegura };
+// Las fotos de la biblioteca de Meta para que la IA DEUS las MIRE (pedido del
+// dueño, 6-dic-2026): las que más vendieron u otras, distintas cada vez. Las
+// baja el servidor y van en base64 (los links de Meta vencen y la ruta del
+// servidor pide clave). Con tope de peso para no pasarse del límite de la API.
+const MAX_BYTES_FOTO_IA = 2.5 * 1024 * 1024, MAX_BYTES_FOTOS_IA = 6 * 1024 * 1024;
+async function fotosMetaParaVer({ cuales, cantidad, biblioteca, bajar, vuelta = 0 }) {
+  if (cuales !== 'meta_mas_vendieron' && cuales !== 'meta_otras') throw new ErrorIdeas('No sé cuáles fotos de Meta son «' + cuales + '».');
+  const n = Math.max(1, Math.min(6, Math.floor(Number(cantidad) || 4)));
+  const bib = await biblioteca();
+  const sel = elegirDeBiblioteca((bib && bib.imagenes) || [], vuelta, n);
+  const lista = (cuales === 'meta_mas_vendieron' ? sel.mejores : sel.paraMirar).slice(0, n);
+  const bajadas = await Promise.all(lista.map(f => Promise.resolve().then(() => bajar(f.hash)).catch(() => null)));
+  const out = [];
+  let total = 0;
+  lista.forEach((f, k) => {
+    const b = bajadas[k];
+    if (!b || !Buffer.isBuffer(b.datos) || !/^image\/(jpeg|png|webp|gif)$/.test(String(b.tipo || ''))) return;
+    if (b.datos.length > MAX_BYTES_FOTO_IA || total + b.datos.length > MAX_BYTES_FOTOS_IA) return;
+    total += b.datos.length;
+    out.push({ base64: b.datos.toString('base64'), tipo: b.tipo, idea: 'Foto de Meta: ' + String(f.nombre || f.hash.slice(0, 8)).slice(0, 80), creada: f.creada, resultados: f.resultados || null });
+  });
+  return out;
+}
+
+module.exports = { crearIdeas, elegirDeBiblioteca, fotosMetaParaVer, ErrorIdeas, ARCHIVO, ESTRELLAS, POR_TANDA_BIBLIOTECA, FORMATOS, MAX_IDEAS, MAX_IMAGENES, topeSemanal, urlSegura };

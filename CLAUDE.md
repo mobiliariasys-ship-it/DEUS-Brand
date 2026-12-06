@@ -188,7 +188,15 @@ También mira toda la biblioteca de fotos de la cuenta de Meta, de campañas
 activas y pasadas, con lo que vendió cada una:
 `curl -sS https://deusbrand.cl/admin/metricas/imagenes-meta` (las que más
 vendieron y 8 distintas del resto en cada tanda; la imagen en su `imagen`).
-Nunca crea, cambia ni publica anuncios en Meta. La tarea
+Desde el 6-dic-2026 la tanda también pone textos cortos y llamativos en al
+menos 2 imágenes, con letra estilo Eurostile Bold Extended (`textoEnImagen` y
+`tipografia` en cada idea), anota las letras de las fotos de Meta que más
+vendieron (`tipografias`) y hace al menos 1 idea de una tendencia del momento
+(estética tipo GTA 6 / Los Ángeles, deporte extremo, eventos de tecnología),
+tomando solo la vibra y nunca logos ni marcas ajenas. La IA DEUS ve esas
+fotos de Meta con `ver_imagenes` (`meta_mas_vendieron` / `meta_otras`, el
+servidor las baja en base64) y cada martes revisa competencia y productos
+nuevos del nicho. Nunca crea, cambia ni publica anuncios en Meta. La tarea
 programada se llama «Ideas de anuncios DEUS» (8:40, 14:40 y 19:40 de Chile).
 Las tareas programadas que se crean desde aquí no llevan conectores (esta
 organización no lo permite), así que la tarea despierta a una sesión

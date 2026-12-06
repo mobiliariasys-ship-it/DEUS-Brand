@@ -1573,7 +1573,11 @@ const asistente = asistente_.crearAsistente({
   resumenEnvios: async () => ({ ...(await enviosStarken.resumen()), lecturaDeEtiquetas: await etiquetasStarken.estado().catch(() => null) }),
   // Las ideas de anuncios con imágenes de Higgsfield (más abajo, ideasAnuncios).
   ideasAnuncios: () => ideasAnuncios.paraLaIA(),
-  verImagenes: (cuales, cantidad) => ideasAnuncios.imagenesParaVer(cuales, cantidad),
+  // Las de la tarea (Higgsfield) o las fotos de sus anuncios en Meta, que baja
+  // el servidor (distintas cada hora en «meta_otras»).
+  verImagenes: (cuales, cantidad) => /^meta_/.test(cuales)
+    ? ideasAnuncios_.fotosMetaParaVer({ cuales, cantidad, biblioteca: () => metaAds.bibliotecaConResultados(), bajar: h => metaAds.imagenBiblioteca(h), vuelta: Math.floor(Date.now() / 3600000) })
+    : ideasAnuncios.imagenesParaVer(cuales, cantidad),
   pedirImagenes: cuerpo => ideasAnuncios.pedirImagenes(cuerpo),
   ejecutarAccion: async a => {
     if (a.tipo === 'pausar_campana') return metaAds.setStatus(a.campanaId, 'PAUSED');

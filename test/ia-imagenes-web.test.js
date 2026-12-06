@@ -198,7 +198,7 @@ test('la IA sabe el norte del negocio, qué mirar del visitante y las tendencias
   for (const n of ['ver_imagenes', 'pedir_imagenes', 'pedir_cambio_web']) assert.ok(a.HERRAMIENTAS.some(t => t.name === n), n);
   assert.match(a.TEMAS_LECTURA.domingo, /fotos atrevidas que paran el scroll/);
   // El servidor conecta todo y Claude Code lee los pedidos antes de tocar la web.
-  assert.match(SRV, /verImagenes: \(cuales, cantidad\) => ideasAnuncios\.imagenesParaVer\(cuales, cantidad\)/);
+  assert.match(SRV, /: ideasAnuncios\.imagenesParaVer\(cuales, cantidad\)/);
   assert.match(SRV, /pedirImagenes: cuerpo => ideasAnuncios\.pedirImagenes\(cuerpo\)/);
   assert.match(SRV, /app\.get\('\/admin\/metricas\/pedidos-web', async \(req, res\) => \{\n  if \(!claveMetricasOk\(req, res\)\) return;/);
   assert.match(CLAUDE_MD, /curl -sS https:\/\/deusbrand\.cl\/admin\/metricas\/pedidos-web/);
@@ -212,4 +212,56 @@ test('el panel muestra lo que la IA le pidió a Claude Code para la tienda, y se
   assert.match(bloque, /esc\(p\.titulo\)/);
   assert.match(bloque, /esc\(p\.impacto\)/);
   assert.match(bloque, /borrarMemIA\(' \+ Number\(p\.id\) \+ '\)/);
+});
+
+test('ver_imagenes también trae las fotos de Meta (base64), máximo 2 veces por turno', async () => {
+  const pedidas = [];
+  const fotos = [
+    { base64: Buffer.from('jpg').toString('base64'), tipo: 'image/jpeg', idea: 'Foto de Meta: negra 4x5', creada: '2026-05-01', resultados: { compras: 34, gasto: 158000, costoPorCompra: 4652, ctr: 2.1 } },
+    { base64: 'xxx', tipo: 'text/html', idea: 'mala' }
+  ];
+  const h = armarIA([
+    conHerramientas(usar('ver_imagenes', { cuales: 'meta_mas_vendieron' }, 'a'), usar('ver_imagenes', { cuales: 'meta_otras' }, 'b'), usar('ver_imagenes', { cuales: 'meta_otras' }, 'c')),
+    texto('Las que más vendieron llevan texto blanco en letra ancha.')
+  ], { verImagenes: async (cuales, n) => { pedidas.push(cuales); return fotos; } });
+  await h.asis.mensaje('¿qué letra usan mis fotos de Meta que más vendieron?');
+  await h.asis.esperar();
+  assert.deepStrictEqual(pedidas, ['meta_mas_vendieron', 'meta_otras']);
+  const res = h.pedidos[1].messages.at(-1).content;
+  const imgs = res[0].content.filter(b => b.type === 'image');
+  assert.deepStrictEqual(imgs.map(b => b.source), [{ type: 'base64', media_type: 'image/jpeg', data: fotos[0].base64 }], 'solo imágenes de verdad');
+  const meta = JSON.parse(res[0].content[0].text);
+  assert.deepStrictEqual(meta.imagenes, [{ n: 1, idea: 'Foto de Meta: negra 4x5', creada: '2026-05-01', resultados: fotos[0].resultados }]);
+  assert.match(meta.nota, /Fíjate en su tipografía y sus textos/);
+  assert.strictEqual(res[2].is_error, true);
+  assert.match(res[2].content, /Ya miraste fotos de Meta 2 veces/);
+});
+
+test('si falla una foto de una herramienta se quita, pero no las que mandó el dueño', () => {
+  const delDueno = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAA' } };
+  const msgs = [
+    { role: 'user', content: [delDueno, { type: 'text', text: 'mira' }] },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'x', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'BBB' } }] }] }
+  ];
+  const l = a.sinImagenesPorLink(msgs);
+  assert.deepStrictEqual(l[0].content[0], delDueno);
+  assert.deepStrictEqual(l[1].content[0].content, [{ type: 'text', text: '(Aquí iba una imagen que no se pudo cargar.)' }]);
+});
+
+test('la IA sabe de letras, tendencias, productos y competencia', () => {
+  assert.match(a.SISTEMA, /letra estilo Eurostile Bold Extended \(ancha, gruesa, geométrica, de esquinas cuadradas\)/);
+  assert.match(a.SISTEMA, /«calificaciones\.textos»/);
+  assert.match(a.SISTEMA, /Fotos de sus anuncios en Meta: con ver_imagenes \(meta_mas_vendieron o meta_otras\)/);
+  assert.match(a.SISTEMA, /Tendencias y temáticas \(pedido del dueño, 6-dic-2026\)/);
+  assert.match(a.SISTEMA, /estética tipo GTA 6: atardecer neón, palmeras, playa, estilo Los Ángeles/);
+  assert.match(a.SISTEMA, /nunca logos, personajes, nombres ni marcas de otros/);
+  assert.match(a.SISTEMA, /Cuando el dueño te mande la captura de un anuncio que le gustó/);
+  assert.match(a.SISTEMA, /Un precio «antes» tachado solo puede ser un precio real que la tienda cobró/);
+  assert.match(a.SISTEMA, /Productos y competencia \(pedido del dueño, 6-dic-2026; tu lectura de los martes\)/);
+  assert.match(a.SISTEMA, /Nunca compres, encargues ni publiques nada: el dueño decide/);
+  assert.match(a.TEMAS_LECTURA.martes, /Competencia y productos nuevos \(revisión semanal pedida por el dueño\)/);
+  assert.match(a.TEMAS_LECTURA.domingo, /tendencias del momento \(estrenos de juegos como GTA 6/);
+  const ver = a.HERRAMIENTAS.find(t => t.name === 'ver_imagenes');
+  assert.deepStrictEqual(ver.input_schema.properties.cuales.enum.slice(-2), ['meta_mas_vendieron', 'meta_otras']);
+  assert.match(SRV, /fotosMetaParaVer\(\{ cuales, cantidad, biblioteca: \(\) => metaAds\.bibliotecaConResultados\(\), bajar: h => metaAds\.imagenBiblioteca\(h\)/);
 });

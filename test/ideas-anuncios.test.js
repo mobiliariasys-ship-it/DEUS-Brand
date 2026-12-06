@@ -460,3 +460,68 @@ test('la IA DEUS mira las imágenes: la última tanda, sin calificar, las mejore
   assert.strictEqual((await h.ideas.imagenesParaVer('ultima_tanda', 99)).length, 2);
   await assert.rejects(h.ideas.imagenesParaVer('todas'), ia.ErrorIdeas);
 });
+
+// ── Textos, letras y tendencias (pedido del dueño, 6-dic-2026: «textos nuevos
+// llamativos con letra estilo Eurostile Bold Extended», «analiza las letras de
+// las fotos de Meta» y «tendencias como GTA 6, estilo Los Ángeles») ──
+test('la tarea anota el texto y la letra de cada imagen, y se aprende cuáles gustan', async () => {
+  const h = armar();
+  const r = await h.ideas.recibir({
+    tipografias: 'Las 3 fotos de Meta que más vendieron llevan texto blanco en mayúsculas, letra ancha.',
+    ideas: [
+      { ...idea('Con texto', [img(1), img(2)]), textoEnImagen: 'MIDE TU SUEÑO', tipografia: 'Eurostile Bold Extended' },
+      { ...idea('Sin texto', [img(3)]), tipografia: '   ' }
+    ]
+  });
+  const g = h.st.datos[ia.ARCHIVO].tandas[0];
+  assert.strictEqual(g.tipografias, 'Las 3 fotos de Meta que más vendieron llevan texto blanco en mayúsculas, letra ancha.');
+  assert.deepStrictEqual([g.ideas[0].textoEnImagen, g.ideas[0].tipografia], ['MIDE TU SUEÑO', 'Eurostile Bold Extended']);
+  assert.ok(!('tipografia' in g.ideas[1]) && !('textoEnImagen' in g.ideas[1]));
+  await h.ideas.calificar({ tanda: r.id, idea: 0, imagen: 0, gusta: true, estrellas: 5 });
+  await h.ideas.calificar({ tanda: r.id, idea: 0, imagen: 1, gusta: true, estrellas: 4 });
+  await h.ideas.calificar({ tanda: r.id, idea: 1, imagen: 0, gusta: false, estrellas: 2 });
+  const t = (await h.ideas.estado()).calificaciones.textos;
+  assert.deepStrictEqual(t.conTexto, { calificadas: 2, promedioEstrellas: 4.5, gustan: 2 });
+  assert.deepStrictEqual(t.sinTexto, { calificadas: 1, promedioEstrellas: 2, gustan: 0 });
+  assert.deepStrictEqual(t.porTipografia, [{ tipografia: 'Eurostile Bold Extended', calificadas: 2, promedioEstrellas: 4.5, gustan: 2 }]);
+  const deLaIA = await h.ideas.paraLaIA();
+  assert.strictEqual(deLaIA.tandas[0].tipografias.slice(0, 13), 'Las 3 fotos d');
+  assert.strictEqual(deLaIA.tandas[0].ideas[0].textoEnImagen, 'MIDE TU SUEÑO');
+  assert.strictEqual((await h.ideas.imagenesParaVer('mejor_calificadas'))[0].tipografia, 'Eurostile Bold Extended');
+  const tarea = await h.ideas.paraLaTarea();
+  assert.strictEqual(tarea.calificaciones.perfectas[0].textoEnImagen, 'MIDE TU SUEÑO');
+  const pn = tarea.pedidosNuevosDelDueno.join('\n');
+  assert.match(pn, /Eurostile Bold Extended: ancha, gruesa, geométrica y de esquinas cuadradas/);
+  assert.match(pn, /"textoEnImagen".*"tipografia"/);
+  assert.match(pn, /"tipografias"/);
+  assert.match(pn, /Tendencias y temáticas/);
+  assert.match(pn, /estética tipo GTA 6: atardecer neón rosado, naranjo y turquesa, palmeras, playa, estilo Los Ángeles/);
+  assert.match(pn, /NUNCA logos, personajes, nombres ni marcas de otros/);
+  assert.match(pn, /precio «antes» tachado, que sea un precio real/);
+  assert.ok(tarea.calificaciones.comoUsarlas.some(x => /porTipografia/.test(x)));
+});
+
+test('la IA DEUS mira las fotos de Meta: las que más vendieron u otras, livianas y en base64', async () => {
+  const foto = (n, compras) => ({ hash: String(n).padStart(32, 'a'), nombre: 'foto ' + n, creada: '2026-0' + n + '-01', resultados: compras == null ? null : { compras, gasto: 1000 * compras, ctr: 1 } });
+  const imagenes = [foto(1, 30), foto(2, 5), foto(3, null), foto(4, 12), foto(5, null), foto(6, null)];
+  const datosDe = {
+    [foto(1).hash]: { tipo: 'image/jpeg', datos: Buffer.from('jpg1') },
+    [foto(2).hash]: { tipo: 'image/jpeg', datos: Buffer.alloc(3 * 1024 * 1024) },   // muy pesada
+    [foto(4).hash]: { tipo: 'text/html', datos: Buffer.from('<html>') },            // no es imagen
+    [foto(3).hash]: { tipo: 'image/png', datos: Buffer.from('png3') },
+    [foto(5).hash]: { tipo: 'image/webp', datos: Buffer.from('webp5') }
+  };
+  const bajar = async h => { if (!datosDe[h]) throw new Error('Meta no entregó la imagen'); return datosDe[h]; };
+  const biblioteca = async () => ({ imagenes });
+  const mejores = await ia.fotosMetaParaVer({ cuales: 'meta_mas_vendieron', cantidad: 4, biblioteca, bajar });
+  assert.deepStrictEqual(mejores.map(x => x.idea), ['Foto de Meta: foto 1'], 'se saltan la pesada y la que no es imagen');
+  assert.deepStrictEqual([mejores[0].base64, mejores[0].tipo, mejores[0].resultados.compras], [Buffer.from('jpg1').toString('base64'), 'image/jpeg', 30]);
+  const otras = await ia.fotosMetaParaVer({ cuales: 'meta_otras', cantidad: 3, biblioteca, bajar, vuelta: 0 });
+  assert.deepStrictEqual(otras.map(x => x.idea), ['Foto de Meta: foto 3', 'Foto de Meta: foto 5'], 'la que falla al bajar no corta las demás');
+  await assert.rejects(ia.fotosMetaParaVer({ cuales: 'todas', biblioteca, bajar }), ia.ErrorIdeas);
+});
+
+test('el panel muestra el texto y la letra que lleva cada imagen, escapados', () => {
+  const ADMIN = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  assert.match(ADMIN, /if\(i\.textoEnImagen\) h\+='<p style="font-size:\.75rem">🔤 En la imagen: «'\+esc\(i\.textoEnImagen\)\+'»'\+\(i\.tipografia\?' · letra '\+esc\(i\.tipografia\):''\)\+'<\/p>';/);
+});

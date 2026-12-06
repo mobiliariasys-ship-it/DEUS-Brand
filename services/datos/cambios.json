@@ -109,6 +109,12 @@
       "area": "ia",
       "cambio": "La IA DEUS ahora mira las imágenes de las tandas y explica por qué la banda quedó bien o mal puesta, encarga imágenes a la tarea (salen primero en la tanda siguiente) y deja pedidos de cambios en la web con su dato e impacto. Tiene como norte vender más con buen margen, estudia qué le gusta al visitante y las tendencias, y piensa más en plata, ventas, web, imágenes y revisiones.",
       "mide": "promedio de estrellas de las imágenes, conversión y utilidad tras cada cambio web que pida"
+    },
+    {
+      "fecha": "2026-12-06",
+      "area": "ia",
+      "cambio": "Las tandas de imágenes ahora llevan textos llamativos con letra estilo Eurostile Bold Extended, anotan las letras de las fotos de Meta que más vendieron y hacen al menos una idea de tendencia (estilo GTA 6 / Los Ángeles, deporte, tecnología) sin marcas ajenas. La IA DEUS mira las fotos de Meta y cada martes revisa competencia y productos nuevos.",
+      "mide": "promedio de estrellas de las imágenes con texto contra sin texto y de las ideas de tendencia"
     }
   ]
 }
