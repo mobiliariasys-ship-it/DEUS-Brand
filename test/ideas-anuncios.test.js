@@ -78,6 +78,22 @@ test('los créditos se cuentan de los últimos 7 días y se marca la tanda que p
   } finally { delete process.env.IDEAS_TOPE_SEMANAL; }
 });
 
+test('con dos servidores a la vez (deploy de Render) ninguno pierde la tanda del otro', async () => {
+  const st = almacen();
+  const reloj = { t: Date.parse('2026-12-06T01:13:00Z') };
+  const viejo = ia.crearIdeas({ load: st.load, save: st.save, ahora: () => reloj.t });
+  const nuevo = ia.crearIdeas({ load: st.load, save: st.save, ahora: () => reloj.t });
+  await viejo.recibir({ ideas: [idea('Primera')] });
+  assert.strictEqual((await nuevo.estado()).tandas.length, 1, 'el nuevo ya leyó lo que había');
+  reloj.t += 60 * 1000;
+  await viejo.recibir({ ideas: [idea('Llegó al viejo durante el deploy')] });
+  const vistas = await nuevo.paraLaTarea();
+  assert.deepStrictEqual(vistas.recientes.map(r => r.ideas[0]), ['Llegó al viejo durante el deploy', 'Primera'], 'el nuevo ve la tanda que recibió el viejo');
+  reloj.t += 60 * 1000;
+  await nuevo.recibir({ ideas: [idea('Tercera')] });
+  assert.deepStrictEqual(st.datos[ia.ARCHIVO].tandas.map(x => x.ideas[0].titulo), ['Tercera', 'Llegó al viejo durante el deploy', 'Primera'], 'guardar en el nuevo no borra la del viejo');
+});
+
 test('solo entran tandas bien formadas y links https de verdad', async () => {
   const h = armar();
   await assert.rejects(h.ideas.recibir({}), /no trae ideas/);

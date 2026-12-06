@@ -73,6 +73,12 @@
       "area": "ia",
       "cambio": "Arreglo de «Ideas de anuncios»: la tanda de las 19:41 llegó sin imágenes porque la tarea programada no tenía el conector de Higgsfield. Ahora la tarea despierta a una sesión que crea cada tanda en una sesión nueva con Higgsfield, a las mismas horas (8:40, 14:40 y 19:40).",
       "mide": "que cada tanda llegue con sus 6 imágenes y los créditos de la semana suban unos 7,5 por tanda"
+    },
+    {
+      "fecha": "2026-12-05",
+      "area": "ia",
+      "cambio": "Las ideas de anuncios ahora se leen siempre desde la base: una tanda que llegó justo durante un deploy (22:13) quedó fuera del panel porque el servidor nuevo tenía una copia vieja en memoria.",
+      "mide": "que ninguna tanda desaparezca del panel después de un deploy"
     }
   ]
 }

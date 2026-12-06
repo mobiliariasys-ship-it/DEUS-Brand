@@ -68,12 +68,14 @@ function limpiarIdea(i, n) {
 }
 
 function crearIdeas({ load, save, novedad = async () => {}, ahora = () => Date.now() } = {}) {
-  let st = null;
+  let st = { tandas: [] };
+  // Siempre desde la base, sin copia en memoria entre pedidos: en un deploy de
+  // Render conviven un rato el servidor viejo y el nuevo, y con la copia el
+  // nuevo se quedó sin la tanda que recibió el viejo justo en ese momento
+  // (5-dic-2026, 22:13); peor, su próximo guardado la habría borrado de la base.
   async function cargar() {
-    if (!st) {
-      const g = await Promise.resolve(load(ARCHIVO, null));
-      st = g && Array.isArray(g.tandas) ? g : { tandas: [] };
-    }
+    const g = await Promise.resolve(load(ARCHIVO, null));
+    st = g && Array.isArray(g.tandas) ? g : { tandas: [] };
     return st;
   }
   const guardar = () => Promise.resolve(save(ARCHIVO, st));
