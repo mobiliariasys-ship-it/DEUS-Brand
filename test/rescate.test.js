@@ -73,14 +73,14 @@ function campana({ compraLuego = false } = {}) {
   return { c, f, enviados, codigos, avanzar: ms => { t += ms; }, compra: () => { f.correosCompradores.push('a@ejemplo.cl'); } };
 }
 
-test('el envío: primero en la tarde con su 10% nuevo, y el último aviso solo a quien no compró', async () => {
+test('el envío: primero en la tarde con su $10.000 OFF nuevo, y el último aviso solo a quien no compró', async () => {
   const k = campana();
   assert.strictEqual((await k.c.vistaPrevia(k.f)).total, 3);
   await k.c.iniciar(k.f);
   await new Promise(res => setImmediate(res));
   assert.deepStrictEqual(k.enviados.map(e => [e.email, e.vez]), [['k@ejemplo.cl', 1], ['a@ejemplo.cl', 1], ['b@ejemplo.cl', 1]]);
   const cod = Object.values(k.codigos)[0];
-  assert.strictEqual(cod.premio, 'p10');
+  assert.strictEqual(cod.premio, 'd10000', 'desde el 5-dic-2026 el rescate da $10.000 OFF (antes 10%)');
   assert.strictEqual(cod.campana, 'rescate');
   assert.strictEqual(AHORA + cod.vigenciaMs, chile(4, 12), 'vale hasta mañana a mediodía');
   // Antes de la hora no sale nada.
@@ -136,17 +136,18 @@ test('la vuelta diaria: sola a las 14:00, una vez por día; la primera a todos y
   assert.strictEqual((await c.estado()).ultimoDiario, '2026-12-04');
 });
 
-test('los dos correos: botón con el descuento aplicado y su marca, precio con el 10% y link de baja', () => {
+test('los dos correos: botón con el descuento aplicado y su marca, precio con los $10.000 y link de baja', () => {
   const vence = new Date(chile(4, 12)).toISOString();
   const h1 = email.htmlRescate({ codigo: 'RESC-1', vence, email: 'a@ejemplo.cl', vez: 1 }, chile(3, 15));
   const h2 = email.htmlRescate({ codigo: 'RESC-1', vence, email: 'a@ejemplo.cl', vez: 2 }, chile(3, 21));
   assert.ok(h1.includes('https://deusbrand.cl/?premio=RESC-1&c=resc1'));
   assert.ok(h2.includes('https://deusbrand.cl/?premio=RESC-1&c=resc2'));
-  assert.ok(h1.includes('$62.091'), 'el precio con el 10%');
+  assert.ok(h1.includes('$58.990'), 'el precio con los $10.000 OFF');
+  for (const h of [h1, h2]) assert.ok(!h.includes('10%'), 'ya no promete un 10%');
   assert.ok(h1.includes('mañana a las 12:00') && h2.includes('Último aviso: quedan 15 horas'));
   for (const h of [h1, h2]) assert.ok(h.includes(baja.link('a@ejemplo.cl')));
-  assert.strictEqual(email.asuntoRescate(1, chile(4, 12), chile(3, 15)), '🎁 Te guardamos un 10% OFF en tu DEUS Band (hasta mañana a mediodía)');
-  assert.strictEqual(email.asuntoRescate(2, chile(4, 12), chile(4, 10)), '⏰ Último aviso: tu 10% OFF en la DEUS Band vence hoy a las 12:00');
+  assert.strictEqual(email.asuntoRescate(1, chile(4, 12), chile(3, 15)), '🎁 Te guardamos $10.000 OFF en tu DEUS Band (hasta mañana a mediodía)');
+  assert.strictEqual(email.asuntoRescate(2, chile(4, 12), chile(4, 10)), '⏰ Último aviso: tu descuento de $10.000 en la DEUS Band vence hoy a las 12:00');
 });
 
 test('servidor y panel: rutas con la clave, el último aviso sale solo y el botón está en la ruleta', () => {

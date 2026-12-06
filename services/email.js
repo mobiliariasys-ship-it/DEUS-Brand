@@ -1309,20 +1309,32 @@ async function enviarPromo1111(datos) {
 }
 
 // ── Rescate de la ruleta (pedido del dueño, 3-dic-2026) ──────────────────────
-// A quien se le venció el premio sin recibir recordatorio: un 10% OFF nuevo en
+// A quien se le venció el premio sin recibir recordatorio: un descuento nuevo en
 // dos correos, en la tarde (vez 1) y el último aviso 7 horas después (vez 2).
 // Ver services/rescate.js. El botón abre la tienda con el descuento aplicado.
+// El texto sale del premio del rescate (rescate.js → PREMIO): 10% OFF hasta el
+// 5-dic-2026, $10.000 OFF desde ahí.
+function ofertaRescate() {
+  const { premioPorId } = require('./ruleta');
+  const { precioBanda } = require('./precio');
+  const p = premioPorId(require('./rescate').PREMIO);
+  const precio = precioBanda();
+  const monto = p.monto ? p.monto : Math.ceil(precio * p.pct / 100); // igual que descuentoPremio()
+  const cifra = p.monto ? money(p.monto) : p.pct + '%';
+  return { precio, monto, cifra, desc: 'descuento de ' + cifra, corto: cifra + ' OFF' };
+}
 function asuntoRescate(vez, vence, enviado = Date.now()) {
+  const o = ofertaRescate();
   const dia = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
   const cuando = dia(vence) === dia(enviado) ? 'hoy' : 'mañana';
   return vez === 2
-    ? `⏰ Último aviso: tu 10% OFF en la DEUS Band vence ${cuando} a las 12:00`
-    : `🎁 Te guardamos un 10% OFF en tu DEUS Band (hasta ${cuando} a mediodía)`;
+    ? `⏰ Último aviso: tu ${o.desc} en la DEUS Band vence ${cuando} a las 12:00`
+    : `🎁 Te guardamos ${o.corto} en tu DEUS Band (hasta ${cuando} a mediodía)`;
 }
 function htmlRescate({ codigo, vence, email, vez }, enviado = Date.now()) {
-  const { precioBanda } = require('./precio');
-  const precio = precioBanda();
-  const descuento = Math.ceil(precio * 10 / 100); // igual que descuentoPremio()
+  const o = ofertaRescate();
+  const precio = o.precio;
+  const descuento = o.monto;
   const ultimo = vez === 2;
   const link = `${SITIO}/?premio=${encodeURIComponent(codigo)}${marca(ultimo ? 'resc2' : 'resc1')}`;
   const fv = new Date(vence);
@@ -1330,13 +1342,13 @@ function htmlRescate({ codigo, vence, email, vez }, enviado = Date.now()) {
   const cuando = dia(fv) === dia(enviado) ? 'hoy' : 'mañana';
   const horas = Math.max(1, Math.round((fv - enviado) / 3600000));
   const check = (texto) => `<tr><td style="padding:8px 0;width:30px;vertical-align:middle"><span style="display:inline-block;width:22px;height:22px;border-radius:11px;background:#0a7d2c;color:#ffffff;font-weight:bold;font-size:13px;line-height:22px;text-align:center">✓</span></td><td style="padding:8px 0;font-size:14.5px;color:#333;text-align:left">${texto}</td></tr>`;
-  const aviso = ultimo ? `⏰ Último aviso: quedan ${horas} ${horas === 1 ? 'hora' : 'horas'}` : `🎁 Tu 10% OFF vale hasta ${cuando} a las 12:00`;
-  const titulo = ultimo ? 'Tu 10% OFF está por vencer' : 'Te guardamos un descuento';
+  const aviso = ultimo ? `⏰ Último aviso: quedan ${horas} ${horas === 1 ? 'hora' : 'horas'}` : `🎁 Tu ${o.desc} vale hasta ${cuando} a las 12:00`;
+  const titulo = ultimo ? `Tu ${o.desc} está por vencer` : 'Te guardamos un descuento';
   const lead = ultimo
-    ? `Tu <b>10% de descuento</b> en la DEUS Band vence <b>${cuando} a las 12:00</b>. Después de esa hora el código deja de servir.`
-    : `Hace unos días giraste la ruleta en deusbrand.cl y tu premio venció sin que alcanzaras a usarlo. Para que no te quedes sin nada, te dejamos un <b>10% de descuento</b> en tu DEUS Band hasta <b>${cuando} a las 12:00</b>.`;
+    ? `Tu <b>${o.desc}</b> en la DEUS Band vence <b>${cuando} a las 12:00</b>. Después de esa hora el código deja de servir.`
+    : `Hace unos días giraste la ruleta en deusbrand.cl y tu premio venció sin que alcanzaras a usarlo. Para que no te quedes sin nada, te dejamos un <b>${o.desc}</b> en tu DEUS Band hasta <b>${cuando} a las 12:00</b>.`;
   return `
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${ultimo ? 'Último aviso: tu 10% OFF vence ' + cuando + ' a las 12:00.' : 'Te dejamos un 10% OFF en tu DEUS Band, con envío gratis y 3 cuotas sin interés.'}</div>
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${ultimo ? 'Último aviso: tu ' + o.desc + ' vence ' + cuando + ' a las 12:00.' : 'Te dejamos un ' + o.desc + ' en tu DEUS Band, con envío gratis y 3 cuotas sin interés.'}</div>
     <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
       <div style="background:#fff4d6;border-bottom:1px solid #f0d58a;color:#7a5200;padding:11px 16px;text-align:center;font-size:13.5px;font-weight:bold">${aviso}</div>
       <div style="background:#080808;padding:22px 24px;text-align:center">
@@ -1347,7 +1359,7 @@ function htmlRescate({ codigo, vence, email, vez }, enviado = Date.now()) {
         <p style="font-size:15px;color:#444;line-height:1.55;margin:0 0 18px">${lead}</p>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f7f7;border-radius:10px;margin:0 0 16px"><tr><td style="padding:4px 14px">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-            ${check('<b>10% de descuento</b> en tu DEUS Band')}
+            ${check('<b>' + o.cifra + ' de descuento</b> en tu DEUS Band')}
             ${check('<b>Envío gratis</b> a todo Chile, llega en 1 a 2 días')}
             ${check('<b>3 cuotas sin interés</b>')}
           </table>
@@ -1362,7 +1374,7 @@ function htmlRescate({ codigo, vence, email, vez }, enviado = Date.now()) {
             <s style="color:#999;font-size:13px">${money(precio)}</s> <b style="font-size:20px;color:#111">${money(precio - descuento)}</b><br>
             <span style="font-size:12px;color:#0a7d2c;font-weight:bold">Envío gratis · 3 cuotas sin interés</span></td>
         </tr></table>
-        <a href="${link}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.5px;font-size:14px;text-transform:uppercase;border-radius:10px;padding:16px">${ultimo ? 'Usar mi 10% antes de que venza' : 'Usar mi 10% ahora'}</a>
+        <a href="${link}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.5px;font-size:14px;text-transform:uppercase;border-radius:10px;padding:16px">${ultimo ? 'Usar mi descuento antes de que venza' : 'Usar mi descuento ahora'}</a>
         <p style="font-size:12.5px;color:#888;margin:14px 0 0;line-height:1.5">El botón abre la tienda con el descuento ya aplicado. Un solo uso, en una compra hecha con <b>este mismo correo</b>.</p>
       </div>
       <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">

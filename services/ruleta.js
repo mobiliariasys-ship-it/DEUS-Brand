@@ -45,19 +45,25 @@ const { precioBanda, descuentoPremio } = require('./precio');
 // el dueño aceptó pasar el tope a $3.810. Sigue definido porque lo usan el correo 11:11 (services/promo.js)
 // y los códigos que genera el dueño desde el panel, y para que los códigos
 // de 10% ya entregados se puedan seguir canjeando.
+// El 5-dic-2026 el dueño pidió que el 10% OFF VUELVA y sea el que más sale:
+// 10% OFF 40%, 7% 59% → 15%, 5% 0,1% → 7%, y los 2,9 puntos que faltaban
+// para cerrar en 100% salen del $3.000 (22,2% → 19,3%). El resto queda igual.
+// El descuento promedio por giro sube de ≈ $3.809 a ≈ $4.595 y el dueño
+// aceptó subir el tope a $4.600 (test/ruleta.test.js). El rescate pasó a
+// $10.000 OFF (services/rescate.js) para seguir siendo mejor que la ruleta.
 const PREMIOS = [
-  { id: 'd3000',   etiqueta: '$3.000 OFF',     tipo: 'descuento', monto: 3000, prob: 0.222, prefijo: 'DEUS3K' },
-  { id: 'p5',      etiqueta: '5% OFF',         tipo: 'descuento', pct: 5,      prob: 0.001, prefijo: 'DEUS5' },
+  { id: 'd3000',   etiqueta: '$3.000 OFF',     tipo: 'descuento', monto: 3000, prob: 0.193, prefijo: 'DEUS3K' },
+  { id: 'p5',      etiqueta: '5% OFF',         tipo: 'descuento', pct: 5,      prob: 0.07,  prefijo: 'DEUS5' },
   { id: 'correa',  etiqueta: 'Correa extra',   tipo: 'correa',                 prob: 0.15,  prefijo: 'CORREA' },
-  { id: 'p7',      etiqueta: '7% OFF',         tipo: 'descuento', pct: 7,      prob: 0.59,  prefijo: 'DEUS7' },
+  { id: 'p7',      etiqueta: '7% OFF',         tipo: 'descuento', pct: 7,      prob: 0.15,  prefijo: 'DEUS7' },
   { id: 'd7000',   etiqueta: '$7.000 OFF',     tipo: 'descuento', monto: 7000, prob: 0.02,  prefijo: 'DEUS7K' },
   // El $10.000 va en dorado en la ruleta de la página (GAJOS, dorado: true).
   { id: 'd10000',  etiqueta: '$10.000 OFF',    tipo: 'descuento', monto: 10000, prob: 0.015, prefijo: 'DEUS10K' },
   // Los tapones tienen que poder salir: un premio que se muestra en la ruleta
   // y nunca sale sería publicidad engañosa (SERNAC).
   { id: 'tapones', etiqueta: 'Tapones de oído gratis', tipo: 'tapones',        prob: 0.002, prefijo: 'TAPONES' },
-  // Fuera de la ruleta desde el 19-nov-2026 (ver arriba).
-  { id: 'p10',     etiqueta: '10% OFF',        tipo: 'descuento', pct: 10,     prob: 0,     prefijo: 'DEUS10', enRuleta: false },
+  // Fuera de la ruleta del 20-nov al 5-dic-2026; desde ahí, el que más sale (ver arriba).
+  { id: 'p10',     etiqueta: '10% OFF',        tipo: 'descuento', pct: 10,     prob: 0.40,  prefijo: 'DEUS10' },
 ];
 const VIGENCIA_MS = 48 * 60 * 60 * 1000;   // el premio dura 48 horas
 // Premio vencido SIN usar: a las 24 h de vencer, ese mismo correo puede girar
@@ -229,8 +235,8 @@ function sortear(r) {
 }
 
 // El segundo lanzamiento: el mismo sorteo pero SIN el premio que ya tiene.
-// Si no, más de un tercio de las veces le saldría lo mismo (el 7% sale el
-// 59%) y no habría nada que elegir. Los demás premios mantienen su peso.
+// Si no, muchas veces le saldría lo mismo (el 10% sale el 40%) y no habría
+// nada que elegir. Los demás premios mantienen su peso.
 function sortearOtro(r, excluir) {
   const opciones = PREMIOS.filter(p => p.enRuleta !== false && p.prob > 0 && p.id !== excluir);
   const total = opciones.reduce((s, p) => s + p.prob, 0);

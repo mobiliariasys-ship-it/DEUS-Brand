@@ -1,6 +1,8 @@
 'use strict';
 // Rescate de la ruleta (pedido del dueño, 3-dic-2026): a quien se le venció el
-// premio sin comprar le llegan dos correos con un 10% OFF nuevo:
+// premio sin comprar le llegan dos correos con un descuento nuevo (10% OFF
+// hasta el 5-dic-2026; desde ahí $10.000 OFF, porque el 10% pasó a ser el
+// premio que más sale en la ruleta y el rescate tiene que ser mejor):
 //  1) en la tarde: solo, todos los días a las 14:00 (o cuando el dueño aprieta
 //     "Enviar" en el panel);
 //  2) 7 horas después, a quien todavía no compró: el último aviso, en la noche,
@@ -11,7 +13,7 @@
 // habían recibido; desde ahí, cada día, a los del día: a quienes se les venció
 // el premio ese día (antes tuvieron sus dos recordatorios). A quien giró ese
 // mismo día no: su premio sigue vigente.
-// El código (10% OFF, solo para su correo) vence al mediodía del día
+// El código ($10.000 OFF, solo para su correo) vence al mediodía del día
 // siguiente: la noche para decidirse y la mañana para quien abre tarde.
 //
 // Una vez por persona. Se saca a quien compró (las mismas fuentes que el
@@ -21,7 +23,7 @@ const { validarCorreo, partesChile, instanteChile } = require('./ruleta');
 const { compradores } = require('./recordatorios');
 
 const CAMPANA = 'rescate';
-const PREMIO = 'p10';
+const PREMIO = 'd10000';   // $10.000 OFF (pedido del dueño, 5-dic-2026)
 const ARCHIVO = 'rescate-ruleta.json';
 const SEGUNDO_MS = 7 * 60 * 60 * 1000;   // el último aviso, 7 horas después
 const MINIMO_ENTRE_MS = 3 * 60 * 60 * 1000;

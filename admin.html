@@ -1060,11 +1060,12 @@
       </div>
       <!-- Rescate (pedido del dueño, 3-dic-2026): a quien se le venció el premio
            sin recibir recordatorio (hasta el 3-dic había un tope de 40 al día),
-           un 10% OFF nuevo en dos correos: el primero al apretar Enviar (en la
-           tarde) y el último aviso 7 horas después, solo. Ver services/rescate.js. -->
+           un descuento nuevo en dos correos (10% OFF hasta el 5-dic-2026, $10.000
+           OFF desde ahí): el primero al apretar Enviar (en la tarde) y el último
+           aviso 7 horas después, solo. Ver services/rescate.js. -->
       <div class="ru-gen" id="rescate">
         <div class="ru-gen-h">🛟 Rescate · automático todos los días a las 14:00</div>
-        <div class="ru-gen-nota">A quien se le venció el premio sin comprar: un 10% OFF que vale hasta el mediodía siguiente, en dos correos. El primero sale solo todos los días a las 14:00 y el último aviso 7 horas después (21:00), únicamente a quien todavía no compró. La primera vuelta (3-dic) le llega a todos los que no lo habían recibido; desde ahí, a los del día. Una vez por persona; no les llega a quien se dio de baja ni a quien tiene su premio vigente. «Enviar ahora» adelanta la vuelta.</div>
+        <div class="ru-gen-nota">A quien se le venció el premio sin comprar: $10.000 OFF que vale hasta el mediodía siguiente, en dos correos. El primero sale solo todos los días a las 14:00 y el último aviso 7 horas después (21:00), únicamente a quien todavía no compró. La primera vuelta (3-dic) le llega a todos los que no lo habían recibido; desde ahí, a los del día. Una vez por persona; no les llega a quien se dio de baja ni a quien tiene su premio vigente. «Enviar ahora» adelanta la vuelta.</div>
         <div class="promo-cifra" id="resc-cifra">Calculando a quiénes les llega…</div>
         <div class="ru-acc">
           <button class="btn" id="resc-btn" onclick="enviarRescate(this)" disabled>Enviar ahora</button>
@@ -3940,7 +3941,7 @@
   }
   function enviarRescate(btn){
     var n = rescTotal;
-    if(!n || !confirm('¿Enviar el rescate (10% OFF hasta mañana a mediodía) a ' + n + ' persona' + (n === 1 ? '' : 's') + '? El último aviso sale solo 7 horas después. No se puede deshacer.')) return;
+    if(!n || !confirm('¿Enviar el rescate ($10.000 OFF hasta mañana a mediodía) a ' + n + ' persona' + (n === 1 ? '' : 's') + '? El último aviso sale solo 7 horas después. No se puede deshacer.')) return;
     btn.disabled = true; btn.textContent = 'Enviando…';
     fetch(BASE+'/admin/rescate/enviar?clave='+encodeURIComponent(clave), {
       method:'POST', cache:'no-store', headers:{ 'Content-Type':'application/json' }, body: '{}'

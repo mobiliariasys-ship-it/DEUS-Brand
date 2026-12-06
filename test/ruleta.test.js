@@ -37,13 +37,16 @@ test('las probabilidades son las que eligió el dueño y suman 100%', () => {
   // 19-nov-2026: el 5% pasó a 0,1%, el 7% sale más que el $3.000 (hasta el
   // tope de $3.800 por giro) y entran el $7.000 (2%) y el $10.000 (1%).
   // Ese mismo día el 10% salió de la ruleta (prob 0) y su 0,5% pasó al $10.000.
-  assert.deepStrictEqual(p, { d3000: 0.222, p5: 0.001, correa: 0.15, p7: 0.59, d7000: 0.02, d10000: 0.015, tapones: 0.002, p10: 0 });
-  assert.ok(p.p7 > p.d3000, 'el 7% sale más que el $3.000');
+  // 5-dic-2026: vuelve el 10% como el que más sale (40%); el 7% baja a 15%, el
+  // 5% sube a 7% y el $3.000 baja a 19,3% para cerrar en 100%.
+  assert.deepStrictEqual(p, { d3000: 0.193, p5: 0.07, correa: 0.15, p7: 0.15, d7000: 0.02, d10000: 0.015, tapones: 0.002, p10: 0.40 });
+  assert.ok(p.p10 > p.d3000 && p.p10 > p.p7, 'el 10% es el que más sale');
   // Tope del dueño: en promedio, cada giro no puede descontar más de $3.800
   // en plata (una banda; la correa y los tapones van aparte).
   const promedio = ruleta.PREMIOS.reduce((s, x) => s + x.prob * (x.monto || (x.pct ? Math.ceil(PRECIO * x.pct / 100) : 0)), 0);
   // 20-nov-2026: el 0,5% del 10% pasó al $10.000 y el tope subió a $3.810.
-  assert.ok(promedio <= 3810, 'descuento promedio por giro $' + promedio.toFixed(0));
+  // 5-dic-2026: con el 10% en 40% queda en ≈ $4.595 y el dueño aceptó $4.600.
+  assert.ok(promedio <= 4600, 'descuento promedio por giro $' + promedio.toFixed(0));
   const suma = ruleta.PREMIOS.reduce((s, x) => s + x.prob, 0);
   assert.ok(Math.abs(suma - 1) < 1e-9, 'suman ' + suma);
 });
@@ -62,8 +65,8 @@ test('el sorteo reparte exactamente según las probabilidades', () => {
     assert.ok(Math.abs((cuenta[p.id] || 0) / N - p.prob) < 0.0001, p.id + ': ' + (cuenta[p.id] || 0) / N);
   }
   assert.strictEqual(ruleta.sortear(0).id, 'd3000');
-  assert.strictEqual(ruleta.sortear(0.9999999).id, 'tapones');
-  assert.ok(!Object.keys(cuenta).includes('p10'), 'el 10% ya no sale en la ruleta');
+  assert.strictEqual(ruleta.sortear(0.9999999).id, 'p10');
+  assert.ok(Object.keys(cuenta).includes('p10'), 'el 10% sale en la ruleta');
 });
 
 test('los gajos de la página son los mismos premios del servidor', () => {
@@ -529,14 +532,14 @@ test('el $10.000 va en dorado y los premios nuevos se cobran como monto fijo', (
 
 test('arriba van el 7% en negro y el $10.000 dorado; el 5% abajo, en gris', () => {
   // Pedido del dueño (19-nov-2026). El gajo 0 empieza en el puntero y gira con
-  // el reloj: con 7 gajos (desde que salió el 10%), el 0 y el 6 son los de
-  // arriba y el 3 y el 4 los de abajo.
+  // el reloj: con 8 gajos (desde que volvió el 10%, 5-dic-2026), el 0 y el 7
+  // son los de arriba y el 3 y el 4 los de abajo.
   const gajos = HTML.slice(HTML.indexOf('var GAJOS = ['), HTML.indexOf('];', HTML.indexOf('var GAJOS = [')));
   const ids = [...gajos.matchAll(/\{ id: '([a-z0-9]+)',/g)].map(m => m[1]);
-  assert.strictEqual(ids.length, 7);
-  assert.ok(!ids.includes('p10'), 'el 10% ya no va en la ruleta');
+  assert.strictEqual(ids.length, 8);
+  assert.strictEqual(ids[6], 'p10', 'el 10% pegado al $10.000');
   assert.strictEqual(ids[0], 'p7', 'el 7% arriba, a la derecha del puntero');
-  assert.strictEqual(ids[6], 'd10000', 'el $10.000 arriba, a la izquierda del puntero');
+  assert.strictEqual(ids[7], 'd10000', 'el $10.000 arriba, a la izquierda del puntero');
   assert.ok(ids.indexOf('p5') === 3 || ids.indexOf('p5') === 4, 'el 5% abajo');
   // Colores por posición: los normales van negro, gris, rosado... (el dorado
   // no cuenta). El 7% es el 1.º normal (negro) y el 5% el 5.º (gris).
@@ -549,7 +552,8 @@ test('arriba van el 7% en negro y el $10.000 dorado; el 5% abajo, en gris', () =
 // ── Otra oportunidad de lanzamiento (pedido del dueño, 20-nov-2026) ──
 // Quien giró y no usó su premio lanza una vez más: sale un premio distinto,
 // le llegan los dos códigos al correo y elige uno (usar uno anula el otro).
-// Con azar 0,5 el primer giro cae en el 7% y el segundo (sin el 7%) en el $3.000.
+// Con azar 0,5 el primer giro cae en el 7% y el segundo (sin el 7%) en el $7.000
+// (con las probabilidades del 5-dic-2026; antes caía en el $3.000).
 
 test('otro lanzamiento: solo quien giró (con su código), una vez, y sale un premio distinto', async () => {
   const { s, avanzar } = servicio({ azar: () => 0.5 });
@@ -564,7 +568,7 @@ test('otro lanzamiento: solo quien giró (con su código), una vez, y sale un pr
   const r = await s.otroLanzamiento('l.anza+x@gmail.com', a.codigo.toLowerCase());
   assert.strictEqual(r.yaLanzo, false);
   assert.strictEqual(r.reenviar, true);
-  assert.strictEqual(r.publico.premio.id, 'd3000', 'no repite el 7% que ya tiene');
+  assert.strictEqual(r.publico.premio.id, 'd7000', 'no repite el 7% que ya tiene');
   assert.ok(r.publico.codigo && r.publico.codigo !== a.codigo);
   assert.strictEqual(r.publico.anterior.codigo, a.codigo);
   // Los dos vencen juntos, 48 h desde el segundo lanzamiento.
@@ -644,7 +648,6 @@ test('el segundo lanzamiento reparte como la ruleta, sin el premio que ya tiene'
     const N = 100000, cuenta = {};
     for (let i = 0; i < N; i++) { const p = ruleta.sortearOtro(i / N, ya); cuenta[p.id] = (cuenta[p.id] || 0) + 1; }
     assert.ok(!cuenta[ya], 'repitió ' + ya);
-    assert.ok(!cuenta.p10, 'el 10% no está en la ruleta');
     const resto = ruleta.PREMIOS.filter(p => p.enRuleta !== false && p.id !== ya);
     const total = resto.reduce((t, p) => t + p.prob, 0);
     for (const p of resto) assert.ok(Math.abs((cuenta[p.id] || 0) / N - p.prob / total) < 0.0002, ya + ' → ' + p.id);

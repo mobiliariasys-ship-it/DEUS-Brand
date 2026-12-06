@@ -36,7 +36,8 @@ function servicio(azarFijo, inicio = '2026-11-21 10:00') {
   return { s, datos, ahora: () => t, ir: ms => { t += ms; }, en: x => { t = chile(x); }, premio: r => { azar = r; } };
 }
 // Valores de azar que hacen salir cada premio (orden y pesos de PREMIOS).
-const SALE = { d3000: 0.1, p5: 0.2225, correa: 0.3, p7: 0.5, d7000: 0.97, d10000: 0.99, tapones: 0.999 };
+// (5-dic-2026: el 10% volvió con 40% y va al final de PREMIOS.)
+const SALE = { d3000: 0.1, p5: 0.2225, correa: 0.3, p7: 0.5, d7000: 0.57, d10000: 0.59, tapones: 0.599, p10: 0.8 };
 
 test('el 1º sale 5 horas después del código, al otro día si se generó desde las 20:00, y nunca de noche', () => {
   const caso = (generado, esperado) => assert.strictEqual(horaChile(ruleta.momentoRecordatorio(chile(generado))), esperado, generado);
@@ -75,6 +76,9 @@ test('cada premio mejora como pidió el dueño', async () => {
     // Ya valen 10% o más: se quedan como están (subirlos a 10% sería bajarlos).
     d7000: { id: 'd7000' },
     d10000: { id: 'd10000' },
+    // 5-dic-2026: el 10% de la ruleta tampoco mejora (el dueño eligió dejarlo
+    // así: el $10.000 queda para el rescate).
+    p10: { id: 'p10' },
   };
   for (const [premio, e] of Object.entries(esperado)) {
     const x = servicio(SALE[premio]);
@@ -153,7 +157,7 @@ test('con segundo lanzamiento cuenta desde el correo con los dos códigos y mejo
   const x = servicio(SALE.p7);
   const g = await x.s.girar('fran@gmail.com');
   x.ir(2 * H);
-  x.premio(0.7); // en el 2º lanzamiento (sin el 7%, pesos normalizados) sale la correa
+  x.premio(0.4); // en el 2º lanzamiento (sin el 7%, pesos normalizados) sale la correa
   const o = await x.s.otroLanzamiento('fran@gmail.com', g.paraCorreo.codigo);
   assert.strictEqual(o.publico.premio.id, 'correa');
   x.ir(4 * H); // 6 h desde el 1º, 4 h desde el 2º: todavía no
