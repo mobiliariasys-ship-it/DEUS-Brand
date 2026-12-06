@@ -564,3 +564,11 @@ test('el mazo muestra el texto y la letra, y pide estrellas del texto solo si la
   assert.match(ADMIN, /texto:h\.antes\.texto\|\|null/, 'deshacer devuelve también las estrellas del texto');
   assert.match(ADMIN, /function estrellasTextoCalif\(n\)/);
 });
+
+test('mientras se califica en la sección, el botón flotante de la IA se esconde (y vuelve al cerrar)', () => {
+  const ADMIN = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  assert.match(ADMIN, /html\.calif-abierto \.ia-fab\{opacity:0;visibility:hidden;pointer-events:none;/);
+  assert.match(ADMIN, /CALIF\.donde=donde; CALIF\.hechas=\[\];\n    vigilarFabCalif\(donde==='panel'\);/);
+  assert.match(ADMIN, /var d=CALIF\.donde; CALIF\.donde=null;\n    vigilarFabCalif\(false\);/);
+  assert.match(ADMIN, /new IntersectionObserver\(function\(es\)\{ raiz\.classList\.toggle\('calif-abierto'/);
+});

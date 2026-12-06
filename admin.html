@@ -882,6 +882,9 @@
   html.ia-fija .shell{padding-right:var(--ia-ancho);}
   html.ia-fija .ia-panel{top:0;right:0;bottom:0;width:var(--ia-ancho);height:auto;border-radius:0;border-width:0 0 0 1px;box-shadow:-14px 0 40px rgba(0,0,0,.32);z-index:800;}
   html.ia-fija .ia-fab{display:none;}
+  /* Mientras se califica en «🎨 Ideas de anuncios» y el mazo está a la vista, el
+     botón flotante se esconde: en el celular tapaba las últimas estrellas. */
+  html.calif-abierto .ia-fab{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(12px);transition:opacity .2s,transform .2s,visibility 0s .2s;}
   html.ia-fija .vm-fondo{right:var(--ia-ancho);}
   /* Con la IA al lado, el panel queda más angosto: las tarjetas se ordenan
      como en una pantalla mediana (igual que el corte de 1180 px). */
@@ -4176,6 +4179,7 @@
     if(!conCola) colaCalif();
     if(CALIF.donde && CALIF.donde!==donde) cerrarCalif(true);
     CALIF.donde=donde; CALIF.hechas=[];
+    vigilarFabCalif(donde==='panel');
     var c=CALIF.cola[0]; CALIF.est=c&&c.cal?(c.cal.estrellas||0):0; CALIF.estTxt=c&&c.cal?(c.cal.texto||0):0; CALIF.nota=c&&c.cal?(c.cal.nota||''):'';
     if(donde==='ia'){
       var p=document.getElementById('ia-panel'); if(p) p.classList.add('calificando');
@@ -4186,6 +4190,7 @@
   }
   function cerrarCalif(sinRepintar){
     var d=CALIF.donde; CALIF.donde=null;
+    vigilarFabCalif(false);
     if(d==='ia'){
       var p=document.getElementById('ia-panel'); if(p) p.classList.remove('calificando');
       var box=document.getElementById('ia-calif'); if(box){ box.hidden=true; box.innerHTML=''; }
@@ -4194,6 +4199,19 @@
     if(!sinRepintar){ colaCalif(); pintarResumenCalif(); repintarChatIA(); if(d==='panel') pintarIdeasAnuncios(CALIF.tandas); }
   }
   function contCalif(){ return document.getElementById(CALIF.donde==='ia'?'ia-calif':'ideas-calif'); }
+  // Esconde el botón flotante de la IA solo mientras el mazo del panel se ve en
+  // pantalla (si bajas a otra sección, vuelve a aparecer).
+  var califObs=null;
+  function vigilarFabCalif(on){
+    var raiz=document.documentElement;
+    if(califObs){ califObs.disconnect(); califObs=null; }
+    raiz.classList.remove('calif-abierto');
+    if(!on) return;
+    var el=document.getElementById('ideas-calif'); if(!el) return;
+    if(!('IntersectionObserver' in window)){ raiz.classList.add('calif-abierto'); return; }
+    califObs=new IntersectionObserver(function(es){ raiz.classList.toggle('calif-abierto', es.some(function(e){ return e.isIntersecting; })); });
+    califObs.observe(el);
+  }
   function htmlCartaCalif(c, atras){
     if(!c) return '';
     var info=[c.formato, c.posicion].filter(Boolean).map(esc).join(' · ');

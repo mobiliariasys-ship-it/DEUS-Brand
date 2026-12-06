@@ -121,6 +121,12 @@
       "area": "panel",
       "cambio": "Al calificar una imagen que lleva texto, el panel y el chat muestran el texto y la letra, y piden estrellas aparte para cómo quedó el texto (bien escrito, con la letra pedida y que se lea). Tendencias: el estilo GTA 6 fue solo un ejemplo y ya pasó; la tarea busca las tendencias nuevas de cada semana, como mucho 1 idea por tanda y solo si hay una clara.",
       "mide": "promedio de estrellas del texto y % de textos bien hechos de una tanda a la siguiente"
+    },
+    {
+      "fecha": "2026-12-06",
+      "area": "panel",
+      "cambio": "Mientras el dueño califica imágenes en «🎨 Ideas de anuncios» y el mazo se ve en pantalla, el botón flotante «IA DEUS» se esconde (en el celular tapaba las últimas estrellas). Vuelve al bajar a otra sección o al cerrar el mazo.",
+      "mide": "imágenes calificadas por sesión en el celular"
     }
   ]
 }
