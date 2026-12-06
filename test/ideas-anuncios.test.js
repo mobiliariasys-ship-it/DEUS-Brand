@@ -169,7 +169,7 @@ test('el panel tiene la sección, la carga con su clave y pinta sin abrirle la p
     throw new Error(nombre);
   };
   const caja = { innerHTML: '' };
-  const ctx = { document: { getElementById: () => caja }, ideasAnuncios: [] };
+  const ctx = { document: { getElementById: () => caja }, ideasAnuncios: [], VIDEOS: { lista: [], pedidos: [] } };
   vm.runInNewContext(['esc', 'escA', 'urlImagenIdea', 'chipCalif', 'pintarIdeasAnuncios'].map(fn).join('\n'), ctx);
   ctx.pintarIdeasAnuncios([{ fecha: '2026-12-05T18:00:00Z', anuncios: 5, creditos: 1.5, analisis: 'Vio <script>x</script>',
     ideas: [{ titulo: 'Negra <img src=x onerror=alert(1)>', porque: 'Porque sí', texto: 'Texto', titular: 'Titular', formato: '4:5', prompt: 'p',
@@ -178,6 +178,7 @@ test('el panel tiene la sección, la carga con su clave y pinta sin abrirle la p
   assert.ok(!caja.innerHTML.includes('javascript:'), 'un link raro no se pinta');
   assert.ok(!caja.innerHTML.includes('<script>') && !caja.innerHTML.includes('<img src=x'), 'el texto va escapado');
   assert.match(caja.innerHTML, /Copiar texto/);
+  assert.match(caja.innerHTML, /🎬 Pedir video/);
   ctx.pintarIdeasAnuncios([]);
   assert.match(caja.innerHTML, /Todavía no llega ninguna tanda/);
 });
@@ -556,7 +557,7 @@ test('el dueño califica aparte cómo quedó el texto, y la tarea aprende qué l
 
 test('el mazo muestra el texto y la letra, y pide estrellas del texto solo si la imagen lleva texto', () => {
   const ADMIN = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
-  assert.match(ADMIN, /texto:i\.textoEnImagen\|\|'', tipografia:i\.tipografia\|\|''/);
+  assert.match(ADMIN, /texto:im\.textoEnImagen\|\|i\.textoEnImagen\|\|'', tipografia:i\.tipografia\|\|''/);
   assert.match(ADMIN, /\(c\.texto\?'<span class="calif-txt">🔤 «'\+esc\(c\.texto\)\+'»'\+\(c\.tipografia\?' · '\+esc\(c\.tipografia\):''\)/);
   assert.match(ADMIN, /\(c\.texto\?'<div class="calif-est txt" role="radiogroup" aria-label="Cómo quedó el texto: letra, bien escrito y que se lea"><span class="calif-lbl">Texto<\/span>'/);
   assert.match(ADMIN, /querySelectorAll\('\.calif-est:not\(\.txt\) button'\)/, 'las estrellas de la banda no apagan las del texto');

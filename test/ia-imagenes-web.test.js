@@ -265,6 +265,6 @@ test('la IA sabe de letras, tendencias, productos y competencia', () => {
   assert.match(a.TEMAS_LECTURA.domingo, /tendencias nuevas que están empezando a subir/);
   assert.ok(!/GTA/.test(a.TEMAS_LECTURA.domingo));
   const ver = a.HERRAMIENTAS.find(t => t.name === 'ver_imagenes');
-  assert.deepStrictEqual(ver.input_schema.properties.cuales.enum.slice(-2), ['meta_mas_vendieron', 'meta_otras']);
+  assert.deepStrictEqual(ver.input_schema.properties.cuales.enum.filter(x => /^meta_/.test(x)), ['meta_mas_vendieron', 'meta_otras']);
   assert.match(SRV, /fotosMetaParaVer\(\{ cuales, cantidad, biblioteca: \(\) => metaAds\.bibliotecaConResultados\(\), bajar: h => metaAds\.imagenBiblioteca\(h\)/);
 });

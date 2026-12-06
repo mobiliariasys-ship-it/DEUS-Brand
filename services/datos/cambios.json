@@ -127,6 +127,9 @@
       "area": "panel",
       "cambio": "Mientras el dueño califica imágenes en «🎨 Ideas de anuncios» y el mazo se ve en pantalla, el botón flotante «IA DEUS» se esconde (en el celular tapaba las últimas estrellas). Vuelve al bajar a otra sección o al cerrar el mazo.",
       "mide": "imágenes calificadas por sesión en el celular"
-    }
+    },
+    {"fecha": "2026-12-06", "area": "ia", "cambio": "Video del día: una tarea nueva hace 1 video de 10 s al día (16:50) con las imágenes mejor calificadas, de deporte o la banda girando en cámara lenta, con texto palabra por palabra, cifras doradas y el precio al final. El dueño lo ve y descarga en el panel y puede pedir otro por idea.", "mide": "Cuántos videos le gustan al dueño (👍) y, cuando los suba, el costo por compra de los anuncios con video frente a los de foto."},
+    {"fecha": "2026-12-06", "area": "ia", "cambio": "Carruseles y números dorados: una vez al día la tanda hace un carrusel de 3 láminas (gancho, beneficio con dato, precio) y pone cifras doradas en 1 o 2 imágenes por tanda como mucho. Además prueba los escenarios del dueño: ciudad de noche estilo Miami, concierto, casino (mejora tu suerte y tu salud) y la banda girando.", "mide": "Estrellas del dueño en carruseles y en imágenes con cifra dorada frente al resto."},
+    {"fecha": "2026-12-06", "area": "panel", "cambio": "En «🎨 Ideas de anuncios» aparece el bloque «🎬 Video del día» (reproducir, descargar, copiar texto y 👍/👎 con nota), los carruseles con sus láminas numeradas y el botón «🎬 Pedir video» en cada idea.", "mide": "Videos pedidos desde el panel y calificados."}
   ]
 }

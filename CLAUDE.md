@@ -166,8 +166,8 @@ se revisan igual, solo cantidades: `curl -sS https://deusbrand.cl/admin/metricas
 (tandas leídas, en espera, último error y cuántos pedidos pagados ya tienen su N°).
 
 Las ideas de anuncios con imágenes de Higgsfield (`services/ideas-anuncios.js`,
-pedido del dueño del 5-dic-2026: ideas + imágenes solas, sin videos, tope de
-1.000 créditos de Higgsfield por semana, 3 tandas al día) las hace una tarea
+pedido del dueño del 5-dic-2026: ideas + imágenes, tope de 1.000 créditos de
+Higgsfield por semana, 3 tandas al día; desde el 6-dic también 1 video al día) las hace una tarea
 programada de Claude con los conectores de Meta Ads y Higgsfield. Antes de
 generar lee cuánto queda del tope y qué ideas ya dio:
 `curl -sS https://deusbrand.cl/admin/metricas/ideas-anuncios`; los anuncios con
@@ -175,7 +175,8 @@ gasto, sus números y la imagen de cada uno (desde aquí no se llega a las
 imágenes de Meta, las trae el servidor):
 `curl -sS https://deusbrand.cl/admin/metricas/creativos` y su `imagen`; al final manda la
 tanda con `POST https://deusbrand.cl/admin/ideas-anuncios` (misma clave de
-métricas: es la única ruta con esa clave que escribe, y solo agrega ideas).
+métricas: es la única ruta con esa clave que escribe, y solo agrega ideas o el
+video del día).
 Salen en el panel («🎨 Ideas de anuncios») y la IA DEUS las lee con
 `ideas_anuncios`. El dueño califica cada imagen estilo Tinder, en el panel y
 en el chat de la IA (6-dic-2026): → le gusta, ← no, y estrellas según cómo
@@ -209,6 +210,31 @@ conector de Higgsfield, a veces con un código en vez de «DEUS»
 (`mcp__70d20743-…__generate_image_batch`): se buscan con ToolSearch por el
 nombre corto. Si llegan ideas sin imágenes, revisá el despachador y la última
 sesión «Ideas de anuncios — tanda» con `list_sessions` y `list_events`.
+
+Video del día y carruseles (pedido del dueño del 6-dic-2026: «1 al día con un
+conjunto de imágenes que seleccione de las que me haga», números dorados sin
+abusar y carruseles). Otra tarea programada, «Video del día DEUS» (16:50 y
+21:50 de Chile, con su propio despachador «Video del día DEUS — despachador»,
+etiqueta `video-del-dia`), lee
+`curl -sS https://deusbrand.cl/admin/metricas/video-del-dia`: si toca hoy
+(`tocaHoy`: 1 al día, 2 si el dueño pidió uno, y nada si quedan menos de 100
+créditos), las imágenes bien calificadas que no salieron en otro video, los
+videos pedidos y `comoHacerlo` (sus instrucciones viven ahí, no en el prompt
+guardado). Hace 10 s en 9:16 con Seedance 2.5 (unos 70 créditos, del mismo tope),
+le monta los textos con `automatizacion/video-textos.js` (palabra por palabra,
+letra Michroma en negrita, cifras en dorado #D4AF37 y el precio al final; el
+servidor lo entrega en `/admin/metricas/video-del-dia/video-textos.js`), lo
+sube a Higgsfield (`media_upload` → PUT → `media_confirm`, que da un link
+público) y lo manda con el mismo POST como `{video: {...}}`. El dueño lo ve,
+lo descarga y le pone 👍/👎 en el panel, y pide uno con «🎬 Pedir video» en
+una idea (`POST /admin/ideas-anuncios/pedir-video`, clave del panel); la IA
+DEUS con `pedir_imagenes` tipo `video` y lo mira con `ver_imagenes` (`videos`,
+un mosaico de 6 cuadros). Del video de referencia del dueño (un aromatizante)
+se toma solo el formato. Una vez al día la tanda de imágenes hace un carrusel
+de 3 láminas (`carrusel: true`, cada imagen con su `textoEnImagen`), y prueba
+los escenarios creativos que mandó el dueño (ciudad de noche estilo Miami,
+concierto, casino «mejora tu suerte y tu salud» sin que parezca apuestas, la
+banda girando en cámara lenta), siempre sin logos ni marcas ajenas.
 
 Los correos (por qué un aviso de venta no llegó) se leen igual:
 `curl -sS https://deusbrand.cl/admin/metricas/correos`. Trae `diagnostico` en

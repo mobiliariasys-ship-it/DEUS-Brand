@@ -1903,7 +1903,8 @@ app.get('/admin/metricas/envios', async (req, res) => {
 // (tope: 1.000 créditos por semana). Primero pregunta cuánto queda del tope y
 // qué ideas ya dio; al final manda la tanda. Usa la clave de métricas porque
 // esa tarea corre en el mismo entorno que la lee; esta es la única ruta con esa
-// clave que escribe, y solo agrega ideas (no toca anuncios, pedidos ni clientes).
+// clave que escribe, y solo agrega ideas o el video del día (no toca anuncios,
+// pedidos ni clientes).
 // Los anuncios con gasto (últimos N días, 7 por defecto) con sus números y la
 // imagen de cada uno, para que la tarea de ideas mire las fotos: desde su
 // entorno no se llega a las imágenes de Meta, así que el servidor las trae.
@@ -1972,9 +1973,34 @@ app.post('/admin/ideas-anuncios', async (req, res) => {
     res.status(e instanceof ideasAnuncios_.ErrorIdeas ? 400 : 500).json({ error: e instanceof ideasAnuncios_.ErrorIdeas ? e.message : 'No se pudo guardar la tanda.' });
   }
 });
+// El video del día (pedido del dueño, 6-dic-2026): la tarea «Video del día DEUS»
+// pregunta si toca hoy, con qué imágenes y cómo hacerlo, y baja el script que
+// le monta los textos (automatizacion/video-textos.js). El video terminado
+// llega por el mismo POST de las tandas, como {video: {...}}. Solo lectura.
+app.get('/admin/metricas/video-del-dia', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await ideasAnuncios.paraElVideo()); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/admin/metricas/video-del-dia/video-textos.js', (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  res.type('application/javascript').sendFile(path.join(__dirname, 'automatizacion', 'video-textos.js'));
+});
 app.get('/admin/ideas-anuncios', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
   try { res.json(await ideasAnuncios.estado()); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// El dueño pide un video con una idea desde el panel («🎬 Pedir video»): sale
+// en la próxima vuelta del video del día. Con la clave del panel.
+app.post('/admin/ideas-anuncios/pedir-video', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try {
+    const b = req.body || {};
+    res.json(await ideasAnuncios.pedirImagenes({ tipo: 'video', tanda: b.tanda, idea: b.idea, descripcion: b.nota, porque: 'Lo pidió el dueño desde el panel.' }));
+  } catch (e) {
+    if (!(e instanceof ideasAnuncios_.ErrorIdeas)) console.error('[ideas-anuncios]', e.message);
+    res.status(e instanceof ideasAnuncios_.ErrorIdeas ? 400 : 500).json({ error: e instanceof ideasAnuncios_.ErrorIdeas ? e.message : 'No se pudo pedir el video.' });
+  }
 });
 // El dueño califica las imágenes (estrellas + me gusta / no me gusta, estilo
 // Tinder) desde el panel o el chat de la IA. Con la clave del panel, no con la

@@ -686,6 +686,19 @@
      derecha si te gusta, a la izquierda si no; estrellas = cómo quedó puesta la
      banda en la muñeca. Va en «🎨 Ideas de anuncios» y en el chat de la IA. */
   .idea-imgs .idea-img{position:relative;flex:0 0 auto;}
+  .idea-img .lam-n{position:absolute;right:6px;top:6px;background:rgba(0,0,0,.72);color:#fff;border-radius:999px;padding:2px 8px;font:700 .7rem 'DM Sans',sans-serif;}
+  /* 🎬 Video del día (pedido del dueño, 6-dic-2026) */
+  .vid-box{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px;}
+  .vid-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;align-items:baseline;margin-bottom:8px;}
+  .vid-h span,.vid-cola{font-size:.75rem;color:var(--muted);}
+  .vid-cola{margin:0 0 8px;}
+  .vid-a{display:flex;flex-wrap:wrap;gap:12px;padding:10px 0;border-top:1px solid var(--border);}
+  .vid-a:first-of-type{border-top:none;}
+  .vid-a video{width:190px;max-width:100%;aspect-ratio:9/16;border-radius:10px;background:#000;object-fit:cover;}
+  .vid-info{flex:1 1 220px;min-width:0;font-size:.82rem;}
+  .vid-info p{margin:4px 0 8px;color:var(--muted);}
+  .vid-info .vid-guion{color:var(--ink);}
+  .vid-info .on{outline:2px solid var(--ink);}
   .idea-img .cal-chip{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.72);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:4px 9px;font:600 .72rem 'DM Sans',sans-serif;cursor:pointer;min-height:30px;}
   .idea-img .cal-chip.pend{background:#f5c518;color:#111;border-color:#f5c518;}
   .calif-resumen{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:.8rem;color:var(--muted);margin:0 0 12px;}
@@ -1355,11 +1368,13 @@
          tarea programada de Claude mira las fotos y resultados de los anuncios
          de Meta, escribe ideas y genera sus imágenes en Higgsfield (tope de
          1.000 créditos por semana). Llegan a /admin/ideas-anuncios
-         (services/ideas-anuncios.js). Nada se publica solo en Meta. -->
+         (services/ideas-anuncios.js). Nada se publica solo en Meta.
+         Desde el 6-dic-2026 también 1 video del día (🎬) y carruseles (🎠). -->
     <section id="sec-ideas" class="plegable cerrada">
       <div class="sec-h"><h2>🎨 Ideas de anuncios · IA + Higgsfield</h2><div class="sec-h-acc"><span class="pill" id="ideas-pill"></span><button class="btn ghost solo-abierta" onclick="cargarIdeasAnuncios()">Actualizar</button><button class="btn ghost plegar-btn" onclick="plegar('sec-ideas')">Mostrar ▾</button></div></div>
-      <p style="color:#777;font-size:.78rem;margin:0 0 12px">Llegan solas 3 veces al día: la IA mira las fotos y los resultados de tus anuncios y crea ideas con imágenes en tu cuenta de Higgsfield. Toca una imagen para verla grande y descargarla. Califica cada una deslizando (→ me gusta, ← no me gusta) y con estrellas según cómo quedó puesta la banda (y, si lleva texto, cómo quedó el texto): la IA aprende de eso. Nada se sube solo a Meta: tú eliges cuál probar.</p>
+      <p style="color:#777;font-size:.78rem;margin:0 0 12px">Llegan solas 3 veces al día: la IA mira las fotos y los resultados de tus anuncios y crea ideas con imágenes en tu cuenta de Higgsfield. Toca una imagen para verla grande y descargarla. Califica cada una deslizando (→ me gusta, ← no me gusta) y con estrellas según cómo quedó puesta la banda (y, si lleva texto, cómo quedó el texto): la IA aprende de eso. Además llega 1 video del día, de deporte, hecho con las imágenes que mejor calificaste, y una vez al día un carrusel (🎠). Nada se sube solo a Meta: tú eliges cuál probar.</p>
       <div id="ideas-calif"></div>
+      <div id="ideas-videos"></div>
       <div id="ideas-lista"><p style="color:var(--muted);font-size:.82rem">Cargando…</p></div>
     </section>
 
@@ -4109,6 +4124,8 @@
       var p=d.presupuesto||{};
       document.getElementById('ideas-pill').textContent=(p.gastadoSemana||0).toLocaleString('es-CL')+' de '+(p.tope||0).toLocaleString('es-CL')+' créditos · 7 días';
       CALIF.tandas=d.tandas||[]; if(d.estrellas) CALIF.sig=d.estrellas; CALIF.resumen=d.calificaciones||null;
+      VIDEOS.lista=d.videos||[]; VIDEOS.pedidos=d.pedidosDeVideo||[];
+      pintarVideosIdeas();
       pintarIdeasAnuncios(CALIF.tandas);
       colaCalif(); pintarResumenCalif(); repintarChatIA();
     }).catch(function(){ caja.innerHTML='<p style="color:var(--muted);font-size:.82rem">No se pudieron cargar las ideas. Revisa la conexión.</p>'; });
@@ -4123,15 +4140,21 @@
       var h='<div class="ia-tanda"><div class="ia-tanda-h"><b>'+esc(f.toLocaleString('es-CL',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</b><span>'+(t.anuncios?esc(t.anuncios)+' anuncios mirados · ':'')+esc(t.creditos||0)+' créditos</span></div>';
       if(t.analisis) h+='<details class="ia-analisis"><summary>Qué vio en tus anuncios</summary><p>'+esc(t.analisis)+'</p></details>';
       (t.ideas||[]).forEach(function(i, ii){
-        var k=ideasAnuncios.push(i)-1;
-        h+='<div class="idea-a"><h3>'+esc(i.titulo)+'</h3>';
-        var imgs=(i.imagenes||[]).map(function(im, j){ var u=urlImagenIdea(im.url); return u?'<span class="idea-img"><a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt="'+escA(i.titulo)+'" loading="lazy"></a>'+chipCalif(t.id, ii, j, im.calificacion)+'</span>':''; }).join('');
+        var k=ideasAnuncios.push(i)-1, n=(i.imagenes||[]).length;
+        h+='<div class="idea-a"><h3>'+(i.carrusel?'🎠 ':'')+esc(i.titulo)+'</h3>';
+        if(i.carrusel) h+='<p style="font-size:.75rem">Carrusel de '+n+' láminas: súbelas en este orden.</p>';
+        var imgs=(i.imagenes||[]).map(function(im, j){ var u=urlImagenIdea(im.url); return u?'<span class="idea-img"><a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt="'+escA(i.titulo)+'" loading="lazy"></a>'+(i.carrusel?'<span class="lam-n">'+(j+1)+'/'+n+'</span>':'')+chipCalif(t.id, ii, j, im.calificacion)+'</span>':''; }).join('');
         if(imgs) h+='<div class="idea-imgs">'+imgs+'</div>';
+        var lams=(i.imagenes||[]).map(function(im, j){ return im.textoEnImagen?'<br>'+(i.carrusel?'Lámina '+(j+1):'Imagen '+(j+1))+': «'+esc(im.textoEnImagen)+'»':''; }).join('');
+        if(lams) h+='<p style="font-size:.75rem">🔤 Textos'+lams+'</p>';
         if(i.porque) h+='<p>'+esc(i.porque)+'</p>';
         if(i.basadoEn) h+='<p style="font-size:.75rem">Basada en: '+esc(i.basadoEn)+'</p>';
         if(i.textoEnImagen) h+='<p style="font-size:.75rem">🔤 En la imagen: «'+esc(i.textoEnImagen)+'»'+(i.tipografia?' · letra '+esc(i.tipografia):'')+'</p>';
         if(i.texto||i.titular) h+='<p class="idea-copy">'+(i.titular?'<b>'+esc(i.titular)+'</b><br>':'')+esc(i.texto||'')+'</p>';
-        h+='<div class="idea-acc">'+((i.texto||i.titular)?'<button class="btn ghost" onclick="copiarIdeaAnuncio(this,'+k+')">Copiar texto</button>':'')+'<span style="font-size:.72rem;color:var(--faint)">Formato '+esc(i.formato||'')+'</span>';
+        var tid=String(t.id).replace(/[^a-z0-9]/gi,''), yaPedido=VIDEOS.pedidos.some(function(p){ return p.ref && p.ref.tanda===t.id && p.ref.idea===ii; });
+        h+='<div class="idea-acc">'+((i.texto||i.titular)?'<button class="btn ghost" onclick="copiarIdeaAnuncio(this,'+k+')">Copiar texto</button>':'')+
+          (n?(yaPedido?'<button class="btn ghost" disabled>⏳ Video pedido</button>':'<button class="btn ghost" onclick="pedirVideoIdea(this,\''+tid+'\','+Number(ii)+')">🎬 Pedir video</button>'):'')+
+          '<span style="font-size:.72rem;color:var(--faint)">Formato '+esc(i.formato||'')+'</span>';
         if(i.prompt) h+='<details><summary>Instrucción que usó en Higgsfield</summary>'+esc(i.prompt)+'</details>';
         h+='</div></div>';
       });
@@ -4151,7 +4174,7 @@
     var c=[];
     CALIF.tandas.forEach(function(t){ (t.ideas||[]).forEach(function(i, ii){ (i.imagenes||[]).forEach(function(im, k){
       var u=urlImagenIdea(im.url); if(!u) return;
-      var it={ tanda:t.id, idea:ii, imagen:k, url:u, titulo:i.titulo, formato:i.formato, posicion:im.posicion||i.posicion||'', texto:i.textoEnImagen||'', tipografia:i.tipografia||'', cal:im.calificacion||null };
+      var it={ tanda:t.id, idea:ii, imagen:k, url:u, titulo:i.titulo, formato:i.formato, posicion:im.posicion||i.posicion||'', texto:im.textoEnImagen||i.textoEnImagen||'', tipografia:i.tipografia||'', cal:im.calificacion||null };
       if(primero && primero.tanda===t.id && primero.idea===ii && primero.imagen===k) c.unshift(it);
       else if(!im.calificacion) c.push(it);
     }); }); });
@@ -4364,6 +4387,52 @@
     else if(e.key==='Backspace' || e.key==='z'){ e.preventDefault(); deshacerCalif(); }
     else if(e.key==='Escape'){ cerrarCalif(); }
   });
+  // 🎬 Video del día (pedido del dueño, 6-dic-2026): 1 al día, hecho con imágenes
+  // que el dueño calificó bien, con los textos montados. Se ve y se descarga aquí;
+  // con «🎬 Pedir video» en una idea, sale en la próxima vuelta (16:50 o 21:50).
+  var VIDEOS = { lista: [], pedidos: [] };
+  function pintarVideosIdeas(){
+    var el=document.getElementById('ideas-videos'); if(!el) return;
+    var cola=VIDEOS.pedidos.map(function(p){ return '<p class="vid-cola">⏳ En cola: '+esc(p.descripcion)+' · sale a las 16:50 o 21:50</p>'; }).join('');
+    var lista=VIDEOS.lista.slice(0,3).map(function(v, k){
+      var u=urlImagenIdea(v.url); if(!u) return '';
+      var c=v.calificacion||{}, vid=String(v.id).replace(/[^a-z0-9]/gi,'');
+      var f=new Date(v.fecha).toLocaleString('es-CL',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+      return '<div class="vid-a"><video src="'+u+'" preload="metadata" controls playsinline></video><div class="vid-info"><b>'+esc(v.titulo)+'</b>'+
+        '<p>'+esc(f)+(v.escena?' · '+esc(v.escena):'')+' · '+esc(v.creditos||0)+' créditos'+(v.pedido?' · lo pediste tú':'')+'</p>'+
+        ((v.guion||[]).length?'<p class="vid-guion">'+(v.guion||[]).map(function(x){ return '«'+esc(x)+'»'; }).join(' → ')+'</p>':'')+
+        (v.porque?'<p>'+esc(v.porque)+'</p>':'')+
+        '<div class="idea-acc"><a class="btn ghost" href="'+u+'" target="_blank" rel="noopener" download>⬇ Descargar</a>'+
+        ((v.texto||v.titular)?'<button class="btn ghost" onclick="copiarVideo(this,'+k+')">Copiar texto</button>':'')+
+        '<button class="btn ghost'+(c.gusta===true?' on':'')+'" onclick="calificarVideo(\''+vid+'\',true)" aria-label="Me gusta">👍</button>'+
+        '<button class="btn ghost'+(c.gusta===false?' on':'')+'" onclick="calificarVideo(\''+vid+'\',false)" aria-label="No me gusta">👎</button></div>'+
+        (c.nota?'<p>Tu nota: '+esc(c.nota)+'</p>':'')+'</div></div>';
+    }).join('');
+    el.innerHTML='<div class="vid-box"><div class="vid-h"><b>🎬 Video del día</b><span>Llega solo a las 16:50, de deporte y con las imágenes que mejor calificaste. Para pedir otro, toca «🎬 Pedir video» en una idea.</span></div>'+
+      cola+(lista||'<p class="vid-cola">Todavía no llega ningún video: el primero sale en la próxima vuelta.</p>')+'</div>';
+  }
+  function copiarVideo(btn, k){
+    var v=VIDEOS.lista[k]; if(!v) return;
+    var t=[v.titular, v.texto].filter(Boolean).join('\n\n'), txt=btn.textContent;
+    var hecho=function(){ btn.textContent='¡Copiado!'; setTimeout(function(){ btn.textContent=txt; }, 1600); };
+    try { navigator.clipboard.writeText(t).then(hecho, function(){ prompt('Copia:', t); }); }
+    catch(e){ prompt('Copia:', t); }
+  }
+  // 👍 / 👎 del video; con 👎 pregunta qué cambiaría (la tarea lo lee al hacer el siguiente).
+  function calificarVideo(id, gusta){
+    var nota=gusta?'':(prompt('¿Qué le cambiarías al video? (opcional: la escena, los textos, la banda…)')||'');
+    fetch(BASE+'/admin/ideas-anuncios/calificar?clave='+encodeURIComponent(clave), { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ video:id, gusta:gusta, nota:nota }) })
+      .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||'No se pudo guardar'); return j; }); })
+      .then(function(j){ VIDEOS.lista.forEach(function(v){ if(v.id===id) v.calificacion=j.calificacion; }); pintarVideosIdeas(); })
+      .catch(function(e){ alert('⚠ No se guardó: '+e.message); });
+  }
+  function pedirVideoIdea(btn, tid, ii){
+    btn.disabled=true; btn.textContent='Pidiendo…';
+    fetch(BASE+'/admin/ideas-anuncios/pedir-video?clave='+encodeURIComponent(clave), { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ tanda:tid, idea:ii }) })
+      .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||'No se pudo pedir'); return j; }); })
+      .then(function(){ btn.textContent='⏳ Video pedido'; cargarIdeasAnuncios(); })
+      .catch(function(e){ btn.disabled=false; btn.textContent='🎬 Pedir video'; alert('⚠ '+e.message); });
+  }
   function copiarIdeaAnuncio(btn, k){
     var i=ideasAnuncios[k]; if(!i) return;
     var t=[i.titular, i.texto].filter(Boolean).join('\n\n');
