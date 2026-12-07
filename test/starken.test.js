@@ -202,7 +202,7 @@ test('el marcador usa las casillas de Starken: Numeración, Casa/Departamento, C
   assert.ok(regex('comuna').test('comuna') && !regex('comuna').test('ciudad'), 'la comuna no va en Ciudad');
   assert.ok(regex('ciudad').test('ciudad'));
   // Región Metropolitana: la ciudad es Santiago; si la comuna no está ahí, se prueba con la comuna como ciudad.
-  assert.match(codigo, /ciudad: esRM \? \['Santiago', d\.comuna\] : \[d\.comuna\]/);
+  assert.match(codigo, /ciudad: sinRepetir\(esRM \? \['Santiago', d\.comuna\] : \[d\.comuna\]\.concat\(ciudadesGrandes\(d\.region\)\)\)/);
   assert.match(codigo, /function comunaConReintento/);
   // Las mismas expresiones que services/starken-datos.js para el número de depto (links de correos viejos).
   assert.ok(codigo.includes('var DEPTO_1 = ' + s.DEPTO_1.toString() + ';'), 'DEPTO_1 distinta en el marcador');
@@ -461,4 +461,56 @@ test('los clics en «¿Desde qué lugar envías?» no se aprenden como la comuna
   // Los clics del marcador no enseñan.
   origen.oyentes[0]({ isTrusted: false, target: clic.target });
   assert.strictEqual(destino.aprendidas.length, 1);
+});
+
+// 7-dic-2026 (el dueño: "San Pedro de la Paz está en Concepción y no sale en la
+// orden"): Starken junta algunas comunas en la ciudad grande. Si la comuna no es
+// una ciudad, o no aparece en la elegida, se busca en las ciudades grandes de la
+// región; recién en la última pide elegirla.
+test('la comuna que Starken pone dentro de otra ciudad se busca en las ciudades grandes de la región', () => {
+  const codigo = marcador();
+  const trozo = re => { const m = re.exec(codigo); assert.ok(m, 'falta ' + re); return m[0]; };
+  const cuerpo = ['norm', 'claves', 'puntaje', 'ciudadesGrandes', 'sinRepetir', 'comunaConReintento', 'siguientesCiudades'].map(n => funcion(codigo, n)).join('\n') + '\n' +
+    trozo(/var esRM = .*;/) + '\n' + trozo(/var GRANDES = \[[\s\S]*?\n  \];/) + '\n' + trozo(/var LUGARES = \{[\s\S]*?\n  \};/) + `
+    var llenos = [], faltan = [], actual = '', elegida = '';
+    var campos = { ciudad: {}, comuna: {} }, NOMBRES = { ciudad: 'Ciudad', comuna: 'Comuna' };
+    function actualLista() { return actual; }
+    function aprendido() { return ''; }
+    // Starken de mentira: cada ciudad con sus comunas.
+    function lugar(k, sigue, sinGuia) {
+      var ciudades = Object.keys(STK);
+      if (k === 'ciudad') {
+        var c = null;
+        LUGARES.ciudad.some(function (v) { c = ciudades.filter(function (x) { return puntaje(x, v) >= 3; })[0] || null; return !!c; });
+        if (c) { actual = c; llenos.push('Ciudad'); } else faltan.push('Ciudad: elige');
+        return sigue();
+      }
+      if (actual && STK[actual].some(function (x) { return puntaje(x, d.comuna) >= 3; })) { elegida = actual; llenos.push('Comuna'); }
+      else faltan.push(sinGuia ? 'Comuna: elige ' + d.comuna : 'te pide elegir la comuna');
+      sigue();
+    }
+    var fin = false;
+    lugar('ciudad', function () { comunaConReintento(function () { fin = true; }); });
+    return { fin: fin, ciudad: elegida, faltan: faltan, probadas: LUGARES.ciudad };`;
+  const correr = new Function('d', 'document', 'STK', cuerpo);
+  const doc = { contains: () => true };
+  const BIOBIO = { CONCEPCION: ['CONCEPCION', 'SAN PEDRO DE LA PAZ', 'CHIGUAYANTE'], 'LOS ANGELES': ['LOS ANGELES', 'NACIMIENTO'], CORONEL: ['CORONEL'] };
+  const RM = { SANTIAGO: ['SANTIAGO', 'LAS CONDES', 'PROVIDENCIA'], 'PUENTE ALTO': ['PUENTE ALTO'] };
+  const caso = (region, comuna, stk) => correr({ region, comuna }, doc, stk);
+  let r = caso('Biobío', 'San Pedro de la Paz', BIOBIO);
+  assert.deepStrictEqual([r.fin, r.ciudad, r.faltan], [true, 'CONCEPCION', []], 'San Pedro de la Paz → Concepción');
+  r = caso('Región del Biobío', 'Nacimiento', BIOBIO);
+  assert.deepStrictEqual([r.ciudad, r.faltan], ['LOS ANGELES', []], 'no está en Concepción: sigue con Los Ángeles');
+  r = caso('Biobío', 'Coronel', BIOBIO);
+  assert.deepStrictEqual([r.ciudad, r.faltan], ['CORONEL', []], 'la comuna que es su propia ciudad, directo');
+  r = caso('Biobío', 'Hualqui', BIOBIO);
+  assert.deepStrictEqual(r.faltan, ['te pide elegir la comuna'], 'en ninguna: recién al final te la pide');
+  r = caso('Metropolitana', 'Las Condes', RM);
+  assert.deepStrictEqual([r.ciudad, r.faltan], ['SANTIAGO', []], 'RM: Santiago primero');
+  r = caso('Metropolitana', 'Puente Alto', RM);
+  assert.deepStrictEqual([r.ciudad, r.faltan], ['PUENTE ALTO', []], 'RM: si no está en Santiago, la comuna como ciudad');
+  r = caso('Metropolitana', 'Santiago', RM);
+  assert.deepStrictEqual([r.ciudad, r.faltan], ['SANTIAGO', []], 'Santiago no se prueba dos veces');
+  // Una región sin ciudades grandes en la lista: solo la comuna, como antes.
+  assert.deepStrictEqual(new Function(funcion(codigo, 'norm') + '\n' + trozo(/var GRANDES = \[[\s\S]*?\n  \];/) + '\n' + funcion(codigo, 'ciudadesGrandes') + '\nreturn ciudadesGrandes("Otra");')(), []);
 });

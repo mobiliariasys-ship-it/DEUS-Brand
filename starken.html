@@ -79,6 +79,7 @@
   <div class="nota">
     <p>No toca el paso <b>"¿Desde qué lugar envías?"</b> (son tus datos) ni lo que ya hayas escrito.</p>
     <p>En la dirección llena primero <b>Región → Ciudad → Comuna</b> y recién después Calle, Numeración y Casa/Depto, para que al elegir la comuna no se borren ni se crucen.</p>
+    <p>Si la comuna no es una ciudad en Starken (San Pedro de la Paz está en <b>Concepción</b>), la busca en las ciudades grandes de la región.</p>
     <p>Si no encuentra la <b>Región, Ciudad o Comuna</b>, no pasa a la casilla siguiente: te deja la lista abierta para que la elijas tú. <b>Aprende tu clic</b> y la próxima vez la elige solo (queda guardado en tu navegador, en Starken). Solo aprende en <b>"¿A dónde quieres enviar?"</b>: lo que elijas en "¿Desde qué lugar envías?" (tu comuna) no se mezcla con la del cliente.</p>
     <p>Si el cliente escribió la región como <b>«Santiago»</b> (o RM, Stgo), la busca como <b>Región Metropolitana</b>. Si después del número quedó solo otro número («Los Aromos 22, 1110»), ese va en <b>Casa/Depto</b>.</p>
     <p>La calle va <b>sin puntos ni acentos</b>, porque Starken no los acepta. Si el cliente no dio apellido pone <b>«Sin»</b>, y si la dirección no trae número marca <b>«Sin número»</b>.</p>
@@ -647,11 +648,31 @@
   /* Región → Ciudad → Comuna, en orden: cada lista depende de la anterior.
      Ciudad: en la Región Metropolitana es "Santiago" (Las Condes, Maipú… son comunas de
      Santiago); en las otras regiones se prueba con el nombre de la comuna. Si no hay casilla
-     Comuna aparte, la comuna va en Ciudad. */
+     Comuna aparte, la comuna va en Ciudad.
+     Starken junta algunas comunas en la ciudad grande (pedido del dueño, 7-dic-2026: "San Pedro
+     de la Paz está en Concepción y no sale en la orden"): si la comuna no es una ciudad, o no
+     aparece en la que quedó elegida, se busca en las ciudades grandes de su región, en orden. */
   var esRM = /metropolitana|santiago|^r ?m$/.test(norm(d.region));
+  var GRANDES = [
+    [/arica/, ['Arica']], [/tarapaca/, ['Iquique']], [/antofagasta/, ['Antofagasta', 'Calama']], [/atacama/, ['Copiapo']],
+    [/coquimbo/, ['La Serena', 'Coquimbo', 'Ovalle']],
+    [/valparaiso/, ['Valparaiso', 'Vina del Mar', 'Quillota', 'San Antonio', 'Los Andes', 'San Felipe']],
+    [/higgins|libertador/, ['Rancagua', 'San Fernando']], [/maule/, ['Talca', 'Curico', 'Linares']], [/nuble/, ['Chillan']],
+    [/bio ?bio/, ['Concepcion', 'Los Angeles']], [/araucania/, ['Temuco']], [/los rios/, ['Valdivia']],
+    [/los lagos/, ['Puerto Montt', 'Osorno']], [/aysen|aisen/, ['Coyhaique']], [/magallanes/, ['Punta Arenas']]
+  ];
+  function ciudadesGrandes(region) {
+    var r = norm(region);
+    for (var i = 0; i < GRANDES.length; i++) if (GRANDES[i][0].test(r)) return GRANDES[i][1];
+    return [];
+  }
+  function sinRepetir(l) {
+    var vistos = {};
+    return l.filter(function (v) { var k = norm(v); if (!k || vistos[k]) return false; vistos[k] = true; return true; });
+  }
   var LUGARES = {
     region: [d.region],
-    ciudad: esRM ? ['Santiago', d.comuna] : [d.comuna],
+    ciudad: sinRepetir(esRM ? ['Santiago', d.comuna] : [d.comuna].concat(ciudadesGrandes(d.region))),
     comuna: [d.comuna]
   };
   var hayLugares = !!(campos.region || campos.ciudad || campos.comuna);
@@ -737,19 +758,28 @@
       if (++n < 300) setTimeout(mirar, 400); else fin('');
     })();
   }
-  /* Si la comuna no aparece con Ciudad "Santiago" (en Starken algunas comunas de la RM son su propia ciudad), se prueba con la comuna como ciudad. */
+  /* Si la comuna no aparece en la Ciudad elegida, se prueba con la siguiente de la lista (en la RM:
+     "Santiago" y después la comuna como ciudad; en las demás: la comuna y después las ciudades
+     grandes de la región). Recién en la última te pide elegirla. Con una Ciudad que le enseñaste,
+     va directo. */
   function comunaConReintento(fin) {
     var antes = faltan.length;
-    var reintento = !!(esRM && campos.ciudad && LUGARES.ciudad[0] === 'Santiago' && d.comuna && norm(d.comuna) !== 'santiago' && !aprendido('ciudad'));
+    var quedan = campos.ciudad && campos.comuna && !aprendido('ciudad') ? siguientesCiudades() : [];
     lugar('comuna', function () {
-      if (faltan.length > antes && reintento) {
+      if (faltan.length > antes && quedan.length) {
         faltan.splice(antes);
         llenos = llenos.filter(function (x) { return x !== NOMBRES.ciudad; });
-        LUGARES.ciudad = [d.comuna];
-        return lugar('ciudad', function () { lugar('comuna', fin); });
+        LUGARES.ciudad = quedan;
+        return lugar('ciudad', function () { comunaConReintento(fin); });
       }
       fin();
-    }, reintento);
+    }, quedan.length > 0);
+  }
+  /* Las ciudades que faltan probar: las que siguen a la que quedó elegida. */
+  function siguientesCiudades() {
+    var ya = document.contains(campos.ciudad) ? actualLista(campos.ciudad) : '', i = -1;
+    LUGARES.ciudad.forEach(function (v, j) { if (i < 0 && ya && puntaje(ya, v) >= 2) i = j; });
+    return i < 0 ? [] : LUGARES.ciudad.slice(i + 1);
   }
 
   /* El tamaño: el de los ajustes, salvo que ya hayas elegido otro para un pedido de 3 o más bandas. */
