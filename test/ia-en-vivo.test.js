@@ -298,7 +298,9 @@ test('la tienda manda el id de la visita y el servidor pasa todo a la IA', () =>
   assert.match(SERVER, /if \(!req\.body\?\.esOwner\) actividad\.registrar\(req\.body\?\.sid, req\.body\?\.ev\);/, 'las visitas del dueño no cuentan');
   assert.match(SERVER, /app\.post\('\/admin\/correos', async \(req, res\) => \{\s*if \(!clavePanelOk\(req, res\)\) return;/, 'los correos piden la clave del panel');
   assert.match(SERVER, /alNovedad: n => asistente\.novedad\(n\)/);
-  assert.match(SERVER, /chatLog\.alEscalar\(/);
+  // Pedido del dueño (7-dic-2026): los clientes del chat que piden una persona
+  // ya no le llegan a la IA (él se entera por correo y en Chat).
+  assert.doesNotMatch(SERVER, /chatLog\.alEscalar\(/);
   assert.match(SERVER, /leerCorreos: n => correos\.recientes\(n\)/);
   assert.match(SERVER, /actividad\.iniciar\(\);/);
   assert.match(ADMIN, /st\.haciendo === 'evento' \? 'Mirando lo que pasó en la tienda…'/);

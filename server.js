@@ -1554,10 +1554,10 @@ metrics.alVender((v, resumen) => {
   const hoy = (resumen && resumen.hoy) || { count: 0, monto: 0 };
   return asistente.novedad({ tipo: 'venta', texto: 'Venta de ' + plataNov(v.monto) + ': ' + que + (v.metodo ? ' por ' + v.metodo : '') + '. Hoy van ' + hoy.count + ' (' + plataNov(hoy.monto) + ').' });
 });
-chatLog.alEscalar(conv => asistente.novedad({
-  tipo: 'chat', alta: true,
-  texto: 'Un cliente del chat de la web pidió hablar con una persona (' + (Array.isArray(conv.turnos) ? conv.turnos.length : 0) + ' preguntas al bot). Está en la sección Chat del panel y te llegó por correo.'
-}));
+// Ya NO se le pasa a la IA DEUS cuando un cliente del chat pide hablar con una
+// persona (pedido del dueño, 7-dic-2026: «que no me avise, ya sé cuando un
+// cliente me habla, que se enfoque en otras cosas»). Le llega el correo y lo ve
+// en la sección Chat del panel (services/chat-log.js).
 // El Apps Script del Gmail del dueño (automatizacion/gmail-correos-ia.gs).
 app.post('/admin/correos', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
