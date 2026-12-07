@@ -227,9 +227,24 @@
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
   /* Links de correos de antes del 2-dic: "RM" sin traducir y el número pegado a la calle ("Calle X, 1550").
      Y "Santiago" como región (7-dic-2026): en Starken es la Región Metropolitana, no se busca «Santiago».
-     La MISMA expresión que services/starken-datos.js (REGION_RM). */
+     Y cada región con el nombre corto de la lista de Starken ("VI O'HIGGINS"): con "Libertador
+     General Bernardo O'Higgins" escribía "bernardo" para buscarla (7-dic-2026).
+     Las MISMAS expresiones que services/starken-datos.js (REGION_RM y REGIONES). */
   var REGION_RM = /^(region )?(r ?m|stgo|santiago|metropolitana|de santiago|metropolitana de santiago)( de chile| chile)?$/;
-  if (REGION_RM.test(norm(d.region))) d.region = 'Metropolitana';
+  var REGIONES = [
+    [/arica|parinacota/, 'Arica y Parinacota'], [/tarapaca/, 'Tarapacá'], [/antofagasta/, 'Antofagasta'],
+    [/atacama/, 'Atacama'], [/coquimbo/, 'Coquimbo'], [/valparaiso/, 'Valparaíso'],
+    [/higgins|libertador|bernardo/, "O'Higgins"], [/maule/, 'Maule'], [/nuble/, 'Ñuble'], [/bio ?bio/, 'Biobío'],
+    [/araucania/, 'La Araucanía'], [/los rios/, 'Los Ríos'], [/los lagos/, 'Los Lagos'],
+    [/aysen|aisen|ibanez/, 'Aysén'], [/magallanes|antartica/, 'Magallanes'], [/metropolitana/, 'Metropolitana']
+  ];
+  function regionCanon(r) {
+    var n = norm(r);
+    if (REGION_RM.test(n)) return 'Metropolitana';
+    for (var i = 0; i < REGIONES.length; i++) if (REGIONES[i][0].test(n)) return REGIONES[i][1];
+    return r;
+  }
+  d.region = regionCanon(d.region);
   var mc = !d.numero && /^(.*\D)[,\s]+(\d+[a-z]?)$/i.exec(d.calle || '');
   if (mc) { d.calle = mc[1].replace(/[,\s]+$/, ''); d.numero = mc[2]; }
   /* Lo que sobra al final del detalle es la comuna o la región repetida ("of 1203 Las Condes"):

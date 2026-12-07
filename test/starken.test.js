@@ -170,14 +170,49 @@ test('la región «Santiago» (o RM, Stgo…) va como Metropolitana, en el servi
   for (const r of ['Santiago', 'santiago ', 'RM', 'R.M.', 'Stgo', 'Región Metropolitana de Santiago', 'Región de Santiago', 'Santiago de Chile', '13|Metropolitana', 'Metropolitana']) {
     assert.strictEqual(s.regionStarken(r), 'Metropolitana', r);
   }
-  for (const r of ['Valparaíso', 'Región de Valparaíso', 'Biobío']) assert.strictEqual(s.regionStarken(r), r);
+  // Las demás quedan con su nombre corto de Starken, nunca como Metropolitana.
+  for (const [r, sale] of [['Valparaíso', 'Valparaíso'], ['Región de Valparaíso', 'Valparaíso'], ['Biobío', 'Biobío']]) assert.strictEqual(s.regionStarken(r), sale);
   assert.strictEqual(s.regionStarken('2|Antofagasta'), 'Antofagasta');
   const d = s.datosStarken({ customer: { name: 'Diego Fuentes' }, shipping: { address: { region: 'Santiago', commune: 'Las Condes', address: 'Av. Los Pinos 1234 depto 56' } } });
   assert.deepStrictEqual([d.region, d.comuna, d.calle, d.numero, d.depto], ['Metropolitana', 'Las Condes', 'Av. Los Pinos', '1234', '56']);
   // Los links ya mandados traen "Santiago": el marcador lo traduce con la misma expresión.
   const codigo = leer('starken.html').match(/<script type="text\/plain" id="marcador">([\s\S]*?)<\/script>/)[1];
   assert.ok(codigo.includes('var REGION_RM = ' + s.REGION_RM.toString() + ';'), 'REGION_RM distinta en el marcador');
-  assert.match(codigo, /if \(REGION_RM\.test\(norm\(d\.region\)\)\) d\.region = 'Metropolitana';/);
+  assert.match(codigo, /d\.region = regionCanon\(d\.region\);/);
+});
+
+// 7-dic-2026 (captura del dueño: Starken lista «VI O'HIGGINS», «VIII BIOBÍO»…
+// y el marcador escribía «bernardo» para buscar «Libertador General Bernardo
+// O'Higgins»). Cada región pasa al nombre corto de Starken, igual en el
+// servidor y en el marcador, y se encuentra en la lista de Starken.
+test('cada región se escribe y se elige como en la lista de Starken', () => {
+  const codigo = marcador();
+  const tabla = /var REGIONES = \[[\s\S]*?\n  \];/.exec(codigo);
+  assert.ok(tabla, 'falta REGIONES en el marcador');
+  const m = new Function(['norm', 'claves', 'puntaje', 'buscable'].map(n => funcion(codigo, n)).join('\n') + '\n' +
+    'var REGION_RM = ' + s.REGION_RM.toString() + ';\n' + tabla[0] + '\n' + funcion(codigo, 'regionCanon') +
+    '\nreturn { regionCanon, puntaje, buscable };')();
+  const STARKEN = ['I TARAPACÁ', 'II ANTOFAGASTA', 'III ATACAMA', 'IV COQUIMBO', 'V VALPARAÍSO', "VI O'HIGGINS", 'VII MAULE', 'VIII BIOBÍO',
+    'IX LA ARAUCANÍA', 'X LOS LAGOS', 'XI AYSÉN', 'XII MAGALLANES', 'XIII METROPOLITANA', 'XIV LOS RÍOS', 'XV ARICA Y PARINACOTA', 'XVI ÑUBLE'];
+  const casos = [['Tarapacá', 'I TARAPACÁ'], ['Antofagasta', 'II ANTOFAGASTA'], ['Atacama', 'III ATACAMA'], ['Región de Coquimbo', 'IV COQUIMBO'],
+    ['Valparaíso', 'V VALPARAÍSO'], ["Bernardo O'Higgins", "VI O'HIGGINS"], ["Libertador General Bernardo O'Higgins", "VI O'HIGGINS"],
+    ['Región del Libertador Gral. Bernardo O’Higgins', "VI O'HIGGINS"], ['Maule', 'VII MAULE'], ['Región del Bío Bío', 'VIII BIOBÍO'],
+    ['Biobío', 'VIII BIOBÍO'], ['Araucanía', 'IX LA ARAUCANÍA'], ['Los Lagos', 'X LOS LAGOS'], ['Aysén del General Carlos Ibáñez del Campo', 'XI AYSÉN'],
+    ['Magallanes y de la Antártica Chilena', 'XII MAGALLANES'], ['Santiago', 'XIII METROPOLITANA'], ['RM', 'XIII METROPOLITANA'],
+    ['Los Ríos', 'XIV LOS RÍOS'], ['Arica y Parinacota', 'XV ARICA Y PARINACOTA'], ['Ñuble', 'XVI ÑUBLE'], ['Nuble', 'XVI ÑUBLE']];
+  for (const [region, opcion] of casos) {
+    const v = s.regionStarken(region);
+    assert.strictEqual(m.regionCanon(region), v, 'el marcador y el servidor la traducen igual: ' + region);
+    // Starken filtra con «contiene» lo que escribe el marcador; de lo que queda, elige la de más puntaje.
+    const q = m.buscable(v);
+    const vistas = STARKEN.filter(o => !q || o.toLowerCase().includes(q));
+    const pts = Math.max(...vistas.map(o => m.puntaje(o, v)));
+    const mejores = vistas.filter(o => m.puntaje(o, v) === pts);
+    assert.ok(pts > 0 && mejores.length === 1 && mejores[0] === opcion, region + ' → escribe «' + q + '» → ' + mejores.join(' / '));
+  }
+  // Lo que no es una región conocida queda como venía (el dueño la elige).
+  assert.strictEqual(s.regionStarken('Otra cosa'), 'Otra cosa');
+  assert.strictEqual(m.regionCanon('Otra cosa'), 'Otra cosa');
 });
 
 test('«Calle 22, 1110»: el 1110 que queda solo va en Casa/Departamento', () => {

@@ -52,12 +52,25 @@ function rutStarken(rut) {
 // "2|Antofagasta" → "Antofagasta" (el checkout guarda el código adelante).
 // "RM", "Santiago", "Stgo" o "Región Metropolitana de Santiago" → "Metropolitana"
 // (así lo escriben algunos clientes; en Starken no hay una región «Santiago»:
-// pedido del dueño, 7-dic-2026). El marcador de starken.html usa la MISMA
-// expresión (REGION_RM) para los links de correos viejos.
+// pedido del dueño, 7-dic-2026). Y cada región con el nombre corto de la lista
+// de Starken («VI O'HIGGINS», «VIII BIOBÍO»…): con «Libertador General Bernardo
+// O'Higgins» el marcador escribía «bernardo» para buscarla y no la encontraba.
+// El marcador de starken.html usa las MISMAS expresiones (REGION_RM y REGIONES)
+// para los links de correos ya enviados.
 const REGION_RM = /^(region )?(r ?m|stgo|santiago|metropolitana|de santiago|metropolitana de santiago)( de chile| chile)?$/;
+const REGIONES = [
+  [/arica|parinacota/, 'Arica y Parinacota'], [/tarapaca/, 'Tarapacá'], [/antofagasta/, 'Antofagasta'],
+  [/atacama/, 'Atacama'], [/coquimbo/, 'Coquimbo'], [/valparaiso/, 'Valparaíso'],
+  [/higgins|libertador|bernardo/, "O'Higgins"], [/maule/, 'Maule'], [/nuble/, 'Ñuble'], [/bio ?bio/, 'Biobío'],
+  [/araucania/, 'La Araucanía'], [/los rios/, 'Los Ríos'], [/los lagos/, 'Los Lagos'],
+  [/aysen|aisen|ibanez/, 'Aysén'], [/magallanes|antartica/, 'Magallanes'], [/metropolitana/, 'Metropolitana']
+];
 function regionStarken(region) {
   const r = String(region || '').replace(/^\s*\d+\s*\|\s*/, '').trim();
-  return REGION_RM.test(normal(r)) ? 'Metropolitana' : r;
+  const n = normal(r);
+  if (REGION_RM.test(n)) return 'Metropolitana';
+  const fila = REGIONES.find(([re]) => re.test(n));
+  return fila ? fila[1] : r;
 }
 
 // Dirección en calle / número / detalle. El número es el último número
@@ -161,4 +174,4 @@ function linkStarken(pedido) {
   return STARKEN_URL + '#deus=' + b64;
 }
 
-module.exports = { STARKEN_URL, DEPTO_1, DEPTO_2, DEPTO_SOLO, REGION_RM, partirNombre, telefonoStarken, rutStarken, regionStarken, partirDireccion, sinLugar, numeroDepto, datosStarken, linkStarken };
+module.exports = { STARKEN_URL, DEPTO_1, DEPTO_2, DEPTO_SOLO, REGION_RM, REGIONES, partirNombre, telefonoStarken, rutStarken, regionStarken, partirDireccion, sinLugar, numeroDepto, datosStarken, linkStarken };
