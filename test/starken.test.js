@@ -157,9 +157,35 @@ test('aviso-envio.html pide confirmar, usa la clave del panel y llama a /envio/d
 // "Casa/Departamento"; la comuna va en "Comuna" (no en "Ciudad").
 test('Casa/Departamento lleva solo el número de la casa, depto u oficina', () => {
   for (const [detalle, depto] of [['depto 45', '45'], ['casa B', 'B'], ['of. 302', '302'], ['dpto 1204', '1204'], ['departamento 7C', '7C'],
-    ['condominio los andes 2 casa 17 vista mar', '17'], ['block 3 depto 21', '21'], ['Villa Alemana', ''], ['', '']]) {
+    ['condominio los andes 2 casa 17 vista mar', '17'], ['block 3 depto 21', '21'], ['Villa Alemana', ''], ['', ''],
+    // Solo el número, sin decir "depto" (pedido del dueño, 7-dic-2026).
+    ['1110', '1110'], ['12b', '12B'], ['1203-B', '1203-B'], ['N° 302', '302'], ['#12', '12'], ['B', 'B'], ['casa', ''], ['Las Condes 1110', '']]) {
     assert.strictEqual(s.numeroDepto(detalle), depto, detalle);
   }
+});
+
+// 7-dic-2026 (el dueño: "se pone a buscar en región Santiago y eso está mal…
+// tiene que identificar que eso es región metropolitana").
+test('la región «Santiago» (o RM, Stgo…) va como Metropolitana, en el servidor y en el marcador', () => {
+  for (const r of ['Santiago', 'santiago ', 'RM', 'R.M.', 'Stgo', 'Región Metropolitana de Santiago', 'Región de Santiago', 'Santiago de Chile', '13|Metropolitana', 'Metropolitana']) {
+    assert.strictEqual(s.regionStarken(r), 'Metropolitana', r);
+  }
+  for (const r of ['Valparaíso', 'Región de Valparaíso', 'Biobío']) assert.strictEqual(s.regionStarken(r), r);
+  assert.strictEqual(s.regionStarken('2|Antofagasta'), 'Antofagasta');
+  const d = s.datosStarken({ customer: { name: 'Diego Fuentes' }, shipping: { address: { region: 'Santiago', commune: 'Las Condes', address: 'Av. Los Pinos 1234 depto 56' } } });
+  assert.deepStrictEqual([d.region, d.comuna, d.calle, d.numero, d.depto], ['Metropolitana', 'Las Condes', 'Av. Los Pinos', '1234', '56']);
+  // Los links ya mandados traen "Santiago": el marcador lo traduce con la misma expresión.
+  const codigo = leer('starken.html').match(/<script type="text\/plain" id="marcador">([\s\S]*?)<\/script>/)[1];
+  assert.ok(codigo.includes('var REGION_RM = ' + s.REGION_RM.toString() + ';'), 'REGION_RM distinta en el marcador');
+  assert.match(codigo, /if \(REGION_RM\.test\(norm\(d\.region\)\)\) d\.region = 'Metropolitana';/);
+});
+
+test('«Calle 22, 1110»: el 1110 que queda solo va en Casa/Departamento', () => {
+  const d = s.datosStarken({ customer: { name: 'Diego Fuentes' }, shipping: { address: { region: 'Metropolitana', commune: 'Las Condes', address: 'Av. Los Pinos 22, 1110' } } });
+  assert.deepStrictEqual([d.calle, d.numero, d.depto, d.detalle], ['Av. Los Pinos', '22', '1110', '1110']);
+  // Con la comuna repetida al final también.
+  const d2 = s.datosStarken({ customer: { name: 'Diego Fuentes' }, shipping: { address: { region: 'Metropolitana', commune: 'Las Condes', address: 'Av. Los Pinos 22, 1110 Las Condes' } } });
+  assert.strictEqual(d2.depto, '1110');
 });
 
 test('lo que sobra al final es la comuna repetida, no un depto', () => {
@@ -181,6 +207,9 @@ test('el marcador usa las casillas de Starken: Numeración, Casa/Departamento, C
   // Las mismas expresiones que services/starken-datos.js para el número de depto (links de correos viejos).
   assert.ok(codigo.includes('var DEPTO_1 = ' + s.DEPTO_1.toString() + ';'), 'DEPTO_1 distinta en el marcador');
   assert.ok(codigo.includes('var DEPTO_2 = ' + s.DEPTO_2.toString() + ';'), 'DEPTO_2 distinta en el marcador');
+  assert.ok(codigo.includes('var DEPTO_SOLO = ' + s.DEPTO_SOLO.toString() + ';'), 'DEPTO_SOLO distinta en el marcador');
+  // Un detalle que es solo el número no se avisa como "detalle de la dirección" para revisar.
+  assert.match(codigo, /var detalleSimple = .*\|\| DEPTO_SOLO\.test\(/);
 });
 
 // 3-dic-2026 (pedido del dueño): el marcador también llena "¿Qué quieres
@@ -362,7 +391,7 @@ test('no pasa a la casilla siguiente sin elegir, y aprende de los clics del due�
   const mem = {};
   const almacen = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
   const crear = d => new Function('localStorage', 'd', ['norm', 'aprendidos', 'claveLugar', 'aprendido', 'aprender'].map(n => funcion(codigo, n)).join('\n') +
-    "\nvar APRENDE = 'deus-starken-aprende';\nreturn { aprendido, aprender };")(almacen, d);
+    "\nvar APRENDE = 'deus-starken-aprende-2';\nreturn { aprendido, aprender };")(almacen, d);
   const a = crear({ region: 'Valparaíso', comuna: 'Quilpué' });
   assert.strictEqual(a.aprendido('comuna'), '');
   a.aprender('comuna', 'QUILPUE');
@@ -371,7 +400,7 @@ test('no pasa a la casilla siguiente sin elegir, y aprende de los clics del due�
   assert.strictEqual(crear({ region: 'Biobío', comuna: 'Quilpué' }).aprendido('comuna'), '', 'otra región no se confunde');
   assert.strictEqual(crear({ region: 'Valparaíso', comuna: '' }).aprendido('comuna'), '');
   // Solo nombres de lugares, nada del cliente.
-  assert.deepStrictEqual(Object.keys(JSON.parse(mem['deus-starken-aprende'])).sort(), ['ciudad', 'comuna']);
+  assert.deepStrictEqual(Object.keys(JSON.parse(mem['deus-starken-aprende-2'])).sort(), ['ciudad', 'comuna']);
   const lugar = funcion(codigo, 'lugar');
   // Lo aprendido va primero y es lo único que cuenta como "ya está bien elegida".
   assert.match(lugar, /var meta = apr \? \[apr\] : base/);
@@ -384,4 +413,52 @@ test('no pasa a la casilla siguiente sin elegir, y aprende de los clics del due�
   assert.match(funcion(codigo, 'escucharClics'), /if \(!e\.isTrusted/);
   // Cuando la comuna quedó bien, recuerda su Ciudad para ir directo la próxima vez.
   assert.match(funcion(codigo, 'terminar'), /aprender\('ciudad', actualLista\(campos\.ciudad\)\)/);
+});
+
+// 7-dic-2026 (el dueño: "te traspapelabas con [mi comuna de origen], yo la
+// pongo"): la escucha de clics quedaba puesta en toda la página y en
+// "¿Desde qué lugar envías?" aprendía la comuna de origen del dueño como la del
+// cliente. Ahora solo aprende en "¿A dónde quieres enviar?", con el pedido del
+// último toque, y lo aprendido antes se borra.
+test('los clics en «¿Desde qué lugar envías?» no se aprenden como la comuna del cliente', () => {
+  const codigo = marcador();
+  assert.match(codigo, /var APRENDE = 'deus-starken-aprende-2';\s*try \{ localStorage\.removeItem\('deus-starken-aprende'\); \} catch \(e\) \{\}/);
+  const armar = (paso, d) => {
+    const aprendidas = [];
+    const oyentes = [];
+    const lista = { abierta: true };
+    const ctx = {
+      window: armar.window,
+      document: { contains: () => true, addEventListener: (t, f) => oyentes.push(f) },
+      setTimeout: f => f(),
+      pasoActual: () => paso,
+      campos: { comuna: lista },
+      detectar: () => ({}),
+      abierta: el => el.abierta,
+      actualLista: () => 'COMUNA DE ORIGEN',
+      aprender: (k, v) => aprendidas.push(d + ':' + k + '=' + v)
+    };
+    const f = new Function(...Object.keys(ctx), funcion(codigo, 'escucharClics') + '\nescucharClics();');
+    f(...Object.values(ctx));
+    return { aprendidas, oyentes };
+  };
+  armar.window = {};
+  const clic = { isTrusted: true, target: { closest: () => ({}) } };
+  // Primer toque, en el paso de origen: no aprende nada.
+  const origen = armar('desde que lugar envias', 'pedido1');
+  assert.strictEqual(origen.oyentes.length, 1);
+  origen.oyentes[0](clic);
+  assert.deepStrictEqual(origen.aprendidas, []);
+  // Sin saber en qué paso está, tampoco.
+  const nada = armar('', 'pedido1');
+  origen.oyentes[0](clic);
+  assert.deepStrictEqual(nada.aprendidas, []);
+  // En el destino sí, y con el pedido del último toque (la escucha se pone una sola vez).
+  const destino = armar('a donde quieres enviar', 'pedido2');
+  assert.strictEqual(destino.oyentes.length, 0, 'no se agrega otra escucha');
+  origen.oyentes[0](clic);
+  assert.deepStrictEqual(destino.aprendidas, ['pedido2:comuna=COMUNA DE ORIGEN']);
+  // Los clics del marcador no enseñan.
+  origen.oyentes[0]({ isTrusted: false, target: clic.target });
+  assert.strictEqual(destino.aprendidas.length, 1);
 });

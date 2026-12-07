@@ -50,10 +50,14 @@ function rutStarken(rut) {
 }
 
 // "2|Antofagasta" → "Antofagasta" (el checkout guarda el código adelante).
-// "RM" → "Metropolitana" (así lo escriben algunos clientes).
+// "RM", "Santiago", "Stgo" o "Región Metropolitana de Santiago" → "Metropolitana"
+// (así lo escriben algunos clientes; en Starken no hay una región «Santiago»:
+// pedido del dueño, 7-dic-2026). El marcador de starken.html usa la MISMA
+// expresión (REGION_RM) para los links de correos viejos.
+const REGION_RM = /^(region )?(r ?m|stgo|santiago|metropolitana|de santiago|metropolitana de santiago)( de chile| chile)?$/;
 function regionStarken(region) {
   const r = String(region || '').replace(/^\s*\d+\s*\|\s*/, '').trim();
-  return /^r\.?\s*m\.?$/i.test(r) ? 'Metropolitana' : r;
+  return REGION_RM.test(normal(r)) ? 'Metropolitana' : r;
 }
 
 // Dirección en calle / número / detalle. El número es el último número
@@ -90,13 +94,17 @@ function partirDireccion(direccion) {
 //   "depto 45" → "45" · "casa B" → "B" · "of. 302" → "302"
 //   "condominio los andes 2 casa 17" → "17" · "block 3 depto 21" → "21"
 //   "Villa Alemana" → "" (no es un depto: se avisa para revisarlo a mano)
-// El marcador de starken.html usa estas MISMAS dos expresiones (para los
+// El marcador de starken.html usa estas MISMAS tres expresiones (para los
 // links de correos viejos, que no traen "depto"): lo cuida test/starken.test.js.
 const DEPTO_1 = /(?:^|\s)(?:depto\.?|dpto\.?|departamento|dep\.?|casa|oficina|of\.?)\s*(?:n[°º]?\s*)?([a-z0-9][a-z0-9-]*)/i;
 const DEPTO_2 = /(?:^|\s)(?:block|blk\.?|piso|local|torre)\s*(?:n[°º]?\s*)?([a-z0-9][a-z0-9-]*)/i;
+// Solo el número, sin la palabra (pedido del dueño, 7-dic-2026: «el 1110 cuando
+// queda solito le cuesta identificarlo para agregarlo a la casa o departamento»):
+// "Los Aromos 22, 1110" → "1110" · "12B" · "1203-B" · "N° 302" · "B".
+const DEPTO_SOLO = /^(?:(?:n[°º]?|#)\s*)?([a-z]|[a-z]?\d{1,5}[a-z]?(?:-[a-z0-9]{1,4})?)$/i;
 function numeroDepto(detalle) {
   const t = String(detalle || '');
-  const m = DEPTO_1.exec(t) || DEPTO_2.exec(t);
+  const m = DEPTO_1.exec(t) || DEPTO_2.exec(t) || DEPTO_SOLO.exec(t.trim());
   return m ? m[1].toUpperCase() : '';
 }
 
@@ -153,4 +161,4 @@ function linkStarken(pedido) {
   return STARKEN_URL + '#deus=' + b64;
 }
 
-module.exports = { STARKEN_URL, DEPTO_1, DEPTO_2, partirNombre, telefonoStarken, rutStarken, regionStarken, partirDireccion, sinLugar, numeroDepto, datosStarken, linkStarken };
+module.exports = { STARKEN_URL, DEPTO_1, DEPTO_2, DEPTO_SOLO, REGION_RM, partirNombre, telefonoStarken, rutStarken, regionStarken, partirDireccion, sinLugar, numeroDepto, datosStarken, linkStarken };
