@@ -2620,8 +2620,11 @@
   function pintarHoy(d){
     hoyDatos = d;
     var vh = (d.ventas && d.ventas.hoy) || { count: 0 }, va = d.ventas && d.ventas.ayerHastaAhora;
-    ponerHTML('t-vent-d', va ? (va.count > 0 ? deltaHTML(vh.count, va.count, 'vs ayer a esta hora (' + va.count + ')') : 'ayer a esta hora: 0') : '');
-    ponerHTML('t-vent-sp', sparkSVG((d.ventas30 || []).slice(-14).map(function(x){ return x.ventas; }), '#3fd9dc'));
+    // Con las de Mercado Libre, igual que el número grande de la tarjeta.
+    var nHoy = vh.count + ((d.ventas && d.ventas.mlHoy && d.ventas.mlHoy.count) || 0);
+    var nAyer = va ? va.count + ((d.ventas.mlAyerHastaAhora && d.ventas.mlAyerHastaAhora.count) || 0) : 0;
+    ponerHTML('t-vent-d', va ? (nAyer > 0 ? deltaHTML(nHoy, nAyer, 'vs ayer a esta hora (' + nAyer + ')') : 'ayer a esta hora: 0') : '');
+    ponerHTML('t-vent-sp', sparkSVG((d.ventas30 || []).slice(-14).map(function(x){ return x.ventas + (x.ventasML || 0); }), '#3fd9dc'));
     var u30 = d.ultimos30 || [], ayer = (d.vistasHora && d.vistasHora.ayer) || [];
     if (ayer.length) {
       var hm = horaChileAhora(), ref = visitasAyerHasta(ayer, hm.h, hm.m);
@@ -3423,8 +3426,11 @@
     pintarUltimaHora(d.ultimaHora);
     document.getElementById('s-vhoy').textContent=d.vistasHoy;
     document.getElementById('s-tprom').textContent=tiempo(d.tiempoPromedioSeg);
-    document.getElementById('s-vent-hoy').childNodes[0].nodeValue=d.ventas.hoy.count+' ';
-    document.getElementById('s-vent-hoy-m').textContent=money(d.ventas.hoy.monto);
+    // «Ventas hoy» suma las de Mercado Libre (pedido del dueño, 7-dic-2026);
+    // la conversión sigue solo con las de la web.
+    var mlHoy = d.ventas.mlHoy || { count: 0, monto: 0 };
+    document.getElementById('s-vent-hoy').childNodes[0].nodeValue=(d.ventas.hoy.count + mlHoy.count)+' ';
+    document.getElementById('s-vent-hoy-m').textContent=money(d.ventas.hoy.monto + mlHoy.monto) + (mlHoy.count ? ' · ' + mlHoy.count + ' ML' : '');
     document.getElementById('s-vent-tot').childNodes[0].nodeValue=d.ventas.total.count+' ';
     document.getElementById('s-vent-tot-m').textContent=money(d.ventas.total.monto);
     document.getElementById('s-tickets').textContent=d.ticketsTotal+(d.ticketsTotal===1?' ticket':' tickets');

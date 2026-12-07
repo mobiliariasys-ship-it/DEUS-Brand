@@ -674,9 +674,21 @@ function resumenVentas(ahoraMs) {
     // Ayer hasta esta misma hora: el "vs ayer" del panel no compara medio día contra uno entero.
     else if (dv === ayer && t <= ahora - 86400000) { ayerCount++; ayerMonto += v.monto; }
   }
+  // Las de Mercado Libre van aparte: la tarjeta «Ventas hoy» del panel las
+  // suma (pedido del dueño, 7-dic-2026) y la conversión no, porque no salen de
+  // las visitas a la web. Las cargadas a mano quedan a las 12:00 de su día.
+  const mlHoy = { count: 0, monto: 0 }, mlAyer = { count: 0, monto: 0 };
+  for (const v of ventasExternas) {
+    if (v.devolucion) continue;
+    const t = new Date(v.fecha).getTime();
+    const dv = diaChileDe(t);
+    if (dv === d) { mlHoy.count++; mlHoy.monto += v.monto; }
+    else if (dv === ayer && t <= ahora - 86400000) { mlAyer.count++; mlAyer.monto += v.monto; }
+  }
   return {
     hoy: { count: hoyCount, monto: hoyMonto },
     ayerHastaAhora: { count: ayerCount, monto: ayerMonto },
+    mlHoy, mlAyerHastaAhora: mlAyer,
     total: { count: ventas.length, monto: totMonto },
     ultimas: ventas.slice(-12).reverse()
   };
@@ -773,13 +785,23 @@ function ventas30Dias() {
     porDia[d].count++;
     porDia[d].monto += v.monto;
   }
+  // Las de Mercado Libre, aparte (la tendencia de «Ventas hoy» las suma).
+  const ml = {};
+  for (const v of ventasExternas) {
+    if (v.devolucion) continue;
+    const d = new Date(v.fecha).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
+    ml[d] = ml[d] || { count: 0, monto: 0 };
+    ml[d].count++;
+    ml[d].monto += v.monto;
+  }
   const dias = [];
   const ahora = Date.now();
   for (let i = 29; i >= 0; i--) {
     const dateStr = new Date(ahora - i * 86400000)
       .toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
     const dia = porDia[dateStr] || { count: 0, monto: 0 };
-    dias.push({ fecha: dateStr, ventas: dia.count, monto: dia.monto });
+    const m = ml[dateStr] || { count: 0, monto: 0 };
+    dias.push({ fecha: dateStr, ventas: dia.count, monto: dia.monto, ventasML: m.count, montoML: m.monto });
   }
   return dias;
 }
