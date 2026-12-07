@@ -2650,7 +2650,8 @@
     var f = filasUtil(); if (!f.length) return;
     var hoyF = f[f.length - 1], prev = f.slice(-8, -1);
     var prom = prev.length ? prev.reduce(function(a, x){ return a + (Number(x.utilidad) || 0); }, 0) / prev.length : null;
-    if (!diasElegidosUtil().length) ponerHTML('t-util-d', prom != null ? 'prom. 7 días: ' + (prom < 0 ? '−' : '') + money0(Math.abs(prom)) + ' al día' : '');
+    var hora = typeof lineaUtilHora === 'function' ? lineaUtilHora(hoyF, f) : '';
+    if (!diasElegidosUtil().length) ponerHTML('t-util-d', hora || (prom != null ? 'prom. 7 días: ' + (prom < 0 ? '−' : '') + money0(Math.abs(prom)) + ' al día' : ''));
     else ponerHTML('t-util-d', '');
     ponerHTML('t-util-sp', sparkSVG(f.slice(-14).map(function(x){ return x.utilidad; }), '#69c46d'));
     var ads = Number(hoyF.ads) || 0, ped = Number(hoyF.pedidos) || 0, ing = Number(hoyF.ingresos) || 0;
@@ -4963,6 +4964,7 @@
     }
     pintarUtilSelResumen();
     cargarUtilHist();
+    if (typeof cargarUtilHora === 'function') cargarUtilHora();
     pintarUtilTarjeta();
   }
 
@@ -5006,6 +5008,42 @@
         utilHist.proximo = Date.now() + 60000;
         pintarUtilTarjeta();
       });
+  }
+  // Utilidad «a esta hora» (pedido del dueño, 7-dic-2026: «la utilidad que
+  // ponga el promedio del mes de esa hora y de ese día»): cuánto llevaban en
+  // promedio los días del mes a esta misma hora, y cuánto dejaron al cerrar.
+  // El servidor guarda el gasto por hora de Meta; esto pide cada 10 min.
+  var utilHora = { d: null, proximo: 0, pidiendo: false };
+  function cargarUtilHora(){
+    if (utilHora.pidiendo || Date.now() < utilHora.proximo) return;
+    utilHora.pidiendo = true;
+    fetch(BASE+'/admin/utilidad-hora?clave='+encodeURIComponent(clave))
+      .then(function(r){ if(!r.ok) throw new Error('sin datos'); return r.json(); })
+      .then(function(d){
+        utilHora.d = d && d.dias ? d : null; utilHora.pidiendo = false;
+        utilHora.proximo = Date.now() + 10 * 60000;
+        pintarUtilTarjeta();
+      })
+      .catch(function(){ utilHora.pidiendo = false; utilHora.proximo = Date.now() + 2 * 60000; });
+  }
+  var MESES_UTIL = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  // La nota bajo «Utilidad hoy»: hoy contra el promedio del mes a esta hora y
+  // el promedio del día completo. Vacía si el dato no llegó (queda la de 7 días).
+  function lineaUtilHora(hoyF, filas){
+    var u = utilHora.d;
+    if (!u || u.promedio == null || !hoyF || hoyF.fecha !== u.hoy) return '';
+    var hoyU = Number(hoyF.utilidad) || 0, p = Number(u.promedio) || 0, dif = hoyU - p;
+    var firma = function(n){ return (n < 0 ? '−' : '') + money0(Math.abs(n)); };
+    var cmp = dif === 0 ? '= '
+      : p > 0 ? (dif > 0 ? '▲ +' : '▼ −') + Math.round(Math.abs(dif) / p * 100).toLocaleString('es-CL') + '%'
+      : (dif > 0 ? '▲ +' : '▼ −') + money0(Math.abs(dif));
+    var mes = MESES_UTIL[Number(String(u.desde).slice(5, 7)) - 1] || 'el mes';
+    var completos = (filas || []).filter(function(x){ return x.fecha >= u.desde && x.fecha <= u.hasta; });
+    var dia = completos.length ? completos.reduce(function(a, x){ return a + (Number(x.utilidad) || 0); }, 0) / completos.length : null;
+    return '<span class="' + (dif >= 0 ? 't-up' : 't-down') + '" title="Hoy a las ' + u.hora + ': ' + firma(hoyU) +
+      '. Promedio de ' + u.dias + ' días de ' + mes + ' hasta esa hora: ' + firma(p) + '.">' + cmp + '</span>' +
+      ' vs prom. de ' + mes + ' a las ' + u.hora + ' (' + firma(p) + ')' +
+      (dia != null ? '<br><small>prom. día completo de ' + mes + ': ' + firma(dia) + '</small>' : '');
   }
   // Qué muestra la tarjeta. `hist` = respuesta de /admin/utilidad-diaria?dias=iva.
   function utilTarjeta(hist, sel){

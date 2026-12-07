@@ -220,4 +220,45 @@ function aplicarPublicidadML(filas, pubMeses, brutoMes) {
   return out;
 }
 
-module.exports = { COSTO_BANDA, COSTO_ENVIO, TASA_PASARELA, CARGOS_ML, IVA, IVA_DESDE, diasDesdeIva, calcularDia, totalizar, agruparPorMes, aplicarPublicidadML };
+// ── Utilidad «a esta hora» (pedido del dueño, 7-dic-2026: «la utilidad que
+// ponga el promedio del mes de esa hora y de ese día») ──
+// Cada día del mes llevaba cierta utilidad a esta misma hora: con las ventas
+// hechas hasta ese minuto y el gasto de Meta hasta ese minuto (las horas
+// enteras antes y la parte que va de la hora en curso). Es la misma cuenta de
+// calcularDia; los cargos de ML van con su porcentaje (sin el ajuste de la
+// publicidad real de ML del mes, que se reparte por día completo).
+
+// Los días del mes antes de hoy. El día 1 todavía no hay ninguno: el mes
+// anterior completo.
+function diasDelMes(hoy) {
+  const [a, m, d] = String(hoy).split('-').map(Number);
+  const iso = t => new Date(t).toISOString().slice(0, 10);
+  const hoyT = Date.UTC(a, m - 1, d);
+  const desde = d > 1 ? iso(Date.UTC(a, m - 1, 1)) : iso(Date.UTC(a, m - 2, 1));
+  return { desde, hasta: iso(hoyT - 86400000), dias: Math.round((hoyT - Date.parse(desde + 'T00:00:00Z')) / 86400000) };
+}
+
+// El gasto (sin IVA, como lo da Meta) de cada día hasta el minuto `minuto`
+// (0–1439). filasHorarias: las de metaAds.getGastoHorario ({fecha, hora, gasto}).
+function gastoHastaMinuto(filasHorarias, minuto) {
+  const h = Math.floor(minuto / 60), parte = (minuto % 60) / 60;
+  const out = {};
+  for (const f of filasHorarias || []) {
+    const p = f.hora < h ? 1 : f.hora === h ? parte : 0;
+    if (p) out[f.fecha] = (out[f.fecha] || 0) + (Number(f.gasto) || 0) * p;
+  }
+  return out;
+}
+
+// Promedio por día. ventasHasta: metrics.ventasPorDia con hastaMinuto, solo
+// los días del mes; gasto: gastoHastaMinuto.
+function promedioAEstaHora(ventasHasta, gasto) {
+  const filas = (ventasHasta || []).map(d => calcularDia(d, (gasto || {})[d.fecha] || 0));
+  if (!filas.length) return null;
+  const total = filas.reduce((s, f) => s + f.utilidad, 0);
+  return { dias: filas.length, promedio: Math.round(total / filas.length),
+           porDia: filas.map(f => ({ fecha: f.fecha, utilidad: f.utilidad, pedidos: f.pedidos, ads: f.ads })) };
+}
+
+module.exports = { COSTO_BANDA, COSTO_ENVIO, TASA_PASARELA, CARGOS_ML, IVA, IVA_DESDE, diasDesdeIva, calcularDia, totalizar, agruparPorMes, aplicarPublicidadML,
+                   diasDelMes, gastoHastaMinuto, promedioAEstaHora };

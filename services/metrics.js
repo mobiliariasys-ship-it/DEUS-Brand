@@ -690,14 +690,27 @@ function resumenVentas(ahoraMs) {
 // la utilidad no les resta el envío ni la pasarela de la web, y el costo por
 // venta de los anuncios no las cuenta. `brutoML` suma las cargadas con precio
 // completo, que son las que llevan los cargos de ML.
-function ventasPorDia(dias = 14) {
+// Minuto del día en Chile (0–1439) de una fecha. Un solo formateador: se usa
+// con cada venta.
+const FMT_HORA_CL = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+function minutoChile(fecha) {
+  const p = FMT_HORA_CL.formatToParts(new Date(fecha));
+  const n = t => Number((p.find(x => x.type === t) || {}).value);
+  return (n('hour') % 24) * 60 + n('minute');
+}
+
+// hastaMinuto (0–1439): solo las ventas de cada día hechas hasta esa hora de
+// Chile, para la utilidad «a esta hora» (pedido del dueño, 7-dic-2026).
+function ventasPorDia(dias = 14, { hastaMinuto } = {}) {
   const precio = require('./precio').precioBanda();
+  const corte = hastaMinuto == null ? null : Number(hastaMinuto);
   const vacio = d => ({ fecha: d, pedidos: 0, unidades: 0, ingresos: 0, conTapones: 0, conCorreas: 0, estimado: false,
                         pedidosExternos: 0, unidadesExternas: 0, ingresosExternos: 0, brutoML: 0,
                         devoluciones: 0, mlEstimado: false, manuales: 0 });
   const mapa = {};
   for (const v of ventas.concat(ventasExternas)) {
     const d = new Date(v.fecha).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
+    if (corte != null && minutoChile(v.fecha) > corte) continue;
     if (!mapa[d]) mapa[d] = vacio(d);
     if (v.estimado) mapa[d].mlEstimado = true;
     // Cuántas se cargaron a mano: el panel ofrece quitarlas solo en esos días.
@@ -898,7 +911,7 @@ function snapshot() {
 }
 
 module.exports = {
-  init, ping, registrarVenta, ordenConfirmada, buscarVenta, snapshot, visitantesEnVivo, ventasPorDia,
+  init, ping, registrarVenta, ordenConfirmada, buscarVenta, snapshot, visitantesEnVivo, ventasPorDia, minutoChile,
   asignarTicket, reclamarInstagram, obtenerTickets, ticketsTotal, buscarTicketPorOrden, ventaYaRegistrada, importarMercadoLibre,
   quitarMLNetasCargadasAMano, ML_PRECIO_COMPLETO_DESDE, ventasManualesDelDia, quitarVentaManual, resetTiempoPromedio, resetConducta, registrarCheckout, registrarEvento, registrarConversion,
   registrarFalloChat, ventasPorHora, alVender, resumenVentas, ventasDesde, ultimaHora, promedioDeLaHora

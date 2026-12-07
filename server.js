@@ -1456,6 +1456,36 @@ async function utilidadDiaria(diasParam) {
   };
 }
 
+// Utilidad «a esta hora» (pedido del dueño, 7-dic-2026): el promedio de los
+// días del mes hasta esta misma hora de Chile, para compararlo con la de hoy
+// en la tarjeta «Utilidad hoy». Los días pasados no cambian: el gasto por hora
+// se le pide a Meta como mucho una vez por hora.
+const utilHoraCache = { clave: '', filas: null, t: 0 };
+async function utilidadAEstaHora() {
+  const ahora = Date.now();
+  const hoy = diaChileStr(0);
+  const minuto = metrics.minutoChile(ahora);
+  const r = utilidad_.diasDelMes(hoy);
+  const c = utilHoraCache, clave = r.desde + '|' + r.hasta;
+  if (!c.filas || c.clave !== clave || ahora - c.t > 60 * 60000) {
+    const g = await metaAds.getGastoHorario(r.desde, r.hasta);
+    c.filas = g.filas; c.clave = clave; c.t = ahora;
+  }
+  const ventas = metrics.ventasPorDia(r.dias + 1, { hastaMinuto: minuto }).filter(d => d.fecha >= r.desde && d.fecha <= r.hasta);
+  const p = utilidad_.promedioAEstaHora(ventas, utilidad_.gastoHastaMinuto(c.filas, minuto));
+  const dos = n => String(n).padStart(2, '0');
+  return { hoy, hora: dos(Math.floor(minuto / 60)) + ':' + dos(minuto % 60), desde: r.desde, hasta: r.hasta, ...(p || { dias: 0, promedio: null, porDia: [] }) };
+}
+
+app.get('/admin/utilidad-hora', async (req, res) => {
+  if (!claveAdsOk(req, res)) return;
+  try {
+    res.json(await utilidadAEstaHora());
+  } catch (e) {
+    errorAds(res, e);
+  }
+});
+
 app.get('/admin/utilidad-diaria', async (req, res) => {
   if (!claveAdsOk(req, res)) return;
   try {
