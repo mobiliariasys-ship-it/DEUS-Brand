@@ -9,7 +9,9 @@
 //  - la IA vea cómo le fue a cada nivel (estrellas del dueño y resultados) para
 //    calibrar su criterio;
 //  - el panel las muestre distintas (la legendaria morada neón con brillo, que se
-//    apaga con "reducir movimiento").
+//    apaga con "reducir movimiento");
+//  - desde el 8-dic-2026 solo se proponen gold o legendarias (moradas): una
+//    silver se rechaza y el panel no muestra las silver viejas.
 // La IA se simula: estas pruebas no gastan nada.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -61,16 +63,19 @@ test('cada idea lleva el nivel que le puso la IA y por qué; una legendaria lleg
       idea('Video en la ficha', 'gold'),
       idea('Probar otro color de botón', 'silver')
     ),
-    texto('Te dejo tres ideas; la primera no la dejes pasar.')
+    texto('Te dejo dos ideas; la primera no la dejes pasar.')
   ] });
   await h.asis.mensaje('¿qué hago para el CyberDay?');
   await h.asis.esperar();
   const st = await h.asis.estado();
   const tarjetas = st.mensajes.filter(m => m.idea);
-  assert.deepStrictEqual(tarjetas.map(m => m.idea.nivel), ['legendaria', 'gold', 'silver']);
+  assert.deepStrictEqual(tarjetas.map(m => m.idea.nivel), ['legendaria', 'gold'], 'la silver no llega: el dueño quiere solo gold o legendarias');
+  const res = h.pedidos[1].messages.at(-1).content;
+  assert.strictEqual(res[2].is_error, true);
+  assert.match(res[2].content, /solo recomendaciones gold o legendarias/);
   assert.strictEqual(tarjetas[0].idea.porQueNivel, 'Las inscripciones cierran en 10 días y tus packs ya venden el 30%.');
   assert.deepStrictEqual(h.avisos, [{ tipo: 'ia', title: '👑 IA DEUS · Recomendación legendaria', body: '«Pack para el CyberDay» Detalle de Pack para el CyberDay.', tag: 'deus-ia-' + tarjetas[0].id, url: '/admin.html#ia' }]);
-  assert.deepStrictEqual(st.ideas.map(i => i.nivel), ['silver', 'gold', 'legendaria']);
+  assert.deepStrictEqual(st.ideas.map(i => i.nivel), ['gold', 'legendaria']);
 });
 
 test('una legendaria necesita su fuente y su porqué, y es máximo una por semana', async () => {
@@ -97,7 +102,7 @@ test('una legendaria necesita su fuente y su porqué, y es máximo una por seman
 
 test('la IA ve cómo le va a su criterio: las estrellas del dueño y si funcionaron las que hizo', async () => {
   const h = armar({ respuestas: [
-    conHerramientas(idea('Legendaria floja', 'legendaria', { fuente: 'x.com' }), idea('Gold buena', 'gold'), idea('Silver sorpresa', 'silver')),
+    conHerramientas(idea('Legendaria floja', 'legendaria', { fuente: 'x.com' }), idea('Gold buena', 'gold')),
     texto('Ideas.'),
     p => {
       const ctx = p.messages.at(-1).content[0].text;
@@ -119,7 +124,6 @@ test('la IA ve cómo le va a su criterio: las estrellas del dueño y si funciona
   const t = st.mensajes.filter(m => m.idea);
   await h.asis.valorar(t[0].id, 1);
   await h.asis.valorar(t[1].id, 3);
-  await h.asis.valorar(t[2].id, 3);
   await h.asis.mensaje('hice la gold');
   await h.asis.esperar();
   h.reloj.t += 49 * HORA;
@@ -128,7 +132,8 @@ test('la IA ve cómo le va a su criterio: las estrellas del dueño y si funciona
   await h.asis.mensaje('gracias');
   await h.asis.esperar();
   const ctx = h.pedidos.at(-1).messages.at(-1).content[0].text;
-  assert.match(ctx, /Cómo le va a tu criterio \(tu nivel contra las estrellas del dueño y lo que pasó de verdad\):\n👑 legendaria: 1 idea · ⭐ promedio 1 de 1 calificada · 0 hechas\n🥇 gold: 1 idea · ⭐ promedio 3 de 1 calificada · 1 hecha \(1 funcionó, 0 no\)\n🥈 silver: 1 idea · ⭐ promedio 3 de 1 calificada · 0 hechas/);
+  assert.match(ctx, /Cómo le va a tu criterio \(tu nivel contra las estrellas del dueño y lo que pasó de verdad\):\n👑 legendaria: 1 idea · ⭐ promedio 1 de 1 calificada · 0 hechas\n🥇 gold: 1 idea · ⭐ promedio 3 de 1 calificada · 1 hecha \(1 funcionó, 0 no\)\n/);
+  assert.doesNotMatch(ctx, /🥈 silver: 0 ideas/, 'sin silver guardadas, la línea no aparece');
   assert.match(ctx, /🥇 gold «Gold buena» \(nueva\) → ✅ la hizo · funcionó/);
   st = await h.asis.estado();
   assert.deepStrictEqual(st.criterio.gold, { total: 1, calificadas: 1, promedio: 3, hechas: 1, funcionaron: 1, noFuncionaron: 0 });
@@ -139,11 +144,25 @@ test('la IA ve cómo le va a su criterio: las estrellas del dueño y si funciona
   assert.ok(a.HERRAMIENTAS.find(x => x.name === 'proponer_idea').input_schema.required.includes('nivel'));
 });
 
-test('una idea sin nivel (o con uno inventado) cuenta como silver', async () => {
-  const h = armar({ respuestas: [conHerramientas(usar('proponer_idea', { titulo: 'Vieja', detalle: 'd', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'x', nivel: 'diamante' })), texto('ok')] });
+test('una idea silver, sin nivel o con uno inventado no se guarda; las silver viejas siguen contando para su criterio', async () => {
+  const h = armar({ respuestas: [conHerramientas(
+    usar('proponer_idea', { titulo: 'Vieja', detalle: 'd', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'x', nivel: 'diamante' }, 'v1'),
+    usar('proponer_idea', { titulo: 'Sin nivel', detalle: 'd', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'x' }, 'v2'),
+    idea('Floja', 'silver')
+  ), texto('ok')] });
   await h.asis.mensaje('idea');
   await h.asis.esperar();
-  assert.strictEqual((await h.asis.estado()).ideas[0].nivel, 'silver');
+  const res = h.pedidos[1].messages.at(-1).content;
+  assert.deepStrictEqual(res.map(r => r.is_error), [true, true, true]);
+  assert.strictEqual((await h.asis.estado()).ideas.length, 0);
+  assert.deepStrictEqual(a.NIVELES_PROPONER, ['legendaria', 'gold']);
+  assert.deepStrictEqual(a.HERRAMIENTAS.find(x => x.name === 'proponer_idea').input_schema.properties.nivel.enum, ['legendaria', 'gold']);
+  // Una idea guardada antes sin nivel sigue contando como silver.
+  const v = armar({ respuestas: [texto('ok')] });
+  v.st.datos['asistente.json'].ideas = [{ id: 1, titulo: 'De antes', detalle: 'd', tipo: 'nueva', fecha: new Date(H1305 - DIA).toISOString(), estado: 'propuesta' }];
+  await v.asis.mensaje('hola');
+  await v.asis.esperar();
+  assert.match(v.pedidos[0].messages.at(-1).content[0].text, /🥈 silver: 1 idea/);
 });
 
 test('el panel muestra cada nivel distinto: la legendaria morada neón con brillo (que respeta "reducir movimiento")', () => {

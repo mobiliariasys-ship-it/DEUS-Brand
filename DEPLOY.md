@@ -79,9 +79,10 @@ Sin `METRICAS_KEY` en Render las rutas no existen (404).
 
 La IA del panel busca y lee páginas web con las herramientas de búsqueda y
 lectura web de Claude (corren en los servidores de Anthropic, con la misma
-`ANTHROPIC_API_KEY`). Cada día, desde las 11, lee sobre un tema (Meta Ads,
+`ANTHROPIC_API_KEY`). Los martes, desde las 11, lee sobre un tema (Meta Ads,
 competencia, ideas para vender más, lo que dice la gente…), guarda lo útil en
-su biblioteca y deja ideas que el dueño califica de 1 a 3 estrellas.
+su biblioteca y deja ideas (solo gold o legendarias) que el dueño califica de
+1 a 3 estrellas.
 
 - La búsqueda web tiene que estar permitida en la consola de Anthropic
   (Settings → Capabilities, `https://platform.claude.com/settings/capabilities`).
@@ -89,5 +90,19 @@ su biblioteca y deja ideas que el dueño califica de 1 a 3 estrellas.
 - Costo: cada búsqueda ~US$0,01, más lo que lee. Tope diario de búsquedas.
 - Variables opcionales en Render:
   - `ASISTENTE_WEB=no` apaga internet.
-  - `ASISTENTE_MAX_BUSQUEDAS` (40): búsquedas por día.
-  - `ASISTENTE_LECTURA_HORA` (11): hora de la lectura diaria; `no` la apaga.
+  - `ASISTENTE_MAX_BUSQUEDAS` (10): búsquedas por día.
+  - `ASISTENTE_LECTURA_HORA` (11): hora de la lectura; `no` la apaga.
+  - `ASISTENTE_LECTURA_DIAS` (martes): días que lee, separados por coma;
+    `todos` = cada día.
+
+### Ahorro (pedido del dueño, 8-dic-2026: «que gaste un 80% menos»)
+
+Por defecto la IA del panel usa Sonnet (`ASISTENTE_MODELO`, antes Opus), hace
+un solo informe al día a las 9 (`ASISTENTE_HORAS`, antes `9,13,17,21`), mira
+las novedades como mucho 4 veces al día (`ASISTENTE_MAX_EVENTOS`, antes 20),
+cada 2 h o a los 20 min si es urgente, tiene 30 turnos de chat al día
+(`ASISTENTE_MAX_DIA`, antes 60) y piensa con esfuerzo medio como máximo. Si
+en Render está puesta `ASISTENTE_MODELO` u otra de estas, manda la de Render:
+bórrala para que valga el ahorro. Lo que gasta (estimado en dólares, por día y
+por tipo de turno) sale en `gasto` de `/admin/metricas/ia-deus`. El chat de la
+web (`services/chat.js`) no cambia: Haiku, y Sonnet solo para lo complejo.

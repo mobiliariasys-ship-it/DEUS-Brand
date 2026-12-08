@@ -1556,8 +1556,8 @@
    <!-- IA DEUS (pedido del dueño, 4-dic-2026): reemplaza la sección de
         recomendaciones que estaba al final. Es un chat flotante como el de la
         tienda que conversa con el dueño todo el día: contesta con los números
-        a la vista, revisa la tienda sola a las 9, 13, 17 y 21 h (con aviso al
-        celular), recuerda lo que aprende, revisa si sus recomendaciones
+        a la vista, revisa la tienda sola a las 9 h (desde el 8-dic-2026 una vez
+        al día, para gastar menos; con aviso al celular), recuerda lo que aprende, revisa si sus recomendaciones
         funcionaron y puede proponer cambios en las campañas de Meta que solo
         se ejecutan si el dueño aprieta "Hacerlo". Ver services/asistente.js. -->
    <button class="ia-fab" id="ia-fab" onclick="abrirIA()" aria-label="Abrir IA DEUS, tu asistente">
@@ -2921,11 +2921,17 @@
     var h = Math.floor(min / 60);
     return h < 24 ? 'hace ' + h + ' h' : 'el ' + horaIA(iso);
   }
+  // «Los martes» / «Cada día»: desde el 8-dic-2026 lee internet solo los martes, para gastar menos.
+  function cuandoLeeIA(st){
+    var d = st.diasLectura;
+    if (!d || !d.length) return 'Cada día';
+    return 'Los ' + d.map(function(x){ return /s$/.test(x) ? x : x + 's'; }).join(' y ');
+  }
   function bienvenidaIA(st){
     var hs = (st.horas || []).map(function(x){ return x + ':00'; });
     return 'Hola 👋 Soy **IA DEUS**, tu socio dentro del panel.\n' +
       (hs.length ? 'Reviso la tienda sola a las ' + hs.join(', ') + ' y te escribo lo importante (con el aviso de ventas activado, también te llega al celular).\n' : '') +
-      (st.horaLectura != null ? 'Cada día a las ' + st.horaLectura + ':00 leo internet (Meta Ads, la competencia, ideas para vender más) y te traigo lo útil, con ideas para tu tienda.\n' : '') +
+      (st.horaLectura != null ? cuandoLeeIA(st) + ' a las ' + st.horaLectura + ':00 leo internet (la competencia, ideas para vender más) y te traigo lo útil, solo con ideas gold o legendarias.\n' : '') +
       'Califica lo que te digo de 1 a 3 ★: lo de 3 estrellas me queda como guía para lo que te recomiende después.\n' +
       'Si me ordenas un cambio (el stock, pausar una campaña, cargar una venta de Mercado Libre, anotar una devolución), lo hago al tiro y te dejo «Deshacer» por 24 horas.\n' +
       'Pregúntame lo que quieras: cómo va el día, qué hacer con los anuncios, por qué bajó la conversión… Guardo lo que aprendo de ti y de la tienda, y reviso si lo que te recomiendo funciona.';
@@ -3024,7 +3030,7 @@
       return '<li><span>' + esc(j.texto.length > 220 ? j.texto.slice(0, 220) + '…' : j.texto) + '</span><button onclick="borrarMemIA(' + Number(j.id) + ')" aria-label="Que deje de guiarse por esto" title="Que deje de guiarse por esto">×</button></li>';
     }).join('') + '</ul>';
     h += '<h4>📚 Lo que leyó en internet (' + bib.length + ')</h4>';
-    if (!bib.length) h += '<p>' + (st.horaLectura != null ? 'Cada día a las ' + st.horaLectura + ':00 lee sobre un tema (Meta Ads, competencia, ideas para vender más…) y guarda acá lo útil.' : 'La lectura diaria está apagada.') + '</p>';
+    if (!bib.length) h += '<p>' + (st.horaLectura != null ? cuandoLeeIA(st) + ' a las ' + st.horaLectura + ':00 lee sobre un tema (competencia, ideas para vender más…) y guarda acá lo útil.' : 'La lectura de internet está apagada.') + '</p>';
     else h += '<ul>' + bib.map(function(b){
       return '<li><span>' + esc(b.texto) + '<small>' + esc(TEMA[b.tema] || b.tema) + ' · ' + esc(b.fuente) + '</small></span><button onclick="borrarMemIA(' + Number(b.id) + ')" aria-label="Olvidar esto" title="Olvidar">×</button></li>';
     }).join('') + '</ul>';
@@ -3102,7 +3108,9 @@
     var body = document.getElementById('ia-body');
     if (body) {
       var html = st.mensajes.length ? '' : '<div class="ia-msg bot">' + formatoIA(bienvenidaIA(st)) + '</div>';
-      st.mensajes.forEach(function(m){ html += msgHtmlIA(m); });
+      // Solo las recomendaciones gold o legendarias (moradas): las silver no se
+      // muestran (pedido del dueño, 8-dic-2026).
+      st.mensajes.forEach(function(m){ if (m.idea && (NIVEL_IA[m.idea.nivel] ? m.idea.nivel : 'silver') === 'silver') return; html += msgHtmlIA(m); });
       html += califBurbujaIA();
       if (pensando) html += '<div class="ia-typing"><i></i><i></i><i></i><span>' + (st.haciendo === 'revision' ? 'Revisando la tienda…' : st.haciendo === 'lectura' ? 'Leyendo internet…' : 'Pensando…') + '</span></div>';
       if (html !== IA.html) {

@@ -131,21 +131,23 @@ test('el dueño puede descartar un pedido de la web desde el panel', async () =>
   assert.deepStrictEqual([pw.pendientes.length, pw.cerradosRecientes[0].estado], [0, 'descartado']);
 });
 
-test('piensa más en plata, ventas, la web, imágenes y revisiones', async () => {
-  assert.strictEqual(a.esfuerzoDe('revision', ''), 'xhigh');
-  assert.strictEqual(a.esfuerzoDe('lectura', ''), 'xhigh');
+test('piensa más en plata, ventas, la web, imágenes y revisiones (con esfuerzo medio como tope, para gastar un 80% menos)', async () => {
+  // El dueño pidió que la IA del panel gaste un 80% menos (8-dic-2026): lo que
+  // antes era xhigh/high ahora es medium, y lo demás low.
+  assert.strictEqual(a.esfuerzoDe('revision', ''), 'medium');
+  assert.strictEqual(a.esfuerzoDe('lectura', ''), 'medium');
   assert.strictEqual(a.esfuerzoDe('evento', '¿cuánto vendí?'), 'low');
-  for (const t of ['¿cuánto vendí hoy?', '¿es rentable el negocio?', 'mira esta imagen', 'qué cambio en la web', '¿conviene subir el precio?']) assert.strictEqual(a.esfuerzoDe('chat', t), 'high', t);
-  for (const t of ['hola', 'gracias', '¿llegó el pedido de Ñuñoa?']) assert.strictEqual(a.esfuerzoDe('chat', t), 'medium', t);
+  for (const t of ['¿cuánto vendí hoy?', '¿es rentable el negocio?', 'mira esta imagen', 'qué cambio en la web', '¿conviene subir el precio?']) assert.strictEqual(a.esfuerzoDe('chat', t), 'medium', t);
+  for (const t of ['hola', 'gracias', '¿llegó el pedido de Ñuñoa?']) assert.strictEqual(a.esfuerzoDe('chat', t), 'low', t);
   assert.ok(a.TOKENS_POR_ESFUERZO.xhigh > a.TOKENS_POR_ESFUERZO.high && a.TOKENS_POR_ESFUERZO.high > a.TOKENS_POR_ESFUERZO.medium);
 
   const h = armarIA([texto('Vas en 3 ventas.'), texto('¡De nada!')]);
   await h.asis.mensaje('¿cómo van las ventas hoy?');
   await h.asis.esperar();
-  assert.deepStrictEqual([h.pedidos[0].output_config.effort, h.pedidos[0].max_tokens], ['high', a.TOKENS_POR_ESFUERZO.high]);
+  assert.deepStrictEqual([h.pedidos[0].output_config.effort, h.pedidos[0].max_tokens], ['medium', a.TOKENS_POR_ESFUERZO.medium]);
   await h.asis.mensaje('gracias');
   await h.asis.esperar();
-  assert.deepStrictEqual([h.pedidos[1].output_config.effort, h.pedidos[1].max_tokens], ['medium', a.TOKENS_POR_ESFUERZO.medium], 'solo cuenta lo que escribió desde la última respuesta');
+  assert.deepStrictEqual([h.pedidos[1].output_config.effort, h.pedidos[1].max_tokens], ['low', a.TOKENS_POR_ESFUERZO.low], 'solo cuenta lo que escribió desde la última respuesta');
 });
 
 test('crearMensaje va con streaming, con respaldo de modelo, y sin respaldo si la API no lo acepta', async () => {

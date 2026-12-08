@@ -365,7 +365,7 @@ test('la revisión sola sale a su hora, una vez, con aviso al celular que abre e
   assert.strictEqual(st.ultimaRevision, new Date(H1305).toISOString());
   assert.strictEqual(st.proximaRevision, '17:00');
   assert.match(h.ia.pedidos[0].messages.at(-1).content[0].text, /\[Revisión automática de las 13:00 — el dueño no escribió nada\]/);
-  assert.strictEqual(h.ia.pedidos[0].output_config.effort, 'xhigh', 'las revisiones piensan al máximo útil (pedido del dueño, 6-dic-2026)');
+  assert.strictEqual(h.ia.pedidos[0].output_config.effort, 'medium', 'las revisiones piensan con esfuerzo medio: el dueño pidió que gaste un 80% menos (8-dic-2026)');
   assert.strictEqual(h.avisos.length, 1);
   assert.deepStrictEqual(h.avisos[0], { tipo: 'ia', title: '🤖 IA DEUS · 13:00', body: 'Vas con 2 ventas y $15.000 en anuncios. Todo en orden.', tag: 'deus-ia-' + m.id, url: '/admin.html#ia' });
 
@@ -421,7 +421,7 @@ test('si el servidor despierta tarde se ponen al día sin amontonar revisiones',
   // Con ASISTENTE_HORAS=no tampoco.
   assert.deepStrictEqual(a.leerHoras('no'), []);
   assert.deepStrictEqual(a.leerHoras('21, 9,13,99,9'), [9, 13, 21]);
-  assert.deepStrictEqual(a.leerHoras(undefined), [9, 13, 17, 21]);
+  assert.deepStrictEqual(a.leerHoras(undefined), [9], 'por defecto, una sola revisión al día: la de las 9 (ahorro, 8-dic-2026)');
 });
 
 test('no gasta de más: tope de turnos por día, y un error se avisa sin trabarse', async () => {

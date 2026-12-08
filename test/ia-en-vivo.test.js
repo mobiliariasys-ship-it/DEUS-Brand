@@ -5,7 +5,8 @@
 //  - cada visita quede como un recorrido anónimo y se detecten las novedades
 //    (error al pagar, alguien que llegó a pagar y no compró, pico de visitas);
 //  - los correos que manda el Apps Script se guarden recortados y sin repetir;
-//  - la IA mire las novedades al momento si son urgentes, o cada media hora,
+//  - la IA mire las novedades a los 20 min si son urgentes, o cada 2 horas (antes
+//    media hora: el dueño pidió que gaste un 80% menos, 8-dic-2026),
 //    y solo le escriba al dueño si vale la pena (SIN_NOVEDAD = silencio);
 //  - de noche no lo despierte, y los vistazos tengan su propio tope;
 //  - nada de esto quede en el repositorio público.
@@ -199,7 +200,7 @@ test('un error al pagar despierta a la IA al tiro; si no vale la pena contesta S
   assert.strictEqual(st.usadosHoy, 0, 'los vistazos no gastan el tope del chat');
 });
 
-test('una venta espera la vuelta de la agenda; si hay algo que decir queda en el chat con aviso, y el siguiente vistazo espera media hora', async () => {
+test('una venta espera la vuelta de la agenda; si hay algo que decir queda en el chat con aviso, y el siguiente vistazo espera 2 horas', async () => {
   const h = armar({ respuestas: [texto('**3 ventas hoy**, récord del mes. Las 3 vienen de TikTok: súbele a esa campaña.'), texto('SIN_NOVEDAD')] });
   await h.asis.novedad({ tipo: 'venta', texto: 'Venta de $68.990: 1 banda por Flow. Hoy van 3 ($206.970).' });
   await h.asis.esperar();
@@ -215,7 +216,9 @@ test('una venta espera la vuelta de la agenda; si hay algo que decir queda en el
 
   h.reloj.t += 20 * MIN;
   assert.strictEqual(await h.asis.novedad({ tipo: 'correo', texto: 'Llegó 1 correo: «Consulta» de Tienda X (detalle con ver_correos)' }), true);
-  assert.strictEqual(await h.asis.revisarAgenda(), false, 'todavía no pasa la media hora');
+  assert.strictEqual(await h.asis.revisarAgenda(), false, 'todavía no pasan las 2 horas');
+  h.reloj.t += 90 * MIN;
+  assert.strictEqual(await h.asis.revisarAgenda(), false, 'a la hora y 50 tampoco (ahorro, 8-dic-2026)');
   h.reloj.t += 11 * MIN;
   assert.strictEqual(await h.asis.revisarAgenda(), true);
   await h.asis.esperar();

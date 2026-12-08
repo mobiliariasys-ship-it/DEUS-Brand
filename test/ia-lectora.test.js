@@ -45,7 +45,8 @@ function armar({ respuestas = [], t = H1105, previo, ...extra } = {}) {
   st.datos['asistente.json'] = previo || { revisiones: { dia: '2026-12-04', horas: [9] } };
   const pedidos = [], avisos = [];
   const asis = a.crearAsistente({
-    load: st.load, save: st.save, ahora: () => reloj.t, configurado: () => true, horas: [9, 13, 17, 21], horaLectura: 11,
+    // diasLectura: null = lee cualquier día (por defecto solo los martes, para ahorrar).
+    load: st.load, save: st.save, ahora: () => reloj.t, configurado: () => true, horas: [9, 13, 17, 21], horaLectura: 11, diasLectura: null,
     crear: async params => {
       pedidos.push(JSON.parse(JSON.stringify(params)));
       const r = respuestas.shift();
@@ -70,7 +71,7 @@ test('cada día lee sobre el tema del día: guarda lo útil, deja ideas en tarje
       { type: 'web_fetch_tool_result', tool_use_id: 'srv_2', content: { type: 'web_fetch_result', url: 'https://www.sernac.cl/garantia', content: { type: 'document', title: 'Garantía legal' } } },
       usar('guardar_aprendizaje', { tema: 'tendencias', aprendizaje: 'El próximo CyberDay es a fines de mayo; las marcas inscritas deben confirmar su oferta 3 semanas antes.', fuente: 'cyber.cl (dic-2026)', comoAplica: 'Hay que preparar el pack de 2 bandas en abril.' }),
       usar('proponer_idea', { titulo: 'Pack pareja para el CyberDay', detalle: 'Ofrecer 2 bandas con 15% de descuento solo esos 3 días.', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'Más unidades por venta.', fuente: 'cyber.cl', nivel: 'gold', porQueNivel: 'Fecha fija y el pack sube el ticket.' }, 'i1'),
-      usar('proponer_idea', { titulo: 'Ruleta con premio de envío gratis', detalle: 'Cambiar el premio más débil de la ruleta por envío gratis.', tipo: 'mejorar_existente', esfuerzo: 'bajo', impacto: 'Más gente que pasa del checkout al pago.', nivel: 'silver', porQueNivel: 'Es un experimento.' }, 'i2'),
+      usar('proponer_idea', { titulo: 'Ruleta con premio de envío gratis', detalle: 'Cambiar el premio más débil de la ruleta por envío gratis.', tipo: 'mejorar_existente', esfuerzo: 'bajo', impacto: 'Más gente que pasa del checkout al pago.', nivel: 'gold', porQueNivel: 'La ruleta ya trae gente al checkout.' }, 'i2'),
       usar('planear_lectura', { temas: ['Cómo armar campañas de Meta para el CyberDay', 'Garantías que dan las marcas de smartbands'], motivo: 'Viene el CyberDay.' })
     ] },
     texto('**El CyberDay viene a fines de mayo**: conviene preparar un pack.\nTe dejé 2 ideas.', { content: [
@@ -86,7 +87,7 @@ test('cada día lee sobre el tema del día: guarda lo útil, deja ideas en tarje
   assert.strictEqual(await h.asis.revisarAgenda(), false, 'una lectura al día');
 
   const p = h.pedidos[0];
-  assert.strictEqual(p.output_config.effort, 'xhigh', 'investigar piensa al máximo útil (pedido del dueño, 6-dic-2026)');
+  assert.strictEqual(p.output_config.effort, 'medium', 'investigar piensa con esfuerzo medio: el dueño pidió que gaste un 80% menos (8-dic-2026)');
   const web = p.tools.filter(x => x.type);
   assert.deepStrictEqual(web.map(x => [x.type, x.max_uses]), [['web_search_20260209', 8], ['web_fetch_20260209', 6]]);
   const pedido = p.messages.at(-1).content[0].text;
@@ -139,11 +140,16 @@ test('la lectura respeta su hora, la noche, el tope del día y el interruptor', 
   assert.strictEqual(await noche.asis.revisarAgenda(), false);
   const apagada = armar({ horaLectura: null });
   assert.strictEqual(await apagada.asis.revisarAgenda(), false);
+  const otroDia = armar({ diasLectura: ['martes'] });                        // viernes
+  assert.strictEqual(await otroDia.asis.revisarAgenda(), false, 'por defecto lee solo los martes (ahorro, 8-dic-2026)');
+  assert.deepStrictEqual(a.leerDiasLectura(undefined), ['martes']);
+  assert.deepStrictEqual(a.leerDiasLectura('Miercoles, sábado'), ['miércoles', 'sábado'], 'con o sin tilde');
+  assert.strictEqual(a.leerDiasLectura('todos'), null);
   const sinWeb = armar({ web: false });
   assert.strictEqual(await sinWeb.asis.revisarAgenda(), false, 'sin internet no hay lectura');
   const tope = armar({ maxDia: 2, previo: { revisiones: { dia: '2026-12-04', horas: [9] }, uso: { dia: '2026-12-04', n: 2 } } });
   assert.strictEqual(await tope.asis.revisarAgenda(), false, 'no se come los turnos que quedan');
-  for (const x of [temprano, noche, apagada, sinWeb, tope]) assert.strictEqual(x.pedidos.length, 0);
+  for (const x of [temprano, noche, apagada, otroDia, sinWeb, tope]) assert.strictEqual(x.pedidos.length, 0);
   assert.strictEqual(a.leerHoraLectura('no'), null);
   assert.strictEqual(a.leerHoraLectura('8'), 8);
   assert.strictEqual(a.leerHoraLectura('3'), 11, 'de madrugada no: vuelve a las 11');
@@ -152,8 +158,8 @@ test('la lectura respeta su hora, la noche, el tope del día y el interruptor', 
 test('el dueño califica las ideas con estrellas, la IA lo ve en el turno siguiente, y cuando le cuenta que hizo una la marca hecha', async () => {
   const h = armar({ horaLectura: null, respuestas: [
     conHerramientas(
-      usar('proponer_idea', { titulo: 'Garantía de 60 días', detalle: 'Ofrecer devolución en 60 días.', tipo: 'nueva', esfuerzo: 'medio', impacto: 'Más confianza en el checkout.' }, 'a'),
-      usar('proponer_idea', { titulo: 'Video de unboxing en la ficha', detalle: 'Poner un video corto arriba.', tipo: 'mejorar_existente', esfuerzo: 'bajo', impacto: 'Más gente que baja hasta el botón.' }, 'b')
+      usar('proponer_idea', { titulo: 'Garantía de 60 días', detalle: 'Ofrecer devolución en 60 días.', tipo: 'nueva', esfuerzo: 'medio', impacto: 'Más confianza en el checkout.', nivel: 'gold', porQueNivel: 'x' }, 'a'),
+      usar('proponer_idea', { titulo: 'Video de unboxing en la ficha', detalle: 'Poner un video corto arriba.', tipo: 'mejorar_existente', esfuerzo: 'bajo', impacto: 'Más gente que baja hasta el botón.', nivel: 'gold', porQueNivel: 'x' }, 'b')
     ),
     texto('Te dejo dos ideas.'),
     p => {
@@ -162,10 +168,10 @@ test('el dueño califica las ideas con estrellas, la IA lo ve en el turno siguie
       assert.match(ctx, /«Video de unboxing en la ficha» \(mejorar lo que hay\) → ⭐ no le interesó/);
       assert.match(ctx, /- \[04-12, idea\] «Idea «Garantía de 60 días»: Ofrecer devolución en 60 días\.»/, 'la idea de 3 estrellas queda como guía');
       assert.ok(JSON.stringify(p.messages).includes('[Idea #'), 'recuerda las tarjetas que dejó');
-      const idA = Number(/#(\d+) 🥈 silver «Garantía de 60 días»/.exec(ctx)[1]);
+      const idA = Number(/#(\d+) 🥇 gold «Garantía de 60 días»/.exec(ctx)[1]);
       return conHerramientas(
         usar('marcar_idea', { id: idA, estado: 'hecha', nota: 'La puso hoy en la ficha.' }),
-        usar('proponer_idea', { titulo: 'video de unboxing en la ficha', detalle: 'otra vez', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'x' }, 'c')
+        usar('proponer_idea', { titulo: 'video de unboxing en la ficha', detalle: 'otra vez', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'x', nivel: 'gold', porQueNivel: 'x' }, 'c')
       );
     },
     texto('¡Bien! En 7 días miro si subió la conversión.')
@@ -193,7 +199,7 @@ test('el dueño califica las ideas con estrellas, la IA lo ve en el turno siguie
 });
 
 test('máximo 3 ideas por mensaje', async () => {
-  const idea = n => usar('proponer_idea', { titulo: 'Idea ' + n, detalle: 'd', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'x' }, 'n' + n);
+  const idea = n => usar('proponer_idea', { titulo: 'Idea ' + n, detalle: 'd', tipo: 'nueva', esfuerzo: 'bajo', impacto: 'x', nivel: 'gold', porQueNivel: 'x' }, 'n' + n);
   const h = armar({ horaLectura: null, respuestas: [conHerramientas(idea(1), idea(2), idea(3), idea(4)), texto('Van tres.')] });
   await h.asis.mensaje('ideas');
   await h.asis.esperar();

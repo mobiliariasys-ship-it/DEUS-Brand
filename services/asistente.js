@@ -40,32 +40,40 @@
 //
 // Variables de entorno en Render (todas opcionales salvo la clave):
 //   ANTHROPIC_API_KEY  = la misma del chat de la tienda.
-//   ASISTENTE_MODELO   = por defecto claude-opus-5-5.
-//   ASISTENTE_MAX_DIA  = turnos de la IA por día, contando las revisiones (60).
-//   ASISTENTE_HORAS    = horas de las revisiones solas ("9,13,17,21"); "no" las apaga.
+//   ASISTENTE_MODELO   = por defecto claude-sonnet-5-5 (antes Opus; ver AHORRO).
+//   ASISTENTE_MAX_DIA  = turnos de la IA por día, contando las revisiones (30).
+//   ASISTENTE_HORAS    = horas de las revisiones solas ("9": solo el informe); "no" las apaga.
 //   ASISTENTE_WEB      = "no" le apaga la búsqueda y lectura de internet.
-//   ASISTENTE_MAX_BUSQUEDAS = búsquedas web por día (40; cada una cuesta ~US$0,01).
-//   ASISTENTE_LECTURA_HORA  = hora de la lectura diaria de internet (11); "no" la apaga.
+//   ASISTENTE_MAX_BUSQUEDAS = búsquedas web por día (10; cada una cuesta ~US$0,01).
+//   ASISTENTE_LECTURA_HORA  = hora de la lectura de internet (11); "no" la apaga.
+//   ASISTENTE_LECTURA_DIAS  = días de la lectura ("martes"); "todos" = cada día.
+//
+// AHORRO (pedido del dueño, 8-dic-2026: «me está gastando mucho la IA DEUS del
+// dashboard… haz que gaste un 80% menos»): Sonnet 5.5 en vez de Opus 5.5 (la
+// mitad por token), un solo informe al día en vez de 4 revisiones, la lectura
+// de internet solo los martes (competencia), como mucho 4 vistazos al día,
+// menos esfuerzo de razonamiento y menos historia por turno. Lo que gasta cada
+// llamada queda medido (gasto, en /admin/metricas/ia-deus).
 
 const fs = require('fs');
 const path = require('path');
 const Anthropic = require('@anthropic-ai/sdk');
 
-const MODELO = (process.env.ASISTENTE_MODELO || 'claude-opus-5-5').trim();
+const MODELO = (process.env.ASISTENTE_MODELO || 'claude-sonnet-5-5').trim();
 // Modelo de los vistazos a las novedades. Se probó Haiku 5.5 para ahorrar, pero
 // las estrellas del dueño (6-dic-2026, /admin/metricas/ia-deus) mostraron que
 // esos mensajes son los que mejor califica (3 de sus 7 joyas, promedio 2,29),
-// así que siguen con el modelo principal; ya van con esfuerzo bajo y son
-// baratos. ASISTENTE_MODELO_EVENTOS permite probar otro.
+// así que van con el modelo principal (desde el 8-dic, Sonnet 5.5), con
+// esfuerzo bajo y como mucho 4 al día. ASISTENTE_MODELO_EVENTOS permite probar otro.
 const MODELO_EVENTOS = (process.env.ASISTENTE_MODELO_EVENTOS || MODELO).trim();
-const MAX_DIA = Math.max(1, parseInt(process.env.ASISTENTE_MAX_DIA, 10) || 60);
+const MAX_DIA = Math.max(1, parseInt(process.env.ASISTENTE_MAX_DIA, 10) || 30);
 // Turnos por novedades (ventas, correos, errores al pagar…): aparte del tope
 // del chat, para que no se coman los turnos del dueño.
-const MAX_EVENTOS = Math.max(0, parseInt(process.env.ASISTENTE_MAX_EVENTOS, 10) || 20);
+const MAX_EVENTOS = Math.max(0, parseInt(process.env.ASISTENTE_MAX_EVENTOS, 10) || 4);
 const MAX_NOVEDADES = 60;
 const EVENTOS_DESDE_H = 8, EVENTOS_HASTA_H = 23;   // de noche se juntan y van en el informe de las 9
-const ENTRE_EVENTOS_MS = 30 * 60000;              // como mucho un vistazo cada media hora…
-const ENTRE_EVENTOS_ALTA_MS = 10 * 60000;          // …o cada 10 min si es urgente (error al pagar, cliente pide persona)
+const ENTRE_EVENTOS_MS = 2 * 60 * 60000;          // como mucho un vistazo cada 2 horas…
+const ENTRE_EVENTOS_ALTA_MS = 20 * 60000;          // …o cada 20 min si es urgente (error al pagar, cliente pide persona)
 const SIN_NOVEDAD = 'SIN_NOVEDAD';
 // Cuando la IA le habla de los pedidos pagados sin enviar: se anota para no
 // repetírselo el mismo día (pedido del dueño, 4-dic-2026).
@@ -78,8 +86,8 @@ const DIA_MS = 24 * HORA_MS;
 const COLGADO_MS = 6 * 60 * 1000;     // un turno que no volvió en 6 minutos se da por perdido
 const COLGADO_LECTURA_MS = 15 * 60 * 1000; // la lectura de internet tarda más: busca y lee varias páginas
 const DATOS_MS = 2 * 60 * 1000;       // los números se releen como mucho cada 2 minutos
-const MAX_VUELTAS = 8;                // llamadas a Claude por turno (cada herramienta es una vuelta)
-const MAX_HISTORIA = 40;              // mensajes de la conversación que se le mandan a la IA
+const MAX_VUELTAS = 6;                // llamadas a Claude por turno (cada herramienta es una vuelta)
+const MAX_HISTORIA = 20;              // mensajes de la conversación que se le mandan a la IA
 const MAX_MENSAJES = 300;             // mensajes que se guardan
 const MAX_VISIBLES = 80;              // mensajes que recibe el panel
 const MAX_MEMORIA = 40;
@@ -131,8 +139,9 @@ function alTiro(a) {
 // biblioteca y propone ideas que el dueño califica con estrellas: con eso decide qué leer
 // después y qué ideas traer.
 const WEB_ACTIVA = !/^(no|0|false|off)$/i.test(String(process.env.ASISTENTE_WEB || '').trim());
-const MAX_BUSQUEDAS_DIA = Math.max(0, parseInt(process.env.ASISTENTE_MAX_BUSQUEDAS, 10) || 40);
+const MAX_BUSQUEDAS_DIA = Math.max(0, parseInt(process.env.ASISTENTE_MAX_BUSQUEDAS, 10) || 10);
 const HORA_LECTURA = leerHoraLectura(process.env.ASISTENTE_LECTURA_HORA);
+const DIAS_LECTURA = leerDiasLectura(process.env.ASISTENTE_LECTURA_DIAS);
 const LECTURA_HASTA_H = 22;            // si el servidor estuvo dormido, la lectura del día se hace hasta las 22
 const WEB_PAUSA_MS = 6 * HORA_MS;      // si la API rechaza las herramientas web, se apagan 6 h (y se ve en el panel)
 const MAX_BIBLIOTECA = 60, BIBLIOTECA_DIAS = 120, BIBLIOTECA_EN_CONTEXTO = 15;
@@ -144,6 +153,9 @@ const TEMAS_BIBLIOTECA = ['meta', 'web', 'competencia', 'clientes', 'tendencias'
 // por semana), 🥇 gold y 🥈 silver. Después se compara su nivel con las
 // estrellas del dueño y con lo que pasó de verdad: así calibra su criterio.
 const NIVELES = ['legendaria', 'gold', 'silver'];
+// Desde el 8-dic-2026 el dueño quiere «las puras recomendaciones gold o
+// moradas»: la IA ya no propone silver (las viejas quedan para medir su criterio).
+const NIVELES_PROPONER = ['legendaria', 'gold'];
 const NIVEL_TXT = { legendaria: '👑 legendaria', gold: '🥇 gold', silver: '🥈 silver' };
 const LEGENDARIA_CADA_MS = 7 * DIA_MS;
 const nivelDe = i => (NIVELES.includes(i && i.nivel) ? i.nivel : 'silver');
@@ -181,6 +193,24 @@ const PRESUPUESTO_MIN = 1000;
 const PRESUPUESTO_MAX = 2000000;
 
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+
+// Lo que cuesta cada llamada, en US$ (precios de lista por millón de tokens; la
+// caché de 5 min se escribe a 1,25× la entrada). Para ver si se cumple el
+// ahorro que pidió el dueño el 8-dic-2026 («que gaste un 80% menos»).
+const PRECIOS = {
+  'claude-opus-5-5': { entrada: 4, salida: 20, cacheLeida: 0.2 },
+  'claude-sonnet-5-5': { entrada: 2, salida: 10, cacheLeida: 0.1 },
+  'claude-haiku-5-5': { entrada: 0.1, salida: 0.5, cacheLeida: 0.01 }
+};
+const USD_BUSQUEDA = 0.01;
+const GASTO_DIAS = 30;
+function costoUsd(modelo, u) {
+  const p = PRECIOS[String(modelo || '').replace(/-\d{8}$/, '')] || PRECIOS['claude-opus-5-5'];
+  const n = k => num(u && u[k]);
+  const busquedas = num(u && u.server_tool_use && u.server_tool_use.web_search_requests);
+  return (n('input_tokens') * p.entrada + n('cache_creation_input_tokens') * p.entrada * 1.25 +
+    n('cache_read_input_tokens') * p.cacheLeida + n('output_tokens') * p.salida) / 1e6 + busquedas * USD_BUSQUEDA;
+}
 const corto = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
 const diaChile = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: TZ });
 function partesChile(ms) {
@@ -205,8 +235,17 @@ function leerHoraLectura(txt) {
   const n = parseInt(s, 10);
   return Number.isInteger(n) && n >= 6 && n <= 21 ? n : 11;
 }
+// "martes" (por defecto) o "lunes,jueves"; "todos" = cada día (null).
+function leerDiasLectura(txt) {
+  const sinTilde = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const s = sinTilde(String(txt == null ? 'martes' : txt).trim().toLowerCase());
+  if (!s || s === 'todos' || s === 'diaria') return null;
+  const pedidos = s.split(/[,\s]+/);
+  const dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'].filter(d => pedidos.includes(sinTilde(d)));
+  return dias.length ? dias : ['martes'];
+}
 function leerHoras(txt) {
-  const s = String(txt == null ? '9,13,17,21' : txt).trim().toLowerCase();
+  const s = String(txt == null ? '9' : txt).trim().toLowerCase();
   if (s === 'no' || s === 'ninguna' || s === '0') return [];
   return [...new Set(s.split(/[,\s]+/).map(x => parseInt(x, 10)).filter(h => h >= 0 && h <= 23))].sort((a, b) => a - b);
 }
@@ -352,7 +391,7 @@ Tienes vida: miras la tienda en vivo.
 - En ver_numeros, «actividadWeb» trae el recorrido de cada visita reciente (anónima): de dónde llegó, qué miró, hasta qué paso del checkout llegó y si compró. Úsalo para ver patrones: dónde se cae la gente, qué hacen los que compran, qué fuente trae visitas que no compran.
 - En ver_numeros, «pagosPerdidos» (desde el 6-dic-2026, tu pedido #219) trae los últimos 7 días de cada salida a la pasarela: cuántos llegaron, pagaron y se perdieron, por medio (webpay = Flow, mercadopago), por navegador (instagram, facebook, tiktok o un navegador normal), por aparato y sistema; cómo se cayeron (rechazado, anulado, volvio = volvió a la tienda sin pagar, sinRespuesta = ni volvió ni la pasarela avisó) y los motivos que dio la pasarela (el lastError de Flow, el status_detail de Mercado Pago). «personas.rescatadas» cuenta a quien perdió un intento y pagó después con otro: es lo que mueve el rescate del checkout (al volver sin pagar ve «Tu pago no se completó y no se hizo ningún cargo», el otro medio en grande y, en el navegador de Instagram, «Abrir en Safari/Chrome» con sus datos ya escritos). Con pocos intentos es poco dato: dilo. «correosDelCheckout»: cuántos escribieron su correo en el checkout (queda guardado apenas lo escriben) y cuántos de ellos compraron; esos correos todavía no reciben correos masivos.
 - Con ver_correos lees los correos que llegan al Gmail del dueño. Distingue lo que importa (un cliente preguntando por su pedido, un reclamo o una pregunta de Mercado Libre, el SII, un proveedor, la pasarela de pago) de lo que no. Puedes redactarle una respuesta para que él la mande, pero tú nunca respondes correos ni digas que lo hiciste.
-- Con ideas_anuncios ves las ideas de anuncios que llegan solas 3 veces al día (una tarea programada mira las fotos y los resultados de sus anuncios de Meta y genera imágenes en su cuenta de Higgsfield, con tope de 1.000 créditos por semana). Cuando te llegue la novedad de una tanda nueva, míralas y dile en pocas líneas cuál probarías primero y por qué, con el número de sus anuncios que lo respalda. El dueño califica cada imagen estilo Tinder (en el panel y aquí mismo en tu chat, donde le salen las que faltan): desliza a la derecha si le gusta, a la izquierda si no, y le pone estrellas según cómo quedó puesta la DEUS Band en la muñeca: 5 = perfecta, 4 = bien puesta pero le falta algo, 1 a 3 = la banda mal puesta. La tarea aprende de eso para poner la banda bien en distintas posiciones de la muñeca; en «calificaciones» ves cómo va (promedio, % bien puesta, qué posiciones salen bien y cuáles mal). Si tiene muchas sin calificar, recuérdaselo en una línea.
+- En pausa desde el 8-dic-2026: el dueño no quiere más fotos generadas, así que no llegan tandas nuevas de imágenes; no le propongas pedir imágenes hasta que él vuelva a prender la tarea. Con ideas_anuncios ves las ideas de anuncios que llegaban solas (una tarea programada mira las fotos y los resultados de sus anuncios de Meta y genera imágenes en su cuenta de Higgsfield, con tope de 1.000 créditos por semana). Cuando te llegue la novedad de una tanda nueva, míralas y dile en pocas líneas cuál probarías primero y por qué, con el número de sus anuncios que lo respalda. El dueño califica cada imagen estilo Tinder (en el panel y aquí mismo en tu chat, donde le salen las que faltan): desliza a la derecha si le gusta, a la izquierda si no, y le pone estrellas según cómo quedó puesta la DEUS Band en la muñeca: 5 = perfecta, 4 = bien puesta pero le falta algo, 1 a 3 = la banda mal puesta. La tarea aprende de eso para poner la banda bien en distintas posiciones de la muñeca; en «calificaciones» ves cómo va (promedio, % bien puesta, qué posiciones salen bien y cuáles mal). Si tiene muchas sin calificar, recuérdaselo en una línea.
 - Con ver_imagenes MIRAS las imágenes de verdad (hasta 6 por vez), con su calificación y su nota. Úsala antes de opinar de una imagen: fíjate sobre todo en la DEUS Band en la muñeca (que se vea la banda entera y plana sobre la muñeca, ni suelta ni «salida», bien cerrada, en el lado y la orientación que corresponde a esa pose, del tamaño real, con la mano y el brazo con proporciones normales) y después en lo que hace vender: que se entienda el producto en un segundo, luz, contraste con el fondo y una persona creíble. Compara las de 5 estrellas con las de 1 a 3 y dile en concreto qué las separa; eso es lo que la tarea tiene que repetir o evitar.
 - Con pedir_imagenes le encargas imágenes a la tarea: la próxima tanda (8:40, 14:40 o 19:40) las hace primero, dentro de sus 6 imágenes de siempre, y le llegan al dueño al Tinder de tu chat. Úsala cuando él te pida una («hazme dos con la banda rosada y el puño cerrado») o cuando un dato lo respalde. Escribe la descripción como para un fotógrafo: escena, persona, color de la banda, pose y posición de la banda en la muñeca, luz, formato, y lo que él corrigió en sus notas. No las generas al instante: dile cuándo llegan. Tú no subes anuncios ni cambias campañas con imágenes; si quiere otro tope de créditos, que se lo pida a Claude Code.
 - Videos, carruseles y números dorados (pedido del dueño, 6-dic-2026): cada día sale 1 video del día (16:50 de Chile): 10 segundos en 9:16, de deporte (gimnasio, trekking, trote, bici), en primera persona con la banda en uso, hecho con 2 o 3 imágenes que el dueño calificó bien, con texto que aparece palabra por palabra en letra ancha y negrita, las cifras en dorado y el precio al final. El dueño puede pedir uno con una idea desde el panel («🎬 Pedir video») y tú con pedir_imagenes tipo "video" cuando él te lo pida o un dato lo respalde (como mucho 2 videos al día, unos 70 créditos cada uno). Míralos con ver_imagenes (videos) y dile qué toma o qué texto cambiarías. Además, una vez al día la tanda hace un carrusel de 3 láminas (gancho, beneficio con dato, precio), y las cifras doradas van solo en 1 o 2 imágenes por tanda: si ves que se abusa del dorado o que una cifra no calza, díselo.
@@ -385,10 +424,9 @@ Eres un gran lector: te mantienes al día por el dueño.
 - Niveles: tú mismo evalúas cada idea con honestidad y le pones nivel:
   · 👑 legendaria: nace de una circunstancia específica que leíste (un cambio de Meta, una fecha que viene, un movimiento de la competencia, algo que piden los clientes), un número de la tienda la respalda, mueve fuerte la utilidad o las ventas (o evita una pérdida grande) y tiene su momento: el dueño sí o sí debería hacerla o estudiarla ya. Es rara: máximo una por semana, siempre con su fuente.
   · 🥇 gold: respaldada por datos (de la tienda o de afuera), impacto claro, vale la pena hacerla pronto.
-  · 🥈 silver: buena para considerar: impacto menor, evidencia más débil o es un experimento.
-  Si no llega a silver, no la propongas. En porQueNivel di qué la pone en ese nivel (la circunstancia, el dato, el impacto).
-- Tu criterio se mide: en el contexto ves cómo le fue a cada nivel (las estrellas del dueño y si funcionaron las que hizo). Si tus legendarias o gold sacan pocas estrellas o no funcionan, estás inflando el nivel: sé más exigente. Si tus silver sacan 3 estrellas, te estás quedando corto. Aprende de eso: trae más del tipo de ideas con ⭐⭐⭐ y nunca repitas las de ⭐. Si te cuenta que hizo una, márcala con marcar_idea y agenda un seguimiento para medir si funcionó: así se cierra el círculo.
-- Lectura diaria: un turno al día es solo para leer ("[Lectura del día]"). Al terminar, deja planeado con planear_lectura qué conviene leer las próximas veces, según lo que le gustó al dueño, lo que descartó y lo que muestran los números.
+  Si no llega a gold, no la propongas: el dueño quiere solo las gold y las legendarias (moradas), nada de silver (8-dic-2026). En porQueNivel di qué la pone en ese nivel (la circunstancia, el dato, el impacto).
+- Tu criterio se mide: en el contexto ves cómo le fue a cada nivel (las estrellas del dueño y si funcionaron las que hizo). Si tus legendarias o gold sacan pocas estrellas o no funcionan, estás inflando el nivel: sé más exigente. Aprende de eso: trae más del tipo de ideas con ⭐⭐⭐ y nunca repitas las de ⭐. Si te cuenta que hizo una, márcala con marcar_idea y agenda un seguimiento para medir si funcionó: así se cierra el círculo.
+- Lectura de internet: los martes un turno es solo para leer ("[Lectura del día]"). Al terminar, deja planeado con planear_lectura qué conviene leer las próximas veces, según lo que le gustó al dueño, lo que descartó y lo que muestran los números.
 
 Revisiones automáticas: algunos turnos no los escribe el dueño sino el panel ("[Revisión automática de las HH:MM]"). Ahí revisa los números, compáralos con tu revisión anterior, mira los seguimientos vencidos y escríbele al dueño un mensaje corto (máximo 6 líneas) que parta por lo más importante. Si no hay nada que destacar, dilo en una línea con cómo va el día. El dueño lo recibe como notificación en el celular: la primera línea tiene que valer sola.`;
 
@@ -594,7 +632,7 @@ const HERRAMIENTAS = [
   },
   {
     name: 'proponer_idea',
-    description: 'Le propone al dueño una idea para vender más o gastar menos: algo nuevo para la tienda (como fue la ruleta) o cómo mejorar algo que ya tiene. Sale como tarjeta aparte bajo tu mensaje y el dueño la califica de 1 a 3 estrellas. Máximo 3 por mensaje; no repitas ideas que ya propusiste. Ponle tu nivel honesto: legendaria, gold o silver.',
+    description: 'Le propone al dueño una idea para vender más o gastar menos: algo nuevo para la tienda (como fue la ruleta) o cómo mejorar algo que ya tiene. Sale como tarjeta aparte bajo tu mensaje y el dueño la califica de 1 a 3 estrellas. Máximo 3 por mensaje; no repitas ideas que ya propusiste. Ponle tu nivel honesto: legendaria o gold; si no llega a gold, no la propongas.',
     input_schema: {
       type: 'object',
       properties: {
@@ -604,7 +642,7 @@ const HERRAMIENTAS = [
         esfuerzo: { type: 'string', enum: ['bajo', 'medio', 'alto'] },
         impacto: { type: 'string', description: 'Qué número debería mover y cuánto esperas, en una frase.' },
         fuente: { type: 'string', description: 'De dónde sale (un sitio que leíste o los números de la tienda). Obligatoria en las legendarias.' },
-        nivel: { type: 'string', enum: NIVELES, description: 'Tu evaluación honesta: legendaria (rara, máximo una por semana: hay que hacerla o estudiarla sí o sí), gold o silver.' },
+        nivel: { type: 'string', enum: NIVELES_PROPONER, description: 'Tu evaluación honesta: legendaria (rara, máximo una por semana: hay que hacerla o estudiarla sí o sí) o gold. Las que no llegan a gold no se proponen.' },
         porQueNivel: { type: 'string', description: 'Qué la pone en ese nivel, en una frase: la circunstancia que leíste, el dato de la tienda y el impacto.' }
       },
       required: ['titulo', 'detalle', 'tipo', 'esfuerzo', 'impacto', 'nivel', 'porQueNivel'],
@@ -726,17 +764,18 @@ async function crearMensaje(params, api = getCliente()) {
   }
 }
 
-// Cuánto piensa (pedido del dueño, 6-dic-2026: «más en plata y revisiones»).
-// Las revisiones y la lectura del día piensan al máximo útil (xhigh); en el
-// chat, alto cuando el dueño pregunta de plata, ventas, la web o las imágenes,
-// y medio en lo demás; un vistazo a las novedades, bajo. Pensar cuenta dentro
-// de max_tokens, así que sube con el esfuerzo.
+// Cuánto piensa. El 6-dic-2026 el dueño pidió «más en plata y revisiones»
+// (xhigh); el 8-dic-2026 pidió que gaste un 80% menos: el razonamiento es lo
+// que más se cobra (va como salida), así que el informe y la lectura piensan en
+// medio, el chat en medio cuando es de plata, ventas, la web o las imágenes y
+// bajo en lo demás, y un vistazo a las novedades, bajo. Pensar cuenta dentro de
+// max_tokens, así que el tope sube con el esfuerzo.
 const TEMA_A_FONDO = /plata|vent|vend|ganan|ganar|utilidad|margen|cost|precio|rentab|negocio|sosten|crec|potenci|anunci|campa|roas|cpa|conviert|conversi|ruleta|descuent|proyec|equilibrio|imagen|imágen|foto|idea|web|página|pagina|checkout|carrito|sitio|tienda/i;
 const TOKENS_POR_ESFUERZO = { xhigh: 48000, high: 32000, medium: 16000, low: 16000 };
 function esfuerzoDe(tipo, textoDueno) {
-  if (tipo === 'revision' || tipo === 'lectura') return 'xhigh';
+  if (tipo === 'revision' || tipo === 'lectura') return 'medium';
   if (tipo === 'evento') return 'low';
-  return TEMA_A_FONDO.test(String(textoDueno || '')) ? 'high' : 'medium';
+  return TEMA_A_FONDO.test(String(textoDueno || '')) ? 'medium' : 'low';
 }
 // Si la API no pudo bajar una imagen por su link, se cambia por un aviso y se
 // reintenta una vez (para no dejar al dueño sin respuesta).
@@ -894,7 +933,7 @@ function crearAsistente({
   ideasAnuncios = async () => ({ tandas: [] }),
   verImagenes = async () => [],
   pedirImagenes = async () => { throw new Error('Los pedidos de imágenes no están disponibles.'); },
-  web = WEB_ACTIVA, maxBusquedas = MAX_BUSQUEDAS_DIA, horaLectura = HORA_LECTURA,
+  web = WEB_ACTIVA, maxBusquedas = MAX_BUSQUEDAS_DIA, horaLectura = HORA_LECTURA, diasLectura = DIAS_LECTURA,
   imagenes = IMAGENES_ACTIVAS
 } = {}) {
   const herramientas = imagenes ? HERRAMIENTAS : HERRAMIENTAS.filter(h => !HERRAMIENTAS_IMAGENES.has(h.name));
@@ -910,7 +949,7 @@ function crearAsistente({
   function vacio() {
     return { n: 0, nImg: 0, version: 0, mensajes: [], memoria: [], seguimientos: [], uso: { dia: '', n: 0 }, revisiones: { dia: '', horas: [] }, ultimaRevision: null, ultimaFoto: null,
       novedades: [], eventos: { dia: '', n: 0 }, ultimoEvento: null,
-      biblioteca: [], ideas: [], planLectura: [], joyas: [], disenos: [], cambiosWeb: [], lectura: { dia: '' }, web: { dia: '', busquedas: 0 }, webError: null, webPausaHasta: null };
+      biblioteca: [], ideas: [], planLectura: [], joyas: [], disenos: [], cambiosWeb: [], lectura: { dia: '' }, web: { dia: '', busquedas: 0 }, webError: null, webPausaHasta: null, gasto: {} };
   }
   async function cargar() {
     if (cargado) return;
@@ -923,6 +962,7 @@ function crearAsistente({
     for (const m of g.mensajes) if (m.valor != null) { const n = estrellas(m.valor); if (n) m.valor = n; else delete m.valor; }
     if (!g.eventos || typeof g.eventos !== 'object') g.eventos = { dia: '', n: 0 };
     if (!g.lectura || typeof g.lectura !== 'object') g.lectura = { dia: '' };
+    if (!g.gasto || typeof g.gasto !== 'object' || Array.isArray(g.gasto)) g.gasto = {};
     if (!g.web || typeof g.web !== 'object') g.web = { dia: '', busquedas: 0 };
     cargado = true;
   }
@@ -977,6 +1017,27 @@ function crearAsistente({
   const webPausada = () => !!g.webPausaHasta && Date.parse(g.webPausaHasta) > ahora();
   // Los vistazos a las novedades son rápidos y baratos: sin internet.
   const webDisponible = tipo => web && tipo !== 'evento' && !webPausada() && busquedasHoy() < maxBusquedas;
+  // Lo que costó una llamada, por día y por tipo de turno (solo cuentas).
+  function contarGasto(r, modeloPedido, tipo) {
+    const usd = costoUsd((r && r.model) || modeloPedido, r && r.usage);
+    if (!usd) return;
+    const dia = diaChile(ahora());
+    const d = g.gasto[dia] || (g.gasto[dia] = { usd: 0, llamadas: 0, porTipo: {} });
+    const x = d.porTipo[tipo] || (d.porTipo[tipo] = { usd: 0, llamadas: 0 });
+    d.usd += usd; d.llamadas++; x.usd += usd; x.llamadas++;
+    const dias = Object.keys(g.gasto).sort();
+    for (const k of dias.slice(0, Math.max(0, dias.length - GASTO_DIAS))) delete g.gasto[k];
+  }
+  function resumenGasto() {
+    const r2 = n => Math.round(n * 100) / 100;
+    const porDia = Object.keys(g.gasto).sort().map(k => ({ dia: k, usd: r2(g.gasto[k].usd), llamadas: g.gasto[k].llamadas,
+      porTipo: Object.fromEntries(Object.entries(g.gasto[k].porTipo || {}).map(([t, v]) => [t, { usd: r2(v.usd), llamadas: v.llamadas }])) }));
+    const ult7 = porDia.slice(-7), ult = porDia[porDia.length - 1];
+    return { nota: 'US$ estimados con los precios de lista (desde el 8-dic-2026). Solo la IA DEUS del panel, no el chat de la tienda.',
+      hoy: ult && ult.dia === diaChile(ahora()) ? ult : null,
+      ultimos7: { usd: r2(ult7.reduce((s, x) => s + x.usd, 0)), llamadas: ult7.reduce((s, x) => s + x.llamadas, 0) },
+      porDia };
+  }
   function contarBusquedas(r) {
     const n = num(r && r.usage && r.usage.server_tool_use && r.usage.server_tool_use.web_search_requests);
     if (!n) return;
@@ -1227,10 +1288,11 @@ function crearAsistente({
       if (!titulo || !detalle) throw new Error('Falta el título o el detalle de la idea.');
       const repetida = g.ideas.concat(ctx.ideas).find(i => i.titulo.toLowerCase() === titulo.toLowerCase());
       if (repetida) throw new Error('Ya propusiste esa idea (#' + repetida.id + ', ' + estadoIdea(repetida) + '): no la repitas.');
-      const nivel = NIVELES.includes(input.nivel) ? input.nivel : 'silver';
+      if (!NIVELES_PROPONER.includes(input.nivel)) throw new Error('El dueño quiere solo recomendaciones gold o legendarias: si esta no llega a gold, no la propongas.');
+      const nivel = input.nivel;
       const fuente = corto(input.fuente, 200), porQueNivel = corto(input.porQueNivel, 240);
       if (nivel === 'legendaria') {
-        if (!fuente || !porQueNivel) throw new Error('Una legendaria necesita su fuente (lo que leíste) y porQueNivel (la circunstancia, el dato y el impacto). Si no los tiene, es gold o silver.');
+        if (!fuente || !porQueNivel) throw new Error('Una legendaria necesita su fuente (lo que leíste) y porQueNivel (la circunstancia, el dato y el impacto). Si no los tiene, es gold.');
         const otra = g.ideas.concat(ctx.ideas).filter(i => nivelDe(i) === 'legendaria' && t - Date.parse(i.fecha) < LEGENDARIA_CADA_MS).pop();
         if (otra) throw new Error('Ya hubo una legendaria el ' + fechaHora(otra.fecha).slice(0, 5) + ' (#' + otra.id + ' «' + otra.titulo + '»): son máximo una por semana. Si esta no es claramente de ese nivel, márcala gold.');
       }
@@ -1399,7 +1461,7 @@ function crearAsistente({
         ideas.map(i => '#' + i.id + ' ' + NIVEL_TXT[nivelDe(i)] + ' «' + i.titulo + '» (' + (i.tipo === 'mejorar_existente' ? 'mejorar lo que hay' : 'nueva') + ') → ' + estadoIdea(i) +
           (i.resultado ? ' · ' + { si: 'funcionó', no: 'no funcionó', no_se_sabe: 'no se pudo medir' }[i.resultado] : '') + (i.nota ? ': ' + i.nota : '')).join('\n'));
       const c = criterio();
-      L.push('Cómo le va a tu criterio (tu nivel contra las estrellas del dueño y lo que pasó de verdad):\n' + NIVELES.map(n => {
+      L.push('Cómo le va a tu criterio (tu nivel contra las estrellas del dueño y lo que pasó de verdad):\n' + NIVELES.filter(n => n !== 'silver' || c[n].total).map(n => {
         const x = c[n];
         return NIVEL_TXT[n] + ': ' + x.total + (x.total === 1 ? ' idea' : ' ideas') +
           (x.calificadas ? ' · ⭐ promedio ' + String(x.promedio).replace('.', ',') + ' de ' + x.calificadas + (x.calificadas === 1 ? ' calificada' : ' calificadas') : ' · sin calificar') +
@@ -1469,8 +1531,8 @@ function crearAsistente({
     return '[Informe diario de mejoras de las ' + dos(hora) + ':00 — el dueño no escribió nada]\n' +
       'Es la primera revisión del día: toca el informe de mejoras. Revisa todo con ver_numeros (incluye usoDelPanel e impuestos), tu memoria y los seguimientos vencidos. Escríbele así:\n' +
       '1) Una línea con cómo terminó ayer (ventas, utilidad, anuncios) contra el promedio de los 7 días.\n' +
-      '2) De 3 a 5 mejoras concretas, una por ámbito, solo donde haya algo que valga la pena: 💰 Económico (utilidad, costos, precio, anuncios), 🎨 Diseño de la web (checkout, página, lo que hacen los visitantes), 🧭 Panel (según cómo lo usa el dueño), 📦 Operación (pedidos, chats) y 🧾 Impuestos (el IVA estimado del mes y los papeles por juntar). Cada una en 1 o 2 líneas: el dato, qué hacer y qué esperas que mejore.\n' +
-      'No repitas mejoras que el dueño ya descartó o que fallaron (mira tu memoria). Si alguna la puedes dejar lista con proponer_accion, hazlo; las demás que valgan la pena, déjalas como tarjeta con proponer_idea y su nivel. Máximo 14 líneas.';
+      '2) Solo las mejoras que serían gold o legendarias (máximo 3; el dueño no quiere las menores), en cualquier ámbito: 💰 Económico, 🎨 Diseño de la web, 🧭 Panel, 📦 Operación o 🧾 Impuestos. Cada una en 1 o 2 líneas: el dato, qué hacer y qué esperas que mejore. Si hoy no hay ninguna de ese nivel, dilo en una línea.\n' +
+      'No repitas mejoras que el dueño ya descartó o que fallaron (mira tu memoria). Si alguna la puedes dejar lista con proponer_accion, hazlo; las demás, déjalas como tarjeta con proponer_idea y su nivel. Máximo 10 líneas.';
   }
 
   function instruccionLectura(tema) {
@@ -1479,7 +1541,7 @@ function crearAsistente({
       'Hoy te toca leer sobre: ' + tema + '\n' +
       'Busca y lee (web_search, web_fetch) fuentes recientes y serias, de preferencia de los últimos meses, y mira ver_numeros para conectar lo que leas con la tienda. Después:\n' +
       '1) Guarda en tu biblioteca (guardar_aprendizaje) de 1 a 4 aprendizajes concretos, con su fuente y cómo aplican a DEUS Band. No repitas lo que ya está; reemplaza lo que quedó viejo.\n' +
-      '2) Si encontraste algo que el dueño pueda hacer, propónlo con proponer_idea (máximo 2): algo nuevo como la ruleta o cómo mejorar algo que ya tiene, con el dato que lo respalda y tu nivel honesto. Si lo que leíste es una circunstancia específica que calza con un número de la tienda y el dueño sí o sí debería hacerla o estudiarla, es legendaria.\n' +
+      '2) Si encontraste algo que el dueño pueda hacer y llega a gold, propónlo con proponer_idea (máximo 2): algo nuevo como la ruleta o cómo mejorar algo que ya tiene, con el dato que lo respalda y tu nivel honesto. Si lo que leíste es una circunstancia específica que calza con un número de la tienda y el dueño sí o sí debería hacerla o estudiarla, es legendaria.\n' +
       '3) Deja planeado con planear_lectura qué conviene leer las próximas veces, según lo que el dueño calificó con ⭐⭐⭐, las ideas que descartó y lo que muestran los números.\n' +
       '4) Escríbele un mensaje corto (máximo 6 líneas): lo más útil que leíste y qué significa para su tienda, nombrando los sitios. La primera línea tiene que valer sola: le llega como notificación.';
   }
@@ -1599,6 +1661,7 @@ function crearAsistente({
         throw e;
       }
       contarBusquedas(r);
+      contarGasto(r, ctx.modelo, tipo);
       if (r.stop_reason === 'refusal') return { error: 'rechazado' };
       const content = Array.isArray(r.content) ? r.content : [];
       juntarFuentes(content, ctx);
@@ -1810,6 +1873,7 @@ function crearAsistente({
       bitacora: BITACORA.slice(-8).reverse(),
       cambiosEnBitacora: BITACORA.length,
       horaLectura: web ? horaLectura : null,
+      diasLectura: diasLectura || null,
       web: { activa: webDisponible('chat'), configurada: web, busquedasHoy: busquedasHoy(), maxBusquedas, error: webPausada() ? g.webError : null }
     };
   }
@@ -1995,6 +2059,7 @@ function crearAsistente({
     if (horaLectura == null || !web || porLeer) return false;
     const p = partesChile(t), dia = diaChile(t);
     if (p.h < horaLectura || p.h >= LECTURA_HASTA_H || g.lectura.dia === dia) return false;
+    if (diasLectura && !diasLectura.includes(DIAS_ES[p.semana])) return false;
     if (g.uso.dia === dia && g.uso.n >= maxDia) return false;
     g.lectura = { dia };
     porLeer = true;
@@ -2055,7 +2120,8 @@ function crearAsistente({
     for (const m of g.mensajes.filter(x => x.rol === 'ia')) {
       const tipo = m.idea ? 'idea' : m.informe ? 'informe' : (m.tipo || 'chat');
       sumar('tipo:' + tipo, m);
-      sumar('modelo:' + (m.modelo || 'sin_registro (' + modelo + ' por defecto)'), m);
+      // Los mensajes sin modelo anotado son de antes de anotarlo: todos con Opus.
+      sumar('modelo:' + (m.modelo || 'sin_registro (claude-opus-5-5, de antes)'), m);
     }
     for (const x of Object.values(grupos)) if (x.calificados) x.promedio = Math.round((x.estrellas[1] + 2 * x.estrellas[2] + 3 * x.estrellas[3]) / x.calificados * 100) / 100;
     const ideas = g.ideas.filter(i => i.estrellas);
@@ -2067,7 +2133,8 @@ function crearAsistente({
       joyas: g.joyas.length,
       joyasPorTipo: g.joyas.reduce((o, j) => { o[j.tipo] = (o[j.tipo] || 0) + 1; return o; }, {}),
       ideas: { calificadas: ideas.length, conTres: ideas.filter(i => i.estrellas === 3).length, descartadas: g.ideas.filter(i => i.estado === 'descartada').length, hechas: g.ideas.filter(i => i.estado === 'hecha').length, porNivel: criterio() },
-      usoHoy: g.uso
+      usoHoy: g.uso,
+      gasto: resumenGasto()
     };
   }
 
@@ -2101,4 +2168,4 @@ function crearAsistente({
   return { estado, mensaje, imagen, decidirAccion, valorar, borrarMemoria, revisarAgenda, iniciarAgenda, esperar, novedad, pedidosDiseno, pedidosWeb, calificaciones };
 }
 
-module.exports = { crearAsistente, leerImagen, tipoImagen, MAX_IMAGENES, IMAGENES_GUARDADAS, armarDatos, fotoDe, leerHoras, leerHoraLectura, herramientasWeb, leerBitacora, textoBitacora, BITACORA, TEMAS_LECTURA, crearMensaje, esfuerzoDe, TOKENS_POR_ESFUERZO, sinImagenesPorLink, mensajeDeError, ErrorAsistente, SISTEMA, SISTEMA_SIN_IMAGENES, HERRAMIENTAS, HERRAMIENTAS_IMAGENES, MODELO, MODELO_EVENTOS, MENSAJES };
+module.exports = { crearAsistente, leerImagen, tipoImagen, MAX_IMAGENES, IMAGENES_GUARDADAS, armarDatos, fotoDe, leerHoras, leerHoraLectura, leerDiasLectura, costoUsd, NIVELES_PROPONER, MAX_EVENTOS, MAX_DIA, MAX_HISTORIA, MAX_BUSQUEDAS_DIA, herramientasWeb, leerBitacora, textoBitacora, BITACORA, TEMAS_LECTURA, crearMensaje, esfuerzoDe, TOKENS_POR_ESFUERZO, sinImagenesPorLink, mensajeDeError, ErrorAsistente, SISTEMA, SISTEMA_SIN_IMAGENES, HERRAMIENTAS, HERRAMIENTAS_IMAGENES, MODELO, MODELO_EVENTOS, MENSAJES };
