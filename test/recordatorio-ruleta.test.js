@@ -275,7 +275,7 @@ test('el correo dice qué pasa: vence, el premio mejorado, el código y cómo da
   assert.ok(email.htmlRecordatorioRuleta(dc).includes('a tu correa extra le sumamos un 10% de descuento'));
 
   const ultimo = { ...d, vez: 2, horasQuedan: 6 };
-  assert.strictEqual(email.asuntoRecordatorioRuleta(ultimo.codigos, 2, 6), '⏰ Último aviso: tu código DEUS vence en 6 horas');
+  assert.strictEqual(email.asuntoRecordatorioRuleta(ultimo.codigos, 2, 6), '🚨🔥 Último aviso: tu código DEUS vence en 6 horas');
   assert.ok(email.htmlRecordatorioRuleta(ultimo).includes('Te quedan <b>6 horas</b>'));
 });
 

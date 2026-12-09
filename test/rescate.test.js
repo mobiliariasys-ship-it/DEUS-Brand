@@ -147,7 +147,7 @@ test('los dos correos: botón con el descuento aplicado y su marca, precio con l
   assert.ok(h1.includes('mañana a las 12:00') && h2.includes('Último aviso: quedan 15 horas'));
   for (const h of [h1, h2]) assert.ok(h.includes(baja.link('a@ejemplo.cl')));
   assert.strictEqual(email.asuntoRescate(1, chile(4, 12), chile(3, 15)), '🎁 Te guardamos $10.000 OFF en tu DEUS Band (hasta mañana a mediodía)');
-  assert.strictEqual(email.asuntoRescate(2, chile(4, 12), chile(4, 10)), '⏰ Último aviso: tu descuento de $10.000 en la DEUS Band vence hoy a las 12:00');
+  assert.strictEqual(email.asuntoRescate(2, chile(4, 12), chile(4, 10)), '🚨🔥 Último aviso: tu descuento de $10.000 en la DEUS Band vence hoy a las 12:00');
 });
 
 test('servidor y panel: rutas con la clave, el último aviso sale solo y el botón está en la ruleta', () => {

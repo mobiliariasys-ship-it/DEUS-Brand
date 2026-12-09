@@ -1174,17 +1174,17 @@ function asuntoRecordatorioRuleta(codigos, vez, horasQuedan) {
   const lista = codigos || [];
   if (vez === 2) {
     const h = Math.max(1, Number(horasQuedan) || 1);
-    return `⏰ Último aviso: ${lista.length > 1 ? 'tus códigos DEUS vencen' : 'tu código DEUS vence'} en ${h} ${h === 1 ? 'hora' : 'horas'}`;
+    return `🚨🔥 Último aviso: ${lista.length > 1 ? 'tus códigos DEUS vencen' : 'tu código DEUS vence'} en ${h} ${h === 1 ? 'hora' : 'horas'}`;
   }
   if (lista.length > 1) return lista.some(c => c.premio && (c.premio.mejoradoDe || c.premio.pctExtra))
-    ? '⏰ Tus códigos DEUS vencen pronto: te mejoramos los premios'
-    : '⏰ Tus códigos DEUS vencen pronto';
+    ? '🔥🎁 Tus códigos DEUS vencen pronto: te mejoramos los premios ⏰'
+    : '🔥 Tus códigos DEUS vencen pronto ⏰';
   const p = (lista[0] && lista[0].premio) || {}, a = (lista[0] && lista[0].antes) || {};
-  if (p.mejoradoDe) return `⏰ Tu código DEUS vence pronto: te subimos el premio a ${p.etiqueta}`;
+  if (p.mejoradoDe) return `🔥🎁 Te subimos el premio a ${p.etiqueta} · tu código vence pronto ⏰`;
   if (p.pctExtra) return a.tipo === 'tapones'
-    ? `⏰ Tus tapones de regalo vencen pronto: te sumamos ${p.pctExtra}% OFF`
-    : `⏰ Tu correa extra vence pronto: te sumamos ${p.pctExtra}% OFF`;
-  return `⏰ Tu código DEUS vence pronto: no pierdas tu ${p.etiqueta || 'premio'}`;
+    ? `🔥💸 +${p.pctExtra}% OFF a tus tapones de regalo · vencen pronto ⏰`
+    : `🔥💸 +${p.pctExtra}% OFF a tu correa extra · vence pronto ⏰`;
+  return `🔥🎁 No pierdas tu ${p.etiqueta || 'premio'} · tu código DEUS vence pronto ⏰`;
 }
 function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan, email }) {
   const { precioBanda } = require('./precio');
@@ -1328,7 +1328,7 @@ function asuntoRescate(vez, vence, enviado = Date.now()) {
   const dia = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
   const cuando = dia(vence) === dia(enviado) ? 'hoy' : 'mañana';
   return vez === 2
-    ? `⏰ Último aviso: tu ${o.desc} en la DEUS Band vence ${cuando} a las 12:00`
+    ? `🚨🔥 Último aviso: tu ${o.desc} en la DEUS Band vence ${cuando} a las 12:00`
     : `🎁 Te guardamos ${o.corto} en tu DEUS Band (hasta ${cuando} a mediodía)`;
 }
 function htmlRescate({ codigo, vence, email, vez }, enviado = Date.now()) {
