@@ -271,7 +271,7 @@ test('el correo dice qué pasa: vence, el premio mejorado, el código y cómo da
   const gc = await y.s.girar('lalo@gmail.com');
   y.ir(5 * H);
   const dc = await y.s.prepararRecordatorio(gc.paraCorreo.codigo, 1);
-  assert.match(email.asuntoRecordatorioRuleta(dc.codigos, 1), /correa extra.*10% OFF/i);
+  assert.match(email.asuntoRecordatorioRuleta(dc.codigos, 1), /10% OFF.*correa extra/i);
   assert.ok(email.htmlRecordatorioRuleta(dc).includes('a tu correa extra le sumamos un 10% de descuento'));
 
   const ultimo = { ...d, vez: 2, horasQuedan: 6 };
