@@ -30,13 +30,14 @@ function servicio(cartola) {
   return { s, datos, avanzar: ms => { t += ms; } };
 }
 
-test('la cartola del repositorio: 4 devoluciones en septiembre y 4 en octubre, sin nombres', () => {
+test('la cartola del repositorio: 4 devoluciones en septiembre y 4 en octubre y 5 en noviembre, sin nombres', () => {
   const c = dv.leerCartolas();
-  assert.deepStrictEqual(c.meses, ['2026-07', '2026-09', '2026-10']);
+  assert.deepStrictEqual(c.meses, ['2026-07', '2026-09', '2026-10', '2026-11']);
   const suma = mes => c.devoluciones.filter(d => d.fecha.startsWith(mes)).reduce((a, d) => a + d.monto, 0);
-  assert.strictEqual(c.devoluciones.length, 8);
+  assert.strictEqual(c.devoluciones.length, 13);
   assert.strictEqual(suma('2026-09'), 235960);
   assert.strictEqual(suma('2026-10'), 257660);
+  assert.strictEqual(suma('2026-11'), 344950);
   assert.ok(c.devoluciones.every(d => d.origen === 'cartola' && dv.fechaValida(d.fecha)));
   // El repositorio es público: en estos archivos va solo fecha, monto y una
   // nota genérica. Nada de "Transf. para <nombre>", RUT ni números de cuenta.
