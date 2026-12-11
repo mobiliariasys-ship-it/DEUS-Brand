@@ -112,3 +112,29 @@ test('cada pedido muestra su estado y el botón solo si hay link; los nombres va
   assert.ok(!f3.includes('javascript:'), 'un link que no es https no se pone');
   assert.strictEqual(els['ped-por-enviar'].textContent, '1 por enviar');
 });
+
+// Varios pedidos en el mismo carro de Starken (pedido del dueño, 11-dic-2026:
+// "cuando agrego al carro no me deja agregar otro fácilmente"). El carro de
+// Starken vive en la pestaña, así que cada botón lleva su pedido primero y
+// después los demás por enviar (del más antiguo al más nuevo).
+test('con varios por enviar, cada botón a Starken lleva todos: el suyo primero', () => {
+  const decodificar = link => JSON.parse(Buffer.from(link.split('#deus=')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+  const cliente = n => ({ name: 'Cliente Inventado ' + n, email: n.toLowerCase() + '@ejemplo.cl', phone: '+56911111111', rut: '' });
+  const lista = pp.armar([
+    pedido({ preference_id: 'a', created_at: '2026-12-01T10:00:00Z', customer: cliente('Uno') }),
+    pedido({ preference_id: 'b', created_at: '2026-12-02T10:00:00Z', status: 'pending', customer: cliente('Dos') }), // sin pagar
+    pedido({ preference_id: 'c', created_at: '2026-12-03T10:00:00Z', customer: cliente('Tres') }),
+    pedido({ preference_id: 'd', created_at: '2026-12-04T10:00:00Z', customer: cliente('Cuatro') })
+  ], []);
+  const por = id => lista.find(p => p.id === id);
+  const apellidos = link => { const d = decodificar(link); return [d.apellido].concat((d.cola || []).map(x => x.apellido)); };
+  assert.deepStrictEqual(apellidos(por('c').starken), ['Inventado Tres', 'Inventado Uno', 'Inventado Cuatro']);
+  assert.deepStrictEqual(apellidos(por('a').starken), ['Inventado Uno', 'Inventado Tres', 'Inventado Cuatro']);
+  assert.ok(!apellidos(por('d').starken).includes('Inventado Dos'), 'el sin pagar no va');
+  assert.strictEqual(por('b').starken, null);
+  // Un marcador de antes de la lista usa lo de arriba, que es el pedido del botón.
+  assert.strictEqual(decodificar(por('d').starken).email, 'cuatro@ejemplo.cl');
+  // Con uno solo por enviar, el link es el de siempre (sin "cola").
+  const solo = pp.armar([pedido({ preference_id: 'x' })], []);
+  assert.strictEqual(decodificar(solo[0].starken).cola, undefined);
+});

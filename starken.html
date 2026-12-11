@@ -24,7 +24,10 @@
      "Domicilio", escribe cada casilla como la acepta Starken (la calle sin puntos
      ni acentos), pone "Sin" si no hay apellido y marca "Sin número" si no hay
      número. Si no encuentra la Región, Ciudad o Comuna no sigue: deja la lista
-     abierta para que el dueño la elija y aprende ese clic para la próxima vez. -->
+     abierta para que el dueño la elija y aprende ese clic para la próxima vez.
+     11-dic-2026: varios pedidos en el mismo carro. El carro de Starken vive en la pestaña, así que
+     el marcador guarda una lista de pedidos en ella y, con «Crear otro envío», sigue solo con el
+     siguiente que no esté en el carro (el panel manda todos los por enviar en un link). -->
 <style>
   *{margin:0;padding:0;box-sizing:border-box;}
   body{background:#121214;color:#d6d6dc;font-family:'DM Sans',sans-serif;line-height:1.6;padding:32px 16px 48px;}
@@ -73,8 +76,10 @@
       <small>¿No ves la barra de marcadores? En Chrome: Ctrl + Shift + B (en Mac: Cmd + Shift + B).</small></div></li>
     <li><span class="n">3</span><div>En el correo <b>"✅ Pago confirmado"</b> (o en <b>🚚 Pedidos</b> del panel), toca <b>📦 Llenar en Starken</b>. Se abre Starken con los datos del pedido.</div></li>
     <li><span class="n">4</span><div>En Starken, toca el marcador <b>DEUS → Starken</b> en cada paso: <b>"¿A quién quieres enviar?"</b>, <b>"¿Qué quieres enviar?"</b> y <b>"¿A dónde quieres enviar?"</b> (ahí elige solo <b>Domicilio</b>). Revisa el aviso verde y continúa.</div></li>
-    <li><span class="n">5</span><div>Después de <b>pagar</b>, en la pantalla <b>"Tu solicitud N° … fue creada"</b>, toca el marcador una vez más y luego <b>📧 Avisar al cliente</b>: le llega su correo con el N° de seguimiento.</div></li>
-    <li><span class="n">6</span><div><b>Para la IA DEUS:</b> en Starken → <b>Historial</b>, toca el marcador. Lee tu <b>Dashboard de envíos</b> (si está cerrado, lo abre) y le pasa a la IA el N° OF, la fecha, el cliente, el estado y la alerta de cada envío. Después pregúntale en el chat del panel <b>"¿cómo va el envío de Diego Fuentes?"</b> o <b>"¿qué envíos van atrasados?"</b> y te dice el estado y los días de atraso. Tócalo cuando quieras ponerlos al día.</div></li>
+    <li><span class="n">5</span><div><b>Varios pedidos en el mismo carro:</b> después de <b>Agregar al carro</b>, toca <b>Crear otro envío</b> → <b>Nuevo destinatario</b> y el marcador: sigue solo con el pedido siguiente (arriba dice <b>«Pedido 2 de 3»</b>; con ◀ ▶ cambias de pedido). El botón <b>📦 Starken</b> de <b>🚚 Pedidos</b> del panel ya trae todos los por enviar.<br>
+      <small>Si vienes del correo, no abras el link del otro pedido en otra pestaña: Starken empieza ahí un carro vacío. Cópialo (clic derecho en el botón → Copiar dirección del enlace) y pégalo en el aviso verde del marcador.</small></div></li>
+    <li><span class="n">6</span><div>Después de <b>pagar</b>, en la pantalla <b>"Tu solicitud N° … fue creada"</b> (o <b>"Pago exitoso"</b>), toca el marcador una vez más y luego <b>📧 Avisar al cliente</b>: le llega su correo con el N° de seguimiento. Con varios envíos sale un botón por cliente, cada uno con su N°.</div></li>
+    <li><span class="n">7</span><div><b>Para la IA DEUS:</b> en Starken → <b>Historial</b>, toca el marcador. Lee tu <b>Dashboard de envíos</b> (si está cerrado, lo abre) y le pasa a la IA el N° OF, la fecha, el cliente, el estado y la alerta de cada envío. Después pregúntale en el chat del panel <b>"¿cómo va el envío de Diego Fuentes?"</b> o <b>"¿qué envíos van atrasados?"</b> y te dice el estado y los días de atraso. Tócalo cuando quieras ponerlos al día.</div></li>
   </ol>
   <div class="nota">
     <p>No toca el paso <b>"¿Desde qué lugar envías?"</b> (son tus datos) ni lo que ya hayas escrito.</p>
@@ -94,7 +99,6 @@
   /* Ajustes del dueño: el instalador de starken.html los escribe acá al armar el marcador.
      En el repositorio van vacíos (es público): el RUT solo queda en el marcador del dueño. */
   var AJUSTES = { rut: '', contenido: 'tecnologia', valor: '50000', tamano: 'XS' };
-  var m = /deus=([A-Za-z0-9_-]+)/.exec(location.hash);
   /* fijo: no se esconde solo (el aviso con el botón para avisar al cliente). */
   function aviso(html, ok, fijo) {
     var v = document.getElementById('deus-aviso');
@@ -213,15 +217,160 @@
     aviso('DEUS → Starken · Historial<br>✔ Le paso <b>' + lista.length + ' envíos</b> a la IA DEUS' + (alertas ? ' (' + alertas + ' con alerta)' : '') + '.' +
       (w ? '<br>Se abrió deusbrand.cl para guardarlos.' : '<br>El navegador bloqueó la pestaña: <a href="' + url + '" target="_blank" style="color:#fff;text-decoration:underline">tócala aquí</a>.'), true, !w);
   }
-  if (m) {
+  /* Varios pedidos en un mismo carro (pedido del dueño, 11-dic-2026: "cuando agrego al carro no me
+     deja agregar otro fácilmente"). El carro de Starken vive en la pestaña (sessionStorage
+     "preemision_flow", revisado en su código): un link abierto en otra pestaña parte con el carro
+     vacío, y con «Crear otro envío» en la misma pestaña el marcador volvía a poner al mismo cliente.
+     Ahora la pestaña guarda una LISTA de pedidos ("deus-starken-cola"): el link del panel trae todos
+     los por enviar (el primero arriba y los demás en "cola"), y un link de otro pedido se puede pegar
+     en el aviso. Cuando el pedido en curso ya está en el carro de Starken (su carro creció desde que
+     se empezó a llenar, o trae su nombre), el marcador sigue solo con el siguiente; si están todos,
+     no vuelve a llenar ninguno (sería un envío repetido). Los ◀ ▶ del aviso cambian de pedido a mano. */
+  var KC = 'deus-starken-cola', cola = null;
+  function leerLink(t) {
+    try { t = decodeURIComponent(t); } catch (e) {}
+    var x = /deus=([A-Za-z0-9_-]+)/.exec(String(t || ''));
+    if (!x) return null;
     try {
-      d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
-      sessionStorage.setItem(K, JSON.stringify(d));
-    } catch (e) { d = null; }
+      var o = JSON.parse(decodeURIComponent(escape(atob(x[1].replace(/-/g, '+').replace(/_/g, '/')))));
+      var l = (o && typeof o === 'object' ? [o].concat(Array.isArray(o.cola) ? o.cola : []) : []).filter(function (p) { return p && typeof p === 'object' && (p.nombre || p.calle); });
+      l.forEach(function (p) { delete p.cola; delete p.n0; delete p.listo; delete p.of; delete p.manual; });
+      return l.length ? { h: x[1], l: l } : null;
+    } catch (e) { return null; }
   }
-  if (!d) { try { d = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) { d = null; } }
-  if (!d) {
-    aviso('DEUS → Starken: no encontré datos. Abre Starken con el botón <b>📦 Llenar en Starken</b> del correo del pedido.');
+  function clave(p) { return norm([p.nombre, p.apellido, p.calle, p.numero].join(' ')); }
+  function guardarCola() { try { sessionStorage.setItem(KC, JSON.stringify(cola)); sessionStorage.setItem(K, JSON.stringify(cola.l[cola.i])); } catch (e) {} }
+  /* Los pedidos nuevos quedan primero; los que ya estaban en la lista siguen abajo, con lo que se
+     sabía de ellos (si ya están en el carro y su N° de orden de flete). */
+  function sumar(n) {
+    var viejos = cola ? cola.l : [], hs = (cola && cola.hs) || [];
+    n.l.forEach(function (p) {
+      viejos.forEach(function (v) { if (clave(v) === clave(p)) ['n0', 'listo', 'of', 'manual'].forEach(function (k) { if (v[k] != null) p[k] = v[k]; }); });
+    });
+    var nuevas = n.l.map(clave);
+    cola = { l: n.l.concat(viejos.filter(function (v) { return nuevas.indexOf(clave(v)) < 0; })), i: 0, hs: hs.concat(n.h).slice(-20) };
+    guardarCola();
+  }
+  try { cola = JSON.parse(sessionStorage.getItem(KC) || 'null'); } catch (e) { cola = null; }
+  if (!cola || !Array.isArray(cola.l) || !cola.l.length) {
+    cola = null;
+    /* Una pestaña de antes de la lista: el pedido suelto que ya tenía. */
+    try { d = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) { d = null; }
+    if (d && typeof d === 'object') cola = { l: [d], i: 0, hs: [] };
+  }
+  if (cola && !(cola.i >= 0 && cola.i < cola.l.length)) cola.i = 0;
+  if (cola && !Array.isArray(cola.hs)) cola.hs = [];
+  /* Un link ya leído en esta pestaña no reinicia la lista (Starken puede dejar el "#" en la dirección). */
+  var nuevo = leerLink(location.hash);
+  if (nuevo && !(cola && cola.hs.indexOf(nuevo.h) >= 0)) sumar(nuevo);
+  function cajaPegar() {
+    return '<br><input id="deus-pegar" autocomplete="off" placeholder="Pega aquí el link «📦 Llenar en Starken» de otro pedido" style="margin-top:8px;width:min(440px,80vw);box-sizing:border-box;border:0;border-radius:8px;padding:9px 12px;font:600 13px system-ui,sans-serif;color:#111;background:#fff">';
+  }
+  function escucharPegar() {
+    var x = document.getElementById('deus-pegar');
+    if (!x) return;
+    x.addEventListener('input', function () {
+      var n = leerLink(x.value);
+      if (!n) { x.style.outline = x.value ? '3px solid #ffb4b4' : ''; return; }
+      sumar(n);
+      var a = document.getElementById('deus-aviso');
+      if (a) a.parentNode.removeChild(a);
+      deus(0);
+    });
+  }
+  if (!cola) {
+    aviso('DEUS → Starken: no encontré datos. Abre Starken con el botón <b>📦 Llenar en Starken</b> del correo o del panel, o pega aquí su link.' + cajaPegar(), false, true);
+    escucharPegar();
+    return;
+  }
+  /* El carro de Starken de esta pestaña (vacío si venció: Starken lo guarda 1 hora). */
+  function carro() {
+    try {
+      var f = JSON.parse(sessionStorage.getItem('preemision_flow') || 'null');
+      return f && Array.isArray(f.items) && !(f.expiresAt <= Date.now()) ? f.items : [];
+    } catch (e) { return []; }
+  }
+  /* Starken anota cada envío del carro con "Nombre Apellido" tal como quedaron en el formulario. */
+  function nombreStarken(p) { return norm(limpiarNombre(p.nombre) + ' ' + (limpiarNombre(p.apellido) || 'Sin')); }
+  function itemDe(p, l) { var n = nombreStarken(p); return l.filter(function (it) { return it && norm(it.destinatario) === n; })[0] || null; }
+  function quien(p) { return esc(((p.nombre || '') + ' ' + (p.apellido || '')).trim() || p.calle || '?'); }
+  var items = carro();
+  cola.l.forEach(function (p) {
+    var it = itemDe(p, items);
+    if (it && it.ordenFlete) p.of = String(it.ordenFlete);
+    /* Uno que elegiste a mano (◀ ▶ o "Llenar igual") cuenta solo si el carro creció: puede haber otro
+       envío con el mismo nombre. */
+    if ((p.n0 != null && items.length > p.n0) || (!!it && !p.manual)) p.listo = true;
+  });
+  var anterior = null;
+  if (cola.l[cola.i].listo) {
+    for (var k = 1; k < cola.l.length; k++) {
+      var j = (cola.i + k) % cola.l.length;
+      if (!cola.l[j].listo) { anterior = cola.l[cola.i]; cola.i = j; break; }
+    }
+  }
+  guardarCola();
+  var actual = cola.l[cola.i], todosListos = !!actual.listo;
+  /* Una copia: los arreglos de abajo (región, calle, detalle) no cambian lo guardado en la lista. */
+  d = JSON.parse(JSON.stringify(actual));
+  function cambiarA(i) {
+    cola.i = (i + cola.l.length) % cola.l.length;
+    var p = cola.l[cola.i];
+    p.listo = false;
+    p.manual = true;
+    p.n0 = carro().length;
+    guardarCola();
+    var a = document.getElementById('deus-aviso');
+    if (a) a.parentNode.removeChild(a);
+    deus(0);
+  }
+  function flechas() {
+    if (cola.l.length < 2) return '';
+    var b = 'background:#fff;color:#0a7d2c;border:0;border-radius:7px;padding:3px 10px;margin-left:6px;font:700 13px system-ui,sans-serif;cursor:pointer';
+    return ' <button id="deus-ant" title="Pedido anterior" style="' + b + '">◀</button><button id="deus-sig" title="Pedido siguiente" style="' + b + '">▶</button>';
+  }
+  function escucharFlechas() {
+    var a = document.getElementById('deus-ant'), s = document.getElementById('deus-sig');
+    if (a) a.addEventListener('click', function () { cambiarA(cola.i - 1); });
+    if (s) s.addEventListener('click', function () { cambiarA(cola.i + 1); });
+  }
+  /* "Pedido 2 de 3 · Ana Soto" (con un solo pedido, solo el nombre). */
+  function cabecera() {
+    return 'DEUS → Starken · ' + (cola.l.length > 1 ? 'Pedido ' + (cola.i + 1) + ' de ' + cola.l.length + ' · ' : '') + quien(d) + flechas() +
+      (anterior ? '<br>✔ ' + quien(anterior) + ' ya está en tu carro: sigo con este.' : '');
+  }
+
+  /* Después de pagar el carro ("Pago exitoso", starken.cl/done/pay), Starken muestra cada envío con
+     su N° de orden de flete y su destinatario: un botón por cliente para avisarle SU número. */
+  if (/\/done\/pay/i.test(location.pathname) && items.length) {
+    var pares = items.map(function (it) { return { it: it, p: cola.l.filter(function (q) { return itemDe(q, [it]); })[0] || null }; });
+    /* Si quedó uno solo sin calzar en cada lado (le cambiaste el nombre en Starken), son el mismo. */
+    var sueltos = pares.filter(function (x) { return !x.p; }), sinItem = cola.l.filter(function (q) { return q.listo && !pares.some(function (x) { return x.p === q; }); });
+    if (sueltos.length === 1 && sinItem.length === 1) sueltos[0].p = sinItem[0];
+    aviso('DEUS → Starken · Pago exitoso<br>Avísale a cada cliente su N° de seguimiento:' + pares.map(function (x, i) {
+      var txt = esc(x.it.destinatario || '') + ' · N° ' + esc(x.it.ordenFlete || '');
+      return '<br>' + (x.p && x.p.email ? '<button data-deus-avisar="' + i + '" style="margin-top:6px;background:#fff;color:#0a7d2c;border:0;border-radius:8px;padding:7px 12px;font:700 13px system-ui,sans-serif;cursor:pointer">📧 ' + txt + '</button>'
+        : '<span style="opacity:.85">' + txt + ' (no está en tu lista: avísale desde su correo)</span>');
+    }).join(''), true, true);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-deus-avisar]'), function (b) {
+      b.addEventListener('click', function () {
+        var x = pares[Number(b.getAttribute('data-deus-avisar'))];
+        avisarCliente(x.p, x.it.ordenFlete);
+        b.textContent = '✔ ' + b.textContent.replace(/^📧 /, '');
+      });
+    });
+    return;
+  }
+  /* En el carro: qué pedidos de la lista ya están y con cuál sigue. */
+  if (/^\/(cart|checkout)/i.test(location.pathname)) {
+    var listos = cola.l.filter(function (p) { return p.listo; }), faltanP = cola.l.filter(function (p) { return !p.listo; });
+    aviso('DEUS → Starken · Tu carro' +
+      (listos.length ? '<br>✔ En el carro: ' + listos.map(quien).join(', ') : '') +
+      (faltanP.length ? '<br>Faltan ' + faltanP.length + ': ' + faltanP.map(quien).join(', ') +
+        '<br>Toca <b>Crear otro envío</b> → <b>Nuevo destinatario</b> y después el marcador: sigo con <b>' + quien(actual) + '</b>.'
+        : '<br>Ya están todos los de tu lista: puedes pagar.') +
+      '<br>¿Otro pedido? Pega su link:' + cajaPegar(), true, true);
+    escucharPegar();
     return;
   }
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
@@ -352,6 +501,19 @@
   }
   var campos = detectar();
 
+  /* Todos los pedidos de la lista ya están en el carro: no vuelve a llenar ninguno (quedaría un envío
+     repetido). Se pega el link de otro pedido, o "Llenar igual" si lo sacaste del carro. */
+  if (todosListos && (activo || Object.keys(campos).length)) {
+    aviso('DEUS → Starken · ' + (cola.l.length > 1 ? 'Los ' + cola.l.length + ' pedidos de tu lista ya están' : quien(d) + ' ya está') + ' en tu carro.' +
+      '<br>Para sumar otro, pega aquí el link «📦 Llenar en Starken» de ese pedido (en el correo: clic derecho en el botón → Copiar dirección del enlace).' + cajaPegar() +
+      '<br><button id="deus-igual" style="margin-top:8px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:8px;padding:6px 10px;font:600 12px system-ui,sans-serif;cursor:pointer">Llenar a ' + quien(d) + ' igual</button>', true, true);
+    escucharPegar();
+    document.getElementById('deus-igual').addEventListener('click', function () { cambiarA(cola.i); });
+    return;
+  }
+  /* Cuántos envíos tenía el carro al empezar este pedido: si después hay más, este ya se agregó. */
+  if (activo && activo !== 'detalles de envio' && actual.n0 == null) { actual.n0 = items.length; guardarCola(); }
+
   /* "¿A dónde quieres enviar?" (pedido del dueño, 4-dic-2026: "que se pinche solo enviar a
      domicilio"): DEUS despacha siempre a domicilio. En Starken las dos opciones son dibujos sin
      texto (img alt="domicilio" y alt="puntodeventa") y la elegida lleva la clase color-stk-main.
@@ -468,17 +630,32 @@
   var mN = /solicitud\s*(?:n[°º.o]?\s*)?(\d{6,12})/i.exec(texto) ||
     /orden\s+de\s+flete\s*(?:n[°º.o]?\s*)?[:#]?\s*(\d{6,12})/i.exec(texto) ||
     /of-(\d{6,12})/i.exec(document.body ? document.body.innerHTML : '');
-  function avisarCliente(n) {
-    var datos = { email: d.email, nombre: d.nombre, apellido: d.apellido, tracking: n || '' };
+  function avisarCliente(p, n) {
+    var datos = { email: p.email, nombre: p.nombre, apellido: p.apellido, tracking: n || '' };
     var b = btoa(unescape(encodeURIComponent(JSON.stringify(datos)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     window.open('https://deusbrand.cl/aviso-envio.html#d=' + b, '_blank');
   }
   if (!Object.keys(campos).length && !ts.length) {
-    if (mN || !activo) {
-      aviso('DEUS → Starken · ' + esc(d.nombre + ' ' + d.apellido) + '<br>' +
+    /* Los pedidos de la lista que entraron al carro. Con varios, el N° de la solicitud es de todos:
+       cada cliente va con SU N° de orden de flete (si se alcanzó a leer del carro) o lo escribes tú. */
+    var hechos = cola.l.filter(function (p) { return p.listo && p.email; });
+    if ((mN || !activo) && hechos.length > 1) {
+      aviso('DEUS → Starken · ' + hechos.length + ' envíos<br>Si ya pagaste, avísale a cada cliente su N° de seguimiento:' + hechos.map(function (p, i) {
+        return '<br><button data-deus-avisar="' + i + '" style="margin-top:6px;background:#fff;color:#0a7d2c;border:0;border-radius:8px;padding:7px 12px;font:700 13px system-ui,sans-serif;cursor:pointer">📧 ' + quien(p) + (p.of ? ' · N° ' + esc(p.of) : '') + '</button>';
+      }).join(''), true, true);
+      Array.prototype.forEach.call(document.querySelectorAll('[data-deus-avisar]'), function (b) {
+        b.addEventListener('click', function () {
+          var p = hechos[Number(b.getAttribute('data-deus-avisar'))];
+          avisarCliente(p, p.of || '');
+          b.textContent = '✔ ' + b.textContent.replace(/^📧 /, '');
+        });
+      });
+    } else if (mN || !activo) {
+      var unico = hechos.length === 1 ? hechos[0] : d;
+      aviso('DEUS → Starken · ' + quien(unico) + '<br>' +
         (mN ? 'Solicitud N° <b>' + esc(mN[1]) + '</b> creada y pagada.' : 'Si ya pagaste el envío en Starken:') +
         '<br><button id="deus-avisar" style="margin-top:8px;background:#fff;color:#0a7d2c;border:0;border-radius:8px;padding:9px 14px;font:700 14px system-ui,sans-serif;cursor:pointer">📧 Avisar al cliente</button>', true, true);
-      document.getElementById('deus-avisar').addEventListener('click', function () { avisarCliente(mN ? mN[1] : ''); });
+      document.getElementById('deus-avisar').addEventListener('click', function () { avisarCliente(unico, mN ? mN[1] : (unico.of || '')); });
     } else {
       aviso('DEUS → Starken: en este paso no hay campos para llenar.', false);
     }
@@ -868,11 +1045,12 @@
       var dir = (campos.calle || campos.numero || campos.comuna) ? [valores.calle, campos.numero ? (valores.numero ? 'N° ' + valores.numero : 'Sin número') : '', campos.depto && valores.depto ? 'Casa/Depto ' + valores.depto : '', d.comuna].filter(Boolean).join(' · ') : '';
       /* Sin repetidos (la Ciudad se revisa dos veces cuando se prueba la comuna como ciudad). */
       [llenos, yaEstaban, faltan].forEach(function (a) { for (var i = a.length - 1; i >= 0; i--) if (a.indexOf(a[i]) < i) a.splice(i, 1); });
-      aviso('DEUS → Starken · ' + esc(d.nombre + ' ' + d.apellido) + '<br>' +
+      aviso(cabecera() + '<br>' +
         (llenos.length ? '✔ Llené: ' + llenos.join(', ') : 'No llené nada nuevo') +
         (dir ? '<br>📍 ' + esc(dir) : '') +
         (yaEstaban.length ? '<br>Ya estaban: ' + yaEstaban.join(', ') : '') +
         (faltan.length ? '<br>⚠ Revisa: ' + faltan.join(', ') : ''), !faltan.length);
+      escucharFlechas();
     }, 300);
   }
   tamano(function () {

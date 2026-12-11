@@ -549,3 +549,34 @@ test('la comuna que Starken pone dentro de otra ciudad se busca en las ciudades 
   // Una región sin ciudades grandes en la lista: solo la comuna, como antes.
   assert.deepStrictEqual(new Function(funcion(codigo, 'norm') + '\n' + trozo(/var GRANDES = \[[\s\S]*?\n  \];/) + '\n' + funcion(codigo, 'ciudadesGrandes') + '\nreturn ciudadesGrandes("Otra");')(), []);
 });
+
+// Varios pedidos en el mismo carro (pedido del dueño, 11-dic-2026). El carro
+// de Starken vive en la pestaña (sessionStorage "preemision_flow", visto en su
+// código): un link abierto en otra pestaña parte con el carro vacío, y con
+// «Crear otro envío» el marcador volvía a poner al mismo cliente.
+test('un link con varios pedidos: el primero arriba (como siempre) y los demás en "cola"', () => {
+  const p = (name, address) => ({ customer: { name, email: 'x@ejemplo.cl' }, shipping: { address: { address, commune: 'Ñuñoa', region: 'RM' } } });
+  const link = s.linkStarkenVarios([p('Ana Soto', 'Los Olmos 123'), p('Bruno Díaz', 'Grecia 22'), p('', '')]);
+  assert.match(link, /^https:\/\/www\.starken\.cl\/crear_preemision#deus=[A-Za-z0-9_-]+$/);
+  const d = decodificar(link);
+  assert.strictEqual(d.nombre, 'Ana');
+  assert.strictEqual(d.region, 'Metropolitana');
+  assert.deepStrictEqual(d.cola.map(x => x.nombre), ['Bruno'], 'el pedido sin nombre ni calle no va');
+  assert.strictEqual(decodificar(s.linkStarkenVarios([p('Ana Soto', 'Los Olmos 123')])).cola, undefined, 'uno solo: el link de siempre');
+  assert.strictEqual(s.linkStarkenVarios([]), '');
+});
+
+test('el marcador guarda la lista en la pestaña y sigue con el siguiente que no está en el carro', () => {
+  const html = leer('starken.html');
+  const codigo = html.match(/<script type="text\/plain" id="marcador">([\s\S]*?)<\/script>/)[1];
+  assert.match(codigo, /'deus-starken-cola'/, 'la lista vive en el sessionStorage de la pestaña');
+  assert.match(codigo, /sessionStorage\.getItem\('preemision_flow'\)/, 'lee el carro de Starken de esa pestaña');
+  assert.match(codigo, /Array\.isArray\(o\.cola\)/, 'lee los pedidos de "cola"');
+  assert.match(codigo, /\(p\.n0 != null && items\.length > p\.n0\) \|\| \(!!it && !p\.manual\)/, 'un pedido cuenta como agregado si el carro creció o si trae su nombre');
+  assert.match(codigo, /if \(todosListos && \(activo \|\| Object\.keys\(campos\)\.length\)\)/, 'con todos en el carro no vuelve a llenar ninguno');
+  assert.match(codigo, /cola\.hs\.indexOf\(nuevo\.h\) >= 0/, 'un link ya leído no reinicia la lista');
+  assert.match(codigo, /id="deus-pegar"/, 'se puede pegar el link de otro pedido');
+  assert.match(codigo, /\/\\\/done\\\/pay\/i/, 'en «Pago exitoso» ofrece avisar a cada cliente');
+  assert.match(codigo, /avisarCliente\(x\.p, x\.it\.ordenFlete\)/, 'cada cliente con SU N° de orden de flete');
+  assert.match(html, /<b>Crear otro envío<\/b> → <b>Nuevo destinatario<\/b>/, 'las instrucciones lo explican');
+});

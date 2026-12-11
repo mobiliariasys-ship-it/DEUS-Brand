@@ -167,11 +167,24 @@ function datosStarken(pedido) {
 
 // El link del botón. base64url del JSON (sin + / =, que algunos clientes de
 // correo cambian en los links).
+const base64url = d => Buffer.from(JSON.stringify(d), 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const sirve = d => !!(d.nombre || d.calle);
 function linkStarken(pedido) {
   const d = datosStarken(pedido);
-  if (!d.nombre && !d.calle) return '';
-  const b64 = Buffer.from(JSON.stringify(d), 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return STARKEN_URL + '#deus=' + b64;
+  return sirve(d) ? STARKEN_URL + '#deus=' + base64url(d) : '';
 }
 
-module.exports = { STARKEN_URL, DEPTO_1, DEPTO_2, DEPTO_SOLO, REGION_RM, REGIONES, partirNombre, telefonoStarken, rutStarken, regionStarken, partirDireccion, sinLugar, numeroDepto, datosStarken, linkStarken };
+// Varios pedidos en un mismo link (pedido del dueño, 11-dic-2026: "cuando
+// agrego al carro no me deja agregar otro fácilmente"). El carro de Starken
+// vive en la pestaña: un link abierto en otra pestaña parte con el carro
+// vacío. Por eso el botón del panel lleva todos los por enviar: el primero
+// arriba, igual que linkStarken (un marcador viejo lo usa tal cual), y los
+// demás en "cola". El marcador de starken.html los guarda en la pestaña y,
+// después de «Agregar al carro» → «Crear otro envío», sigue con el siguiente.
+function linkStarkenVarios(pedidos) {
+  const l = (pedidos || []).map(datosStarken).filter(sirve);
+  if (!l.length) return '';
+  return STARKEN_URL + '#deus=' + base64url(l.length > 1 ? { ...l[0], cola: l.slice(1) } : l[0]);
+}
+
+module.exports = { STARKEN_URL, DEPTO_1, DEPTO_2, DEPTO_SOLO, REGION_RM, REGIONES, partirNombre, telefonoStarken, rutStarken, regionStarken, partirDireccion, sinLugar, numeroDepto, datosStarken, linkStarken, linkStarkenVarios };
