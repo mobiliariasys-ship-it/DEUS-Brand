@@ -27,7 +27,11 @@
      abierta para que el dueño la elija y aprende ese clic para la próxima vez.
      11-dic-2026: varios pedidos en el mismo carro. El carro de Starken vive en la pestaña, así que
      el marcador guarda una lista de pedidos en ella y, con «Crear otro envío», sigue solo con el
-     siguiente que no esté en el carro (el panel manda todos los por enviar en un link). -->
+     siguiente que no esté en el carro (el panel manda todos los por enviar en un link).
+     Ese mismo día: en "¿A quién?" Starken pone encima los datos que guarda con el RUT (con el RUT
+     de respaldo del dueño, los de otro cliente): el RUT va primero, se espera y mandan los del
+     pedido. La comuna escrita al final de la dirección gana, y una comuna corregida a mano se
+     recuerda solo para esa dirección. -->
 <style>
   *{margin:0;padding:0;box-sizing:border-box;}
   body{background:#121214;color:#d6d6dc;font-family:'DM Sans',sans-serif;line-height:1.6;padding:32px 16px 48px;}
@@ -89,6 +93,8 @@
     <p>Si el cliente escribió la región como <b>«Santiago»</b> (o RM, Stgo), la busca como <b>Región Metropolitana</b>. Si después del número quedó solo otro número («Los Aromos 22, 1110»), ese va en <b>Casa/Depto</b>.</p>
     <p>La calle va <b>sin puntos ni acentos</b>, porque Starken no los acepta. Si el cliente no dio apellido pone <b>«Sin»</b>, y si la dirección no trae número marca <b>«Sin número»</b>.</p>
     <p>Si el cliente no dio su <b>RUT</b>, pone el tuyo. Si el envío es para <b>retiro en sucursal</b>, mejor pídele el suyo: en la sucursal le pueden pedir el carnet.</p>
+    <p>En <b>"¿A quién quieres enviar?"</b> pone primero el RUT y espera unos segundos: Starken busca ese RUT en tu libreta y pone encima el nombre, correo y teléfono que guardó con él (con tu RUT de respaldo, <b>los de otro cliente</b>). El marcador los cambia por los del pedido y te avisa qué había puesto Starken.</p>
+    <p>Si el cliente eligió una comuna pero escribió otra al final de la dirección (comuna «Santiago» y «… depto 5 <b>Las Condes</b>»), usa la de la dirección y te avisa. Si tú la cambias por otra, <b>la recuerda para esa dirección</b>, sin cambiar los demás pedidos de esa comuna.</p>
     <p>Arriba de Starken aparece un aviso verde con lo que llenó, la dirección tal como quedó y lo que falta revisar.</p>
   </div>
 </main>
@@ -413,6 +419,30 @@
     }
     return t.join(' ').replace(/\s+,/g, ',').trim();
   }
+  /* La comuna escrita al final de la dirección gana (pedido del dueño, 11-dic-2026: comuna «Santiago»
+     y dirección «… depto 5 Las Condes»). Solo después del número, entre las comunas de su región, sin
+     «Santiago» al final en la RM (ahí es la ciudad) ni después de «condominio», «villa»… Lo MISMO hace
+     services/starken-datos.js (comunaEnDetalle) con los links nuevos, que ya traen «comunaPedido».
+     La lista es la del checkout (services/comunas-chile.js). */
+  var CHILE = {"Arica y Parinacota":["Arica","Camarones","General Lagos","Putre"],"Tarapacá":["Alto Hospicio","Camiña","Colchane","Huara","Iquique","Pica","Pozo Almonte"],"Antofagasta":["Antofagasta","Calama","María Elena","Mejillones","Ollagüe","San Pedro de Atacama","Sierra Gorda","Taltal","Tocopilla"],"Atacama":["Alto del Carmen","Caldera","Chañaral","Copiapó","Diego de Almagro","Freirina","Huasco","Tierra Amarilla","Vallenar"],"Coquimbo":["Andacollo","Canela","Combarbalá","Coquimbo","Illapel","La Higuera","La Serena","Los Vilos","Monte Patria","Ovalle","Paihuano","Punitaqui","Río Hurtado","Salamanca","Vicuña"],"Valparaíso":["Algarrobo","Cabildo","Calle Larga","Cartagena","Casablanca","Catemu","Concón","El Quisco","El Tabo","Hijuelas","Isla de Pascua","Juan Fernández","La Calera","La Cruz","La Ligua","Limache","Llaillay","Los Andes","Nogales","Olmué","Panquehue","Papudo","Petorca","Puchuncaví","Putaendo","Quillota","Quilpué","Quintero","Rinconada","San Antonio","San Esteban","San Felipe","Santa María","Santo Domingo","Valparaíso","Villa Alemana","Viña del Mar","Zapallar"],"Metropolitana":["Alhué","Buin","Calera de Tango","Cerrillos","Cerro Navia","Colina","Conchalí","Curacaví","El Bosque","El Monte","Estación Central","Huechuraba","Independencia","Isla de Maipo","La Cisterna","La Florida","La Granja","La Pintana","La Reina","Lampa","Las Condes","Lo Barnechea","Lo Espejo","Lo Prado","Macul","Maipú","María Pinto","Melipilla","Ñuñoa","Padre Hurtado","Paine","Pedro Aguirre Cerda","Peñaflor","Peñalolén","Pirque","Providencia","Pudahuel","Puente Alto","Quilicura","Quinta Normal","Recoleta","Renca","San Bernardo","San Joaquín","San José de Maipo","San Miguel","San Pedro","San Ramón","Santiago","Talagante","Tiltil","Vitacura"],"O'Higgins":["Chépica","Chimbarongo","Codegua","Coinco","Coltauco","Doñihue","Graneros","La Estrella","Las Cabras","Litueche","Lolol","Machalí","Malloa","Marchihue","Mostazal","Nancagua","Navidad","Olivar","Palmilla","Paredones","Peralillo","Peumo","Pichidegua","Pichilemu","Placilla","Pumanque","Quinta de Tilcoco","Rancagua","Rengo","Requínoa","San Fernando","San Vicente","Santa Cruz"],"Maule":["Cauquenes","Chanco","Colbún","Constitución","Curepto","Curicó","Empedrado","Hualañé","Licantén","Linares","Longaví","Maule","Molina","Parral","Pelarco","Pelluhue","Pencahue","Rauco","Retiro","Río Claro","Romeral","Sagrada Familia","San Clemente","San Javier","San Rafael","Talca","Teno","Vichuquén","Villa Alegre","Yerbas Buenas"],"Ñuble":["Bulnes","Chillán","Chillán Viejo","Cobquecura","Coelemu","Coihueco","El Carmen","Ninhue","Ñiquén","Pemuco","Pinto","Portezuelo","Quillón","Quirihue","Ránquil","San Carlos","San Fabián","San Ignacio","San Nicolás","Treguaco","Yungay"],"Biobío":["Alto Biobío","Antuco","Arauco","Cabrero","Cañete","Chiguayante","Concepción","Contulmo","Coronel","Curanilahue","Florida","Hualpén","Hualqui","Laja","Lebu","Los Álamos","Los Ángeles","Lota","Mulchén","Nacimiento","Negrete","Penco","Quilaco","Quilleco","San Pedro de la Paz","San Rosendo","Santa Bárbara","Santa Juana","Talcahuano","Tirúa","Tomé","Tucapel","Yumbel"],"La Araucanía":["Angol","Carahue","Cholchol","Collipulli","Cunco","Curacautín","Curarrehue","Ercilla","Freire","Galvarino","Gorbea","Lautaro","Loncoche","Lonquimay","Los Sauces","Lumaco","Melipeuco","Nueva Imperial","Padre Las Casas","Perquenco","Pitrufquén","Pucón","Purén","Renaico","Saavedra","Temuco","Teodoro Schmidt","Toltén","Traiguén","Victoria","Vilcún","Villarrica"],"Los Ríos":["Corral","Futrono","Lago Ranco","Lanco","La Unión","Los Lagos","Máfil","Mariquina","Paillaco","Panguipulli","Río Bueno","Valdivia"],"Los Lagos":["Ancud","Calbuco","Castro","Chaitén","Chonchi","Cochamó","Curaco de Vélez","Dalcahue","Fresia","Frutillar","Futaleufú","Hualaihué","Llanquihue","Los Muermos","Maullín","Osorno","Palena","Puerto Montt","Puerto Octay","Puerto Varas","Puqueldón","Purranque","Puyehue","Queilén","Quellón","Quemchi","Quinchao","Río Negro","San Juan de la Costa","San Pablo"],"Aysén":["Aysén","Chile Chico","Cisnes","Cochrane","Coyhaique","Guaitecas","Lago Verde","O'Higgins","Río Ibáñez","Tortel"],"Magallanes":["Antártica","Cabo de Hornos","Laguna Blanca","Natales","Porvenir","Primavera","Punta Arenas","Río Verde","San Gregorio","Timaukel","Torres del Paine"]};
+  var ANTES_DE_NOMBRE = /^(condominio|cond|villa|poblacion|pob|pobl|edificio|edif|torre|sector|barrio|parcela|loteo|lote|conjunto|pasaje|pje|calle|avenida|av|block|hacienda|fundo|hijuela|camino|plaza|club|colegio|mall)$/;
+  function comunasDe(region) {
+    var r = norm(region), ks = Object.keys(CHILE);
+    var k = ks.filter(function (x) { return norm(x) === r; })[0] || ks.filter(function (x) { return r && r.indexOf(norm(x)) >= 0; })[0];
+    return k ? CHILE[k] : [];
+  }
+  function comunaEnDetalle(det, region) {
+    var lista = comunasDe(region), rm = /metropolitana|santiago/.test(norm(region));
+    var t = sinLugar(det, '', region).replace(/,/g, ' ').split(/\s+/).filter(Boolean);
+    for (var n = Math.min(5, t.length); n >= 1; n--) {
+      var x = norm(t.slice(-n).join(' '));
+      var c = lista.filter(function (y) { return norm(y) === x; })[0];
+      if (c && !(rm && x === 'santiago') && !ANTES_DE_NOMBRE.test(norm(t[t.length - n - 1]))) return c;
+    }
+    return '';
+  }
+  var enDir = comunaEnDetalle(d.detalle, d.region);
+  if (enDir && norm(enDir) !== norm(d.comuna)) { d.comunaPedido = d.comunaPedido || d.comuna; d.comuna = enDir; }
   d.detalle = sinLugar(d.detalle, d.comuna, d.region);
   function visible(el) { var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; }
   function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
@@ -562,7 +592,14 @@
   try { localStorage.removeItem('deus-starken-aprende'); } catch (e) {}
   function aprendidos() { try { return JSON.parse(localStorage.getItem(APRENDE) || '{}') || {}; } catch (e) { return {}; } }
   function claveLugar(k) { return k === 'region' ? norm(d.region) : norm(d.comuna) && norm(d.comuna) + '|' + norm(d.region); }
-  function aprendido(k) { var a = aprendidos()[k]; return (a && a[claveLugar(k)]) || ''; }
+  /* 11-dic-2026: lo que elegiste para UNA dirección (calle y número) cuando cambiaste la comuna por otra
+     distinta a la del pedido. Va primero para esa dirección y no toca a los demás pedidos de esa comuna. */
+  function claveDir() { var c = norm([d.calle, d.numero].join(' ')); return c && norm(d.region) ? c + '|' + norm(d.region) : ''; }
+  function aprendido(k) {
+    var a = aprendidos(), x = (k === 'ciudad' || k === 'comuna') && claveDir() && a.dir && a.dir[claveDir()];
+    if (x && x[k]) return x[k];
+    return (a[k] && a[k][claveLugar(k)]) || '';
+  }
   function aprender(k, v) {
     v = String(v || '').trim();
     if (!v || !claveLugar(k)) return;
@@ -571,6 +608,44 @@
     a[k][claveLugar(k)] = v;
     try { localStorage.setItem(APRENDE, JSON.stringify(a)); } catch (e) {}
   }
+  function aprenderDir(comuna, ciudad) {
+    if (!claveDir()) return;
+    var a = aprendidos(), ks;
+    a.dir = a.dir || {};
+    delete a.dir[claveDir()];
+    a.dir[claveDir()] = { comuna: comuna, ciudad: ciudad || '' };
+    ks = Object.keys(a.dir);
+    while (ks.length > 300) delete a.dir[ks.shift()];
+    /* Y de paso en qué Ciudad de Starken está esa comuna, para cualquier pedido de ella. */
+    if (ciudad) { a.ciudad = a.ciudad || {}; a.ciudad[norm(comuna) + '|' + norm(d.region)] = ciudad; }
+    try { localStorage.setItem(APRENDE, JSON.stringify(a)); } catch (e) {}
+  }
+  /* Tu clic en la Comuna (la Ciudad se lee en ese momento; sola no dice nada, porque al cambiarla hay
+     que volver a elegir la comuna). Si elegiste la comuna del pedido (con otro nombre en Starken o en
+     otra Ciudad), se aprende para esa comuna. Si elegiste OTRA comuna, es una corrección de este pedido:
+     antes quedaba como "la comuna Santiago es Las Condes" para todos (11-dic-2026); ahora queda solo
+     para esta dirección. */
+  function aprenderClic(k, v) {
+    if (!v) return;
+    if (k === 'region') return aprender('region', v);
+    if (k !== 'comuna') return;
+    var ciu = campos.ciudad && document.contains(campos.ciudad) ? actualLista(campos.ciudad) : '';
+    if (puntaje(v, d.comuna) >= 2) { aprender('comuna', v); if (ciu) aprender('ciudad', ciu); return; }
+    aprenderDir(v, ciu);
+  }
+  /* Limpieza, una sola vez (11-dic-2026): una comuna de la lista de Chile aprendida como OTRA comuna fue
+     una corrección de un pedido, no otro nombre de Starken (Santiago → Las Condes mandaría ahí todos los
+     de Santiago). */
+  (function limpiar() {
+    var a = aprendidos();
+    if (a.limpio) return;
+    Object.keys(a.comuna || {}).forEach(function (cl) {
+      var p = cl.split('|'), real = comunasDe(p[1]).some(function (c) { return norm(c) === p[0]; });
+      if (real && puntaje(a.comuna[cl], p[0]) < 2) { delete a.comuna[cl]; if (a.ciudad) delete a.ciudad[cl]; }
+    });
+    a.limpio = 1;
+    try { localStorage.setItem(APRENDE, JSON.stringify(a)); } catch (e) {}
+  })();
   /* Solo tus clics enseñan: los del marcador no son "isTrusted". La lista que estaba abierta al
      hacer clic dice si era la Región, la Ciudad o la Comuna. Solo en "¿A dónde quieres enviar?"
      (el paso se mira en cada clic: la página de Starken cambia de paso sin recargarse) y con el
@@ -582,7 +657,7 @@
       ['region', 'ciudad', 'comuna'].forEach(function (k) {
         var el = campos[k];
         if (!el || !document.contains(el)) { var c2 = detectar(); if (c2[k]) el = campos[k] = c2[k]; }
-        if (el && abierta(el)) setTimeout(function () { aprender(k, actualLista(el)); }, 400);
+        if (el && abierta(el)) setTimeout(function () { aprenderClic(k, actualLista(el)); }, 400);
       });
     };
     if (window.__deusEscucha) return;
@@ -996,32 +1071,76 @@
     return norm(a).replace(/ /g, '') === norm(b).replace(/ /g, '');
   }
   /* Las casillas de texto van al final, cuando la región, ciudad y comuna ya están elegidas:
-     elegir la comuna puede redibujar o vaciar la dirección. Se vuelven a buscar por si cambiaron. */
-  function llenarTextos() {
+     elegir la comuna puede redibujar o vaciar la dirección. Se vuelven a buscar por si cambiaron.
+     "¿A quién quieres enviar?" (11-dic-2026: el envío de una clienta quedó en el carro con el nombre de
+     otra, y la dirección bien): al escribir un RUT, Starken lo busca en tu libreta de destinatarios
+     (300 ms después, revisado en su código) y pone ENCIMA el nombre, apellido, correo y teléfono que
+     guardó con ese RUT. Con tu RUT de respaldo (clientes sin RUT) traía al primer cliente que lo usó.
+     Ahora el RUT va primero, se espera a Starken y en este paso mandan los datos del pedido: lo que
+     Starken puso se reemplaza, se avisa y se vuelve a revisar por si contesta tarde. */
+  var PERSONA = ['nombre', 'apellido', 'email', 'telefono'];
+  function datosPersona() { var o = {}; PERSONA.forEach(function (k) { var el = campos[k]; o[k] = el && document.contains(el) ? el.value : ''; }); return o; }
+  function esperarStarken(antes, sigue) {
+    var n = 0;
+    (function mirar() {
+      var ahora = datosPersona();
+      if (PERSONA.some(function (k) { return ahora[k] !== antes[k]; })) return setTimeout(sigue, 400);
+      if (++n < 15) return setTimeout(mirar, 200);
+      sigue();
+    })();
+  }
+  function llenarTextos(listo) {
     var c2 = detectar();
     Object.keys(c2).forEach(function (k) { campos[k] = c2[k]; });
     /* Sin casilla Numeración, el número va pegado a la calle; sin casilla Casa/Depto ni Referencia, el detalle también. */
     valores.calle = limpiarCalle([d.calle, campos.numero ? '' : d.numero, (campos.depto || campos.referencia) ? '' : d.detalle].filter(Boolean).join(' '));
     if (d.detalle && campos.depto && !campos.referencia && !detalleSimple) faltan.push('detalle de la dirección: «' + esc(d.detalle) + '»');
-    Object.keys(campos).forEach(function (k) {
-      var el = campos[k], v = valores[k];
-      if (k === 'region' || k === 'ciudad' || k === 'comuna' || !document.contains(el)) return;
-      if (el.disabled || el.readOnly) { if (v) faltan.push(NOMBRES[k]); return; }
-      /* Sin depto o sin número separado no hay nada que avisar: son opcionales. */
-      if (!v) { if (k !== 'depto' && k !== 'referencia' && k !== 'numero') faltan.push(NOMBRES[k] + (k === 'rut' ? ' (el cliente no lo dio y no hay RUT tuyo en el marcador: ponlo en deusbrand.cl/starken.html)' : k === 'calle' ? ' (la dirección del pedido no trae la calle: pregúntale al cliente)' : '')); return; }
-      if (el.tagName === 'SELECT') { (elegirSelect(el, v) ? llenos : faltan).push(NOMBRES[k]); return; }
-      var ya = el.value;
-      if (k === 'valor' && !/[1-9]/.test(ya)) ya = '';
-      /* No pisa lo que ya está escrito; si no calza con el pedido, avisa (así se ve si algo quedó cruzado). */
-      if (ya) { yaEstaban.push(NOMBRES[k]); if (k !== 'valor' && k !== 'contenido' && !igual(ya, v, k)) faltan.push(NOMBRES[k] + ' dice «' + esc(ya) + '» y el pedido «' + esc(v) + '»'); return; }
-      poner(el, v);
-      llenos.push(NOMBRES[k] + (k === 'rut' && !d.rut ? ' (el tuyo: el cliente no dio el suyo)' : '') + (k === 'apellido' && v === 'Sin' && !limpiarNombre(d.apellido) ? ' («Sin»: el cliente no dio apellido)' : ''));
-    });
-    /* Sin número en el pedido: Starken pide la numeración o marcar "Sin número" (pone "SN"). */
-    if (campos.numero && !valores.numero && document.contains(campos.numero) && !campos.numero.value) {
-      var sn = casillaSinNumero();
-      if (sn && !sn.checked) { sn.click(); llenos.push('Sin número'); faltan.push('el pedido no trae número de calle: marqué «Sin número», revísalo'); }
-      else if (!sn) faltan.push('Numeración (el pedido no trae número)');
+    var rut = campos.rut, pasoQuien = !!(campos.nombre || campos.apellido), rutPuesto = false, reemplazados = [];
+    /* Un RUT distinto que ya estaba se cambia solo si el cliente dio el suyo (si no, puede ser el que le pediste tú). */
+    if (rut && pasoQuien && document.contains(rut) && !rut.disabled && !rut.readOnly && valores.rut && !igual(rut.value, valores.rut, 'rut') && (!rut.value || d.rut)) {
+      var antes = datosPersona(), habia = rut.value;
+      poner(rut, valores.rut);
+      rutPuesto = true;
+      llenos.push('RUT' + (habia ? ' (estaba «' + esc(habia) + '»)' : '') + (!d.rut ? ' (el tuyo: el cliente no dio el suyo)' : ''));
+      aviso('DEUS → Starken: puse el RUT y espero a que Starken lo busque en tu libreta…', true);
+      return esperarStarken(antes, resto);
+    }
+    resto();
+    function resto() {
+      Object.keys(campos).forEach(function (k) {
+        var el = campos[k], v = valores[k];
+        if (k === 'region' || k === 'ciudad' || k === 'comuna' || (k === 'rut' && rutPuesto) || !document.contains(el)) return;
+        if (el.disabled || el.readOnly) { if (v) faltan.push(NOMBRES[k]); return; }
+        /* Sin depto o sin número separado no hay nada que avisar: son opcionales. */
+        if (!v) { if (k !== 'depto' && k !== 'referencia' && k !== 'numero') faltan.push(NOMBRES[k] + (k === 'rut' ? ' (el cliente no lo dio y no hay RUT tuyo en el marcador: ponlo en deusbrand.cl/starken.html)' : k === 'calle' ? ' (la dirección del pedido no trae la calle: pregúntale al cliente)' : '')); return; }
+        if (el.tagName === 'SELECT') { (elegirSelect(el, v) ? llenos : faltan).push(NOMBRES[k]); return; }
+        var ya = el.value;
+        if (k === 'valor' && !/[1-9]/.test(ya)) ya = '';
+        /* En "¿A quién?" mandan los datos del pedido: lo que trajo Starken de su libreta se cambia. */
+        if (ya && pasoQuien && PERSONA.indexOf(k) >= 0 && !igual(ya, v, k)) { reemplazados.push(NOMBRES[k] + ' «' + esc(ya) + '»'); poner(el, v); llenos.push(NOMBRES[k]); return; }
+        /* No pisa lo que ya está escrito; si no calza con el pedido, avisa (así se ve si algo quedó cruzado). */
+        if (ya) { yaEstaban.push(NOMBRES[k]); if (k !== 'valor' && k !== 'contenido' && !igual(ya, v, k)) faltan.push(NOMBRES[k] + ' dice «' + esc(ya) + '» y el pedido «' + esc(v) + '»'); return; }
+        poner(el, v);
+        llenos.push(NOMBRES[k] + (k === 'rut' && !d.rut ? ' (el tuyo: el cliente no dio el suyo)' : '') + (k === 'apellido' && v === 'Sin' && !limpiarNombre(d.apellido) ? ' («Sin»: el cliente no dio apellido)' : ''));
+      });
+      /* Sin número en el pedido: Starken pide la numeración o marcar "Sin número" (pone "SN"). */
+      if (campos.numero && !valores.numero && document.contains(campos.numero) && !campos.numero.value) {
+        var sn = casillaSinNumero();
+        if (sn && !sn.checked) { sn.click(); llenos.push('Sin número'); faltan.push('el pedido no trae número de calle: marqué «Sin número», revísalo'); }
+        else if (!sn) faltan.push('Numeración (el pedido no trae número)');
+      }
+      if (!rutPuesto && !reemplazados.length) return listo();
+      setTimeout(function () {
+        PERSONA.forEach(function (k) {
+          var el = campos[k];
+          if (!el || !document.contains(el) || !valores[k] || igual(el.value, valores[k], k)) return;
+          reemplazados.push(NOMBRES[k] + ' «' + esc(el.value) + '»');
+          poner(el, valores[k]);
+        });
+        if (reemplazados.length) faltan.push('Starken había puesto los datos que guarda con ese RUT' + (!d.rut && rut ? ' (el tuyo)' : '') + ': ' +
+          reemplazados.filter(function (x, i) { return reemplazados.indexOf(x) === i; }).join(', ') + '. Los cambié por los del pedido: revísalos antes de seguir');
+        listo();
+      }, 1800);
     }
   }
   function casillaSinNumero() {
@@ -1031,18 +1150,24 @@
     })[0] || null;
   }
   function terminar() {
-    setTimeout(function () {
-      llenarTextos();
-      escucharClics();
-      /* Si la comuna quedó bien, recuerda en qué Ciudad de Starken está: la próxima vez va directo. */
-      if (campos.comuna && campos.ciudad && document.contains(campos.comuna) && document.contains(campos.ciudad) &&
-        puntaje(actualLista(campos.comuna), aprendido('comuna') || d.comuna) >= 3) aprender('ciudad', actualLista(campos.ciudad));
+    setTimeout(function () { llenarTextos(avisar); }, 300);
+  }
+  function avisar() {
+    var a = aprendidos(), general = (a.comuna || {})[claveLugar('comuna')], deDir = claveDir() && a.dir && a.dir[claveDir()];
+    escucharClics();
+    /* Si quedó elegida la comuna del pedido, recuerda en qué Ciudad de Starken está: la próxima vez va
+       directo. Si es la que elegiste para esta dirección, eso ya quedó guardado con la dirección. */
+    if (campos.comuna && campos.ciudad && document.contains(campos.comuna) && document.contains(campos.ciudad) &&
+      puntaje(actualLista(campos.comuna), general || d.comuna) >= 3) aprender('ciudad', actualLista(campos.ciudad));
+    if (d.comunaPedido && campos.comuna && !(deDir && deDir.comuna)) faltan.push('Comuna: el cliente eligió «' + esc(d.comunaPedido) + '» pero en la dirección escribió «' + esc(d.comuna) +
+      '», así que puse ' + esc(d.comuna) + '. Si no es, elige la correcta: la recuerdo para esta dirección');
+    (function () {
       if (!llenos.length && !faltan.length && !yaEstaban.length) {
         aviso('DEUS → Starken: en este paso no hay campos para llenar.', false);
         return;
       }
       /* La dirección tal como quedó, para revisarla de un vistazo. */
-      var dir = (campos.calle || campos.numero || campos.comuna) ? [valores.calle, campos.numero ? (valores.numero ? 'N° ' + valores.numero : 'Sin número') : '', campos.depto && valores.depto ? 'Casa/Depto ' + valores.depto : '', d.comuna].filter(Boolean).join(' · ') : '';
+      var dir = (campos.calle || campos.numero || campos.comuna) ? [valores.calle, campos.numero ? (valores.numero ? 'N° ' + valores.numero : 'Sin número') : '', campos.depto && valores.depto ? 'Casa/Depto ' + valores.depto : '', (campos.comuna && document.contains(campos.comuna) && actualLista(campos.comuna)) || d.comuna].filter(Boolean).join(' · ') : '';
       /* Sin repetidos (la Ciudad se revisa dos veces cuando se prueba la comuna como ciudad). */
       [llenos, yaEstaban, faltan].forEach(function (a) { for (var i = a.length - 1; i >= 0; i--) if (a.indexOf(a[i]) < i) a.splice(i, 1); });
       aviso(cabecera() + '<br>' +
@@ -1051,7 +1176,7 @@
         (yaEstaban.length ? '<br>Ya estaban: ' + yaEstaban.join(', ') : '') +
         (faltan.length ? '<br>⚠ Revisa: ' + faltan.join(', ') : ''), !faltan.length);
       escucharFlechas();
-    }, 300);
+    })();
   }
   tamano(function () {
     if (!hayLugares) return terminar();

@@ -117,7 +117,7 @@ test('el marcador de starken.html es JavaScript válido y no toca el paso de ori
   const codigo = html.match(/<script type="text\/plain" id="marcador">([\s\S]*?)<\/script>/)[1];
   assert.doesNotThrow(() => new Function(codigo), 'el marcador tiene un error de sintaxis');
   assert.match(codigo, /desde que lugar envias/, 'reconoce el paso de origen');
-  assert.match(codigo, /var ya = el\.value;[\s\S]{0,400}if \(ya\) \{ yaEstaban\.push/, 'no pisa lo que ya está escrito');
+  assert.match(codigo, /var ya = el\.value;[\s\S]{0,700}if \(ya\) \{ yaEstaban\.push/, 'no pisa lo que ya está escrito');
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(codigo), 'no manda los datos a ninguna parte');
   assert.match(html, /a\.href = 'javascript:' \+ encodeURIComponent\(codigo\)/);
   assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
@@ -337,7 +337,7 @@ test('la dirección no se cruza: listas primero, casillas por su etiqueta y opci
   assert.match(codigo, /antes = yaAbierta \? \[\] : opciones\(el, \[\]\)/);
   // Región → Ciudad → Comuna y recién después las casillas de texto.
   assert.match(codigo, /lugar\('region', function \(\) \{\s*lugar\('ciudad', function \(\) \{\s*comunaConReintento\(terminar\);/);
-  assert.match(funcion(codigo, 'terminar'), /llenarTextos\(\);/);
+  assert.match(funcion(codigo, 'terminar'), /llenarTextos\(avisar\);/);
   // Si no se pudo elegir, no queda lo escrito en la casilla (como "Las Condes" en Ciudad).
   assert.match(funcion(codigo, 'cerrar'), /escribir\(el, ''\)/);
   // Sin saber el paso, pregunta antes de poner una dirección (podría ser "¿Desde qué lugar envías?").
@@ -425,7 +425,7 @@ test('no pasa a la casilla siguiente sin elegir, y aprende de los clics del due�
   const codigo = marcador();
   const mem = {};
   const almacen = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
-  const crear = d => new Function('localStorage', 'd', ['norm', 'aprendidos', 'claveLugar', 'aprendido', 'aprender'].map(n => funcion(codigo, n)).join('\n') +
+  const crear = d => new Function('localStorage', 'd', ['norm', 'aprendidos', 'claveLugar', 'claveDir', 'aprendido', 'aprender'].map(n => funcion(codigo, n)).join('\n') +
     "\nvar APRENDE = 'deus-starken-aprende-2';\nreturn { aprendido, aprender };")(almacen, d);
   const a = crear({ region: 'Valparaíso', comuna: 'Quilpué' });
   assert.strictEqual(a.aprendido('comuna'), '');
@@ -447,7 +447,7 @@ test('no pasa a la casilla siguiente sin elegir, y aprende de los clics del due�
   // Solo los clics del dueño enseñan (los del marcador no son isTrusted).
   assert.match(funcion(codigo, 'escucharClics'), /if \(!e\.isTrusted/);
   // Cuando la comuna quedó bien, recuerda su Ciudad para ir directo la próxima vez.
-  assert.match(funcion(codigo, 'terminar'), /aprender\('ciudad', actualLista\(campos\.ciudad\)\)/);
+  assert.match(funcion(codigo, 'avisar'), /aprender\('ciudad', actualLista\(campos\.ciudad\)\)/);
 });
 
 // 7-dic-2026 (el dueño: "te traspapelabas con [mi comuna de origen], yo la
@@ -471,7 +471,7 @@ test('los clics en «¿Desde qué lugar envías?» no se aprenden como la comuna
       detectar: () => ({}),
       abierta: el => el.abierta,
       actualLista: () => 'COMUNA DE ORIGEN',
-      aprender: (k, v) => aprendidas.push(d + ':' + k + '=' + v)
+      aprenderClic: (k, v) => aprendidas.push(d + ':' + k + '=' + v)
     };
     const f = new Function(...Object.keys(ctx), funcion(codigo, 'escucharClics') + '\nescucharClics();');
     f(...Object.values(ctx));
@@ -579,4 +579,84 @@ test('el marcador guarda la lista en la pestaña y sigue con el siguiente que no
   assert.match(codigo, /\/\\\/done\\\/pay\/i/, 'en «Pago exitoso» ofrece avisar a cada cliente');
   assert.match(codigo, /avisarCliente\(x\.p, x\.it\.ordenFlete\)/, 'cada cliente con SU N° de orden de flete');
   assert.match(html, /<b>Crear otro envío<\/b> → <b>Nuevo destinatario<\/b>/, 'las instrucciones lo explican');
+});
+
+// 11-dic-2026 (pedido del dueño): un pedido decía comuna «Santiago» y la
+// dirección «… depto 5 Las Condes». La comuna escrita al final de
+// la dirección gana, en el servidor (links nuevos) y en el marcador (links de
+// correos ya enviados), con la lista de comunas del checkout. Datos inventados.
+test('la comuna escrita al final de la dirección gana sobre la elegida, y se avisa', () => {
+  const d = s.datosStarken({ customer: { name: 'Cliente Inventado' }, shipping: { address: { region: 'Región Metropolitana de Santiago', commune: 'Santiago', address: 'Camino Inventado 4321 Depto B7 Las Condes' } } });
+  assert.strictEqual(d.comuna, 'Las Condes');
+  assert.strictEqual(d.comunaPedido, 'Santiago', 'el marcador avisa cuál había elegido el cliente');
+  assert.strictEqual(d.detalle, 'Depto B7');
+  assert.strictEqual(d.depto, 'B7');
+  // Si calza, no hay aviso.
+  assert.strictEqual(s.datosStarken({ customer: { name: 'A B' }, shipping: { address: { region: 'RM', commune: 'Las Condes', address: 'Av. Ejemplo 3000 of 1203 Las Condes' } } }).comunaPedido, undefined);
+  const casos = [
+    ['Depto B7 Las Condes', 'Metropolitana', 'Las Condes'],
+    ['depto 5 Villa Alemana', 'Valparaíso', 'Villa Alemana'],
+    ['San Pedro de la Paz', 'Biobío', 'San Pedro de la Paz'],
+    ['Las Condes, Santiago, Chile', 'Metropolitana', 'Las Condes'],
+    ['depto 5 Santiago', 'Metropolitana', ''],            // en la RM «Santiago» al final es la ciudad
+    ['casa 17 condominio Los Andes', 'Valparaíso', ''],    // un condominio, no la comuna Los Andes
+    ['casa 3 Villa San Pedro', 'Metropolitana', ''],
+    ['depto 5 Las Condes', 'Valparaíso', ''],              // de otra región no cuenta
+    ['', 'Metropolitana', '']
+  ];
+  const codigo = marcador();
+  const lista = codigo.match(/var CHILE = (\{.*\});/)[1];
+  const enMarcador = new Function('return (function () { var CHILE = ' + lista + ';\nvar ANTES_DE_NOMBRE = ' + codigo.match(/var ANTES_DE_NOMBRE = (\/.*\/);/)[1] + ';\n' +
+    ['norm', 'sinLugar', 'comunasDe', 'comunaEnDetalle'].map(n => funcion(codigo, n)).join('\n') + '\nreturn comunaEnDetalle; })();')();
+  for (const [det, region, esperada] of casos) {
+    assert.strictEqual(s.comunaEnDetalle(det, region), esperada, 'servidor: ' + det);
+    assert.strictEqual(enMarcador(det, region), esperada, 'marcador: ' + det);
+  }
+  // La calle puede llamarse como una comuna: solo cuenta lo que va después del número.
+  assert.strictEqual(s.datosStarken({ customer: { name: 'A B' }, shipping: { address: { region: 'RM', commune: 'Santiago', address: 'Av. Las Condes 12000 depto 5' } } }).comuna, 'Santiago');
+});
+
+test('la lista de comunas es la misma en el checkout, el servidor y el marcador', () => {
+  const { CHILE } = require('../services/comunas-chile');
+  const checkout = (0, eval)('(' + leer('index.html').match(/const CHILE = (\{[\s\S]*?\n {8}\});/)[1] + ')');
+  const enMarcador = JSON.parse(marcador().match(/var CHILE = (\{.*\});/)[1]);
+  assert.deepStrictEqual(CHILE, checkout);
+  assert.deepStrictEqual(enMarcador, checkout);
+  assert.strictEqual(Object.values(CHILE).flat().length, 346);
+});
+
+// 11-dic-2026: si el dueño cambiaba la comuna por OTRA (Santiago → Las Condes),
+// el marcador aprendía "la comuna Santiago es Las Condes" y mandaba ahí todos
+// los pedidos de Santiago. Ahora esa corrección queda solo para esa dirección.
+test('una comuna corregida a mano se recuerda para esa dirección, no para toda la comuna', () => {
+  const codigo = marcador();
+  const mem = {};
+  const almacen = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
+  const crear = (d, ciudad) => new Function('localStorage', 'd', 'campos', 'document', 'actualLista',
+    ['norm', 'claves', 'puntaje', 'aprendidos', 'claveLugar', 'claveDir', 'aprendido', 'aprender', 'aprenderDir', 'aprenderClic'].map(n => funcion(codigo, n)).join('\n') +
+    "\nvar APRENDE = 'deus-starken-aprende-2';\nreturn { aprendido, aprenderClic };")(almacen, d, { ciudad: {} }, { contains: () => true }, () => ciudad);
+  const pedido1 = { region: 'Metropolitana', comuna: 'Santiago', calle: 'Camino Inventado', numero: '4321' };
+  crear(pedido1, 'SANTIAGO').aprenderClic('comuna', 'LAS CONDES');
+  assert.strictEqual(crear(pedido1).aprendido('comuna'), 'LAS CONDES', 'esa dirección: la que elegiste');
+  assert.strictEqual(crear({ region: 'Metropolitana', comuna: 'Santiago', calle: 'Otra Calle', numero: '10' }).aprendido('comuna'), '', 'otro pedido de Santiago no cambia');
+  assert.strictEqual(crear({ region: 'Metropolitana', comuna: 'Las Condes', calle: 'Otra Calle', numero: '10' }).aprendido('ciudad'), 'SANTIAGO', 'y aprende en qué Ciudad está Las Condes');
+  // La comuna del pedido con otro nombre en Starken sí se aprende para la comuna.
+  crear({ region: 'Valparaíso', comuna: 'Quilpué', calle: 'X', numero: '1' }, 'QUILPUE').aprenderClic('comuna', 'QUILPUE');
+  assert.strictEqual(crear({ region: 'Valparaíso', comuna: 'Quilpué', calle: 'Y', numero: '2' }).aprendido('comuna'), 'QUILPUE');
+  // Lo aprendido antes así (una comuna de Chile como otra comuna) se borra una vez.
+  assert.match(codigo, /if \(real && puntaje\(a\.comuna\[cl\], p\[0\]\) < 2\) \{ delete a\.comuna\[cl\];/);
+});
+
+// 11-dic-2026: el envío de una clienta quedó en el carro de Starken con el
+// nombre de otra (y la dirección bien). En «¿A quién quieres enviar?», al escribir
+// un RUT Starken busca en la libreta de destinatarios del dueño y pone encima
+// el nombre, apellido, correo y teléfono guardados con ese RUT (con el RUT de
+// respaldo del dueño, los de otro cliente).
+test('«¿A quién?»: el RUT va primero, espera a Starken y los datos del pedido reemplazan los de su libreta', () => {
+  const llenar = funcion(marcador(), 'llenarTextos');
+  assert.match(llenar, /poner\(rut, valores\.rut\);[\s\S]{0,300}return esperarStarken\(antes, resto\);/, 'el RUT primero y espera');
+  assert.match(llenar, /if \(ya && pasoQuien && PERSONA\.indexOf\(k\) >= 0 && !igual\(ya, v, k\)\) \{ reemplazados\.push/, 'lo que puso Starken se cambia por lo del pedido');
+  assert.match(llenar, /setTimeout\(function \(\) \{\s*PERSONA\.forEach/, 'se revisa otra vez por si Starken contesta tarde');
+  assert.match(llenar, /Los cambié por los del pedido: revísalos antes de seguir/, 'y se avisa');
+  assert.match(marcador(), /var PERSONA = \['nombre', 'apellido', 'email', 'telefono'\];/);
 });
