@@ -51,14 +51,21 @@ const { precioBanda, descuentoPremio } = require('./precio');
 // El descuento promedio por giro sube de ≈ $3.809 a ≈ $4.595 y el dueño
 // aceptó subir el tope a $4.600 (test/ruleta.test.js). El rescate pasó a
 // $10.000 OFF (services/rescate.js) para seguir siendo mejor que la ruleta.
+// El 12-dic-2026, con los números del panel (códigos ya cerrados), la correa
+// era de las que menos compraban (5,5%) y el $10.000 el que más (13,8%, 4 de
+// 29), dejando más utilidad por giro que el 10% OFF aunque descuenta $3.101
+// más. El dueño pidió bajar la correa y darle más a uno de los dos: la correa
+// pasa de 15% a 5% y esos 10 puntos van al $10.000 (1,5% → 11,5%). El
+// descuento promedio por giro sube de ≈ $4.595 a ≈ $5.595 y el dueño aceptó
+// ese tope (test/ruleta.test.js).
 const PREMIOS = [
   { id: 'd3000',   etiqueta: '$3.000 OFF',     tipo: 'descuento', monto: 3000, prob: 0.193, prefijo: 'DEUS3K' },
   { id: 'p5',      etiqueta: '5% OFF',         tipo: 'descuento', pct: 5,      prob: 0.07,  prefijo: 'DEUS5' },
-  { id: 'correa',  etiqueta: 'Correa extra',   tipo: 'correa',                 prob: 0.15,  prefijo: 'CORREA' },
+  { id: 'correa',  etiqueta: 'Correa extra',   tipo: 'correa',                 prob: 0.05,  prefijo: 'CORREA' },
   { id: 'p7',      etiqueta: '7% OFF',         tipo: 'descuento', pct: 7,      prob: 0.15,  prefijo: 'DEUS7' },
   { id: 'd7000',   etiqueta: '$7.000 OFF',     tipo: 'descuento', monto: 7000, prob: 0.02,  prefijo: 'DEUS7K' },
   // El $10.000 va en dorado en la ruleta de la página (GAJOS, dorado: true).
-  { id: 'd10000',  etiqueta: '$10.000 OFF',    tipo: 'descuento', monto: 10000, prob: 0.015, prefijo: 'DEUS10K' },
+  { id: 'd10000',  etiqueta: '$10.000 OFF',    tipo: 'descuento', monto: 10000, prob: 0.115, prefijo: 'DEUS10K' },
   // Los tapones tienen que poder salir: un premio que se muestra en la ruleta
   // y nunca sale sería publicidad engañosa (SERNAC).
   { id: 'tapones', etiqueta: 'Tapones de oído gratis', tipo: 'tapones',        prob: 0.002, prefijo: 'TAPONES' },

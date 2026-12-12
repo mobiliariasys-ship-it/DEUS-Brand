@@ -39,14 +39,17 @@ test('las probabilidades son las que eligió el dueño y suman 100%', () => {
   // Ese mismo día el 10% salió de la ruleta (prob 0) y su 0,5% pasó al $10.000.
   // 5-dic-2026: vuelve el 10% como el que más sale (40%); el 7% baja a 15%, el
   // 5% sube a 7% y el $3.000 baja a 19,3% para cerrar en 100%.
-  assert.deepStrictEqual(p, { d3000: 0.193, p5: 0.07, correa: 0.15, p7: 0.15, d7000: 0.02, d10000: 0.015, tapones: 0.002, p10: 0.40 });
+  // 12-dic-2026: la correa baja de 15% a 5% y esos 10 puntos van al $10.000
+  // (1,5% → 11,5%), el que más compra por cada vez que sale.
+  assert.deepStrictEqual(p, { d3000: 0.193, p5: 0.07, correa: 0.05, p7: 0.15, d7000: 0.02, d10000: 0.115, tapones: 0.002, p10: 0.40 });
   assert.ok(p.p10 > p.d3000 && p.p10 > p.p7, 'el 10% es el que más sale');
   // Tope del dueño: en promedio, cada giro no puede descontar más de $3.800
   // en plata (una banda; la correa y los tapones van aparte).
   const promedio = ruleta.PREMIOS.reduce((s, x) => s + x.prob * (x.monto || (x.pct ? Math.ceil(PRECIO * x.pct / 100) : 0)), 0);
   // 20-nov-2026: el 0,5% del 10% pasó al $10.000 y el tope subió a $3.810.
   // 5-dic-2026: con el 10% en 40% queda en ≈ $4.595 y el dueño aceptó $4.600.
-  assert.ok(promedio <= 4600, 'descuento promedio por giro $' + promedio.toFixed(0));
+  // 12-dic-2026: con el $10.000 en 11,5% queda en ≈ $5.595 y el dueño aceptó ese tope.
+  assert.ok(promedio <= 5595, 'descuento promedio por giro $' + promedio.toFixed(0));
   const suma = ruleta.PREMIOS.reduce((s, x) => s + x.prob, 0);
   assert.ok(Math.abs(suma - 1) < 1e-9, 'suman ' + suma);
 });
@@ -552,11 +555,12 @@ test('arriba van el 7% en negro y el $10.000 dorado; el 5% abajo, en gris', () =
 // ── Otra oportunidad de lanzamiento (pedido del dueño, 20-nov-2026) ──
 // Quien giró y no usó su premio lanza una vez más: sale un premio distinto,
 // le llegan los dos códigos al correo y elige uno (usar uno anula el otro).
-// Con azar 0,5 el primer giro cae en el 7% y el segundo (sin el 7%) en el $7.000
-// (con las probabilidades del 5-dic-2026; antes caía en el $3.000).
+// Con azar 0,4 el primer giro cae en el 7% y el segundo (sin el 7%) en el $10.000
+// (con las probabilidades del 12-dic-2026; con las del 5-dic se usaba 0,5 y
+// el segundo caía en el $7.000).
 
 test('otro lanzamiento: solo quien giró (con su código), una vez, y sale un premio distinto', async () => {
-  const { s, avanzar } = servicio({ azar: () => 0.5 });
+  const { s, avanzar } = servicio({ azar: () => 0.4 });
   const a = (await s.girar('lanza@gmail.com')).publico;
   assert.strictEqual(a.premio.id, 'p7');
   // Sin el código del primer giro (o con otro correo) no se puede.
@@ -568,7 +572,7 @@ test('otro lanzamiento: solo quien giró (con su código), una vez, y sale un pr
   const r = await s.otroLanzamiento('l.anza+x@gmail.com', a.codigo.toLowerCase());
   assert.strictEqual(r.yaLanzo, false);
   assert.strictEqual(r.reenviar, true);
-  assert.strictEqual(r.publico.premio.id, 'd7000', 'no repite el 7% que ya tiene');
+  assert.strictEqual(r.publico.premio.id, 'd10000', 'no repite el 7% que ya tiene');
   assert.ok(r.publico.codigo && r.publico.codigo !== a.codigo);
   assert.strictEqual(r.publico.anterior.codigo, a.codigo);
   // Los dos vencen juntos, 48 h desde el segundo lanzamiento.

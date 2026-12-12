@@ -28,7 +28,7 @@ function servicio() {
   return {
     s,
     async gira(correo, id) {
-      r = { p7: 0.5, d3000: 0.1, correa: 0.3, tapones: 0.599, d10000: 0.59, p10: 0.8 }[id]; // pesos del 5-dic-2026
+      r = { p7: 0.4, d3000: 0.1, correa: 0.3, tapones: 0.599, d10000: 0.59, p10: 0.8 }[id]; // pesos del 12-dic-2026
       assert.strictEqual(ruleta.sortear(r).id, id, 'el azar elegido da ' + id);
       return (await s.girar(correo)).publico.codigo;
     },
