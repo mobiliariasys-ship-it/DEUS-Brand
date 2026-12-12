@@ -1178,27 +1178,54 @@ body.sb-on .chat-panel{bottom:82px;}
 .btn-review{background:transparent;border:1px solid #495162;color:#e7e8e9;padding:12px 26px;font-size:.62rem;letter-spacing:3px;text-transform:uppercase;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:700;transition:all .2s;border-radius:5px;}
 .btn-review:hover{border-color:#e7e8e9;background:#e7e8e9;color:#080808;}
 .btn-review.full{width:100%;margin-top:6px;}
-/* Botón dorado de la ruleta (pedido del dueño, 12-dic-2026): reemplaza a la
-   pestaña gris del costado, que abría muy poca gente (y de esa gente, el 73,5%
-   dejaba su correo). Va quieto abajo a la izquierda, a la altura del botón IA
-   DEUS, y como él solo sube con la barra de compra (por CSS, ningún script lo
-   mueve). En pantallas angostas se achica para no tocar el chat. */
-.rl-flota{position:fixed;left:20px;bottom:20px;z-index:900;display:flex;align-items:center;gap:9px;height:50px;max-width:calc(100vw - 190px);
-  padding:0 18px 0 7px;border:0;border-radius:999px;cursor:pointer;text-align:left;font-family:'DM Sans',sans-serif;color:#20160a;
-  background:linear-gradient(135deg,#fbe7b0,#e2b766 45%,#c88e3a);box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 1px rgba(255,236,190,.6) inset;
-  transition:opacity .35s ease,filter .2s;animation:rlFlotaBrillo 2.8s ease-in-out infinite;}
+/* Ruleta del costado (pedido del dueño, 12-dic-2026: la opción B de las
+   maquetas, «con movimiento que saque chispas»). Media ruleta dorada asoma al
+   medio a la izquierda, quieta en su lugar como la pestaña de antes (abajo
+   tapaba los colores). Cada 6,5 s da dos vueltas: la flecha tiquea, el borde
+   brilla y saltan chispas. Solo se animan transform y opacity (no traba el
+   celular) y con «reducir movimiento» queda quieta. */
+.rl-flota{position:fixed;left:0;top:calc(50% - 49px);z-index:900;width:52px;height:98px;padding:0;margin:0;border:0;background:none;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .35s ease;}
 .rl-flota[hidden]{display:none;}
 .rl-flota:not(.fab-in){opacity:0;pointer-events:none;}
-.rl-flota:hover{filter:brightness(1.06);}
-.rl-flota-rueda{display:block;flex:none;width:34px;height:38px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));}
-.rl-flota-txt{min-width:0;}
-.rl-flota small{display:block;font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;opacity:.78;line-height:1.15;white-space:nowrap;}
-.rl-flota b{display:block;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:21px;letter-spacing:.6px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-@keyframes rlFlotaBrillo{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 1px rgba(255,236,190,.6) inset;}50%{box-shadow:0 8px 28px rgba(226,183,102,.55),0 0 0 1px rgba(255,236,190,.85) inset;}}
-body.sb-on .rl-flota{bottom:82px;}
-@media(max-width:600px){.rl-flota{left:16px;bottom:16px;height:48px;max-width:calc(100vw - 160px);padding:0 15px 0 6px;gap:8px;}.rl-flota-rueda{width:31px;height:35px;}.rl-flota b{font-size:clamp(17px,5.2vw,21px);}body.sb-on .rl-flota{bottom:76px;}}
-@media(max-width:345px){.rl-flota:not(.premio) small,.rl-flota-gana{display:none;}}
-@media (prefers-reduced-motion: reduce){.rl-flota{animation:none;transition:none;}}
+.rl-flota:focus-visible{outline:2px solid #fbe7b0;outline-offset:2px;}
+.rl-flota-sombra,.rl-flota-brillo{position:absolute;left:0;top:0;width:36px;height:72px;border-radius:0 36px 36px 0;}
+.rl-flota-sombra{box-shadow:0 6px 16px rgba(0,0,0,.55);}
+.rl-flota-brillo{box-shadow:0 0 16px 5px rgba(255,205,110,.75);opacity:0;}
+.rl-flota-rueda{position:absolute;left:0;top:0;width:36px;height:72px;overflow:hidden;}
+.rl-flota-giro{position:absolute;left:-36px;top:0;width:72px;height:72px;display:block;}
+.rl-flota-flecha{position:absolute;left:30px;top:29px;width:14px;height:14px;display:block;transform-origin:100% 50%;}
+.rl-flota-chispas i{position:absolute;left:33px;top:38px;width:11px;height:3px;margin-top:-1.5px;border-radius:3px;opacity:0;transform-origin:0 50%;
+  background:linear-gradient(90deg,rgba(255,180,60,0),#fff3c4 45%,#ffb13b);box-shadow:0 0 6px 1px rgba(255,150,30,.95),0 0 2px rgba(120,60,0,.6);}
+.rl-flota-chispas i:nth-child(odd){width:7px;height:2px;margin-top:-1px;}
+.rl-flota-chispas i:nth-child(1){--a:-42deg;--d:24px;animation-delay:0s!important}
+.rl-flota-chispas i:nth-child(2){--a:-18deg;--d:34px;animation-delay:.05s!important}
+.rl-flota-chispas i:nth-child(3){--a:2deg;--d:28px;animation-delay:.1s!important}
+.rl-flota-chispas i:nth-child(4){--a:16deg;--d:42px;animation-delay:.15s!important}
+.rl-flota-chispas i:nth-child(5){--a:30deg;--d:26px;animation-delay:.2s!important}
+.rl-flota-chispas i:nth-child(6){--a:44deg;--d:38px;animation-delay:.26s!important}
+.rl-flota-chispas i:nth-child(7){--a:58deg;--d:24px;animation-delay:.32s!important}
+.rl-flota-chispas i:nth-child(8){--a:-6deg;--d:40px;animation-delay:.38s!important}
+.rl-flota-chispas i:nth-child(9){--a:72deg;--d:22px;animation-delay:.44s!important}
+.rl-flota-chispas i:nth-child(10){--a:24deg;--d:34px;animation-delay:.52s!important}
+.rl-flota-chispas i:nth-child(11){--a:-28deg;--d:22px;animation-delay:.6s!important}
+.rl-flota-chispas i:nth-child(12){--a:50deg;--d:30px;animation-delay:.7s!important}
+.rl-flota-txt{position:absolute;left:0;top:76px;display:block;overflow:hidden;padding:4px 7px 3px 5px;border-radius:0 9px 9px 0;
+  font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:15px;letter-spacing:.5px;line-height:1;white-space:nowrap;color:#20160a;
+  background:linear-gradient(160deg,#fbe7b0,#e2b766 45%,#c88e3a);box-shadow:0 4px 12px rgba(0,0,0,.5),0 0 0 1px rgba(255,236,190,.65) inset;}
+.rl-flota-luz{position:absolute;top:0;bottom:0;left:-24px;width:18px;opacity:0;background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);}
+.rl-flota.gira .rl-flota-giro{animation:rlRuedaGiro 6.5s infinite;}
+.rl-flota.gira .rl-flota-flecha{animation:rlFlecha 6.5s linear infinite;}
+.rl-flota.gira .rl-flota-brillo{animation:rlBrillo 6.5s ease-out infinite;}
+.rl-flota.gira .rl-flota-chispas i{animation:rlChispa 6.5s ease-out infinite;}
+.rl-flota.gira .rl-flota-luz{animation:rlLuz 6.5s linear infinite;}
+@keyframes rlRuedaGiro{0%{transform:rotate(0deg);animation-timing-function:ease-in-out;}5%{transform:rotate(-16deg);animation-timing-function:cubic-bezier(.12,.62,.25,1);}34%,100%{transform:rotate(720deg);}}
+@keyframes rlFlecha{0%,5%{transform:rotate(0deg);}6%{transform:rotate(-18deg);}7%{transform:rotate(2deg);}8%{transform:rotate(-18deg);}9%{transform:rotate(2deg);}10.5%{transform:rotate(-16deg);}12%{transform:rotate(2deg);}14%{transform:rotate(-14deg);}16%{transform:rotate(1deg);}18.5%{transform:rotate(-11deg);}21%{transform:rotate(1deg);}24%{transform:rotate(-8deg);}27%{transform:rotate(0deg);}30.5%{transform:rotate(-5deg);}34%,100%{transform:rotate(0deg);}}
+@keyframes rlBrillo{0%,5%{opacity:0;}10%{opacity:.95;}22%{opacity:.6;}36%,100%{opacity:0;}}
+@keyframes rlChispa{0%,6%{opacity:0;transform:rotate(var(--a)) translateX(2px) scaleX(.4);}7%{opacity:1;}12%{opacity:1;}16%,100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d)) scaleX(.7);}}
+@keyframes rlLuz{0%,33%{opacity:0;transform:translateX(0);}34%{opacity:1;}44%{opacity:1;transform:translateX(86px);}45%,100%{opacity:0;transform:translateX(86px);}}
+@media (min-width:900px){.rl-flota{transform:scale(1.18);transform-origin:0 50%;}}
+@media (prefers-reduced-motion: reduce){.rl-flota *{animation:none!important;}}
 /* Sorteo mensual: modal */
 .rifa-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:2100;align-items:center;justify-content:center;
   padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));}
@@ -2397,25 +2424,32 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 @media (prefers-reduced-motion: reduce){.rl-capa,.rl-card{transition:none;}.rl-rueda.golpe .rl-giro,.rl-card.temblor,.rl-ganador{animation:none;}.rl-flash{display:none;}}
 </style>
 
-<!-- Botón dorado de la ruleta (12-dic-2026; antes, la pestaña gris del
-     costado). Antes de girar invita a girar; con un premio vivo lo recuerda
-     (lo pinta pintarFlota() en el script de la ruleta). -->
-<button type="button" class="rl-flota" id="ruleta-tab" onclick="abrirRuleta()">
-  <!-- Miniatura de la ruleta: los 8 gajos con los colores de la real, sin textos -->
-  <svg class="rl-flota-rueda" viewBox="0 0 40 46" aria-hidden="true">
-    <circle cx="20" cy="26" r="19.5" fill="#141416"/>
-    <path d="M20,26 L20,9 A17,17 0 0,1 32.02,13.98 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
-    <path d="M20,26 L32.02,13.98 A17,17 0 0,1 37,26 Z" fill="#a3a3a3"/>
-    <path d="M20,26 L37,26 A17,17 0 0,1 32.02,38.02 Z" fill="#f0c3ca"/>
-    <path d="M20,26 L32.02,38.02 A17,17 0 0,1 20,43 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
-    <path d="M20,26 L20,43 A17,17 0 0,1 7.98,38.02 Z" fill="#a3a3a3"/>
-    <path d="M20,26 L7.98,38.02 A17,17 0 0,1 3,26 Z" fill="#f0c3ca"/>
-    <path d="M20,26 L3,26 A17,17 0 0,1 7.98,13.98 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
-    <path d="M20,26 L7.98,13.98 A17,17 0 0,1 20,9 Z" fill="#e2b766"/>
-    <circle cx="20" cy="26" r="5" fill="#141416" stroke="#f2f2f2" stroke-width="1.4"/>
-    <path d="M14.5,0 H25.5 L20,11.5 Z" fill="#f0c3ca" stroke="#141416" stroke-width="1.2" stroke-linejoin="round"/>
-  </svg>
-  <span class="rl-flota-txt"><small>Tu giro gratis</small><b><span class="rl-flota-gana">Gana </span>hasta $10.000</b></span>
+<!-- Ruleta del costado (12-dic-2026, opción B): media ruleta dorada que
+     asoma al medio a la izquierda, con la flecha en el gajo dorado y el monto
+     debajo. Antes de girar dice «$10.000»; con un premio vivo, cuál es (lo
+     pinta pintarFlota() en el script de la ruleta). Gira y saca chispas por
+     CSS (clase «gira»), sin moverse de su lugar. -->
+<button type="button" class="rl-flota" id="ruleta-tab" onclick="abrirRuleta()" aria-label="Gira la ruleta gratis: gana hasta $10.000">
+  <span class="rl-flota-sombra"></span>
+  <span class="rl-flota-rueda"><svg class="rl-flota-giro" viewBox="0 0 72 72" aria-hidden="true">
+    <defs><linearGradient id="rlFlotaOro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe7b0"/><stop offset=".5" stop-color="#e2b766"/><stop offset="1" stop-color="#c88e3a"/></linearGradient></defs>
+    <circle cx="36" cy="36" r="35.5" fill="#1b1b20"/>
+    <path d="M36,36 L65.10,23.95 A31.5,31.5 0 0,1 65.10,48.05 Z" fill="#e2b766"/>
+    <path d="M36,36 L65.10,48.05 A31.5,31.5 0 0,1 48.05,65.10 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
+    <path d="M36,36 L48.05,65.10 A31.5,31.5 0 0,1 23.95,65.10 Z" fill="#a3a3a3"/>
+    <path d="M36,36 L23.95,65.10 A31.5,31.5 0 0,1 6.90,48.05 Z" fill="#f0c3ca"/>
+    <path d="M36,36 L6.90,48.05 A31.5,31.5 0 0,1 6.90,23.95 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
+    <path d="M36,36 L6.90,23.95 A31.5,31.5 0 0,1 23.95,6.90 Z" fill="#a3a3a3"/>
+    <path d="M36,36 L23.95,6.90 A31.5,31.5 0 0,1 48.05,6.90 Z" fill="#f0c3ca"/>
+    <path d="M36,36 L48.05,6.90 A31.5,31.5 0 0,1 65.10,23.95 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
+    <circle cx="36" cy="36" r="33.2" fill="none" stroke="url(#rlFlotaOro)" stroke-width="3.2"/>
+    <g fill="#fff"><circle cx="68.56" cy="42.48" r="1.05"/><circle cx="63.60" cy="54.44" r="1.05" opacity=".45"/><circle cx="54.44" cy="63.60" r="1.05"/><circle cx="42.48" cy="68.56" r="1.05" opacity=".45"/><circle cx="29.52" cy="68.56" r="1.05"/><circle cx="17.56" cy="63.60" r="1.05" opacity=".45"/><circle cx="8.40" cy="54.44" r="1.05"/><circle cx="3.44" cy="42.48" r="1.05" opacity=".45"/><circle cx="3.44" cy="29.52" r="1.05"/><circle cx="8.40" cy="17.56" r="1.05" opacity=".45"/><circle cx="17.56" cy="8.40" r="1.05"/><circle cx="29.52" cy="3.44" r="1.05" opacity=".45"/><circle cx="42.48" cy="3.44" r="1.05"/><circle cx="54.44" cy="8.40" r="1.05" opacity=".45"/><circle cx="63.60" cy="17.56" r="1.05"/><circle cx="68.56" cy="29.52" r="1.05" opacity=".45"/></g>
+    <circle cx="36" cy="36" r="8.5" fill="#141416" stroke="#e2b766" stroke-width="2"/>
+  </svg></span>
+  <span class="rl-flota-brillo"></span>
+  <svg class="rl-flota-flecha" viewBox="0 0 14 14" aria-hidden="true"><path d="M1.2,7 L13,1.6 L13,12.4 Z" fill="#f0c3ca" stroke="#1b1b20" stroke-width="1.2" stroke-linejoin="round"/></svg>
+  <span class="rl-flota-chispas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+  <b class="rl-flota-txt"><span class="rl-flota-monto">$10.000</span><i class="rl-flota-luz"></i></b>
 </button>
 
 <script>
@@ -2748,18 +2782,25 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // recién ahí se le puede ofrecer otro lanzamiento.
   var gajoApagado = -1, codigoVivo = null;
   function nombrePremio(p) { return p.tipo === 'correa' ? 'Correa extra' : p.tipo === 'tapones' ? 'Tapones de oído' : p.etiqueta; }
-  // Botón dorado de abajo (12-dic-2026): antes de girar dice «Tu giro gratis ·
-  // Gana hasta $10.000»; con un premio vivo, «Tu premio» y cuál es (abre la
-  // pantalla del premio). Usado o vencido se esconde: ya no hay giro que dar.
+  // Ruleta del costado (12-dic-2026): antes de girar dice «$10.000» (el premio
+  // mayor); con un premio vivo, cuál es, en corto (abre la pantalla del
+  // premio). Usado o vencido se esconde: ya no hay giro que dar.
   function pintarFlota() {
     var b = document.getElementById('ruleta-tab'); if (!b) return;
     var e = leer(), giro = e.estado === 'giro' && !!e.premio, dos = !!(e.otro && e.otro.premio);
     var vivo = giro && !e.usado && Date.now() < Date.parse(e.vence);
+    var corto = function (p) { return p.tipo === 'correa' ? 'Correa' : p.tipo === 'tapones' ? 'Tapones' : p.etiqueta; };
     b.hidden = giro && !vivo;
-    b.classList.toggle('premio', vivo);   // con premio el texto es corto: «Tu premio» cabe hasta en 320 px
-    b.querySelector('.rl-flota-txt').innerHTML = vivo
-      ? '<small>' + (dos ? 'Tus premios' : 'Tu premio') + '</small><b>' + esc(dos ? 'Elige uno' : nombrePremio(e.premio)) + '</b>'
-      : '<small>Tu giro gratis</small><b><span class="rl-flota-gana">Gana </span>hasta ' + esc(MAYOR) + '</b>';
+    b.querySelector('.rl-flota-monto').textContent = vivo ? (dos ? '2 premios' : corto(e.premio)) : MAYOR;
+    b.setAttribute('aria-label', vivo
+      ? (dos ? 'Tus premios de la ruleta: elige uno' : 'Tu premio de la ruleta: ' + nombrePremio(e.premio))
+      : 'Gira la ruleta gratis: gana hasta ' + MAYOR);
+  }
+  // Al cerrar el popup, la ruleta del costado da su vuelta con chispas de una:
+  // así se ve adónde se fue la ruleta (reinicia la animación de la clase «gira»).
+  function girarFlota() {
+    var b = document.getElementById('ruleta-tab'); if (!b || b.hidden) return;
+    b.classList.remove('gira'); void b.offsetWidth; b.classList.add('gira');
   }
   function cerrarRuleta() {
     if (!capa || girando) return;
@@ -2772,7 +2813,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     // Abierta desde el cuadrado del checkout: la página sigue sin scroll detrás.
     document.body.style.overflow = checkoutAbierto() ? 'hidden' : '';
     document.removeEventListener('keydown', teclaEsc);
-    pintarFlota();
+    pintarFlota(); girarFlota();
   }
   function teclaEsc(e) { if (e.key === 'Escape') cerrarRuleta(); }
   function montar(html) {
@@ -8483,7 +8524,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   var fab=document.getElementById('chat-fab');
   if(!fab) return;
   var listo=false;
-  function mostrar(){ if(listo) return; listo=true; fab.classList.add('fab-in'); var rl=document.getElementById('ruleta-tab'); if(rl) rl.classList.add('fab-in'); window.removeEventListener('scroll',onS); }
+  function mostrar(){ if(listo) return; listo=true; fab.classList.add('fab-in'); var rl=document.getElementById('ruleta-tab'); if(rl) rl.classList.add('fab-in','gira'); window.removeEventListener('scroll',onS); }
   function onS(){ if(window.scrollY>40) mostrar(); }
   window.addEventListener('scroll',onS,{passive:true});
   setTimeout(mostrar,1500);
