@@ -2503,6 +2503,8 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   var PALETA = [['#2a2a2f', '#141416', '#f2f2f2'], ['#a3a3a3', '#7d7d7d', '#141416'], ['#f0c3ca', '#d99aa5', '#3a1820'], ['#f7dd9b', '#c88e3a', '#20160a']];
   var DORADO = 3;
   var CLAVE = 'deus-ruleta';
+  // Por qué no vio la ruleta en esta visita (ver «Por qué no se abrió» más abajo).
+  var CLAVE_NO = 'deus-ruleta-no';
   // 3 segundos de pestaña visible. Eran 11 hasta el 10-nov-2026 y 5,4 hasta
   // el 20-nov: el 55% de las visitas se iba antes y nunca la veía (pedido
   // del dueño: llegar a 100 correos al día).
@@ -2522,7 +2524,15 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 
   function leer() { try { return JSON.parse(localStorage.getItem(CLAVE) || 'null') || {}; } catch (e) { return {}; } }
   function guardar(o) { try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch (e) {} }
-  function evento(n) { try { if (window.deusEvento) window.deusEvento('accion:' + n); } catch (e) {} }
+  function evento(n) {
+    try {
+      if (!window.deusEvento) return;
+      window.deusEvento('accion:' + n);
+      // Ya se había anotado por qué no la veía (se fue y volvió): se descuenta.
+      var no = n === 'ruleta-vista' && sessionStorage.getItem(CLAVE_NO);
+      if (no) window.deusEvento('accion:ruleta-no-' + no + '-luego');
+    } catch (e) {}
+  }
   // El código aplicado en el checkout (deus-ruleta-aplicado), si hay uno.
   function codigoAplicado() { try { var ap = JSON.parse(localStorage.getItem('deus-ruleta-aplicado') || 'null'); return ap && ap.codigo; } catch (e) { return null; } }
   function checkoutAbierto() { var co = document.getElementById('checkout-overlay'); return !!(co && co.classList.contains('show')); }
@@ -3317,6 +3327,38 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // códigos), rec1 (recordatorio), rec2 (último aviso), promo (correo 11:11) o
   // resc1 / resc2 (los dos correos del rescate).
   var correoUrl = /^(premio|premio2|rec1|rec2|promo|resc1|resc2)$/.test(qs.get('c') || '') ? qs.get('c') : '';
+  // ── Por qué no se abrió la ruleta en esta visita (pedido del dueño, 12-dic-2026) ──
+  // 1 de cada 3 visitas no ve la ruleta (~330 al día) y no se sabía cuántas
+  // se van antes de los 3 s y cuántas son de gente que vuelve y ya la conoce.
+  // La primera vez que la página queda oculta (se va, cambia de app o de
+  // pestaña) sin haber visto la ruleta, se anota UNA razón por visita:
+  //   sale-0 / sale-1 / sale-2: llegó sin conocerla y se fue a los 0-1, 1-2
+  //     o 2-3 s de página visible, antes de que se abriera sola;
+  //   ventana: pasaron los 3 s, pero tenía abierto el checkout, el chat…;
+  //   giro / visto: vuelve y ya había girado / ya la había visto;
+  //   correo: llegó del correo del premio (va directo al checkout).
+  // Si vuelve y la ve igual, se anota la misma razón con «-luego» (en
+  // evento()) para descontarla. No cambia nada de lo que ve el visitante.
+  // El panel lo muestra en «Visitas que no vieron la ruleta».
+  var esperaVisible = 0; // ms de página visible esperando los 3 s (solo quien no la conoce)
+  function razonNoVio() {
+    if (codigoUrl) return 'correo';
+    var e = leer();
+    if (e.estado === 'giro') return 'giro';
+    if (e.estado) return 'visto';
+    if (esperaVisible >= ESPERA_MS) return 'ventana';
+    return 'sale-' + Math.min(2, Math.floor(esperaVisible / 1000));
+  }
+  function anotarNoVio() {
+    try {
+      if (sessionStorage.getItem(CLAVE_NO) || sessionStorage.getItem('deus-ev-accion:ruleta-vista')) return;
+      var r = razonNoVio();
+      sessionStorage.setItem(CLAVE_NO, r);
+      evento('ruleta-no-' + r);
+    } catch (x) {}
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') anotarNoVio(); });
+  window.addEventListener('pagehide', anotarNoVio);
   if (codigoUrl) {
     var est = leer(); if (!est.estado) { est.estado = 'visto'; guardar(est); }
     // Se limpia la URL para que recargar la página no vuelva a abrir el checkout.
@@ -3349,11 +3391,11 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       return;
     }
     if (leer().estado) return;
-    var vistos = 0, PASO_MS = 200;
+    var PASO_MS = 200;
     var t = setInterval(function () {
       if (document.visibilityState !== 'visible') return;
-      vistos += PASO_MS;
-      if (vistos < ESPERA_MS) return;
+      esperaVisible += PASO_MS;
+      if (esperaVisible < ESPERA_MS) return;
       if (leer().estado) { clearInterval(t); return; }
       if (capa || otraVentanaAbierta()) return; // espera a que cierre la otra ventana
       clearInterval(t);

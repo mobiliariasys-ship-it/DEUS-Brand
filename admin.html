@@ -1124,6 +1124,17 @@
         <div class="ru-gen-nota">«2ª» es la segunda oportunidad: sale una sola vez a quien la cerró sin girar. «La vieron» cuenta sesiones; el % es correos ÷ sesiones que la vieron.</div>
         <div class="empty" id="ru-mom-empty" style="display:none">Se empezó a medir el 3-dic: la tabla se llena con los próximos correos.</div>
       </div>
+      <!-- Visitas que no vieron la ruleta (pedido del dueño, 12-dic-2026: «unos 300
+           visitantes no ven el pop-up y se van»). La tienda anota UNA razón por
+           visita cuando se va sin haberla visto; las «-luego» descuentan a quienes
+           volvieron y la vieron igual. Cuenta desde el 13-dic, el primer día
+           completo (el 12 se empezó a medir en la tarde). -->
+      <div class="ru-mom" id="ru-nove">
+        <div class="ru-dia-h"><span>🚪 Visitas que no vieron la ruleta · últimos 14 días</span><span class="pill" id="ru-nove-nota"></span></div>
+        <div class="scroll"><table id="t-ru-nove" class="ru-rank"><thead><tr><th>Por qué no la vieron</th><th>Visitas</th><th>% de las visitas</th></tr></thead><tbody></tbody></table></div>
+        <div class="ru-gen-nota">La tienda anota una razón por visita cuando se va (o cambia de app) sin haber visto la ruleta. «Sin dato»: se cerró sin alcanzar a avisar.</div>
+        <div class="empty" id="ru-nove-empty" style="display:none">Se empezó a medir el 12-dic en la tarde: la tabla parte el 13-dic, el primer día completo.</div>
+      </div>
       <!-- Los correos de la ruleta, de punta a punta (pedido del dueño, 3-dic-2026):
            cuántos se mandaron, cuántos hicieron clic (la marca &c= de cada botón,
            que la tienda anota al llegar) y cuántos compraron con su código después
@@ -2803,6 +2814,49 @@
     if (nota) { nota.textContent = r.sinDato ? r.sinDato + ' de antes de medir' : ''; nota.style.display = r.sinDato ? '' : 'none'; }
   }
 
+  // ── Visitas que no vieron la ruleta (pedido del dueño, 12-dic-2026) ──
+  // La tienda anota UNA razón por visita al irse sin verla (accion:ruleta-no-…)
+  // y la misma con «-luego» si volvió y la vio igual: cada razón vale la
+  // primera menos la segunda. «La vieron» y las visitas cuentan sesiones, así
+  // que «no la vieron» = visitas − vieron, y lo que no alcanzó a avisar es «sin
+  // dato». Desde el 13-dic (RU_NOVE_DESDE). `hoy` (AAAA-MM-DD) solo lo pasan los tests.
+  var RU_NOVE_DESDE = '2026-12-13';
+  var RU_NOVE = [
+    ['sale', 'Se fue antes de los 3 s (llegaba sin conocerla)'], ['ventana', 'Tenía abierto el checkout o el chat'],
+    ['giro', 'Volvió y ya había girado'], ['visto', 'Volvió y ya la había visto'], ['correo', 'Llegó del correo del premio']
+  ];
+  function visitasSinRuleta(vistasPorDia, conductaPorDia, dias, hoy){
+    var diaChile = function(ms){ return new Date(ms).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    var fin = hoy || diaChile(Date.now());
+    var base = Date.UTC(+fin.slice(0,4), +fin.slice(5,7)-1, +fin.slice(8,10), 12);
+    var ventana = [];
+    for (var i = 0; i < dias; i++) { var f = new Date(base - i*86400000).toISOString().slice(0,10); if (f >= RU_NOVE_DESDE) ventana.push(f); }
+    var suma = function(k){ var n = 0; ventana.forEach(function(f){ n += Number(((conductaPorDia||{})[f]||{})['accion:' + k]) || 0; }); return n; };
+    var neto = function(r){ return Math.max(0, suma('ruleta-no-' + r) - suma('ruleta-no-' + r + '-luego')); };
+    var visitas = 0; ventana.forEach(function(f){ visitas += Number((vistasPorDia||{})[f]) || 0; });
+    var vieron = Math.min(visitas, suma('ruleta-vista')), no = visitas - vieron;
+    var seg = [neto('sale-0'), neto('sale-1'), neto('sale-2')];
+    var filas = RU_NOVE.map(function(m){
+      var n = m[0] === 'sale' ? seg[0] + seg[1] + seg[2] : neto(m[0]);
+      return { id: m[0], nombre: m[1], n: n, pct: visitas ? n / visitas * 100 : null, seg: m[0] === 'sale' ? seg : null };
+    });
+    var medidas = filas.reduce(function(a, f){ return a + f.n; }, 0);
+    var sinDato = Math.max(0, no - medidas);
+    filas.push({ id: 'sin-dato', nombre: 'Sin dato', n: sinDato, pct: visitas ? sinDato / visitas * 100 : null, seg: null });
+    return { dias: ventana.length, visitas: visitas, vieron: vieron, no: no, filas: filas };
+  }
+  function pintarVisitasSinRuleta(){
+    if (!document.getElementById('t-ru-nove') || !ULT_DATA) return;
+    var r = visitasSinRuleta(ULT_DATA.vistasPorDia, ULT_CONDUCTA_DIA || ULT_DATA.conductaPorDia, 14);
+    var hay = r.dias > 0 && r.visitas > 0;
+    rows('#t-ru-nove', hay ? r.filas : [], function(f){
+      var det = f.seg ? '<br><small>a los 0-1&nbsp;s:&nbsp;' + num0(f.seg[0]) + ' · 1-2&nbsp;s:&nbsp;' + num0(f.seg[1]) + ' · 2-3&nbsp;s:&nbsp;' + num0(f.seg[2]) + '</small>' : '';
+      return '<td>' + esc(f.nombre) + det + '</td><td>' + num0(f.n) + '</td><td>' + (f.pct != null ? fmtPct(f.pct, 1) : '—') + '</td>';
+    }, 'ru-nove-empty');
+    var nota = document.getElementById('ru-nove-nota');
+    if (nota) { nota.textContent = hay ? num0(r.no) + ' de ' + num0(r.visitas) + ' visitas (' + fmtPct(r.no / r.visitas * 100, 0) + ')' : ''; nota.style.display = hay ? '' : 'none'; }
+  }
+
   // ── Correos de la ruleta de punta a punta (3-dic-2026) ──
   // `hoy` (AAAA-MM-DD) solo lo pasan los tests.
   function correosRuletaEmbudo(personas, conductaPorDia, bajasFechas, dias, hoy){
@@ -3448,6 +3502,7 @@
     document.getElementById('s-tickets').textContent=d.ticketsTotal+(d.ticketsTotal===1?' ticket':' tickets');
     pintarPedidos(d.pedidos);
     ULT_CONDUCTA_DIA = d.conductaPorDia || null;
+    pintarVisitasSinRuleta();
     // Las 4 conversiones (hoy / semana / mes / histórica). Antes esto era un
     // textContent que habría borrado el detalle "n de N" de cada tarjeta.
     pintarConversiones(d);
@@ -3961,6 +4016,7 @@
       (pc.total != null ? ' · ' + pct1(pc.total) + ' de ' + num0(pc.visitas) + ' visitas' : '');
     dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea, pctArriba: true, todasCifras: true } : { todasCifras: true });
     pintarCorreosMomento();
+    pintarVisitasSinRuleta();
     pintarCorreosRuleta();
     // Tarjeta de arriba: correos de hoy y su variación contra ayer a esta hora.
     var ch = correosHoyVsAyer(pers), vC = document.getElementById('s-correos-hoy'), mC = document.getElementById('s-correos-hoy-m');

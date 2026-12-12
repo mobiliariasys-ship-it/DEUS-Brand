@@ -114,8 +114,10 @@ test('aparece a los 3 segundos y el giro dura máximo 3 segundos', () => {
   // Y dice de entrada que todos los gajos son premio.
   assert.ok(HTML.includes('<b>Premio seguro</b> en cada giro y quedas participando en el sorteo. Solo con tu correo.'));
   assert.ok(HTML.includes('Todos los gajos son premio'));
-  // El reloj avanza de a 200 ms y solo con la pestaña a la vista.
-  assert.match(HTML, /vistos \+= PASO_MS;\s+if \(vistos < ESPERA_MS\) return;/);
+  // El reloj avanza de a 200 ms y solo con la pestaña a la vista. Desde el
+  // 12-dic-2026 es esperaVisible, para anotar a qué segundo se fue quien no
+  // alcanzó a verla (test/ruleta-no-vio.test.js).
+  assert.match(HTML, /esperaVisible \+= PASO_MS;\s+if \(esperaVisible < ESPERA_MS\) return;/);
   assert.ok(!/var SEGUNDOS = /.test(HTML), 'quedó el reloj viejo de 11 segundos');
   assert.match(HTML, /var GIRO_MAX_MS = 3000;/);
   // El giro se planifica para terminar ANTES de los 3 s (deja 300 ms de margen
