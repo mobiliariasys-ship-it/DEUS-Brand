@@ -17,11 +17,12 @@ const TIENDA = leer('index.html');
 const PANEL = leer('admin.html');
 const SERVER = leer('server.js');
 const EVENTO_OK = /^(hito|accion|disp|fuente|co):[a-z0-9_-]{1,24}$/;
-const MOMENTOS = ['inicio', 'pestana', 'cupon', 'checkout', 'vuelta', 'interes', 'salida'];
+const MOMENTOS = ['inicio', 'pestana', 'barra', 'cupon', 'checkout', 'vuelta', 'interes', 'salida'];
 
 test('la tienda anota el momento en la vista y en el giro, y lo manda con el correo', () => {
   assert.ok(TIENDA.includes("window.abrirRuleta('inicio');"), 'la de los 3 segundos');
   assert.ok(TIENDA.includes("abrirRuleta('cupon');"), 'desde el cupón del checkout');
+  assert.ok(TIENDA.includes("window.abrirRuleta('barra');"), 'desde la barra de arriba (opción B, 12-dic-2026)');
   assert.ok(TIENDA.includes("origenRuleta = typeof origen === 'string' && origen ? origen : 'pestana';"), 'sin origen = la pestaña');
   assert.ok(TIENDA.includes("origenRuleta = motivo || 'checkout';"), 'la segunda oportunidad lleva su motivo');
   assert.ok(TIENDA.includes("evento('ruleta-vista-' + origenRuleta);"));
@@ -44,8 +45,10 @@ test('el servidor guarda el momento con el correo nuevo (solo los conocidos) y l
   await s.girar('uno.inventado@ejemplo.cl', { origen: 'interes' });
   await s.girar('dos.inventado@ejemplo.cl', { origen: '<script>' });
   await s.girar('tres.inventado@ejemplo.cl');
+  await s.girar('cuatro.inventado@ejemplo.cl', { origen: 'barra' });
   const porCorreo = Object.fromEntries((await s.lista()).map(p => [p.email, p.origen]));
   assert.strictEqual(porCorreo['uno.inventado@ejemplo.cl'], 'interes');
+  assert.strictEqual(porCorreo['cuatro.inventado@ejemplo.cl'], 'barra', 'la barra de arriba es un momento conocido');
   assert.strictEqual(porCorreo['dos.inventado@ejemplo.cl'], null, 'un momento desconocido no se guarda');
   assert.strictEqual(porCorreo['tres.inventado@ejemplo.cl'], null);
   assert.ok(SERVER.includes("const origen = req.body && typeof req.body.origen === 'string' ? req.body.origen.slice(0, 20) : '';"));

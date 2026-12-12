@@ -2,10 +2,11 @@
 // La ruleta del costado. Hasta el 12-dic-2026 fue una pestaña gris quieta al
 // medio a la izquierda (se probó que se arrastrara y que bajara sola con la
 // página, y el dueño pidió dejarla quieta: 22-nov-2026, "ponelo quieto como
-// antes"). El 12-dic-2026 pasó unas horas a un botón dorado abajo a la
-// izquierda, que tapaba los colores, y el dueño eligió la opción B de las
-// maquetas «con movimiento que saque chispas»: media ruleta dorada que asoma
-// al medio a la izquierda, quieta en su lugar, que gira y saca chispas.
+// antes"). El 12-dic-2026 pasó unas horas a un botón dorado abajo (tapaba los
+// colores) y después a una media ruleta que asomaba y sacaba chispas, pero
+// tardaba en aparecer. El dueño eligió entonces la pestaña dorada (la opción
+// A de las maquetas laterales) «con la ruletita un poco más grande y que gire
+// y tire chispas como el que está ahora».
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -15,19 +16,26 @@ const vm = require('vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 test('un toque la abre, y es un botón de verdad (también con el teclado)', () => {
-  assert.ok(html.includes('<button type="button" class="rl-flota" id="ruleta-tab" onclick="abrirRuleta()" aria-label="Gira la ruleta gratis: gana hasta $10.000">'));
+  assert.ok(html.includes('<button type="button" class="rl-flota gira" id="ruleta-tab" onclick="abrirRuleta()" aria-label="Gira la ruleta gratis: gana hasta $10.000">'));
+  assert.ok(html.includes('<span class="rl-flota-txt"><span class="rl-flota-pre">Gana hasta</span> <b class="rl-flota-monto">$10.000</b></span>'));
   assert.ok(!html.includes('class="rifa-tab"'), 'quedó la pestaña gris');
   assert.ok(!/\.rifa-tab\{/.test(html), 'quedó el estilo de la pestaña gris');
 });
 
-test('va al medio a la izquierda, no abajo (ahí tapaba los colores)', () => {
-  assert.match(html, /\.rl-flota\{position:fixed;left:0;top:calc\(50% - 49px\);z-index:900;width:52px;height:98px;/);
+test('va al medio a la izquierda, no abajo (ahí tapaba los colores), angosta y con la ruletita de 36 px', () => {
+  assert.match(html, /\.rl-flota\{position:fixed;left:0;top:50%;z-index:900;[^}]*width:46px;[^}]*transform:translateY\(-50%\);/);
   assert.ok(!/\.rl-flota\{[^}]*bottom:/.test(html), 'volvió abajo');
   assert.ok(!html.includes('body.sb-on .rl-flota'), 'no tiene que subir con la barra de compra');
-  // Media ruleta afuera de la pantalla: a la vista quedan 36 px de rueda, la
-  // flecha y la etiqueta con el monto.
-  assert.ok(html.includes('.rl-flota-rueda{position:absolute;left:0;top:0;width:36px;height:72px;overflow:hidden;}'));
-  assert.ok(html.includes('.rl-flota-giro{position:absolute;left:-36px;top:0;width:72px;height:72px;display:block;}'));
+  assert.ok(html.includes('.rl-flota-rueda{position:relative;flex:none;width:36px;height:36px;'), 'la ruletita «un poco más grande» (antes 27 px)');
+  assert.ok(html.includes('.rl-flota-txt{position:relative;writing-mode:vertical-rl;'), 'el texto va de arriba abajo');
+  // En el PC crece un poco, sin perder el centrado.
+  assert.ok(html.includes('@media (min-width:900px){.rl-flota{transform:translateY(-50%) scale(1.18);transform-origin:0 50%;}}'));
+});
+
+test('se ve desde que carga la página (la media ruleta esperaba al botón IA DEUS)', () => {
+  assert.ok(!html.includes('.rl-flota:not(.fab-in)'), 'volvió a esperar para aparecer');
+  assert.ok(!/rl\.classList\.add\('fab-in'/.test(html), 'el botón IA DEUS la vuelve a hacer esperar');
+  assert.ok(!/\.rl-flota\{[^}]*opacity:0/.test(html), 'arranca invisible');
 });
 
 test('sin arrastre: ningún script la cambia de lugar', () => {
@@ -57,9 +65,11 @@ test('gira y saca chispas solo con transform y opacity, y queda quieta con «red
   const chispas = html.match(/<span class="rl-flota-chispas" aria-hidden="true">((?:<i><\/i>)+)<\/span>/);
   assert.ok(chispas, 'faltan las chispas');
   assert.strictEqual(chispas[1].length / '<i></i>'.length, 12);
-  // Al descansar, la flecha queda en el gajo dorado: el primer gajo del dibujo
-  // es el dorado y está centrado a la derecha (a las 3).
-  assert.match(html, /<circle cx="36" cy="36" r="35\.5" fill="#1b1b20"\/>\n    <path d="M36,36 L65\.10,23\.95 A31\.5,31\.5 0 0,1 65\.10,48\.05 Z" fill="#e2b766"\/>/);
+  // Las chispas salen del borde de la ruletita (no le cruzan la cara).
+  assert.ok(html.includes('transform:rotate(var(--a)) translateX(17px) scaleX(.4);'));
+  // Al descansar, el gajo dorado queda bajo la flecha de arriba: el primer gajo
+  // del dibujo es el dorado (centrado a las 3) y el grupo va girado -90°.
+  assert.match(html, /<g transform="rotate\(-90 36 36\)">\n\s*<path d="M36,36 L65\.10,23\.95 A31\.5,31\.5 0 0,1 65\.10,48\.05 Z" fill="#e2b766"\/>/);
 });
 
 test('dice lo que corresponde: antes de girar, con premio vivo, y se esconde usado o vencido', () => {
@@ -68,38 +78,42 @@ test('dice lo que corresponde: antes de girar, con premio vivo, y se esconde usa
   const ini = html.indexOf('  function pintarFlota() {');
   const fn = html.slice(ini, html.indexOf('\n  }\n', ini) + 4);
   function pintar(estado) {
-    const monto = { textContent: '' }, attrs = {};
-    const boton = { hidden: false, querySelector: s => (s === '.rl-flota-monto' ? monto : null), setAttribute: (k, v) => { attrs[k] = v; } };
+    const pre = { textContent: '' }, monto = { textContent: '' }, attrs = {}, clases = {};
+    const boton = { hidden: false, querySelector: s => ({ '.rl-flota-pre': pre, '.rl-flota-monto': monto })[s] || null, setAttribute: (k, v) => { attrs[k] = v; } };
     vm.runInNewContext(trozo('  function nombrePremio(p) {') + '\n' + fn + '\npintarFlota();', {
       MAYOR: '$10.000',
-      document: { getElementById: id => (id === 'ruleta-tab' ? boton : null) },
+      mesActual: () => '2026-12',
+      document: {
+        getElementById: id => (id === 'ruleta-tab' ? boton : null),
+        documentElement: { classList: { toggle: (c, v) => { clases[c] = v; } } },
+      },
       leer: () => estado,
     });
-    return { hidden: boton.hidden, texto: monto.textContent, aria: attrs['aria-label'] };
+    return { hidden: boton.hidden, texto: pre.textContent + ' ' + monto.textContent, aria: attrs['aria-label'], participa: clases['rl-participa'] };
   }
   const luego = new Date(Date.now() + 864e5).toISOString(), antes = new Date(Date.now() - 864e5).toISOString();
   const p10 = { id: 'p10', etiqueta: '10% OFF', tipo: 'descuento', pct: 10 };
   let r = pintar({});
-  assert.deepStrictEqual(r, { hidden: false, texto: '$10.000', aria: 'Gira la ruleta gratis: gana hasta $10.000' });
-  assert.strictEqual(pintar({ estado: 'visto' }).texto, '$10.000');
-  r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego });
-  assert.deepStrictEqual(r, { hidden: false, texto: '10% OFF', aria: 'Tu premio de la ruleta: 10% OFF' });
+  assert.deepStrictEqual(r, { hidden: false, texto: 'Gana hasta $10.000', aria: 'Gira la ruleta gratis: gana hasta $10.000', participa: false });
+  assert.strictEqual(pintar({ estado: 'visto' }).texto, 'Gana hasta $10.000');
+  r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, sorteo: '2026-12' });
+  assert.deepStrictEqual(r, { hidden: false, texto: 'Tu premio · 10% OFF', aria: 'Tu premio de la ruleta: 10% OFF', participa: true });
   r = pintar({ estado: 'giro', premio: { id: 'correa', etiqueta: 'Correa extra', tipo: 'correa' }, codigo: 'X', vence: luego });
-  assert.strictEqual(r.texto, 'Correa', 'en la etiqueta va corto');
+  assert.strictEqual(r.texto, 'Tu premio · Correa', 'en la pestaña va corto');
   assert.strictEqual(r.aria, 'Tu premio de la ruleta: Correa extra');
   r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, otro: { premio: { id: 'd3000', etiqueta: '$3.000 OFF' } } });
-  assert.strictEqual(r.texto, '2 premios');
+  assert.strictEqual(r.texto, 'Tienes 2 premios');
   assert.strictEqual(r.aria, 'Tus premios de la ruleta: elige uno');
   assert.strictEqual(pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, usado: true }).hidden, true, 'usado');
   assert.strictEqual(pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: antes }).hidden, true, 'vencido');
+  // Anotado en el sorteo de un mes pasado: la barra lo invita a participar de nuevo.
+  assert.strictEqual(pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, sorteo: '2026-11' }).participa, false);
 });
 
-test('se esconde con el chat abierto, entra con el botón IA DEUS y gira al cerrar el popup', () => {
+test('se esconde con el chat abierto y gira al cerrar el popup', () => {
   const i = html.indexOf('  function flotantes(mostrar){');
   const fl = html.slice(i, html.indexOf('\n  }\n', i));
   assert.ok(fl.includes("var rl = $('ruleta-tab'); if(rl) rl.style.display = v;"));
-  assert.ok(html.includes("fab.classList.add('fab-in'); var rl=document.getElementById('ruleta-tab'); if(rl) rl.classList.add('fab-in','gira');"));
-  assert.ok(html.includes('.rl-flota:not(.fab-in){opacity:0;pointer-events:none;}'));
   // Se pinta al cargar, al cerrar la ruleta y cuando el código ya se usó; al
   // cerrar el popup además da su vuelta de una, para que se vea adónde se fue.
   assert.ok(html.includes("window.addEventListener('resize', ajustarLienzo);\n  pintarFlota();"));

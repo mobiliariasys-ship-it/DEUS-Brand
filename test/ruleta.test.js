@@ -80,28 +80,39 @@ test('los gajos de la página son los mismos premios del servidor', () => {
   assert.deepStrictEqual([...ids].sort(), ruleta.PREMIOS.filter(p => p.enRuleta !== false).map(p => p.id).sort());
 });
 
-test('premio a la vista: el título nombra el premio mayor y el correo va antes del sorteo', () => {
-  // Pedido del dueño (12-dic-2026, opción 1 de las maquetas): en el iPhone el
-  // correo quedaba al fondo y el «No, gracias» se cortaba.
+test('premio a la vista y opción B: los dos premios en el título y «Girar y participar»', () => {
+  // Pedidos del dueño (12-dic-2026): opción 1 de las maquetas (en el iPhone
+  // el correo quedaba al fondo y el «No, gracias» se cortaba) y, el mismo día,
+  // la opción B del sorteo: la DEUS Band va en el título, con la banda
+  // recortada al final de la línea (sin el cuadrito de la caja ni brillo
+  // rosado), y sale el recuadro del sorteo que iba bajo el botón.
   const ini = HTML.indexOf('  function pantallaInicio(segunda) {');
   const fn = HTML.slice(ini, HTML.indexOf('\n  }\n', ini));
   assert.ok(HTML.includes("var MAYOR = (GAJOS.filter(function (g) { return g.dorado; })[0] || {}).a || '$10.000';"));
-  assert.ok(fn.includes(`'<div class="rl-tit">Gana hasta <b class="oro">' + esc(MAYOR) + '</b></div>'`));
-  const rueda = fn.indexOf('rueda(rot)'), form = fn.indexOf(`'<form class="rl-form"`), sorteo = fn.indexOf('\n      sorteo +');
-  assert.ok(rueda > 0 && form > rueda && sorteo > form, 'el orden debe ser rueda, correo y después el sorteo');
-  assert.ok(fn.includes('type="submit">Girar gratis</button>'));
+  assert.ok(fn.includes(`'<div class="rl-tit">Gana hasta <b class="oro">' + esc(MAYOR) + '</b>' +`));
+  assert.ok(fn.includes(`'<span class="rl-tit2"><span>+ una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp"`));
+  assert.ok(fn.includes("'🎁 2 premios por visitarnos'"));
+  const rueda = fn.indexOf('rueda(rot)'), form = fn.indexOf(`'<form class="rl-form"`), no = fn.indexOf('id="rl-no"');
+  assert.ok(rueda > 0 && form > rueda && no > form, 'el orden debe ser rueda, correo y «No, gracias»');
+  assert.ok(!fn.includes('sorteo +') && !fn.includes('rl-sb'), 'volvió el recuadro del sorteo bajo el botón');
+  assert.ok(fn.includes('type="submit">Girar y participar</button>'));
+  assert.ok(fs.statSync(path.join(__dirname, '..', 'img', 'sorteo-banda.webp')).size < 15 * 1024, 'la banda del título pesa de más');
   assert.ok(!HTML.includes('Girar la ruleta'), 'quedó el texto viejo del botón');
   assert.ok(fn.includes("card.classList.add('inicio');"));
   // En pantallas bajas la rueda se achica con transform (las luces quedan en su lugar).
   assert.ok(HTML.includes('@media (max-height:799px){.rl-card.inicio .rl-rueda{transform:scale(.84);'));
-  assert.ok(HTML.includes('@media (max-height:600px){.rl-card.inicio .rl-rueda{transform:scale(.72);'));
+  // En las más bajas (iPhone SE con la barra de Safari, 548 px) se achica un
+  // poco más y se juntan los textos: «Girar y participar» tiene que verse
+  // entero aunque esté la línea del último ganador del sorteo.
+  assert.ok(HTML.includes('@media (max-height:600px){.rl-card.inicio .rl-rueda{transform:scale(.64);'));
+  assert.ok(HTML.includes('.rl-card.inicio .rl-tit{margin:8px 0 4px;}.rl-card.inicio .rl-sub{margin-bottom:10px;}}'));
 });
 
 test('aparece a los 3 segundos y el giro dura máximo 3 segundos', () => {
   // 20-nov-2026: de 5,4 a 3 s (el 55% de las visitas se iba antes de verla).
   assert.match(HTML, /var ESPERA_MS = 3000;/);
   // Y dice de entrada que todos los gajos son premio.
-  assert.ok(HTML.includes('<b>Premio seguro</b> en cada giro: solo necesitas tu correo.'));
+  assert.ok(HTML.includes('<b>Premio seguro</b> en cada giro y quedas participando en el sorteo. Solo con tu correo.'));
   assert.ok(HTML.includes('Todos los gajos son premio'));
   // El reloj avanza de a 200 ms y solo con la pestaña a la vista.
   assert.match(HTML, /vistos \+= PASO_MS;\s+if \(vistos < ESPERA_MS\) return;/);
