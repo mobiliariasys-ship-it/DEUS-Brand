@@ -2850,7 +2850,8 @@
     var r = visitasSinRuleta(ULT_DATA.vistasPorDia, ULT_CONDUCTA_DIA || ULT_DATA.conductaPorDia, 14);
     var hay = r.dias > 0 && r.visitas > 0;
     rows('#t-ru-nove', hay ? r.filas : [], function(f){
-      var det = f.seg ? '<br><small>a los 0-1&nbsp;s:&nbsp;' + num0(f.seg[0]) + ' · 1-2&nbsp;s:&nbsp;' + num0(f.seg[1]) + ' · 2-3&nbsp;s:&nbsp;' + num0(f.seg[2]) + '</small>' : '';
+      var tramo = function(t, n){ return '<span style="white-space:nowrap">' + t + ' s: ' + num0(n) + '</span>'; };
+      var det = f.seg ? '<br><small>' + tramo('a los 0-1', f.seg[0]) + ' · ' + tramo('1-2', f.seg[1]) + ' · ' + tramo('2-3', f.seg[2]) + '</small>' : '';
       return '<td>' + esc(f.nombre) + det + '</td><td>' + num0(f.n) + '</td><td>' + (f.pct != null ? fmtPct(f.pct, 1) : '—') + '</td>';
     }, 'ru-nove-empty');
     var nota = document.getElementById('ru-nove-nota');

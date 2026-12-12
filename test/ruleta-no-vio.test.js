@@ -163,7 +163,7 @@ test('panel: la tabla se pinta con el detalle de los segundos, y antes del 13-di
   p.run('var _vsr = visitasSinRuleta; visitasSinRuleta = function (a, b, d) { return _vsr(a, b, d, "2026-12-14"); };');
   p.run('pintarVisitasSinRuleta()');
   assert.strictEqual(p.tbody.filas.length, 6);
-  assert.ok(p.tbody.filas[0].includes('Se fue antes de los 3 s') && p.tbody.filas[0].includes('a los 0-1&nbsp;s:&nbsp;130 · 1-2&nbsp;s:&nbsp;35 · 2-3&nbsp;s:&nbsp;20'));
+  assert.ok(p.tbody.filas[0].includes('Se fue antes de los 3 s') && p.tbody.filas[0].replace(/<[^>]+>/g, '').includes('a los 0-1 s: 130 · 1-2 s: 35 · 2-3 s: 20'));
   assert.strictEqual(p.els['ru-nove-nota'].textContent, '640 de 2.000 visitas (32%)');
   assert.strictEqual(p.els['ru-nove-empty'].style.display, 'none');
   p.run('_vsr2 = _vsr; visitasSinRuleta = function (a, b, d) { return _vsr2(a, b, d, "2026-12-12"); }; pintarVisitasSinRuleta()');
