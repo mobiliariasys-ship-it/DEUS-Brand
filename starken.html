@@ -165,14 +165,33 @@
       return f;
     }
     var envios = {}, cuantos = 0;
-    /* El mismo envío en dos tablas (el dashboard y la de Starken): manda la que tiene la columna de alerta. */
+    /* El mismo envío en dos tablas (el dashboard y la de Starken): manda la que tiene la columna de alerta,
+       menos en el ESTADO. 12-dic-2026 (el dueño: «que se actualicen bien los entregados o no entregados,
+       algunos de esos ya fueron entregados»): el dashboard muestra lo que leyó la última vez que se
+       actualizó (decía «actualizado hace 13457 min») y la tabla de Starken trae el estado de hoy. Así que
+       el estado de Starken gana («vivo»), y la alerta del dashboard, calculada con el estado viejo, se borra. */
     function sumar(f) {
       f.of = String(f.of || '').replace(/\D/g, '');
       if (!/^\d{6,12}$/.test(f.of) || !(f.cliente || f.estado)) return;
+      if (f.alerta === undefined && f.estado) f.vivo = f.estado;
       var ya = envios[f.of];
       if (!ya) { envios[f.of] = f; cuantos++; return; }
       var manda = f.alerta !== undefined || ya.alerta === undefined;
       for (var k in f) if (f[k] !== undefined && (manda ? f[k] !== '' || k === 'alerta' : !ya[k])) ya[k] = f[k];
+      if (f.vivo) ya.vivo = f.vivo;
+    }
+    /* El estado como lo cuenta el dashboard (el mismo criterio que services/envios-starken.js). */
+    function canon(s) {
+      var n = norm(s);
+      return /anulad/.test(n) ? 'anulado' : /contacto|termino|no entregad|devuel|rechaz/.test(n) ? 'contacto' :
+        /entregad/.test(n) ? 'entregado' : /reparto/.test(n) ? 'reparto' : /destino/.test(n) ? 'destino' :
+        /transito/.test(n) ? 'transito' : /origen|emitid|admitid|ingresad/.test(n) ? 'origen' : n;
+    }
+    /* Con el estado de hoy: si cambió, la alerta vieja ya no corre; y un envío entregado o anulado no está atrasado. */
+    function alDia(x) {
+      if (x.vivo && canon(x.vivo) !== canon(x.estado)) { x.estado = x.vivo; if (x.alerta) x.alerta = ''; }
+      if (x.alerta && /^(entregado|anulado)$/.test(canon(x.estado))) x.alerta = '';
+      return x;
     }
     var rs = raices();
     rs.forEach(function (raiz) {
@@ -199,7 +218,7 @@
       });
     });
     var lista = [];
-    for (var n in envios) lista.push(envios[n]);
+    for (var n in envios) lista.push(alDia(envios[n]));
     /* Lo que trae el dashboard es la columna de alerta. Si no está a la vista (solo la tabla de Starken,
        sin los nombres), se abre el dashboard y se lee de nuevo. */
     if (abrir && !lista.some(function (f) { return f.alerta !== undefined; })) {

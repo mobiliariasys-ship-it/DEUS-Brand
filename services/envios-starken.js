@@ -123,7 +123,7 @@ function filaParaIA(f, ahora) {
     emision: f.emision || null,
     estado: f.estado || 'sin estado',
     ...dias(f, ahora),
-    alerta: f.alerta || null,
+    alerta: terminado(f.estado) ? null : f.alerta || null,
     costoEnvio: f.monto || null
   };
   if (f.comuna) o.destino = f.comuna;
@@ -216,7 +216,17 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
       const e = await cargar();
       const t = ahora(), visto = new Date(t).toISOString();
       const porOf = new Map(e.filas.map(f => [f.of, f]));
-      for (const n of nuevas) porOf.set(n.of, Object.assign({}, porOf.get(n.of), n, { visto }));
+      for (const n of nuevas) {
+        const antes = porOf.get(n.of);
+        const f = Object.assign({}, antes, n, { visto });
+        // Un envío entregado (o anulado) no vuelve atrás (12-dic-2026, el dueño:
+        // «algunos de esos ya fueron entregados» y salían atrasados): si el
+        // dashboard, sin actualizar, lo trae otra vez «en Destino», manda lo que
+        // ya se sabía. Y uno terminado no tiene atraso: su alerta no corre.
+        if (antes && terminado(antes.estado) && !terminado(f.estado)) f.estado = antes.estado;
+        if (terminado(f.estado)) delete f.alerta;
+        porOf.set(n.of, f);
+      }
       const corte = isoDe(t - GUARDAR_DIAS * DIA);
       e.filas = [...porOf.values()].filter(f => !f.emision || f.emision >= corte).sort(masNuevo).slice(0, MAX_FILAS);
       e.actualizado = visto;

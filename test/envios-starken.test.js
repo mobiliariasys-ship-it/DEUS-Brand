@@ -119,6 +119,34 @@ test('al ponerlo al día se actualiza el estado; el resumen cuenta solo lo del �
   assert.strictEqual(res.horasDesde, 0);
 });
 
+// 12-dic-2026 (el dueño: «que se actualicen bien los entregados o no
+// entregados, algunos de esos ya fueron entregados»): el dashboard sin
+// actualizar volvía a traer «Destino ⚠ Atrasado» de envíos ya entregados.
+test('un envío entregado no vuelve atrás con un dashboard viejo, y entregado no tiene alerta', async () => {
+  const st = almacen();
+  let ahora = AHORA - 26 * 3600000;
+  const s = e.servicio({ load: st.load, save: st.save, ahora: () => ahora });
+  await s.guardar([Object.assign({}, DASHBOARD[2], { estado: 'Entregado', alerta: '' }), DASHBOARD[0]]);
+  ahora = AHORA;
+  // El dashboard, sin actualizar: Pablo «en Destino» y atrasado.
+  await s.guardar([DASHBOARD[2], DASHBOARD[0]]);
+  const pablo = (await s.buscar('pablo rojas')).envios[0];
+  assert.strictEqual(pablo.estado, 'Entregado');
+  assert.strictEqual(pablo.alerta, null);
+  assert.strictEqual(pablo.diasAtraso, undefined);
+  const res = await s.resumen();
+  assert.deepStrictEqual(res.atrasados.map(x => x.of), ['900000101'], 'Pablo ya no sale como atrasado');
+  assert.strictEqual(res.sinEntregar, 1);
+  // Uno que llega entregado pero con la alerta vieja pegada: la alerta no corre.
+  await s.guardar([{ of: '900000106', emision: '23-11-2026', cliente: 'Rosa Lagos', estado: 'Entregado', alerta: '⚠ Atrasado: 18 días sin entregarse' }]);
+  assert.strictEqual((await s.buscar('rosa lagos')).envios[0].alerta, null);
+  assert.strictEqual(st.datos[e.CLAVE].filas.find(f => f.of === '900000106').alerta, undefined);
+  // Los que no están terminados sí se mueven en cualquier sentido (un reparto fallido vuelve a destino).
+  await s.guardar([Object.assign({}, DASHBOARD[0], { estado: 'Reparto' })]);
+  await s.guardar([Object.assign({}, DASHBOARD[0], { estado: 'Destino' })]);
+  assert.strictEqual((await s.buscar('tomas herrera')).envios[0].estado, 'Destino');
+});
+
 test('los envíos de hace más de 150 días se borran y nunca se guardan más de 3000', async () => {
   const st = almacen();
   const s = e.servicio({ load: st.load, save: st.save, ahora: () => AHORA });
@@ -187,6 +215,42 @@ test('el encabezado del dashboard dice qué columna es cada cosa', () => {
   const mapear = new Function('COLS', 'norm', 'return ' + funcion(codigo, 'mapear'))(COLS, norm);
   assert.deepStrictEqual(mapear(['N° OF', 'EMISIÓN', 'DÍAS', 'CLIENTE', 'ESTADO', 'MONTO', 'ALERTA']), { of: 0, emision: 1, cliente: 3, estado: 4, monto: 5, alerta: 6 });
   assert.strictEqual(mapear(['Producto', 'Precio']), null, 'otra tabla no sirve');
+});
+
+test('en el Historial el estado de hoy (la tabla de Starken) gana al del dashboard sin actualizar', () => {
+  const codigo = marcador();
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const fabrica = new Function('norm', 'var envios = {}, cuantos = 0;' + funcion(codigo, 'sumar') + funcion(codigo, 'canon') + funcion(codigo, 'alDia') +
+    'return function (filas) { filas.forEach(sumar); var l = []; for (var n in envios) l.push(alDia(envios[n])); return l; };');
+  const armarLista = filas => fabrica(norm)(filas);
+  const porOf = l => Object.fromEntries(l.map(f => [f.of, f]));
+  // Primero el dashboard y después la tabla de Starken (sin columna de alerta, sin nombres)…
+  const dash = [
+    { of: '900000103', emision: '27-11-2026', cliente: 'Pablo Rojas', estado: 'Destino', monto: '$2.970', alerta: '⚠ Atrasado: 14 días sin entregarse' },
+    { of: '900000101', emision: '02-12-2026', cliente: 'Tomás Herrera', estado: 'Origen', monto: '$5.930', alerta: '⚠ Atrasado: 9 días sin entregarse' },
+    { of: '900000102', emision: '02-12-2026', cliente: 'Juan Morales', estado: 'Origen', monto: '$5.020', alerta: '⚠ Atrasado: 9 días sin entregarse' }
+  ];
+  const starken = [
+    { of: '900000103', estado: 'ENTREGADO' },
+    { of: '900000101', estado: 'EN REPARTO' },
+    { of: '900000102', estado: 'En sucursal de origen' }
+  ];
+  for (const filas of [dash.concat(starken), starken.concat(dash)].map(x => x.map(f => Object.assign({}, f)))) {
+    const l = porOf(armarLista(filas));
+    assert.strictEqual(l['900000103'].estado, 'ENTREGADO', 'entregado, aunque el dashboard diga Destino');
+    assert.strictEqual(l['900000103'].alerta, '', 'sin la alerta de atraso');
+    assert.strictEqual(l['900000103'].cliente, 'Pablo Rojas', 'el nombre sigue siendo el del dashboard');
+    assert.strictEqual(l['900000101'].estado, 'EN REPARTO');
+    assert.strictEqual(l['900000101'].alerta, '', 'la alerta era del estado viejo');
+    assert.strictEqual(l['900000102'].estado, 'Origen', 'mismo estado: queda el del dashboard');
+    assert.strictEqual(l['900000102'].alerta, '⚠ Atrasado: 9 días sin entregarse', 'y su alerta sigue');
+  }
+  // Solo el dashboard (sin la tabla de Starken a la vista): queda como está, salvo un entregado con alerta.
+  const solo = porOf(armarLista([Object.assign({}, dash[0]), { of: '900000105', cliente: 'Andrés Bravo', estado: 'Entregado', alerta: '⚠ Atrasado: 3 días' }]));
+  assert.strictEqual(solo['900000103'].estado, 'Destino');
+  assert.strictEqual(solo['900000103'].alerta, '⚠ Atrasado: 14 días sin entregarse');
+  assert.strictEqual(solo['900000105'].alerta, '');
+  assert.match(funcion(codigo, 'pasarHistorial'), /for \(var n in envios\) lista\.push\(alDia\(envios\[n\]\)\);/);
 });
 
 // ── En la IA ──
