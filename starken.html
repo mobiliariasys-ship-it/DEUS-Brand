@@ -83,7 +83,7 @@
     <li><span class="n">5</span><div><b>Varios pedidos en el mismo carro:</b> después de <b>Agregar al carro</b>, toca <b>Crear otro envío</b> → <b>Nuevo destinatario</b> y el marcador: sigue solo con el pedido siguiente (arriba dice <b>«Pedido 2 de 3»</b>; con ◀ ▶ cambias de pedido). El botón <b>📦 Starken</b> de <b>🚚 Pedidos</b> del panel ya trae todos los por enviar.<br>
       <small>Si vienes del correo, no abras el link del otro pedido en otra pestaña: Starken empieza ahí un carro vacío. Cópialo (clic derecho en el botón → Copiar dirección del enlace) y pégalo en el aviso verde del marcador.</small></div></li>
     <li><span class="n">6</span><div>Después de <b>pagar</b>, en la pantalla <b>"Tu solicitud N° … fue creada"</b> (o <b>"Pago exitoso"</b>), toca el marcador una vez más y luego <b>📧 Avisar al cliente</b>: le llega su correo con el N° de seguimiento. Con varios envíos sale un botón por cliente, cada uno con su N°.</div></li>
-    <li><span class="n">7</span><div><b>Para la IA DEUS:</b> en Starken → <b>Historial</b>, toca el marcador. Lee tu <b>Dashboard de envíos</b> (si está cerrado, lo abre) y le pasa a la IA el N° OF, la fecha, el cliente, el estado y la alerta de cada envío. Después pregúntale en el chat del panel <b>"¿cómo va el envío de Diego Fuentes?"</b> o <b>"¿qué envíos van atrasados?"</b> y te dice el estado y los días de atraso. Tócalo cuando quieras ponerlos al día.</div></li>
+    <li><span class="n">7</span><div><b>Para la IA DEUS:</b> en Starken → <b>Historial</b>, toca el marcador. Lee tu <b>Dashboard de envíos</b> (si está cerrado, lo abre) y le pasa a la IA el N° OF, la fecha, el cliente, el estado y la alerta de cada envío. Antes, si tu dashboard dice «actualizado hace» mucho rato, tócale <b>↻ Actualizar</b>. Después pregúntale en el chat del panel <b>"¿cómo va el envío de Diego Fuentes?"</b> o <b>"¿qué envíos van atrasados?"</b>: te da una actualización breve para mandársela al cliente (en qué va, cuándo se estima que llegue según su zona y el link de seguimiento) y los días de atraso. Tócalo cuando quieras ponerlos al día.</div></li>
   </ol>
   <div class="nota">
     <p>No toca el paso <b>"¿Desde qué lugar envías?"</b> (son tus datos) ni lo que ya hayas escrito.</p>
@@ -233,13 +233,30 @@
       aviso('DEUS → Starken: no encontré la tabla de envíos con los clientes. Abre el <b>Dashboard de envíos</b> (abajo a la izquierda) y vuelve a tocar el marcador.');
       return;
     }
+    /* ¿De cuándo son los estados del dashboard? Arriba dice «204 envíos · actualizado hace 13457 min» (12-dic-2026:
+       llevaba 9 días sin actualizarse). Se mandan esos minutos para que la IA sepa de qué día es cada estado; los que
+       vienen de la tabla de Starken son de ahora (el último dato de cada fila). */
+    function haceMinutos() {
+      var t = '';
+      rs.forEach(function (raiz) { t += ' ' + (raiz === document ? (document.body ? document.body.innerText || document.body.textContent || '' : '') : raiz.textContent || ''); });
+      t = norm(t);
+      if (/actualizad[oa] (recien|hace (unos )?(instantes|segundos|un momento))/.test(t)) return 0;
+      var m = /actualizad[oa] hace (\d+) ?(m|min|minutos?|h|hrs?|horas?|d|dias?)( (\d+) ?(m|min|minutos?))?\b/.exec(t);
+      if (!m) return null;
+      var n = +m[1] * (/^h/.test(m[2]) ? 60 : /^d/.test(m[2]) ? 1440 : 1) + (m[4] ? +m[4] : 0);
+      return n >= 0 && n < 525600 ? n : null;
+    }
+    var hace = haceMinutos();
     lista = lista.slice(0, 1500);
-    var datos = { v: 1, f: lista.map(function (f) { return [f.of, f.emision || '', f.cliente || '', f.estado || '', f.monto || '', f.alerta === undefined ? null : f.alerta]; }) };
+    var datos = { v: 2, a: hace, f: lista.map(function (f) { return [f.of, f.emision || '', f.cliente || '', f.estado || '', f.monto || '', f.alerta === undefined ? null : f.alerta, f.vivo ? 1 : 0]; }) };
     var b = btoa(unescape(encodeURIComponent(JSON.stringify(datos)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     var url = 'https://deusbrand.cl/envios-starken.html#d=' + b;
     var alertas = lista.filter(function (f) { return f.alerta; }).length;
+    var vivos = lista.filter(function (f) { return f.vivo; }).length;
     var w = window.open(url, '_blank');
     aviso('DEUS → Starken · Historial<br>✔ Le paso <b>' + lista.length + ' envíos</b> a la IA DEUS' + (alertas ? ' (' + alertas + ' con alerta)' : '') + '.' +
+      (hace !== null && hace > 180 && vivos < lista.length ? '<br>⚠ Tu Dashboard de envíos dice «actualizado hace ' + hace + ' min» (' + (hace >= 2880 ? Math.round(hace / 1440) + ' días' : Math.round(hace / 60) + ' horas') +
+        '): sus estados son de ese día. Tócale <b>↻ Actualizar</b> y después vuelve a tocar el marcador.' : '') +
       (w ? '<br>Se abrió deusbrand.cl para guardarlos.' : '<br>El navegador bloqueó la pestaña: <a href="' + url + '" target="_blank" style="color:#fff;text-decoration:underline">tócala aquí</a>.'), true, !w);
   }
   /* Varios pedidos en un mismo carro (pedido del dueño, 11-dic-2026: "cuando agrego al carro no me

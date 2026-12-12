@@ -65,15 +65,18 @@
   function guardarClave(v) { try { localStorage.setItem(CLAVE, v); } catch (e) {} }
   function borrarClave() { try { localStorage.removeItem(CLAVE); } catch (e) {} }
 
-  // El marcador manda filas cortas: [N° OF, emisión, cliente, estado, monto, alerta].
-  var filas = [];
+  // El marcador manda filas cortas: [N° OF, emisión, cliente, estado, monto, alerta, 1 si el estado es de la
+  // tabla de Starken (de ahora)] y en «a» hace cuántos minutos se actualizó el dashboard (12-dic-2026).
+  var filas = [], haceMin = null;
   var m = /d=([A-Za-z0-9_-]+)/.exec(location.hash);
   if (m) {
     try {
       var d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+      if (d && typeof d.a === 'number' && d.a >= 0) haceMin = d.a;
       filas = (d && Array.isArray(d.f) ? d.f : []).filter(Array.isArray).map(function (r) {
         var o = { of: r[0], emision: r[1], cliente: r[2], estado: r[3], monto: r[4] };
         if (typeof r[5] === 'string') o.alerta = r[5];
+        if (r[6] === 1) o.alDia = true;
         return o;
       });
     } catch (e) { filas = []; }
@@ -96,7 +99,7 @@
     fetch('/admin/envios-starken?clave=' + encodeURIComponent(clave), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filas: filas })
+      body: JSON.stringify({ filas: filas, haceMin: haceMin })
     }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); })
       .then(function (r) {
         if (r.status === 200 && r.j.ok) {

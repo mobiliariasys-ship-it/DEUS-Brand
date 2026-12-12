@@ -15,6 +15,8 @@
 // recibe el estado, los días desde la emisión y los días de atraso. Igual que
 // buscar_pedido: solo lo que calza y solo para responder en el momento.
 
+const llegada = require('./llegada-starken');
+
 const CLAVE = 'envios-starken.json';
 const MAX = 5;               // envíos por búsqueda
 const MAX_ATRASADOS = 15;    // en el resumen
@@ -65,13 +67,13 @@ function hoyChile(ahora) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ahora));
 }
 const utc = iso => Date.parse(iso + 'T00:00:00Z');
-const esHabil = t => { const w = new Date(t).getUTCDay(); return w !== 0 && w !== 6; };
+const esHabil = llegada.esHabil; // lunes a viernes, sin feriados (services/llegada-starken.js)
 const isoDe = t => new Date(t).toISOString().slice(0, 10);
 
 /**
  * Los días de un envío contados hasta hoy (en Chile).
  * - diasDesdeEmision: corridos.
- * - diasHabiles: de lunes a viernes después de la emisión (sin feriados).
+ * - diasHabiles: de lunes a viernes después de la emisión (sin contar feriados).
  * - debiaLlegar: el día en que vence el plazo normal (3 días hábiles).
  * - diasAtraso: días hábiles pasado ese plazo, si todavía no se entrega.
  */
@@ -109,6 +111,8 @@ function normalizarFilas(filas) {
     if (monto > 0 && monto < 10000000) fila.monto = monto;
     // La alerta va aunque venga vacía: «sin alerta» también es un dato (se le borra la vieja).
     if (typeof f.alerta === 'string') fila.alerta = corto(f.alerta.replace(/^[\s⚠️!]+/u, ''), 140);
+    // El estado salió de la tabla de Starken (de ahora), no del dashboard (de cuando se actualizó).
+    if (f.alDia === true) fila.alDia = true;
     porOf.set(of, Object.assign(porOf.get(of) || {}, fila));
   }
   return [...porOf.values()];
@@ -116,7 +120,7 @@ function normalizarFilas(filas) {
 
 const fechaHora = t => new Date(t).toLocaleString('es-CL', { timeZone: TZ, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-function filaParaIA(f, ahora) {
+function filaParaIA(f, ahora, reales) {
   const o = {
     of: f.of,
     cliente: f.cliente || null,
@@ -128,8 +132,14 @@ function filaParaIA(f, ahora) {
   };
   if (f.comuna) o.destino = f.comuna;
   if (f.entrega) o.entregaEstimada = f.entrega;
-  if (f.visto) o.estadoAl = fechaHora(Date.parse(f.visto));
-  else if (f.etiqueta) {
+  // De cuándo es el estado: la hora en que el dashboard (o la tabla de Starken) lo mostraba.
+  const al = f.visto ? f.estadoAl || f.visto : null;
+  if (al) o.estadoAl = fechaHora(Date.parse(al));
+  // Cuándo llega, según su zona, la etiqueta y el estado (pedido del dueño, 12-dic-2026).
+  o.llegada = llegada.estimar({ estado: al ? f.estado : undefined, emision: f.emision, comuna: f.comuna, entrega: f.entrega,
+    estadoDia: al ? hoyChile(Date.parse(al)) : undefined, entregado: f.entregado }, { hoy: hoyChile(ahora), reales });
+  o.seguimiento = llegada.linkSeguimiento(f.of);
+  if (!al && f.etiqueta) {
     // Solo se conoce por la etiqueta (services/etiquetas-starken.js): el N° es
     // seguro, el estado real no (no se sabe si ya lo recibieron o lo entregaron).
     o.estado = 'emitido (sale de la etiqueta; el estado real todavía no llega)';
@@ -199,7 +209,8 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
     }
     return estado;
   }
-  const horasDesde = e => e.actualizado ? Math.max(0, Math.round((ahora() - Date.parse(e.actualizado)) / 3600000)) : null;
+  const horasDe = iso => Math.max(0, Math.round((ahora() - Date.parse(iso)) / 3600000));
+  const horasDesde = e => e.actualizado ? horasDe(e.actualizado) : null;
   // Los del último envío del marcador: los demás ya no salen en el dashboard
   // y su estado puede estar viejo, así que no entran en las cuentas.
   const actuales = e => e.filas.filter(f => f.visto === e.actualizado);
@@ -210,23 +221,40 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
     /** Las filas ya cargadas, sin esperar (vacío si todavía no se cargan). */
     filasEnMemoria() { return estado ? estado.filas : []; },
 
-    async guardar(filas) {
+    /**
+     * @param {Array} filas  las del marcador
+     * @param {object} [o]   { haceMin: hace cuántos minutos se actualizó el dashboard (su «actualizado hace N min») }
+     */
+    async guardar(filas, { haceMin } = {}) {
       const nuevas = normalizarFilas(filas);
       if (!nuevas.length) throw new ErrorEnvios('No encontré envíos con N° OF en lo que llegó.');
       const e = await cargar();
       const t = ahora(), visto = new Date(t).toISOString();
+      const hace = haceMin !== null && haceMin !== undefined && haceMin !== '' && Number.isFinite(+haceMin) && +haceMin >= 0 ? Math.min(Math.round(+haceMin), 525600) : null;
+      const delDashboard = new Date(t - (hace || 0) * 60000).toISOString();
       const porOf = new Map(e.filas.map(f => [f.of, f]));
       for (const n of nuevas) {
         const antes = porOf.get(n.of);
-        const f = Object.assign({}, antes, n, { visto });
+        const { alDia, ...resto } = n;
+        const estadoAl = alDia ? visto : delDashboard;
+        // Un dashboard sin actualizar no pisa un estado más nuevo que ya se sabía.
+        if (antes && antes.estadoAl && antes.estadoAl > estadoAl) { delete resto.estado; delete resto.alerta; }
+        const f = Object.assign({}, antes, resto, { visto });
+        if (resto.estado) f.estadoAl = estadoAl;
         // Un envío entregado (o anulado) no vuelve atrás (12-dic-2026, el dueño:
         // «algunos de esos ya fueron entregados» y salían atrasados): si el
         // dashboard, sin actualizar, lo trae otra vez «en Destino», manda lo que
         // ya se sabía. Y uno terminado no tiene atraso: su alerta no corre.
-        if (antes && terminado(antes.estado) && !terminado(f.estado)) f.estado = antes.estado;
+        if (antes && terminado(antes.estado) && !terminado(f.estado)) { f.estado = antes.estado; if (antes.estadoAl) f.estadoAl = antes.estadoAl; else delete f.estadoAl; }
         if (terminado(f.estado)) delete f.alerta;
+        // Para medir cuánto demora de verdad cada zona (services/llegada-starken.js):
+        // el último día en que se vio sin entregar y el primero en que se vio entregado.
+        const dia = hoyChile(Date.parse(f.estadoAl || visto));
+        if (f.estado && !terminado(f.estado) && (!f.sinEntregarVisto || dia > f.sinEntregarVisto)) f.sinEntregarVisto = dia;
+        if (f.estado === 'Entregado' && !f.entregado) f.entregado = dia;
         porOf.set(n.of, f);
       }
+      e.estadosAl = delDashboard;
       const corte = isoDe(t - GUARDAR_DIAS * DIA);
       e.filas = [...porOf.values()].filter(f => !f.emision || f.emision >= corte).sort(masNuevo).slice(0, MAX_FILAS);
       e.actualizado = visto;
@@ -288,6 +316,7 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
         return nombre.length ? palabras.filter(w => nombre.some(x => x.startsWith(w))).length : 0;
       };
       const porNumero = f => numero.length >= 5 && f.of.includes(numero);
+      const reales = llegada.plazosReales(e.filas);
       let todos = e.filas.filter(f => (palabras.length && aciertos(f) === palabras.length) || porNumero(f));
       // En Starken el nombre suele ir más corto: «Juan Pablo Soto» está
       // como «Juan Soto». Si no hay ninguno exacto, sirve con que
@@ -298,7 +327,8 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
         aproximado = todos.length > 0;
       }
       todos.sort(masNuevo);
-      const o = { actualizado: e.actualizado, horasDesde: horasDesde(e), etiquetas: e.etiquetas || null, total: todos.length, envios: todos.slice(0, MAX).map(f => filaParaIA(f, t)) };
+      const o = { actualizado: e.actualizado, horasDesde: horasDesde(e), etiquetas: e.etiquetas || null, total: todos.length, envios: todos.slice(0, MAX).map(f => filaParaIA(f, t, reales)) };
+      if (e.estadosAl) { o.estadosDelDashboard = fechaHora(Date.parse(e.estadosAl)); o.horasDesdeEstados = horasDe(e.estadosAl); }
       if (aproximado) o.aproximado = true;
       return o;
     },
@@ -310,7 +340,8 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
       const hoy = actuales(e);
       const porEstado = {};
       for (const f of hoy) { const k = f.estado || 'sin estado'; porEstado[k] = (porEstado[k] || 0) + 1; }
-      const pendientes = hoy.filter(f => !terminado(f.estado)).map(f => filaParaIA(f, t));
+      const reales = llegada.plazosReales(e.filas);
+      const pendientes = hoy.filter(f => !terminado(f.estado)).map(f => filaParaIA(f, t, reales));
       const atrasados = pendientes.filter(f => f.diasAtraso > 0 || f.alerta)
         .sort((a, b) => (b.diasAtraso || 0) - (a.diasAtraso || 0) || (b.diasDesdeEmision || 0) - (a.diasDesdeEmision || 0));
       return {
@@ -323,7 +354,11 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
         conAtraso: pendientes.filter(f => f.diasAtraso > 0).length,
         conAlerta: hoy.filter(f => f.alerta).length,
         atrasados: atrasados.slice(0, MAX_ATRASADOS),
-        masAtrasados: Math.max(0, atrasados.length - MAX_ATRASADOS)
+        masAtrasados: Math.max(0, atrasados.length - MAX_ATRASADOS),
+        estadosDelDashboard: e.estadosAl ? fechaHora(Date.parse(e.estadosAl)) : null,
+        horasDesdeEstados: e.estadosAl ? horasDe(e.estadosAl) : null,
+        // Lo que de verdad demoran los envíos por región (días hábiles desde la emisión), con las entregas medidas.
+        plazosRealesPorRegion: reales.porRegion
       };
     }
   };

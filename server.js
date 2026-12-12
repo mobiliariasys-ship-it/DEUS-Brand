@@ -1618,7 +1618,7 @@ app.post('/admin/uso-panel', async (req, res) => {
 const enviosStarken = enviosStarken_.servicio({ load: persist.load, save: persist.save });
 app.post('/admin/envios-starken', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
-  try { res.json(await enviosStarken.guardar(req.body && req.body.filas)); }
+  try { res.json(await enviosStarken.guardar(req.body && req.body.filas, { haceMin: req.body && req.body.haceMin })); }
   catch (e) {
     if (!(e instanceof enviosStarken_.ErrorEnvios)) console.error('[envios-starken]', e.message);
     res.status(e instanceof enviosStarken_.ErrorEnvios ? 400 : 500).json({ error: e instanceof enviosStarken_.ErrorEnvios ? e.message : 'No se pudieron guardar los envíos.' });

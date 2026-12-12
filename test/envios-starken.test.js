@@ -176,6 +176,9 @@ test('envios-starken.html guarda con la clave del panel, sin dejar los nombres e
   assert.match(html, /fetch\('\/admin\/envios-starken\?clave=' \+ encodeURIComponent\(clave\)/);
   assert.match(html, /history\.replaceState\(null, '', location\.pathname \+ location\.search\)/);
   assert.match(html, /var o = \{ of: r\[0\], emision: r\[1\], cliente: r\[2\], estado: r\[3\], monto: r\[4\] \};/, 'el mismo orden que arma el marcador');
+  assert.match(html, /if \(r\[6\] === 1\) o\.alDia = true;/);
+  assert.match(html, /body: JSON\.stringify\(\{ filas: filas, haceMin: haceMin \}\)/);
+  assert.match(leer('server.js'), /enviosStarken\.guardar\(req\.body && req\.body\.filas, \{ haceMin: req\.body && req\.body\.haceMin \}\)/);
 });
 
 // ── El marcador en starken.cl/historial ──
@@ -199,7 +202,8 @@ test('en el Historial el marcador lee el dashboard y abre envios-starken.html (a
   const f = funcion(codigo, 'pasarHistorial');
   assert.match(f, /window\.open\(url, '_blank'\)/);
   assert.match(f, /var url = 'https:\/\/deusbrand\.cl\/envios-starken\.html#d=' \+ b;/);
-  assert.match(f, /return \[f\.of, f\.emision \|\| '', f\.cliente \|\| '', f\.estado \|\| '', f\.monto \|\| '', f\.alerta === undefined \? null : f\.alerta\];/);
+  assert.match(f, /return \[f\.of, f\.emision \|\| '', f\.cliente \|\| '', f\.estado \|\| '', f\.monto \|\| '', f\.alerta === undefined \? null : f\.alerta, f\.vivo \? 1 : 0\];/);
+  assert.match(f, /var datos = \{ v: 2, a: hace, f: /, 'manda hace cuántos minutos se actualizó el dashboard');
   assert.match(f, /norm\(cand\[i\]\.textContent\) === 'dashboard de envios'/, 'si está cerrado, abre el dashboard');
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(codigo), 'el marcador no manda nada por su cuenta');
   // Instalado (sin comentarios ni sangrías) sigue siendo JavaScript válido.
@@ -311,6 +315,35 @@ test('envios_starken: la IA encuentra al cliente con su estado y días de atraso
   assert.match(r.nota, /no lo guardes en tu memoria/);
   assert.match(r.nota, /plazo normal de Starken de 3 días hábiles/);
   assert.ok(!JSON.stringify(h2.st.datos['asistente.json'].memoria || []).includes('Rodney'), 'no queda en su memoria');
+});
+
+// 12-dic-2026 (el dueño: «que le diga una actualización breve del estado… y en
+// cuánto llegará según la zona, sabiendo que salen desde Calera de Tango»).
+test('envios_starken: cada envío va con su llegada estimada y el link de seguimiento, y la IA arma la actualización breve', async () => {
+  const st = almacen();
+  const s = e.servicio({ load: st.load, save: st.save, ahora: () => AHORA });
+  await s.agregarEtiquetas([{ of: '900000103', cliente: 'Pablo Rojas Rojas', comuna: 'CONCEPCION', emision: '27/11/2026', entrega: '01/12/2026' }]);
+  await s.guardar(DASHBOARD, { haceMin: 2 * 1440 });
+  const h = armar({
+    buscarEnvios: q => s.buscar(q), resumenEnvios: () => s.resumen(),
+    respuestas: [conHerramientas(usar('envios_starken', { texto: 'pablo rojas' })), texto('Al 2 dic iba en la sucursal de Concepción.')]
+  });
+  await h.asis.mensaje('¿en qué va el pedido de pablo rojas?');
+  await h.asis.esperar();
+  const r = resultado(h);
+  const pablo = r.envios[0];
+  assert.strictEqual(pablo.llegada.destino, 'Concepción, Biobío');
+  assert.match(pablo.llegada.significa, /sucursal de Starken de su ciudad/);
+  assert.match(pablo.llegada.plazoZona, /Calera de Tango/);
+  assert.strictEqual(pablo.llegada.segunStarken, 'la etiqueta dice entrega normal el mar 1-dic');
+  assert.match(pablo.llegada.ojo, /ya debía haber llegado: puede que ya esté entregado/, 'su estado es de hace 2 días');
+  assert.strictEqual(pablo.seguimiento, 'https://starken.cl/seguimiento?codigo=900000103');
+  assert.match(r.nota, /los estados son de cuando se actualizó su dashboard/);
+  assert.match(r.nota, /«↻ Actualizar»/);
+  // El prompt le pide la actualización breve para el cliente, sin inventar movimientos.
+  const sistema = JSON.stringify(h.llamadas[0].system);
+  assert.match(sistema, /actualización breve que pueda reenviarle al cliente/);
+  assert.match(sistema, /Nunca inventes horas, sucursales ni movimientos/);
 });
 
 test('envios_starken sin texto: el resumen con los atrasados; sin datos, cómo cargarlos', async () => {
