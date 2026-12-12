@@ -26,11 +26,20 @@ router.post('/chat', async (req, res) => {
     ? id
     : crypto.randomUUID();
 
+  // Si el cliente dio su N° de seguimiento (o su N° de pedido y su correo), el
+  // servidor busca su envío y le pasa al bot solo lo que se le puede contar
+  // (services/envio-cliente.js; server.js conecta router.consultarEnvio).
+  let envio = null;
+  if (typeof router.consultarEnvio === 'function') {
+    try { envio = await router.consultarEnvio(historial); } catch (e) { console.error('[chat] envío:', e.message); }
+  }
+
   const resultado = await chat.responder({
     historial,
     precio: precioBanda(),
     stock: getStock(),
-    ip: ipDe(req)
+    ip: ipDe(req),
+    envio
   });
 
   if (resultado.error) {

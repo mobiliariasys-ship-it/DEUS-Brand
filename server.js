@@ -38,6 +38,7 @@ const chatLog = require('./services/chat-log');
 const pedidosPanel = require('./services/pedidos-panel');
 const buscarPedido_ = require('./services/buscar-pedido');
 const enviosStarken_ = require('./services/envios-starken');
+const envioCliente_ = require('./services/envio-cliente');
 const etiquetasStarken_ = require('./services/etiquetas-starken');
 const ideasAnuncios_ = require('./services/ideas-anuncios');
 const rescate_ = require('./services/rescate');
@@ -1616,6 +1617,12 @@ app.post('/admin/uso-panel', async (req, res) => {
 // lo manda envios-starken.html, que abre el marcador DEUS → Starken tocado en
 // starken.cl/historial. Solo N° OF, emisión, cliente, estado, monto y alerta.
 const enviosStarken = enviosStarken_.servicio({ load: persist.load, save: persist.save });
+// El chat de la tienda le cuenta al cliente dónde va su pedido (12-dic-2026),
+// buscado por su N° de seguimiento o por su N° de pedido + correo
+// (services/envio-cliente.js). Al bot le llega solo estado, llegada y link.
+chatRoutes.consultarEnvio = historial => envioCliente_.bloque(envioCliente_.consultar(historial, {
+  filas: enviosStarken.filasEnMemoria(), tickets: metrics.obtenerTickets(), pedidos
+}));
 app.post('/admin/envios-starken', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
   try { res.json(await enviosStarken.guardar(req.body && req.body.filas, { haceMin: req.body && req.body.haceMin })); }

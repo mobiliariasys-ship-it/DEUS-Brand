@@ -2076,7 +2076,21 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     var b = $('chat-body');
     var d = document.createElement('div');
     d.className = 'chat-msg ' + rol;
-    d.textContent = texto;
+    // Los links del bot (el seguimiento de Starken) se pueden tocar; solo los
+    // de sitios conocidos, y siempre como texto (nunca HTML del mensaje).
+    var LINK = /https:\/\/(?:www\.)?(?:starken\.cl|deusbrand\.cl|wa\.me)\/[^\s<>"')]*[^\s<>"').,;:!?]/g;
+    var resto = String(texto || ''), m, desde = 0;
+    if (rol === 'bot') {
+      while ((m = LINK.exec(resto))) {
+        if (m.index > desde) d.appendChild(document.createTextNode(resto.slice(desde, m.index)));
+        var a = document.createElement('a');
+        a.href = m[0]; a.textContent = m[0]; a.target = '_blank'; a.rel = 'noopener';
+        a.style.color = 'inherit'; a.style.textDecoration = 'underline'; a.style.wordBreak = 'break-all';
+        d.appendChild(a);
+        desde = m.index + m[0].length;
+      }
+    }
+    if (desde < resto.length) d.appendChild(document.createTextNode(resto.slice(desde)));
     b.appendChild(d);
     b.scrollTop = b.scrollHeight;
     return d;
