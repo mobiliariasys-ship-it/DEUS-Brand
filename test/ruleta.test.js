@@ -80,6 +80,23 @@ test('los gajos de la página son los mismos premios del servidor', () => {
   assert.deepStrictEqual([...ids].sort(), ruleta.PREMIOS.filter(p => p.enRuleta !== false).map(p => p.id).sort());
 });
 
+test('premio a la vista: el título nombra el premio mayor y el correo va antes del sorteo', () => {
+  // Pedido del dueño (12-dic-2026, opción 1 de las maquetas): en el iPhone el
+  // correo quedaba al fondo y el «No, gracias» se cortaba.
+  const ini = HTML.indexOf('  function pantallaInicio(segunda) {');
+  const fn = HTML.slice(ini, HTML.indexOf('\n  }\n', ini));
+  assert.ok(HTML.includes("var MAYOR = (GAJOS.filter(function (g) { return g.dorado; })[0] || {}).a || '$10.000';"));
+  assert.ok(fn.includes(`'<div class="rl-tit">Gana hasta <b class="oro">' + esc(MAYOR) + '</b></div>'`));
+  const rueda = fn.indexOf('rueda(rot)'), form = fn.indexOf(`'<form class="rl-form"`), sorteo = fn.indexOf('\n      sorteo +');
+  assert.ok(rueda > 0 && form > rueda && sorteo > form, 'el orden debe ser rueda, correo y después el sorteo');
+  assert.ok(fn.includes('type="submit">Girar gratis</button>'));
+  assert.ok(!HTML.includes('Girar la ruleta'), 'quedó el texto viejo del botón');
+  assert.ok(fn.includes("card.classList.add('inicio');"));
+  // En pantallas bajas la rueda se achica con transform (las luces quedan en su lugar).
+  assert.ok(HTML.includes('@media (max-height:799px){.rl-card.inicio .rl-rueda{transform:scale(.84);'));
+  assert.ok(HTML.includes('@media (max-height:600px){.rl-card.inicio .rl-rueda{transform:scale(.72);'));
+});
+
 test('aparece a los 3 segundos y el giro dura máximo 3 segundos', () => {
   // 20-nov-2026: de 5,4 a 3 s (el 55% de las visitas se iba antes de verla).
   assert.match(HTML, /var ESPERA_MS = 3000;/);

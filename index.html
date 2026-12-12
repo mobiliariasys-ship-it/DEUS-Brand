@@ -1178,17 +1178,28 @@ body.sb-on .chat-panel{bottom:82px;}
 .btn-review{background:transparent;border:1px solid #495162;color:#e7e8e9;padding:12px 26px;font-size:.62rem;letter-spacing:3px;text-transform:uppercase;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:700;transition:all .2s;border-radius:5px;}
 .btn-review:hover{border-color:#e7e8e9;background:#e7e8e9;color:#080808;}
 .btn-review.full{width:100%;margin-top:6px;}
-/* Sorteo mensual: pestaña lateral + modal */
-.rifa-tab{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:900;cursor:pointer;
-  background:linear-gradient(135deg,#4d5566,#3f4553);color:#bfe2f4;
-  writing-mode:vertical-rl;font-family:'DM Sans',sans-serif;font-weight:800;font-size:.66rem;
-  letter-spacing:2px;text-transform:uppercase;padding:16px 9px;border-radius:0 12px 12px 0;
-  box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 0 1px rgba(191,226,244,.28) inset;
-  display:flex;align-items:center;gap:8px;transition:padding .2s,filter .2s;animation:rifaPulse 2.6s ease-in-out infinite;}
-.rifa-tab:hover{padding-right:14px;filter:brightness(1.06);}
-.rifa-tab .rifa-rueda-tab{display:block;flex:none;width:30px;height:34px;}
-@keyframes rifaPulse{0%,100%{box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 0 1px rgba(191,226,244,.28) inset;}50%{box-shadow:0 6px 26px rgba(191,226,244,.5),0 0 0 1px rgba(191,226,244,.45) inset;}}
-@media(max-width:600px){.rifa-tab{font-size:.58rem;padding:13px 7px;letter-spacing:1.5px;}.rifa-tab .rifa-rueda-tab{width:26px;height:30px;}}
+/* Botón dorado de la ruleta (pedido del dueño, 12-dic-2026): reemplaza a la
+   pestaña gris del costado, que abría muy poca gente (y de esa gente, el 73,5%
+   dejaba su correo). Va quieto abajo a la izquierda, a la altura del botón IA
+   DEUS, y como él solo sube con la barra de compra (por CSS, ningún script lo
+   mueve). En pantallas angostas se achica para no tocar el chat. */
+.rl-flota{position:fixed;left:20px;bottom:20px;z-index:900;display:flex;align-items:center;gap:9px;height:50px;max-width:calc(100vw - 190px);
+  padding:0 18px 0 7px;border:0;border-radius:999px;cursor:pointer;text-align:left;font-family:'DM Sans',sans-serif;color:#20160a;
+  background:linear-gradient(135deg,#fbe7b0,#e2b766 45%,#c88e3a);box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 1px rgba(255,236,190,.6) inset;
+  transition:opacity .35s ease,filter .2s;animation:rlFlotaBrillo 2.8s ease-in-out infinite;}
+.rl-flota[hidden]{display:none;}
+.rl-flota:not(.fab-in){opacity:0;pointer-events:none;}
+.rl-flota:hover{filter:brightness(1.06);}
+.rl-flota-rueda{display:block;flex:none;width:34px;height:38px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));}
+.rl-flota-txt{min-width:0;}
+.rl-flota small{display:block;font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;opacity:.78;line-height:1.15;white-space:nowrap;}
+.rl-flota b{display:block;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:21px;letter-spacing:.6px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+@keyframes rlFlotaBrillo{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 1px rgba(255,236,190,.6) inset;}50%{box-shadow:0 8px 28px rgba(226,183,102,.55),0 0 0 1px rgba(255,236,190,.85) inset;}}
+body.sb-on .rl-flota{bottom:82px;}
+@media(max-width:600px){.rl-flota{left:16px;bottom:16px;height:48px;max-width:calc(100vw - 160px);padding:0 15px 0 6px;gap:8px;}.rl-flota-rueda{width:31px;height:35px;}.rl-flota b{font-size:clamp(17px,5.2vw,21px);}body.sb-on .rl-flota{bottom:76px;}}
+@media(max-width:345px){.rl-flota:not(.premio) small,.rl-flota-gana{display:none;}}
+@media (prefers-reduced-motion: reduce){.rl-flota{animation:none;transition:none;}}
+/* Sorteo mensual: modal */
 .rifa-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:2100;align-items:center;justify-content:center;
   padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));}
 .rifa-overlay.show{display:flex;}
@@ -2111,6 +2122,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     var v = mostrar ? '' : 'none';
     var fab = $('chat-fab'); if(fab) fab.style.display = v;
     var wa = document.querySelector('.wa-float'); if(wa) wa.style.display = v;
+    var rl = $('ruleta-tab'); if(rl) rl.style.display = v;   // el botón dorado de la ruleta
   }
 
   window.abrirChat = function(){
@@ -2237,6 +2249,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 .rl-tag{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:#f0c3ca;border:1px solid rgba(240,195,202,.35);background:rgba(240,195,202,.08);border-radius:999px;padding:5px 11px;}
 .rl-tit{font-family:'Bebas Neue',sans-serif;font-size:40px;letter-spacing:1.5px;line-height:1;margin:12px 0 6px;}
 .rl-tit b{color:#f0c3ca;font-weight:400;}
+/* «Gana hasta $10.000» con el monto en dorado, como el gajo del premio mayor. */
+.rl-tit b.oro{background:linear-gradient(180deg,#fbe7b0 0%,#e2b766 50%,#c88e3a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;}
 .rl-sub{font-size:13px;color:#a9a9b0;line-height:1.45;margin:0 auto 14px;max-width:290px;}
 .rl-rueda{position:relative;width:262px;height:262px;margin:4px auto 16px;touch-action:none;}
 .rl-aro{position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(from 0deg,#2a2a31,#3a3a43,#2a2a31,#3a3a43,#2a2a31);box-shadow:0 0 0 1px #45454f inset,0 10px 30px rgba(0,0,0,.5);}
@@ -2293,6 +2307,13 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 @media (max-height:700px){.rl-sb{padding:8px 10px;gap:10px;margin-bottom:10px;}.rl-sb-caja{width:54px;height:54px;}.rl-sb-t{font-size:22px;}.rl-sb-s:not(#rl-sorteo-gan){display:none;}}
 /* resultado */
 .rl-card.gano .rl-rueda{transform:scale(.58);margin:-42px auto -44px;}
+/* Inicio «premio a la vista» (pedido del dueño, 12-dic-2026): el correo y el
+   botón van justo bajo la rueda, antes del sorteo, y en pantallas bajas (el
+   celular) la rueda se achica para que se vean sin bajar. Se achica con
+   transform, como al ganar: las luces quedan en su lugar. */
+.rl-card.inicio .rl-form{margin:0 0 12px;}
+@media (max-height:799px){.rl-card.inicio .rl-rueda{transform:scale(.84);margin:-17px auto -5px;}}
+@media (max-height:600px){.rl-card.inicio .rl-rueda{transform:scale(.72);margin:-33px auto -21px;}}
 .rl-premio{font-family:'Bebas Neue',sans-serif;font-size:48px;line-height:.95;letter-spacing:1px;color:#f0c3ca;margin:8px 0 2px;}
 .rl-envio{font-size:13px;color:#a9a9b0;}
 .rl-texto{font-size:13px;color:#a9a9b0;line-height:1.45;margin:4px auto 12px;max-width:300px;}
@@ -2376,23 +2397,26 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 @media (prefers-reduced-motion: reduce){.rl-capa,.rl-card{transition:none;}.rl-rueda.golpe .rl-giro,.rl-card.temblor,.rl-ganador{animation:none;}.rl-flash{display:none;}}
 </style>
 
-<!-- Pestaña lateral: Gira y gana (antes, "Sorteo mensual") -->
-<div class="rifa-tab" id="ruleta-tab" onclick="abrirRuleta()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirRuleta();}" role="button" tabindex="0" aria-label="Abrir la ruleta Gira y gana">
-  <!-- Miniatura de la ruleta: mismos gajos que la real, sin textos -->
-  <svg class="rifa-rueda-tab" viewBox="0 0 40 46" aria-hidden="true">
+<!-- Botón dorado de la ruleta (12-dic-2026; antes, la pestaña gris del
+     costado). Antes de girar invita a girar; con un premio vivo lo recuerda
+     (lo pinta pintarFlota() en el script de la ruleta). -->
+<button type="button" class="rl-flota" id="ruleta-tab" onclick="abrirRuleta()">
+  <!-- Miniatura de la ruleta: los 8 gajos con los colores de la real, sin textos -->
+  <svg class="rl-flota-rueda" viewBox="0 0 40 46" aria-hidden="true">
     <circle cx="20" cy="26" r="19.5" fill="#141416"/>
-    <path d="M20,26 L20,9 A17,17 0 0,1 33.29,15.4 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
-    <path d="M20,26 L33.29,15.4 A17,17 0 0,1 36.57,29.78 Z" fill="#a3a3a3"/>
-    <path d="M20,26 L36.57,29.78 A17,17 0 0,1 27.38,41.32 Z" fill="#f0c3ca"/>
-    <path d="M20,26 L27.38,41.32 A17,17 0 0,1 12.62,41.32 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
-    <path d="M20,26 L12.62,41.32 A17,17 0 0,1 3.43,29.78 Z" fill="#a3a3a3"/>
-    <path d="M20,26 L3.43,29.78 A17,17 0 0,1 6.71,15.4 Z" fill="#f0c3ca"/>
-    <path d="M20,26 L6.71,15.4 A17,17 0 0,1 20,9 Z" fill="#e2b766"/>
+    <path d="M20,26 L20,9 A17,17 0 0,1 32.02,13.98 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
+    <path d="M20,26 L32.02,13.98 A17,17 0 0,1 37,26 Z" fill="#a3a3a3"/>
+    <path d="M20,26 L37,26 A17,17 0 0,1 32.02,38.02 Z" fill="#f0c3ca"/>
+    <path d="M20,26 L32.02,38.02 A17,17 0 0,1 20,43 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
+    <path d="M20,26 L20,43 A17,17 0 0,1 7.98,38.02 Z" fill="#a3a3a3"/>
+    <path d="M20,26 L7.98,38.02 A17,17 0 0,1 3,26 Z" fill="#f0c3ca"/>
+    <path d="M20,26 L3,26 A17,17 0 0,1 7.98,13.98 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
+    <path d="M20,26 L7.98,13.98 A17,17 0 0,1 20,9 Z" fill="#e2b766"/>
     <circle cx="20" cy="26" r="5" fill="#141416" stroke="#f2f2f2" stroke-width="1.4"/>
     <path d="M14.5,0 H25.5 L20,11.5 Z" fill="#f0c3ca" stroke="#141416" stroke-width="1.2" stroke-linejoin="round"/>
   </svg>
-  Gira y gana
-</div>
+  <span class="rl-flota-txt"><small>Tu giro gratis</small><b><span class="rl-flota-gana">Gana </span>hasta $10.000</b></span>
+</button>
 
 <script>
 (function () {
@@ -2429,6 +2453,9 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     { id: 'tapones', a: 'TAPONES', a2: 'DE OÍDO', b: 'GRATIS', nivel: 5 },
     { id: 'd10000',  a: '$10.000', b: 'OFF', dorado: true, nivel: 8 }
   ];
+  // El premio mayor (el gajo dorado), para «Gana hasta $10.000» en el popup y
+  // en el botón dorado de abajo.
+  var MAYOR = (GAJOS.filter(function (g) { return g.dorado; })[0] || {}).a || '$10.000';
   // Negro, gris y rosado: los colores de las bandas, en ese orden para los
   // gajos normales. El cuarto, dorado como el puntero, es solo para el gajo
   // con `dorado`.
@@ -2721,6 +2748,19 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // recién ahí se le puede ofrecer otro lanzamiento.
   var gajoApagado = -1, codigoVivo = null;
   function nombrePremio(p) { return p.tipo === 'correa' ? 'Correa extra' : p.tipo === 'tapones' ? 'Tapones de oído' : p.etiqueta; }
+  // Botón dorado de abajo (12-dic-2026): antes de girar dice «Tu giro gratis ·
+  // Gana hasta $10.000»; con un premio vivo, «Tu premio» y cuál es (abre la
+  // pantalla del premio). Usado o vencido se esconde: ya no hay giro que dar.
+  function pintarFlota() {
+    var b = document.getElementById('ruleta-tab'); if (!b) return;
+    var e = leer(), giro = e.estado === 'giro' && !!e.premio, dos = !!(e.otro && e.otro.premio);
+    var vivo = giro && !e.usado && Date.now() < Date.parse(e.vence);
+    b.hidden = giro && !vivo;
+    b.classList.toggle('premio', vivo);   // con premio el texto es corto: «Tu premio» cabe hasta en 320 px
+    b.querySelector('.rl-flota-txt').innerHTML = vivo
+      ? '<small>' + (dos ? 'Tus premios' : 'Tu premio') + '</small><b>' + esc(dos ? 'Elige uno' : nombrePremio(e.premio)) + '</b>'
+      : '<small>Tu giro gratis</small><b><span class="rl-flota-gana">Gana </span>hasta ' + esc(MAYOR) + '</b>';
+  }
   function cerrarRuleta() {
     if (!capa || girando) return;
     var e = leer(); if (!e.estado) { e.estado = 'visto'; e.cerro = Date.now(); guardar(e); }
@@ -2732,6 +2772,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     // Abierta desde el cuadrado del checkout: la página sigue sin scroll detrás.
     document.body.style.overflow = checkoutAbierto() ? 'hidden' : '';
     document.removeEventListener('keydown', teclaEsc);
+    pintarFlota();
   }
   function teclaEsc(e) { if (e.key === 'Escape') cerrarRuleta(); }
   function montar(html) {
@@ -2758,24 +2799,30 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // Textos del 20-nov-2026 (para llegar a 100 correos al día): solo el 13% de
   // quienes la veían giraba. Ahora dice de entrada que todos los gajos son
   // premio y que basta el correo; la reaparición dice que es otra oportunidad.
+  // «Premio a la vista» (pedido del dueño, 12-dic-2026): el título nombra el
+  // premio mayor en dorado (antes «Gira y gana») y el correo con «Girar
+  // gratis» va justo bajo la rueda, antes del sorteo: en el iPhone quedaba al
+  // fondo y el «No, gracias» se cortaba.
   function pantallaInicio(segunda) {
     gajoApagado = -1;
+    var sorteo = '<div class="rl-sb">' + cajaSorteo() + '<div><div class="rl-sb-k">Sorteo de ' + nombreMes(mesActual()) + '</div>' +
+      '<div class="rl-sb-t">Gana una <b>DEUS Band</b> gratis</div>' +
+      '<div class="rl-sb-s">Solo por girar · 1 ganador en ' + nombreMes(mesActual()) + '</div>' +
+      '<div class="rl-sb-s" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div></div></div>';
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
       '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad' : '🎁 Un regalo por visitarnos') + '</span>' +
-      '<div class="rl-tit">Gira y <b>gana</b></div>' +
+      '<div class="rl-tit">Gana hasta <b class="oro">' + esc(MAYOR) + '</b></div>' +
       '<p class="rl-sub">' + (segunda === true
         ? 'Tienes otra oportunidad de lanzamiento: <b>premio seguro</b> en cada giro y lo usas ahora mismo en tu compra.'
         : '<b>Premio seguro</b> en cada giro: solo necesitas tu correo. Te lo mandamos al instante.') + '</p>' +
       rueda(rot) +
-      '<div class="rl-sb">' + cajaSorteo() + '<div><div class="rl-sb-k">Sorteo de ' + nombreMes(mesActual()) + '</div>' +
-      '<div class="rl-sb-t">Gana una <b>DEUS Band</b> gratis</div>' +
-      '<div class="rl-sb-s">Solo por girar · 1 ganador en ' + nombreMes(mesActual()) + '</div>' +
-      '<div class="rl-sb-s" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div></div></div>' +
       '<form class="rl-form" id="rl-form" novalidate><input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Tu correo electrónico">' +
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
-      '<button class="rl-btn" id="rl-btn" type="submit">Girar la ruleta</button></form>' +
+      '<button class="rl-btn" id="rl-btn" type="submit">Girar gratis</button></form>' +
+      sorteo +
       '<button type="button" class="rl-no" id="rl-no">No, gracias</button>' +
       '<div class="rl-fino">Todos los gajos son premio · Un giro por persona · ' + BASES + '</div>');
+    card.classList.add('inicio');
     card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
     // Despierta el servidor mientras la persona escribe su correo (si estaba
     // dormido, el giro igual termina en 3 segundos) y de paso trae el último
@@ -2864,7 +2911,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       finalFuerte(indiceDe(d.premio.id));
       setTimeout(function () { pantallaPremio(); }, quieto ? 300 : 1300);
     }, function (e) {
-      btn.disabled = false; btn.textContent = 'Girar la ruleta'; inp.readOnly = false;
+      btn.disabled = false; btn.textContent = 'Girar gratis'; inp.readOnly = false;
       err.textContent = (e && e.message && e.message !== 'error' && e.message !== 'tiempo') ? e.message : 'No pudimos girar la ruleta. Revisa tu conexión e intenta de nuevo.';
     });
   }
@@ -3055,6 +3102,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     evento('ruleta-vista');
   };
   window.addEventListener('resize', ajustarLienzo);
+  pintarFlota();
 
   // ── Otra oportunidad de lanzamiento (20-nov-2026) ──
   // Pedido del dueño: a quien ya giró y no ha usado su premio, la reaparición
@@ -3104,7 +3152,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     }, function (x) {
       // Ya usado o vencido: no hay nada que reintentar.
       var fin = x && (x.tipo === 'usado' || x.tipo === 'vencido');
-      if (x && x.tipo === 'usado') { var est = leer(); est.usado = true; guardar(est); }
+      if (x && x.tipo === 'usado') { var est = leer(); est.usado = true; guardar(est); pintarFlota(); }
       btn.disabled = false; btn.textContent = 'Lanzar otra vez';
       if (fin) btn.style.display = 'none';
       err.textContent = (x && x.message && x.message !== 'error' && x.message !== 'tiempo') ? x.message : 'No pudimos lanzar la ruleta. Revisa tu conexión e intenta de nuevo.';
@@ -8435,7 +8483,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   var fab=document.getElementById('chat-fab');
   if(!fab) return;
   var listo=false;
-  function mostrar(){ if(listo) return; listo=true; fab.classList.add('fab-in'); window.removeEventListener('scroll',onS); }
+  function mostrar(){ if(listo) return; listo=true; fab.classList.add('fab-in'); var rl=document.getElementById('ruleta-tab'); if(rl) rl.classList.add('fab-in'); window.removeEventListener('scroll',onS); }
   function onS(){ if(window.scrollY>40) mostrar(); }
   window.addEventListener('scroll',onS,{passive:true});
   setTimeout(mostrar,1500);
