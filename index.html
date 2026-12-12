@@ -2399,22 +2399,35 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   'use strict';
   // Gajos en el sentido del reloj desde arriba. Los ids son los de
   // services/ruleta.js: el servidor devuelve uno y la ruleta se detiene ahí.
-  // Pedidos del dueño (19-nov-2026): el $10.000 va en dorado y al final, y
-  // el 7% arriba en negro, pegado al $10.000 (los dos a los lados del
-  // puntero); el 5% abajo, en gris. El color sale de la posición (negro,
-  // gris, rosado...), así que ningún gajo queda pegado a otro de su color.
-  // El 10% OFF salió de la ruleta el 20-nov y volvió el 5-dic-2026 como el
-  // premio que más sale (pedido del dueño): 8 gajos, el 10% en negro pegado
-  // al $10.000 dorado, y el 5% sigue abajo en gris.
+  // Orden pensado para que nadie sienta «casi me sale el $10.000» (pedido del
+  // dueño, 12-dic-2026: «que el 10% no quede al lado del $10.000, es
+  // frustrante que no le salga»). La rueda gira con el reloj: al frenar en un
+  // gajo, el de su derecha (i+1) acaba de pasar por el puntero y el de su
+  // izquierda (i-1) quedó a un paso.
+  //  1. Al lado del $10.000 van los dos premios más raros ($7.000 y tapones):
+  //     quedar pegado al dorado pasa en 2 de cada 100 giros (antes en 55: el
+  //     10% y el 7% estaban a sus lados).
+  //  2. El 10% (40% de los giros) queda lejos del dorado y entre premios más
+  //     chicos: frena justo después de pasar el $3.000, no el $10.000.
+  //  3. Los «gemelos» no se tocan: 10% y $10.000, 7% y $7.000. De reojo se
+  //     leen igual y el que cae en el chico siente que perdió el grande.
+  //  4. Quieta, el puntero queda entre el $10.000 y el $7.000: lo primero
+  //     que se ve son los dos premios más grandes.
+  // `nivel` ordena los premios por lo que valen a ojo (1 el más chico): la
+  // rueda frena del lado del vecino más chico (ver destino()).
+  // El color sale de la posición (negro, gris, rosado...; el dorado aparte),
+  // así que ningún gajo queda pegado a otro de su color. Siguen en pie los
+  // pedidos del 19-nov-2026: el $10.000 dorado arriba, a la izquierda del
+  // puntero, y el 5% abajo en gris.
   var GAJOS = [
-    { id: 'p7',      a: '7%',      b: 'OFF' },
-    { id: 'tapones', a: 'TAPONES', a2: 'DE OÍDO', b: 'GRATIS' },
-    { id: 'd3000',   a: '$3.000',  b: 'OFF' },
-    { id: 'd7000',   a: '$7.000',  b: 'OFF' },
-    { id: 'p5',      a: '5%',      b: 'OFF' },
-    { id: 'correa',  a: 'CORREA',  b: 'EXTRA' },
-    { id: 'p10',     a: '10%',     b: 'OFF' },
-    { id: 'd10000',  a: '$10.000', b: 'OFF', dorado: true }
+    { id: 'd7000',   a: '$7.000',  b: 'OFF', nivel: 7 },
+    { id: 'correa',  a: 'CORREA',  b: 'EXTRA', nivel: 4 },
+    { id: 'p10',     a: '10%',     b: 'OFF', nivel: 6 },
+    { id: 'd3000',   a: '$3.000',  b: 'OFF', nivel: 1 },
+    { id: 'p5',      a: '5%',      b: 'OFF', nivel: 2 },
+    { id: 'p7',      a: '7%',      b: 'OFF', nivel: 3 },
+    { id: 'tapones', a: 'TAPONES', a2: 'DE OÍDO', b: 'GRATIS', nivel: 5 },
+    { id: 'd10000',  a: '$10.000', b: 'OFF', dorado: true, nivel: 8 }
   ];
   // Negro, gris y rosado: los colores de las bandas, en ese orden para los
   // gajos normales. El cuarto, dorado como el puntero, es solo para el gajo
@@ -2631,10 +2644,15 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // ── Giro: máximo 3 segundos, se detiene en el gajo que dice el servidor ──
   var girando = false, rot = -8, rotFinal = null, lucesTimer = null;
   function pintarRot(r) { var g = document.getElementById('rl-giro'); if (g) g.style.transform = 'rotate(' + r + 'deg)'; }
+  // Centro del gajo bajo el puntero, corrido hacia el vecino de menos valor
+  // (pedido del dueño, 12-dic-2026): el «casi» que se siente es «casi me sale
+  // uno más chico», nunca «casi el $10.000». Un valor positivo acerca el
+  // puntero al gajo de la izquierda (i-1); uno negativo, al de la derecha.
   function destino(id) {
-    var i = GAJOS.map(function (g) { return g.id; }).indexOf(id);
-    var paso = 360 / GAJOS.length, jitter = (Math.random() - .5) * paso * .6;
-    return -(i * paso + paso / 2) + jitter;   // centro del gajo bajo el puntero
+    var i = indiceDe(id), n = GAJOS.length, paso = 360 / n;
+    var izq = GAJOS[(i + n - 1) % n].nivel, der = GAJOS[(i + 1) % n].nivel;
+    var lado = izq < der ? 1 : izq > der ? -1 : (Math.random() < .5 ? 1 : -1);
+    return -(i * paso + paso / 2) + lado * paso * (.06 + Math.random() * .26);
   }
   function girar(pedido, alTerminar, alFallar) {
     girando = true;

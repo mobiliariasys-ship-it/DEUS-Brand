@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 const { EventEmitter } = require('events');
+const vm = require('vm');
 const ruleta = require('../services/ruleta');
 const { calcularMonto, nombreProducto, llevaRegaloTapones, DESPUES } = require('../services/precio');
 
@@ -524,8 +525,8 @@ test('el panel genera códigos con su clave y no los mezcla con los correos de l
 test('el $10.000 va en dorado y los premios nuevos se cobran como monto fijo', () => {
   // Pedido del dueño (19-nov-2026): $10.000 OFF en dorado (1%) y $7.000 OFF (2%).
   const gajos = HTML.slice(HTML.indexOf('var GAJOS = ['), HTML.indexOf('];', HTML.indexOf('var GAJOS = [')));
-  assert.match(gajos, /\{ id: 'd10000',\s+a: '\$10\.000', b: 'OFF', dorado: true \}/);
-  assert.match(gajos, /\{ id: 'd7000',\s+a: '\$7\.000',\s+b: 'OFF' \}/);
+  assert.match(gajos, /\{ id: 'd10000',\s+a: '\$10\.000', b: 'OFF', dorado: true(, nivel: \d+)? \}/);
+  assert.match(gajos, /\{ id: 'd7000',\s+a: '\$7\.000',\s+b: 'OFF'(, nivel: \d+)? \}/);
   assert.strictEqual((gajos.match(/dorado: true/g) || []).length, 1, 'un solo gajo dorado');
   // El dorado no le quita su color a los demás: siguen negro, gris y rosado.
   assert.ok(HTML.includes("var k = p.dorado ? DORADO : (normales++ % DORADO), col = PALETA[k][2];"));
@@ -533,23 +534,63 @@ test('el $10.000 va en dorado y los premios nuevos se cobran como monto fijo', (
   assert.strictEqual(calcularMonto({ cantidad: 1, premio: { tipo: 'descuento', monto: 10000 } }).total, PRECIO - 10000);
 });
 
-test('arriba van el 7% en negro y el $10.000 dorado; el 5% abajo, en gris', () => {
-  // Pedido del dueño (19-nov-2026). El gajo 0 empieza en el puntero y gira con
-  // el reloj: con 8 gajos (desde que volvió el 10%, 5-dic-2026), el 0 y el 7
-  // son los de arriba y el 3 y el 4 los de abajo.
-  const gajos = HTML.slice(HTML.indexOf('var GAJOS = ['), HTML.indexOf('];', HTML.indexOf('var GAJOS = [')));
-  const ids = [...gajos.matchAll(/\{ id: '([a-z0-9]+)',/g)].map(m => m[1]);
-  assert.strictEqual(ids.length, 8);
-  assert.strictEqual(ids[6], 'p10', 'el 10% pegado al $10.000');
-  assert.strictEqual(ids[0], 'p7', 'el 7% arriba, a la derecha del puntero');
-  assert.strictEqual(ids[7], 'd10000', 'el $10.000 arriba, a la izquierda del puntero');
-  assert.ok(ids.indexOf('p5') === 3 || ids.indexOf('p5') === 4, 'el 5% abajo');
-  // Colores por posición: los normales van negro, gris, rosado... (el dorado
-  // no cuenta). El 7% es el 1.º normal (negro) y el 5% el 5.º (gris).
+// Pedido del dueño (12-dic-2026): «que el 10% no quede al lado del $10.000, es
+// frustrante que no le salga». Se leen los gajos y destino() tal como los usa
+// la página (con el azar que diga cada prueba).
+function ruedaDeLaPagina(azar) {
+  const ini = HTML.indexOf('var GAJOS = [');
+  const gajos = HTML.slice(ini, HTML.indexOf('];', ini) + 2);
+  const i0 = HTML.indexOf('  function indiceDe(id) {');
+  const indiceDe = HTML.slice(i0, HTML.indexOf('\n', i0));
+  const d0 = HTML.indexOf('  function destino(id) {');
+  const destino = HTML.slice(d0, HTML.indexOf('\n  }\n', d0) + 4).replace(/Math\.random\(\)/g, 'azar()');
+  return vm.runInNewContext(gajos + '\n' + indiceDe + '\n' + destino + '\n({ GAJOS: GAJOS, destino: destino })', { azar });
+}
+
+test('rueda sin «casi $10.000»: el 10% lejos del dorado y los premios más raros a su lado', () => {
+  const { GAJOS } = ruedaDeLaPagina(() => .5);
+  const ids = GAJOS.map(g => g.id), n = ids.length;
+  const dist = (a, b) => { const d = Math.abs(ids.indexOf(a) - ids.indexOf(b)); return Math.min(d, n - d); };
+  const vecinos = id => { const i = ids.indexOf(id); return [ids[(i + n - 1) % n], ids[(i + 1) % n]]; };
+  assert.deepStrictEqual([...ids].sort(), ruleta.PREMIOS.map(p => p.id).sort(), 'un gajo por premio del servidor');
+  // El $10.000 sigue dorado arriba, a la izquierda del puntero (19-nov-2026).
+  assert.strictEqual(ids[n - 1], 'd10000');
+  // El 10% lejos del $10.000 y los «gemelos» separados: de reojo se leen igual.
+  assert.ok(dist('p10', 'd10000') >= 3, 'el 10% quedó cerca del $10.000');
+  assert.ok(dist('p7', 'd7000') >= 2, 'el 7% quedó pegado al $7.000');
+  // Al lado del dorado van los dos premios que menos salen: quedar pegado al
+  // $10.000 pasa en menos de 3 de cada 100 giros (antes en 55).
+  const prob = Object.fromEntries(ruleta.PREMIOS.map(p => [p.id, p.prob]));
+  const raros = ruleta.PREMIOS.filter(p => p.id !== 'd10000').sort((a, b) => a.prob - b.prob).slice(0, 2).map(p => p.id);
+  assert.deepStrictEqual(vecinos('d10000').sort(), raros.sort());
+  assert.ok(vecinos('d10000').reduce((s, id) => s + prob[id], 0) < .03);
+  // El premio que más sale tiene a los dos lados premios más chicos.
+  const nivel = Object.fromEntries(GAJOS.map(g => [g.id, g.nivel]));
+  assert.deepStrictEqual(Object.values(nivel).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.strictEqual(nivel.d10000, 8);
+  const comun = ruleta.PREMIOS.reduce((a, b) => (b.prob > a.prob ? b : a)).id;
+  vecinos(comun).forEach(v => assert.ok(nivel[v] < nivel[comun], v + ' vale más que el ' + comun));
+  // El 5% sigue abajo y en gris (19-nov-2026), y ningún gajo toca a otro de su color.
   const normales = ids.filter(id => id !== 'd10000');
-  const color = id => ['negro', 'gris', 'rosado'][normales.indexOf(id) % 3];
-  assert.strictEqual(color('p7'), 'negro');
+  const color = id => (id === 'd10000' ? 'dorado' : ['negro', 'gris', 'rosado'][normales.indexOf(id) % 3]);
+  assert.ok(ids.indexOf('p5') === 3 || ids.indexOf('p5') === 4, 'el 5% abajo');
   assert.strictEqual(color('p5'), 'gris');
+  ids.forEach((id, i) => assert.notStrictEqual(color(id), color(ids[(i + 1) % n]), id + ' y ' + ids[(i + 1) % n] + ' del mismo color'));
+});
+
+test('la rueda frena dentro del gajo ganador, del lado del vecino más chico', () => {
+  for (const r of [0, .25, .5, .75, .999]) {
+    const { GAJOS, destino } = ruedaDeLaPagina(() => r);
+    const n = GAJOS.length, paso = 360 / n;
+    GAJOS.forEach((g, i) => {
+      // El puntero (arriba) queda sobre el ángulo -giro de la rueda.
+      const a = ((-destino(g.id) % 360) + 360) % 360;
+      assert.ok(a > i * paso + 2 && a < (i + 1) * paso - 2, g.id + ' frena fuera de su gajo: ' + a);
+      const izq = GAJOS[(i + n - 1) % n], der = GAJOS[(i + 1) % n];
+      const lado = a < i * paso + paso / 2 ? 'izq' : 'der';
+      assert.strictEqual(lado, izq.nivel < der.nivel ? 'izq' : 'der', g.id + ' frena del lado del premio más grande');
+    });
+  }
 });
 
 // ── Otra oportunidad de lanzamiento (pedido del dueño, 20-nov-2026) ──
