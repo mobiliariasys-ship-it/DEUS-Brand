@@ -5,9 +5,10 @@
 // los 19 botones del menú y saltaba entre ellos 122 veces en el celular, con
 // la mitad de sus toques en el tercio de abajo: en el celular las pestañas van
 // abajo, al alcance del pulgar; en el PC, el menú de la izquierda queda corto,
-// con «Más». Hoy suma «Para hacer hoy» (lo pendiente, a un toque), las
-// tarjetas se tocan y llevan a su sección (pedido #202 de la IA) y Utilidad
-// carga sola al abrirla (pedido #313 de la IA).
+// con «Más». Las tarjetas de Hoy se tocan y llevan a su sección (pedido #202
+// de la IA), Utilidad carga sola al abrirla (pedido #313 de la IA) y lo
+// pendiente se marca en «Más». «Para hacer hoy», la tarjeta de Hoy con lo
+// pendiente, se sacó el mismo día por pedido del dueño.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -242,94 +243,79 @@ test('las tarjetas de Hoy se tocan y llevan a su sección (pedido #202 de la IA)
   assert.match(CSS, /\.stat\.hero\[data-va\]::after\{content:attr\(data-va\) ' +›';/);
 });
 
-// pintarHacer y pintarMasIndice con un DOM de juguete.
-function armarHacer() {
+// pintarPendientes y pintarMasIndice con un DOM de juguete.
+function armarPendientes() {
   const caja = () => ({ pintadas: 0, _h: '', set innerHTML(v) { this._h = v; this.pintadas++; }, get innerHTML() { return this._h; }, hidden: true, textContent: '' });
-  const lista = caja(), mas = caja(), indice = caja();
+  const mas = caja(), indice = caja();
   const nav = [['📈', 'Gráficos', 'sec-graficos'], ['🎨', 'Ideas de anuncios', 'sec-ideas'], ['🚚', 'Pedidos', 'sec-pedidos'], ['💬', 'Chat', 'sec-chat']]
     .map(([ico, txt, id]) => ({ getAttribute: () => "irA('" + id + "',this)", querySelector: () => ({ textContent: ico }), textContent: ico + ' ' + txt }));
   const ahora = Date.now(), hace = h => new Date(ahora - h * 3600000).toISOString();
   const ctx = vm.createContext({
     Date, Number, String, Array,
-    HACER: { porEnviar: null, chats: null, chatNuevas: 0, html: '', htmlMas: '' }, PEST: { actual: 'hoy' },
+    PEND: { porEnviar: null, chats: null, chatNuevas: 0, htmlMas: '' }, PEST: { actual: 'hoy' },
     CALIF: { tandas: [] }, pendientes: 0, pendientesCalif: () => ctx.pendientes,
-    VIDEOS: { lista: [] }, urlImagenIdea: u => u || '',
     esc: s => String(s), pestDe: () => 'mas',
-    document: { getElementById: id => ({ 'hacer-lista': lista, 'tb-mas-n': mas, 'mas-indice': indice })[id] || null, querySelectorAll: () => nav },
+    document: { getElementById: id => ({ 'tb-mas-n': mas, 'mas-indice': indice })[id] || null, querySelectorAll: () => nav },
     localStorage: { d: {}, getItem(k) { return this.d[k] || null; }, setItem(k, v) { this.d[k] = v; } }
   });
-  vm.runInContext(['videosSinCalificar', 'pintarHacer', 'pintarMasIndice', 'chatVistoDesde', 'contarChatNuevas', 'chatVisto'].map(extraer).join('\n'), ctx);
-  return { ctx, lista, mas, indice, hace, pintar: () => vm.runInContext('pintarHacer()', ctx) };
+  vm.runInContext(['pintarPendientes', 'pintarMasIndice', 'chatVistoDesde', 'contarChatNuevas', 'chatVisto'].map(extraer).join('\n'), ctx);
+  return { ctx, mas, indice, hace, pintar: () => vm.runInContext('pintarPendientes()', ctx) };
 }
 
-test('«Para hacer hoy» muestra solo lo pendiente de verdad, y si no hay nada lo dice', () => {
-  const { ctx, lista, mas, hace, pintar } = armarHacer();
+// «Saca la sección de para hacer hoy» (pedido del dueño, 13-dic-2026).
+test('Hoy ya no tiene «Para hacer hoy»: lo pendiente queda marcado en «Más»', () => {
+  assert.ok(!HTML.includes('id="sec-hacer"') && !HTML.includes('class="hacer'), 'sin la tarjeta');
+  assert.ok(!HTML.includes('✅ Para hacer hoy') && !HTML.includes('hacer-lista'));
+  assert.ok(!/function (pintarHacer|hacerIr|videosSinCalificar)\(/.test(HTML), 'sin su lógica');
+  assert.ok(!/\.hacer[\s,{.-]/.test(CSS), 'sin su CSS');
+  assert.ok(!HTML.includes("'sec-hacer'"), 'ni en el uso del panel');
+  // Los pedidos por enviar siguen en el número de la pestaña «Más».
+  const { ctx, mas, indice, pintar } = armarPendientes();
   pintar();
-  assert.match(lista.innerHTML, /Revisando…/, 'mientras no llegan los pedidos');
-  ctx.HACER.porEnviar = 0;
+  assert.strictEqual(mas.hidden, true, 'mientras no llegan los pedidos, sin número');
+  ctx.PEND.porEnviar = 2;
   pintar();
-  assert.match(lista.innerHTML, /✓ Nada pendiente por ahora/);
-  assert.strictEqual(mas.hidden, true, 'sin pedidos por enviar, «Más» sin número');
-  ctx.HACER.porEnviar = 2; ctx.HACER.chatNuevas = 1; ctx.pendientes = 3;
-  ctx.VIDEOS.lista = [
-    { url: 'https://x/v1.mp4', fecha: hace(5) },
-    { url: 'https://x/v2.mp4', fecha: hace(10), calificacion: { gusta: false } },
-    { url: 'https://x/v3.mp4', fecha: hace(60) },
-    { url: 'https://x/v4.mp4', fecha: hace(1) }
-  ];
-  pintar();
-  const items = [...lista.innerHTML.matchAll(/<button type="button" class="hacer-i" onclick="([^"]+)">.*?<span class="ht">([^<]+)<\/span><b>(\d+)<\/b><\/button>/g)].map(m => [m[2], Number(m[3]), m[1]]);
-  assert.deepStrictEqual(items, [
-    ['Pedidos por enviar', 2, "hacerIr('sec-pedidos')"],
-    ['Conversación nueva en el chat', 1, "hacerIr('sec-chat')"],
-    ['Imágenes para calificar', 3, "hacerIr('sec-ideas','calif')"],
-    ['Video del día para calificar', 1, "hacerIr('sec-ideas','video')"]
-  ], 'el video ya calificado, el de hace más de 48 h y el cuarto no cuentan');
   assert.strictEqual(mas.hidden, false);
   assert.strictEqual(mas.textContent, '2');
-  // Si nada cambió, no se repinta (no se rearma bajo el dedo).
-  const n = lista.pintadas;
-  pintar();
-  assert.strictEqual(lista.pintadas, n);
-  ctx.HACER.porEnviar = 12;
+  ctx.PEND.porEnviar = 12;
   pintar();
   assert.strictEqual(mas.textContent, '9+');
-  // Cada cosa abre lo suyo; las imágenes, el calificador.
-  const ir = extraer('hacerIr');
-  assert.match(ir, /irA\(id\);/);
-  assert.match(ir, /que === 'calif' && typeof abrirCalif === 'function' && pendientesCalif\(\)\) abrirCalif\('panel'\)/);
-  assert.match(ir, /getElementById\('ideas-videos'\)/);
-  // Está arriba, a lo ancho, con «＋ Agregar venta» a mano.
-  assert.match(HTML, /<div class="hacer" id="sec-hacer">\s*<div class="hacer-h"><span class="k">✅ Para hacer hoy<\/span><button type="button" class="btn ghost hacer-add" onclick="abrirAltaVenta\(hoyUso\(\)\)">＋ Agregar venta<\/button><\/div>\s*<div class="hacer-lista" id="hacer-lista">/);
-  assert.ok(CSS.includes('.bento .hacer{grid-column:1/-1;}'));
-  // Se pone al día cuando llegan los pedidos, las calificaciones y los videos.
-  assert.match(extraer('pintarPedidos'), /HACER\.porEnviar = porEnviar; pintarHacer\(\);/);
-  assert.match(extraer('pintarResumenCalif'), /pintarHacer\(\);/);
-  assert.match(extraer('pintarVideosIdeas'), /pintarHacer\(\);/);
+  ctx.PEND.porEnviar = 0;
+  pintar();
+  assert.strictEqual(mas.hidden, true);
+  // Con «Más» a la vista, su lista se pone al día.
+  assert.strictEqual(indice.pintadas, 0, 'en otra pestaña no arma la lista');
+  ctx.PEST.actual = 'mas'; ctx.PEND.porEnviar = 1;
+  pintar();
+  assert.match(indice.innerHTML, /Pedidos<small class="mi-p">1 por enviar<\/small>/);
+  // Se pone al día cuando llegan los pedidos y las calificaciones; los videos ya no avisan.
+  assert.match(extraer('pintarPedidos'), /PEND\.porEnviar = porEnviar; pintarPendientes\(\);/);
+  assert.match(extraer('pintarResumenCalif'), /pintarPendientes\(\);/);
+  assert.ok(!/pintarPendientes|pintarHacer/.test(extraer('pintarVideosIdeas')));
 });
 
 test('el chat cuenta solo las conversaciones nuevas desde la última vez que lo abrió', () => {
-  const { ctx, lista, hace } = armarHacer();
-  ctx.HACER.porEnviar = 0;
+  const { ctx, indice, hace } = armarPendientes();
+  ctx.PEST.actual = 'mas';
   ctx.localStorage.d['deus-chat-visto'] = String(Date.now() - 3 * 3600000);
-  ctx.HACER.chats = [{ ultimo: hace(1) }, { inicio: hace(2) }, { ultimo: hace(5) }];
+  ctx.PEND.chats = [{ ultimo: hace(1) }, { inicio: hace(2) }, { ultimo: hace(5) }];
   vm.runInContext('contarChatNuevas()', ctx);
-  assert.strictEqual(ctx.HACER.chatNuevas, 2);
-  assert.match(lista.innerHTML, /Conversaciones nuevas en el chat<\/span><b>2<\/b>/);
+  assert.strictEqual(ctx.PEND.chatNuevas, 2);
+  assert.match(indice.innerHTML, /Chat<small class="mi-p">2 nuevas<\/small>/);
   vm.runInContext('chatVisto()', ctx);
-  assert.strictEqual(ctx.HACER.chatNuevas, 0, 'al abrir el chat se limpian');
-  assert.match(lista.innerHTML, /✓ Nada pendiente por ahora/);
+  assert.strictEqual(ctx.PEND.chatNuevas, 0, 'al abrir el chat se limpian');
+  assert.ok(!indice.innerHTML.includes('nuevas'));
   // La primera vez (sin marca), cuentan las de hoy.
   delete ctx.localStorage.d['deus-chat-visto'];
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
   assert.strictEqual(vm.runInContext('chatVistoDesde()', ctx), hoy.getTime());
   assert.match(extraer('irA'), /if\(id==='sec-chat'\) chatVisto\(\);/);
-  assert.match(HTML, /HACER\.chats = convs; contarChatNuevas\(\);/);
+  assert.match(HTML, /PEND\.chats = convs; contarChatNuevas\(\);/);
 });
 
 test('«Más» en el celular: las secciones de un toque, con lo pendiente bajo su nombre', () => {
-  const { ctx, indice } = armarHacer();
-  ctx.HACER.porEnviar = 2; ctx.HACER.chatNuevas = 1; ctx.pendientes = 3;
+  const { ctx, indice } = armarPendientes();
+  ctx.PEND.porEnviar = 2; ctx.PEND.chatNuevas = 1; ctx.pendientes = 3;
   vm.runInContext('pintarMasIndice()', ctx);
   const items = [...indice.innerHTML.matchAll(/<button type="button" class="mi" onclick="irA\('([a-z-]+)'\)">.*?<span class="mi-n">([^<]+)(?:<small class="mi-p">([^<]+)<\/small>)?<\/span><\/button>/g)].map(m => [m[1], m[2], m[3] || '']);
   assert.deepStrictEqual(items, [
@@ -352,7 +338,7 @@ test('Utilidad marca cuándo se pidió y cuándo llegó, y se pone al día al vo
 test('el uso del panel sigue midiéndose con las pestañas', () => {
   // Los toques en la barra de abajo y en «Más» cuentan como menú, y cada pestaña con su nombre.
   assert.match(HTML, /\.sidebar,#tabbar,#mas-indice,\.mas-pie/);
-  assert.match(extraer('nombresUso'), /o\.mas='Más'; o\['sec-hacer'\]='Para hacer hoy';/);
+  assert.match(extraer('nombresUso'), /o\.mas='Más';/);
   assert.match(HTML, /#tabbar \.tb/);
 });
 

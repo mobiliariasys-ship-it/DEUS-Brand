@@ -324,7 +324,7 @@ test('el bloque del video en el panel escapa todo y no pinta links raros', () =>
     throw new Error(nombre);
   };
   const caja = { innerHTML: '' };
-  const ctx = { document: { getElementById: () => caja }, VIDEOS: { lista: [], pedidos: [] }, pintarHacer() {} };
+  const ctx = { document: { getElementById: () => caja }, VIDEOS: { lista: [], pedidos: [] } };
   vm.runInNewContext(['esc', 'escA', 'urlImagenIdea', 'pintarVideosIdeas'].map(fn).join('\n'), ctx);
   ctx.pintarVideosIdeas();
   assert.match(caja.innerHTML, /Todavía no llega ningún video/);

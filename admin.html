@@ -953,33 +953,6 @@
   /* Con la IA abierta, la barra sin vidrio esmerilado (igual que las tarjetas:
      el desenfoque trababa la escritura). */
   html.ia-abierta .tabbar{-webkit-backdrop-filter:none;backdrop-filter:none;background:#050e12;}
-  /* Para hacer hoy: lo pendiente de las otras pestañas, a lo ancho. */
-  .bento .hacer{grid-column:1/-1;}
-  .hacer{position:relative;border-radius:16px;padding:14px 16px 15px;background:var(--vidrio);border:1px solid var(--vidrio-borde);box-shadow:var(--vidrio-sombra);
-    -webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);}
-  .hacer-h{display:flex;align-items:center;gap:10px;margin-bottom:11px;}
-  .hacer-h .k{text-transform:uppercase;letter-spacing:1.2px;font-size:.62rem;font-weight:600;color:var(--muted);}
-  .hacer-add{margin-left:auto;padding:7px 13px;font-size:.78rem;}
-  .hacer-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;}
-  .hacer-i{display:flex;align-items:center;gap:10px;min-height:46px;padding:10px 13px;border-radius:12px;border:1px solid var(--border);background:rgba(180,244,244,.04);color:var(--ink);
-    font:500 .84rem/1.25 'DM Sans',sans-serif;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-  .hacer-i:hover{border-color:rgba(63,217,220,.5);}
-  .hacer-i .hi{font-size:1.05rem;flex:none;}
-  .hacer-i b{margin-left:auto;color:var(--aqua-2);font-weight:700;white-space:nowrap;}
-  .hacer-nada{font-size:.84rem;color:#9aa6aa;}
-  html.ia-abierta .hacer{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(160deg,#0b2226,#040c0f);}
-  @media(max-width:820px),(max-height:520px) and (pointer:coarse){ .hacer{-webkit-backdrop-filter:blur(12px) saturate(130%);backdrop-filter:blur(12px) saturate(130%);} }
-  /* En el celular va antes de las tarjetas: las 4 grandes ocupan casi dos
-     pantallas y debajo de ellas no se veía. Cuadros de a dos, compactos. */
-  @media(max-width:560px){
-    .bento .hacer{order:-1;}
-    .hacer{padding:12px;}
-    .hacer-h{margin-bottom:9px;}
-    .hacer-lista{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
-    .hacer-i{gap:8px;min-height:50px;padding:8px 10px;font-size:.78rem;}
-    .hacer-i .hi{font-size:.95rem;}
-    .hacer-i b{font-size:.95rem;}
-  }
   /* Tarjetas tocables (pedido #202 de la IA): cada número lleva a su sección.
      Las grandes dicen adónde («Pedidos ›»); las chicas, solo «›». */
   .stat[data-va]{cursor:pointer;transition:border-color .15s;}
@@ -990,7 +963,7 @@
   /* Si el sistema pide menos transparencias, tarjetas sólidas. */
   @media(prefers-reduced-transparency:reduce){
     section,.stat,#login,.vm-caja,.sidebar{background:#071417;-webkit-backdrop-filter:none;backdrop-filter:none;}
-    .hacer,html.pestanas .tabbar{background:#071417;-webkit-backdrop-filter:none;backdrop-filter:none;}
+    html.pestanas .tabbar{background:#071417;-webkit-backdrop-filter:none;backdrop-filter:none;}
   }
   /* Con el chat de la IA abierto, sin vidrio esmerilado (4-dic-2026): el
      desenfoque de cada tarjeta se recalculaba con cada cuadro (el fondo
@@ -1112,14 +1085,6 @@
       <!-- Correos que dejaron hoy en la ruleta y cuánto varía contra ayer a esta
            misma hora (pedido del dueño, 2-dic-2026). Ver correosHoyVsAyer(). -->
       <div class="stat hero" data-va="Ruleta" onclick="irA('sec-ruleta')" title="Ver los correos por día"><div class="k">Correos hoy</div><div class="v" id="s-correos-hoy">— <small id="s-correos-pct"></small></div><div class="t-d" id="s-correos-hoy-m"></div><div class="t-sp" id="t-correos-sp"></div></div>
-      <!-- Para hacer hoy (opción 2 del panel, 13-dic-2026): lo pendiente de las
-           otras pestañas, a un toque: pedidos por enviar, conversaciones nuevas
-           del chat, imágenes y videos por calificar. Solo lo que de verdad está
-           pendiente; si no hay nada, lo dice. Ver pintarHacer(). -->
-      <div class="hacer" id="sec-hacer">
-        <div class="hacer-h"><span class="k">✅ Para hacer hoy</span><button type="button" class="btn ghost hacer-add" onclick="abrirAltaVenta(hoyUso())">＋ Agregar venta</button></div>
-        <div class="hacer-lista" id="hacer-lista"><span class="hacer-nada">Revisando…</span></div>
-      </div>
       <!-- Fila 2: tráfico en vivo, ventas y stock. Ventas del periodo = el
            elegido en la barra de abajo (semana, mes, etc.); con «Todo», el
            histórico. «Ventas totales» se sacó el 13-dic-2026 (pedido del dueño:
@@ -1785,9 +1750,9 @@
   // pestañas (13-dic-2026) primero pasa a la pestaña de esa sección, así
   // todos los enlaces y tarjetas que llevan a una sección siguen andando.
   function irA(id, el){ marcarUso(id,'n'); var t=document.getElementById(id); if(t && t.classList.contains('cerrada')) plegar(id, true); var cambio=irAPestana(id); if(t) t.scrollIntoView({behavior:cambio?'auto':'smooth',block:'start'}); marcarMenu(id); if(id==='sec-chat') chatVisto(); }
-  // Pestaña a la vista y lo pendiente de «Para hacer hoy» (ver pestana() y pintarHacer()).
+  // Pestaña a la vista y lo pendiente que se marca en «Más» (ver pestana() y pintarPendientes()).
   var PEST = { actual: 'hoy', scroll: {} };
-  var HACER = { porEnviar: null, chats: null, chatNuevas: 0, html: '', htmlMas: '' };
+  var PEND = { porEnviar: null, chats: null, chatNuevas: 0, htmlMas: '' };
 
   function entrar(){
     var k=document.getElementById('key').value.trim();
@@ -3073,7 +3038,7 @@
     var porEnviar = lista.filter(function(p){ return p.pagado && !p.enviado; }).length;
     var pill = document.getElementById('ped-por-enviar');
     if (pill) pill.textContent = porEnviar ? porEnviar + ' por enviar' : '';
-    HACER.porEnviar = porEnviar; pintarHacer();
+    PEND.porEnviar = porEnviar; pintarPendientes();
     // El estado va al lado del nombre (en el celular la tabla se desliza y
     // así el botón se ve sin moverla). Un pedido por enviar muestra el botón
     // en vez de la palabra "Pagado".
@@ -4514,7 +4479,7 @@
     return '<button class="cal-chip"'+a+' aria-label="Cambiar la calificación">'+(cal.gusta?'♥':'✖')+(cal.estrellas?' '+'★'.repeat(cal.estrellas):'')+(cal.texto?' · 🔤'+Number(cal.texto):'')+'</button>';
   }
   function pintarResumenCalif(){
-    pintarHacer();
+    pintarPendientes();
     var el=document.getElementById('ideas-calif'); if(!el) return;
     if(CALIF.donde==='panel') return;
     var n=pendientesCalif(), r=CALIF.resumen||{};
@@ -4736,7 +4701,6 @@
     }).join('');
     el.innerHTML='<div class="vid-box"><div class="vid-h"><b>🎬 Video del día</b><span>Llega solo a las 16:50, de deporte y con las imágenes que mejor calificaste. Para pedir otro, toca «🎬 Pedir video» en una idea.</span></div>'+
       cola+(lista||'<p class="vid-cola">Todavía no llega ningún video: el primero sale en la próxima vuelta.</p>')+'</div>';
-    pintarHacer();
   }
   function copiarVideo(btn, k){
     var v=VIDEOS.lista[k]; if(!v) return;
@@ -5077,7 +5041,7 @@
         if(!cont) return;
         var turnos = convs.reduce(function(n,c){ return n + (c.turnos ? c.turnos.length : 0); }, 0);
         pill.textContent = convs.length + ' conversaciones · ' + turnos + ' preguntas';
-        HACER.chats = convs; contarChatNuevas();
+        PEND.chats = convs; contarChatNuevas();
         if(!convs.length){ cont.innerHTML=''; vacio.style.display=''; return; }
         vacio.style.display='none';
         cont.innerHTML = convs.map(function(c){
@@ -6851,7 +6815,7 @@
   function nombresUso(){
     var nav=navUso(), o={};
     for(var id in nav){ var b=nav[id], ico=b.querySelector('.ico'), txt=b.textContent.replace(ico?ico.textContent:'','').replace(/\s+/g,' ').trim().slice(0,30); if(txt) o[id]=txt; }
-    o.mas='Más'; o['sec-hacer']='Para hacer hoy';
+    o.mas='Más';
     return o;
   }
   function navUso(){
@@ -6992,7 +6956,7 @@
     }
     if(!SES.clic){ SES.clic=true; marcarMapa('ses','clic1n'); marcarMapa('ses','clic1seg', Math.min(3600, Math.round((ahora-SES.inicio)/1000))); marcarMapa('ses','clic1pant10', Math.round(SES.px/(innerHeight||1)*10)); }
     // Saltar con el menú o un atajo mueve la página sola: ese scroll no es del dueño.
-    if(t.closest('.sidebar .nav-i,#atajos .at,#tabbar .tb,[onclick*="irA("],[onclick*="hacerIr("]')) SCR.salto=ahora;
+    if(t.closest('.sidebar .nav-i,#atajos .at,#tabbar .tb,[onclick*="irA("]')) SCR.salto=ahora;
   }, true);
   function idCentroUso(){
     if(IA.abierto && !IA.fija) return 'ia';
@@ -7142,8 +7106,8 @@
   function pintarMasIndice(){
     var box = document.getElementById('mas-indice'); if (!box) return;
     var nCal = (typeof CALIF !== 'undefined' && CALIF.tandas) ? pendientesCalif() : 0;
-    var pill = { 'sec-pedidos': HACER.porEnviar ? HACER.porEnviar + ' por enviar' : '',
-      'sec-chat': HACER.chatNuevas ? HACER.chatNuevas + (HACER.chatNuevas === 1 ? ' nueva' : ' nuevas') : '',
+    var pill = { 'sec-pedidos': PEND.porEnviar ? PEND.porEnviar + ' por enviar' : '',
+      'sec-chat': PEND.chatNuevas ? PEND.chatNuevas + (PEND.chatNuevas === 1 ? ' nueva' : ' nuevas') : '',
       'sec-ideas': nCal ? nCal + ' por calificar' : '' };
     var items = [];
     Array.prototype.forEach.call(document.querySelectorAll('#nav-grupo .nav-i'), function(b){
@@ -7154,40 +7118,17 @@
         (pill[m[1]] ? '<small class="mi-p">' + esc(pill[m[1]]) + '</small>' : '') + '</span></button>');
     });
     var html = '<div class="mi-t">Secciones</div><div class="mi-grid">' + items.join('') + '</div>';
-    if (html !== HACER.htmlMas) { HACER.htmlMas = html; box.innerHTML = html; }
+    if (html !== PEND.htmlMas) { PEND.htmlMas = html; box.innerHTML = html; }
   }
 
-  // ── Para hacer hoy: lo pendiente de las otras pestañas, a un toque ──
-  // Solo cosas reales: pedidos pagados sin enviar, conversaciones del chat
-  // nuevas desde la última vez que lo miró, imágenes y el video del día sin
-  // calificar. Sin nada pendiente, lo dice.
-  function videosSinCalificar(){
-    if (typeof VIDEOS === 'undefined' || !VIDEOS.lista) return 0;
-    return VIDEOS.lista.slice(0, 3).filter(function(v){
-      return urlImagenIdea(v.url) && !(v.calificacion && typeof v.calificacion.gusta === 'boolean') && Date.now() - new Date(v.fecha).getTime() < 48 * 3600000;
-    }).length;
-  }
-  function pintarHacer(){
-    var box = document.getElementById('hacer-lista'); if (!box) return;
-    var it = [], n;
-    if (HACER.porEnviar) it.push(['🚚', HACER.porEnviar === 1 ? 'Pedido por enviar' : 'Pedidos por enviar', HACER.porEnviar, "hacerIr('sec-pedidos')"]);
-    if (HACER.chatNuevas) it.push(['💬', HACER.chatNuevas === 1 ? 'Conversación nueva en el chat' : 'Conversaciones nuevas en el chat', HACER.chatNuevas, "hacerIr('sec-chat')"]);
-    n = (typeof CALIF !== 'undefined' && CALIF.tandas) ? pendientesCalif() : 0;
-    if (n) it.push(['🖼', n === 1 ? 'Imagen para calificar' : 'Imágenes para calificar', n, "hacerIr('sec-ideas','calif')"]);
-    n = videosSinCalificar();
-    if (n) it.push(['🎬', n === 1 ? 'Video del día para calificar' : 'Videos para calificar', n, "hacerIr('sec-ideas','video')"]);
-    var html = it.length ? it.map(function(x){
-      return '<button type="button" class="hacer-i" onclick="' + x[3] + '"><span class="hi" aria-hidden="true">' + x[0] + '</span><span class="ht">' + x[1] + '</span><b>' + x[2] + '</b></button>';
-    }).join('') : '<span class="hacer-nada">' + (HACER.porEnviar === null ? 'Revisando…' : '✓ Nada pendiente por ahora') + '</span>';
-    if (html !== HACER.html) { HACER.html = html; box.innerHTML = html; }
+  // Lo pendiente queda marcado en «Más»: los pedidos por enviar en su
+  // pestaña y, en la lista de secciones, también los chats nuevos y las
+  // imágenes por calificar. («Para hacer hoy», la tarjeta de Hoy con esto
+  // mismo, se sacó el 13-dic-2026 por pedido del dueño.)
+  function pintarPendientes(){
     var mn = document.getElementById('tb-mas-n');
-    if (mn) { mn.hidden = !HACER.porEnviar; mn.textContent = HACER.porEnviar > 9 ? '9+' : String(HACER.porEnviar || ''); }
+    if (mn) { mn.hidden = !PEND.porEnviar; mn.textContent = PEND.porEnviar > 9 ? '9+' : String(PEND.porEnviar || ''); }
     if (PEST.actual === 'mas') pintarMasIndice();
-  }
-  function hacerIr(id, que){
-    irA(id);
-    if (que === 'calif' && typeof abrirCalif === 'function' && pendientesCalif()) abrirCalif('panel');
-    else if (que === 'video') { var v = document.getElementById('ideas-videos'); if (v) setTimeout(function(){ v.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80); }
   }
   // El chat: nuevas desde la última vez que lo abrió (la primera vez, las de hoy).
   function chatVistoDesde(){
@@ -7197,8 +7138,8 @@
   }
   function contarChatNuevas(){
     var v = chatVistoDesde();
-    HACER.chatNuevas = (HACER.chats || []).filter(function(c){ return new Date(c.ultimo || c.inicio).getTime() > v; }).length;
-    pintarHacer();
+    PEND.chatNuevas = (PEND.chats || []).filter(function(c){ return new Date(c.ultimo || c.inicio).getTime() > v; }).length;
+    pintarPendientes();
   }
   function chatVisto(){ try { localStorage.setItem('deus-chat-visto', String(Date.now())); } catch (e) {} contarChatNuevas(); }
   document.addEventListener('visibilitychange', function(){ if (!document.hidden && panelListo && PEST.actual === 'utilidad') utilidadAlDia(); });
