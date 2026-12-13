@@ -2334,10 +2334,20 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 .rl-tit2{display:flex;align-items:center;justify-content:center;gap:7px;font-size:min(29px,7.2vw);margin-top:4px;color:#fff;}
 .rl-tit2 b{color:#ff8fbf;}
 .rl-banda{flex:none;display:block;width:auto;height:52px;margin:-13px 0 -11px;transform:rotate(-16deg);filter:drop-shadow(0 0 1px rgba(255,255,255,.6)) drop-shadow(0 0 9px rgba(255,143,191,.75));}
+/* Opción 1 de los textos (elegida por el dueño el 13-dic-2026): dos líneas,
+   la banda primero, «Gana una DEUS Band gratis», y abajo «y hasta $10.000 en
+   descuentos». Cada línea va entera, sin cortarse, también en celulares
+   angostos. */
+.rl-tit-dos{display:flex;flex-direction:column;align-items:center;}
+/* La 1ª línea se achica con el ancho (la banda mide lo mismo): en un
+   celular de 360 px la banda se salía de la tarjeta. */
+.rl-tit-dos .rl-tit2{gap:6px;margin-top:0;font-size:min(28px,calc((100vw - 116px) / 10.5));white-space:nowrap;}
+.rl-tit-dos .rl-banda{height:42px;margin:-10px 0 -8px;}
+.rl-tit3{display:block;font-size:min(24px,6vw);color:#ececf1;margin-top:8px;white-space:nowrap;}
 .rl-kick{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:#ff8fbf;font-weight:800;margin:2px 0 8px;}
 .rl-gan{font-size:11px;color:#a9a9b0;margin:-4px 0 8px;}
 .rl-gan:empty{display:none;}
-@media (max-width:359px){.rl-card.inicio .rl-tit{font-size:33px;}.rl-tit2{gap:4px;font-size:7vw;}.rl-banda{height:44px;}}
+@media (max-width:359px){.rl-card.inicio .rl-tit{font-size:33px;}.rl-tit2{gap:4px;font-size:7vw;}.rl-banda{height:44px;}.rl-tit-dos .rl-tit2{gap:4px;}.rl-tit-dos .rl-banda{height:36px;margin:-8px 0 -6px;}}
 /* resultado */
 .rl-card.gano .rl-rueda{transform:scale(.58);margin:-42px auto -44px;}
 /* Inicio «premio a la vista» (pedido del dueño, 12-dic-2026): el correo y el
@@ -2870,12 +2880,15 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // Opción B del sorteo (el mismo día): la DEUS Band del sorteo va en el
   // título, «2 premios», y el botón dice «Girar y participar». El recuadro del
   // sorteo que iba bajo el botón se sacó: casi nadie llegaba a verlo.
+  // Opción 1 de los textos (elegida por el dueño el 13-dic-2026): la banda va
+  // primero, «Gana una DEUS Band gratis», y abajo «y hasta $10.000 en
+  // descuentos», con el monto en dorado.
   function pantallaInicio(segunda) {
     gajoApagado = -1;
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
       '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad · 2 premios' : '🎁 2 premios por visitarnos') + '</span>' +
-      '<div class="rl-tit">Gana hasta <b class="oro">' + esc(MAYOR) + '</b>' +
-      '<span class="rl-tit2"><span>+ una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp" width="33" height="52" alt="" aria-hidden="true" decoding="async"></span></div>' +
+      '<div class="rl-tit rl-tit-dos"><span class="rl-tit2"><span>Gana una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp" width="33" height="52" alt="" aria-hidden="true" decoding="async"></span>' +
+      '<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +
       '<div class="rl-kick">Sorteo de ' + nombreMes(mesActual()) + ' · 1 ganador</div>' +
       '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>' +
       '<p class="rl-sub">' + (segunda === true

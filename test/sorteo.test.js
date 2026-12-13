@@ -214,7 +214,7 @@ test('las bases dicen lo mismo que hace el servidor', () => {
 
 test('la ruleta anuncia el sorteo, enlaza las bases y ya no gasta un intento con /ruleta/codigo/HOLA', () => {
   const html = leer('index.html');
-  assert.match(html, /\+ una <b>DEUS Band<\/b> gratis/);
+  assert.match(html, /Gana una <b>DEUS Band<\/b> gratis/);
   assert.match(html, /href="\/bases-sorteo\.html"/);
   assert.match(html, /\/ruleta\/sorteo'/);
   assert.ok(!html.includes('/ruleta/codigo/HOLA'));

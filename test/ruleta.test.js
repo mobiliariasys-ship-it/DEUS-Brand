@@ -89,8 +89,15 @@ test('premio a la vista y opción B: los dos premios en el título y «Girar y p
   const ini = HTML.indexOf('  function pantallaInicio(segunda) {');
   const fn = HTML.slice(ini, HTML.indexOf('\n  }\n', ini));
   assert.ok(HTML.includes("var MAYOR = (GAJOS.filter(function (g) { return g.dorado; })[0] || {}).a || '$10.000';"));
-  assert.ok(fn.includes(`'<div class="rl-tit">Gana hasta <b class="oro">' + esc(MAYOR) + '</b>' +`));
-  assert.ok(fn.includes(`'<span class="rl-tit2"><span>+ una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp"`));
+  // Opción 1 de los textos (13-dic-2026): primero la banda, «Gana una DEUS
+  // Band gratis», y abajo «y hasta $10.000 en descuentos» con el monto dorado.
+  assert.ok(fn.includes(`'<div class="rl-tit rl-tit-dos"><span class="rl-tit2"><span>Gana una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp"`));
+  assert.ok(fn.includes(`'<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +`));
+  assert.ok(!fn.includes('Gana hasta'), 'quedó el título viejo «Gana hasta $10.000 + una DEUS Band gratis»');
+  // Cada línea va entera (sin cortarse) y la 1ª se achica con el ancho: con
+  // 7vw, en un celular de 360 px la banda se salía de la tarjeta.
+  assert.match(HTML, /\.rl-tit-dos \.rl-tit2\{[^}]*font-size:min\(28px,calc\(\(100vw - 116px\) \/ 10\.5\)\);white-space:nowrap;\}/);
+  assert.match(HTML, /\.rl-tit3\{[^}]*white-space:nowrap;\}/);
   assert.ok(fn.includes("'🎁 2 premios por visitarnos'"));
   const rueda = fn.indexOf('rueda(rot)'), form = fn.indexOf(`'<form class="rl-form"`), no = fn.indexOf('id="rl-no"');
   assert.ok(rueda > 0 && form > rueda && no > form, 'el orden debe ser rueda, correo y «No, gracias»');
