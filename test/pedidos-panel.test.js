@@ -94,7 +94,9 @@ test('cada pedido muestra su estado y el botón solo si hay link; los nombres va
       getElementById: id => (els[id] = els[id] || { id, style: {}, textContent: '' }),
       querySelector: sel => (sel.endsWith(' tbody') ? tbody : { style: {} }),
       createElement: () => ({ innerHTML: '' })
-    }
+    },
+    // «Para hacer hoy» (pestañas del panel, 13-dic-2026) recibe la misma cuenta.
+    HACER: { porEnviar: null }, pintarHacer: () => {}
   });
   vm.runInContext(['esc', 'money', 'fecha', 'rows', 'pintarPedidos'].map(extraer).join('\n'), ctx);
   vm.runInContext(`pintarPedidos([
@@ -111,6 +113,7 @@ test('cada pedido muestra su estado y el botón solo si hay link; los nombres va
   assert.match(f3, /⏳ Sin pagar/);
   assert.ok(!f3.includes('javascript:'), 'un link que no es https no se pone');
   assert.strictEqual(els['ped-por-enviar'].textContent, '1 por enviar');
+  assert.strictEqual(ctx.HACER.porEnviar, 1, '«Para hacer hoy» dice lo mismo');
 });
 
 // Varios pedidos en el mismo carro de Starken (pedido del dueño, 11-dic-2026:

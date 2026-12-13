@@ -1,0 +1,398 @@
+'use strict';
+// Panel en pestañas (opción 2 de 4 de la reestructuración, elegida por el
+// dueño el 13-dic-2026: «Y hace la opcion 2 del dachborad»). «Pestañas abajo,
+// como una app»: Hoy, Utilidad, Ruleta, IA DEUS y Más. En 14 días usaba 4 de
+// los 19 botones del menú y saltaba entre ellos 122 veces en el celular, con
+// la mitad de sus toques en el tercio de abajo: en el celular las pestañas van
+// abajo, al alcance del pulgar; en el PC, el menú de la izquierda queda corto,
+// con «Más». Hoy suma «Para hacer hoy» (lo pendiente, a un toque), las
+// tarjetas se tocan y llevan a su sección (pedido #202 de la IA) y Utilidad
+// carga sola al abrirla (pedido #313 de la IA).
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const HTML = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+const extraer = nombre => {
+  const i = HTML.search(new RegExp('function\\s+' + nombre + '\\s*\\('));
+  assert.ok(i >= 0, 'falta ' + nombre);
+  let prof = 0;
+  for (let k = HTML.indexOf('{', i); k < HTML.length; k++) {
+    if (HTML[k] === '{') prof++;
+    else if (HTML[k] === '}' && --prof === 0) return HTML.slice(i, k + 1);
+  }
+};
+const variable = nombre => {
+  const m = HTML.match(new RegExp('var ' + nombre + ' = (\\{[^}]*\\});'));
+  assert.ok(m, 'falta ' + nombre);
+  return m[0];
+};
+// El bloque de una regla @media (o de cualquier llave) desde su comienzo.
+const bloque = (texto, inicio) => {
+  const i = texto.indexOf(inicio);
+  assert.ok(i >= 0, 'falta ' + inicio);
+  let prof = 0;
+  for (let k = texto.indexOf('{', i); k < texto.length; k++) {
+    if (texto[k] === '{') prof++;
+    else if (texto[k] === '}' && --prof === 0) return texto.slice(i, k + 1);
+  }
+};
+const CSS = (() => {
+  const i = HTML.indexOf('/* ══ Pestañas (opción 2 de 4');
+  assert.ok(i >= 0, 'falta el CSS de las pestañas');
+  return HTML.slice(i, HTML.indexOf('</style>', i));
+})();
+const MOVIL = bloque(CSS, '@media(max-width:820px),(max-height:520px) and (pointer:coarse){');
+
+test('en el celular las pestañas van abajo: Hoy, Utilidad, Ruleta, IA DEUS y Más', () => {
+  const nav = HTML.match(/<nav class="tabbar" id="tabbar"[^>]*>([\s\S]*?)<\/nav>/);
+  assert.ok(nav, 'falta la barra de pestañas');
+  const tabs = [...nav[1].matchAll(/<button type="button" class="tb[^"]*" data-tab="([a-z]+)" onclick="pestana\('([a-z]+)'\)"/g)];
+  assert.deepStrictEqual(tabs.map(m => m[1]), ['hoy', 'utilidad', 'ruleta', 'ia', 'mas']);
+  for (const m of tabs) assert.strictEqual(m[1], m[2], 'cada botón abre su pestaña');
+  assert.match(nav[1], /IA DEUS<span class="tb-n" id="tb-ia-n" hidden><\/span>/, 'los mensajes nuevos de la IA, en su pestaña');
+  assert.match(nav[1], /Más<span class="tb-n" id="tb-mas-n" hidden><\/span>/, 'los pedidos por enviar, en «Más»');
+  // data-tab y no data-pest: las reglas que esconden lo de otras pestañas
+  // esconderían los botones.
+  assert.ok(!nav[1].includes('data-pest'));
+  // La IA DEUS sigue con su botón en el menú del PC.
+  assert.match(HTML, /<button class="nav-i" onclick="abrirIA\(\)"><span class="ico">🤖<\/span> IA DEUS<\/button>/);
+});
+
+test('cada pestaña muestra solo lo suyo; en el celular se esconden el menú de arriba y la burbuja de la IA', () => {
+  for (const p of ['hoy', 'utilidad', 'ruleta', 'mas']) {
+    assert.ok(CSS.includes('html.p-' + p + ' [data-pest]:not([data-pest="' + p + '"])'), 'pestaña ' + p);
+  }
+  assert.match(CSS, /html\.p-mas \[data-pest\]:not\(\[data-pest="mas"\]\)\{display:none!important;\}/);
+  // Los atajos («Lo que más usas») eran lo mismo que hoy hacen las pestañas, y
+  // los títulos de grupo de Utilidad y Ruleta repetían el de la pestaña.
+  assert.ok(CSS.includes('html.pestanas #atajos,html.pestanas .grupo-h[data-pest="utilidad"],html.pestanas .grupo-h[data-pest="ruleta"]{display:none!important;}'));
+  // En el PC la barra de abajo no sale.
+  assert.match(CSS, /\n {2}\.tabbar\{display:none;\}/);
+  assert.match(MOVIL, /html\.pestanas \.sidebar\{display:none;\}/);
+  assert.match(MOVIL, /html\.pestanas \.ia-fab\{display:none;\}/);
+  assert.match(MOVIL, /html\.pestanas \.tabbar\{display:flex;[^}]*position:fixed;left:0;right:0;bottom:0;z-index:\d+;padding:6px 6px calc\(6px \+ env\(safe-area-inset-bottom\)\);/);
+  // La barra queda bajo las ventanas («Agregar venta» y las demás).
+  const zBarra = Number(MOVIL.match(/html\.pestanas \.tabbar\{[^}]*z-index:(\d+)/)[1]);
+  const zVentana = Number(HTML.match(/\.vm-fondo\{[^}]*z-index:(\d+)/)[1]);
+  assert.ok(zBarra < zVentana, 'la barra no tapa las ventanas');
+  // Lo último de cada pestaña no queda escondido detrás de la barra.
+  assert.ok(MOVIL.includes('html.pestanas .main{padding-bottom:calc(var(--tabbar-h) + 30px + env(safe-area-inset-bottom));}'));
+  // La IA DEUS es una pestaña más: toda la pantalla, sobre la barra.
+  assert.ok(MOVIL.includes('html.pestanas .ia-panel{top:0;left:0;right:0;bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom));'));
+  // «Más» en el celular: las secciones de un toque, y abajo «Excluir mis vistas» y «Salir».
+  assert.ok(MOVIL.includes('html.pestanas .mas-indice{display:block;}') && MOVIL.includes('html.pestanas .mas-pie{display:flex;}'));
+  assert.match(HTML, /<div class="mas-indice" id="mas-indice" data-pest="mas"><\/div>/);
+  assert.match(HTML, /<div class="mas-pie" data-pest="mas">[\s\S]{0,400}id="btn-self-2" onclick="toggleSelf\(\)"[\s\S]{0,200}onclick="salir\(\)"/);
+});
+
+test('cada bloque del panel queda en su pestaña, sin tocar el orden de las secciones', () => {
+  const hijos = [];
+  const el = (tag, id, clases = [], pest) => {
+    const e = {
+      tagName: tag, id: id || '', a: pest ? { 'data-pest': pest } : {},
+      classList: { contains: c => clases.includes(c) },
+      hasAttribute(n) { return n in this.a; }, getAttribute(n) { return this.a[n]; }, setAttribute(n, v) { this.a[n] = v; },
+      nextElementSibling: null
+    };
+    if (hijos.length) hijos[hijos.length - 1].nextElementSibling = e;
+    hijos.push(e);
+    return e;
+  };
+  // El mismo orden que el panel de verdad.
+  const header = el('HEADER'), atajos = el('DIV', 'atajos', ['atajos']), alertas = el('DIV', 'alertas');
+  const alertasHoy = el('DIV', 'alertas-hoy'), bento = el('DIV', '', ['grid', 'bento']), rango = el('DIV', '', ['rango-bar']);
+  const indice = el('DIV', 'mas-indice', ['mas-indice'], 'mas'), graficos = el('DIV', 'sec-graficos', ['graficos']);
+  const tPlata = el('DIV', '', ['grupo-h']), util = el('SECTION', 'sec-utilidad'), cascada = el('SECTION', 'sec-cascada');
+  const tRuleta = el('DIV', '', ['grupo-h']), ruleta = el('SECTION', 'sec-ruleta'), porMes = el('SECTION', 'sec-utilmes');
+  const tPlata2 = el('DIV', '', ['grupo-h']), checkout = el('SECTION', 'sec-checkout', ['plegable', 'cerrada']);
+  const ventana = el('DIV', 'vm-fondo', ['vm-fondo']), pedidos = el('SECTION', 'sec-pedidos', ['plegable', 'cerrada']);
+  const ctx = vm.createContext({ document: { getElementById: id => (id === 'top' ? { children: hijos } : null) } });
+  vm.runInContext(variable('PEST_DE') + extraer('asignarPestanas') + 'asignarPestanas();', ctx);
+  const pest = e => e.getAttribute('data-pest');
+  for (const e of [header, atajos, alertas, ventana]) assert.strictEqual(pest(e), undefined, 'el encabezado, los avisos y las ventanas salen en todas');
+  for (const e of [alertasHoy, bento, rango]) assert.strictEqual(pest(e), 'hoy');
+  for (const e of [tPlata, util, cascada, porMes]) assert.strictEqual(pest(e), 'utilidad');
+  for (const e of [tRuleta, ruleta]) assert.strictEqual(pest(e), 'ruleta');
+  for (const e of [indice, graficos, tPlata2, checkout, pedidos]) assert.strictEqual(pest(e), 'mas');
+  // Las secciones siguen con su marcado de siempre: la pestaña la pone el JS.
+  assert.match(HTML, /<section id="sec-ruleta">/);
+  assert.match(HTML, /<section id="sec-pedidos" class="plegable cerrada">/);
+  assert.ok(!/<section[^>]* data-pest=/.test(HTML));
+  assert.match(HTML, /asignarPestanas\(\);\s*document\.documentElement\.classList\.add\('pestanas'\);\s*aplicarPestana\(\);/);
+});
+
+// Lo justo para correr pestana() sin navegador.
+function armarPestanas({ movil = false } = {}) {
+  const r = { usos: [], scrolls: [], utilidad: 0, abrirIA: 0, cerrarIA: 0, indice: 0, aplicada: 0 };
+  const ctx = vm.createContext({
+    PEST: { actual: 'hoy', scroll: {} }, IA: { abierto: false }, utilSt: {},
+    window: { pageYOffset: 0, scrollTo: (a, b) => r.scrolls.push(typeof a === 'object' ? 'arriba' : b), dispatchEvent: () => {} },
+    Event: function Event() {}, setTimeout: () => {}, Date,
+    document: { getElementById: id => ({ 'sec-cascada': { closest: () => ({ getAttribute: () => 'utilidad' }) } })[id] || null },
+    marcarUso: (id, t) => r.usos.push(id + ':' + t), aplicarPestana: () => r.aplicada++, pintarMasIndice: () => r.indice++, graficosAlFinal: () => {},
+    cargarUtilidad: () => { r.utilidad++; ctx.utilSt.pedida = Date.now(); },
+    abrirIA: () => { r.abrirIA++; ctx.IA.abierto = true; }, cerrarIA: () => { r.cerrarIA++; ctx.IA.abierto = false; },
+    iaComoPestana: () => movil, marcarSalto: () => {}
+  });
+  vm.runInContext(variable('PEST_NOMBRE') + variable('PEST_USO') + ['pestana', 'irAPestana', 'pestDe', 'utilidadAlDia'].map(extraer).join('\n'), ctx);
+  return { ctx, r, ir: (p, op) => vm.runInContext('pestana(' + JSON.stringify(p) + (op ? ',' + JSON.stringify(op) : '') + ')', ctx) };
+}
+
+test('cambiar de pestaña: cada una recuerda dónde quedó, tocar la misma vuelve arriba y Utilidad se pone al día sola', () => {
+  const { ctx, r, ir } = armarPestanas();
+  ctx.window.pageYOffset = 500;
+  assert.strictEqual(ir('utilidad'), true);
+  assert.strictEqual(ctx.PEST.actual, 'utilidad');
+  assert.strictEqual(ctx.PEST.scroll.hoy, 500);
+  assert.deepStrictEqual(r.usos, ['sec-utilidad:n'], 'cuenta como un salto a Utilidad');
+  assert.strictEqual(r.utilidad, 1, 'Utilidad carga sola al abrirla (pedido #313 de la IA)');
+  assert.deepStrictEqual(r.scrolls, [0], 'parte arriba la primera vez');
+  // Tocar la pestaña en que ya está: vuelve arriba, sin recargar nada.
+  assert.strictEqual(ir('utilidad'), false);
+  assert.deepStrictEqual(r.scrolls, [0, 'arriba']);
+  assert.strictEqual(r.utilidad, 1);
+  // Vuelve a Hoy donde lo dejó.
+  ctx.window.pageYOffset = 120;
+  ir('hoy');
+  assert.strictEqual(r.scrolls.at(-1), 500);
+  // Volver a Utilidad antes de un minuto no la pide de nuevo (no se duplica la consulta)...
+  ir('utilidad');
+  assert.strictEqual(r.scrolls.at(-1), 120);
+  assert.strictEqual(r.utilidad, 1);
+  // ...pero con más de un minuto, sí.
+  ir('hoy');
+  ctx.utilSt.pedida = ctx.utilSt.leida = Date.now() - 61000;
+  ir('utilidad');
+  assert.strictEqual(r.utilidad, 2);
+  // «Más» arma su índice al abrirse; algo desconocido vuelve a Hoy.
+  ir('mas');
+  assert.strictEqual(r.indice, 1);
+  ir('xx');
+  assert.strictEqual(ctx.PEST.actual, 'hoy');
+  // Ir a una sección desde una tarjeta: cambia a su pestaña sin contar otro salto ni mover la pantalla (irA baja a la sección).
+  const usos = r.usos.length, scrolls = r.scrolls.length;
+  assert.strictEqual(vm.runInContext("irAPestana('sec-cascada')", ctx), true);
+  assert.strictEqual(ctx.PEST.actual, 'utilidad');
+  assert.strictEqual(r.usos.length, usos);
+  assert.strictEqual(r.scrolls.length, scrolls);
+  assert.strictEqual(vm.runInContext("irAPestana('top')", ctx), true);
+  assert.strictEqual(ctx.PEST.actual, 'hoy');
+  // irA pasa primero a la pestaña de la sección y después baja a ella.
+  assert.match(extraer('irA'), /var cambio=irAPestana\(id\); if\(t\) t\.scrollIntoView\(\{behavior:cambio\?'auto':'smooth',block:'start'\}\); marcarMenu\(id\);/);
+});
+
+test('la IA DEUS: en el celular es una pestaña a pantalla completa y se cierra al ir a otra', () => {
+  const { ctx, r, ir } = armarPestanas({ movil: true });
+  assert.strictEqual(ir('ia'), false, 'abrir la IA no cambia la pestaña de abajo');
+  assert.strictEqual(r.abrirIA, 1);
+  assert.strictEqual(ctx.PEST.actual, 'hoy');
+  ir('ruleta');
+  assert.strictEqual(r.cerrarIA, 1, 'ir a otra pestaña cierra la IA');
+  assert.strictEqual(ctx.PEST.actual, 'ruleta');
+  // Con la IA abierta, tocar la pestaña de abajo en que estaba solo cierra la IA, sin mover la pantalla.
+  ir('ia');
+  const scrolls = r.scrolls.length;
+  assert.strictEqual(ir('ruleta'), false);
+  assert.strictEqual(r.cerrarIA, 2);
+  assert.strictEqual(r.scrolls.length, scrolls);
+  // En el PC la IA sigue siendo el panel del costado: cambiar de pestaña no la cierra.
+  const pc = armarPestanas({ movil: false });
+  pc.ir('ia');
+  pc.ir('utilidad');
+  assert.strictEqual(pc.r.cerrarIA, 0);
+  assert.match(extraer('abrirIA'), /pestanaIA\(true\)/);
+  assert.match(extraer('cerrarIA'), /pestanaIA\(false\)/);
+});
+
+test('el menú del PC queda corto: Hoy, Utilidad (con Por mes), Ruleta, IA DEUS y Más con el resto', () => {
+  const lado = HTML.slice(HTML.indexOf('<aside class="sidebar"'), HTML.indexOf('</aside>'));
+  const principal = lado.replace(/<div class="nav-grupo[^>]*>[\s\S]*?<\/div>/g, '');
+  const botones = s => [...s.matchAll(/<button class="nav-i[^"]*"[^>]*>(?:<span class="ico">[^<]*<\/span>)?\s*([^<]+)<\/button>/g)].map(m => m[1].trim());
+  assert.deepStrictEqual(botones(principal), ['Hoy', 'Utilidad', 'Ruleta', 'IA DEUS', 'Más', 'Excluir mis vistas', 'Salir']);
+  assert.match(lado, /onclick="irA\('sec-utilidad',this\)"><span class="ico">💰<\/span> Utilidad<\/button>\s*<div class="nav-grupo nav-sub"><button class="nav-i" onclick="irA\('sec-utilmes',this\)"><span class="ico">📅<\/span> Por mes<\/button><\/div>/);
+  const grupo = lado.match(/<div class="nav-grupo" id="nav-grupo">([\s\S]*?)<\/div>/)[1];
+  assert.deepStrictEqual(botones(grupo), ['Gráficos', 'Checkout', 'Gasto por hora', 'Ads', 'Ideas de anuncios', 'Canales', 'Conducta', 'Convierte',
+    'Negocio', 'Pedidos', 'Reseñas', 'Chat', 'Ventas', 'Sorteo']);
+  assert.match(lado, /<button class="nav-i nav-mas" id="nav-mas" onclick="pestana\('mas'\)"><span class="ico">☰<\/span> Más<\/button>/);
+  // El encabezado dice la pestaña en que está.
+  assert.match(HTML, /<div class="h-title"><h1>Hoy<\/h1>/);
+});
+
+test('las tarjetas de Hoy se tocan y llevan a su sección (pedido #202 de la IA)', () => {
+  const tarjetas = {
+    'Ventas hoy': ["Pedidos", "irA('sec-pedidos')"], 'Conversión hoy': ['Gráficos', "irA('sec-graficos')"],
+    'Utilidad hoy': ['Utilidad', 'verUtilHistorica()'], 'Correos hoy': ['Ruleta', "irA('sec-ruleta')"],
+    'Viendo ahora': ['Conducta', "irA('sec-conducta')"], 'Visitas hoy': ['Gráficos', "irA('sec-graficos')"],
+    'Ventas del periodo': ['Ventas', "irA('sec-ventas')"],
+    'Stock restante': ['Negocio', "irA('sec-negocio')"], 'Conversión semana': ['Gráficos', "irA('sec-graficos')"],
+    'Conversión mes': ['Gráficos', "irA('sec-graficos')"], 'Conversión histórica': ['Gráficos', "irA('sec-graficos')"],
+    'Anuncios hoy': ['Ads', "irA('sec-ads')"]
+  };
+  for (const [k, [va, oc]] of Object.entries(tarjetas)) {
+    const i = HTML.indexOf('>' + k + '</div>');
+    assert.ok(i >= 0, 'falta la tarjeta ' + k);
+    const abre = HTML.slice(HTML.lastIndexOf('<div class="stat', i), i);
+    assert.ok(abre.includes('data-va="' + va + '" onclick="' + oc + '"'), k + ' lleva a ' + va);
+  }
+  // Se nota que se tocan: «Pedidos ›» arriba a la derecha en las grandes y «›» en las chicas.
+  assert.match(CSS, /\.stat\[data-va\]::after\{content:'›';/);
+  assert.match(CSS, /\.stat\.hero\[data-va\]::after\{content:attr\(data-va\) ' +›';/);
+});
+
+// pintarHacer y pintarMasIndice con un DOM de juguete.
+function armarHacer() {
+  const caja = () => ({ pintadas: 0, _h: '', set innerHTML(v) { this._h = v; this.pintadas++; }, get innerHTML() { return this._h; }, hidden: true, textContent: '' });
+  const lista = caja(), mas = caja(), indice = caja();
+  const nav = [['📈', 'Gráficos', 'sec-graficos'], ['🎨', 'Ideas de anuncios', 'sec-ideas'], ['🚚', 'Pedidos', 'sec-pedidos'], ['💬', 'Chat', 'sec-chat']]
+    .map(([ico, txt, id]) => ({ getAttribute: () => "irA('" + id + "',this)", querySelector: () => ({ textContent: ico }), textContent: ico + ' ' + txt }));
+  const ahora = Date.now(), hace = h => new Date(ahora - h * 3600000).toISOString();
+  const ctx = vm.createContext({
+    Date, Number, String, Array,
+    HACER: { porEnviar: null, chats: null, chatNuevas: 0, html: '', htmlMas: '' }, PEST: { actual: 'hoy' },
+    CALIF: { tandas: [] }, pendientes: 0, pendientesCalif: () => ctx.pendientes,
+    VIDEOS: { lista: [] }, urlImagenIdea: u => u || '',
+    esc: s => String(s), pestDe: () => 'mas',
+    document: { getElementById: id => ({ 'hacer-lista': lista, 'tb-mas-n': mas, 'mas-indice': indice })[id] || null, querySelectorAll: () => nav },
+    localStorage: { d: {}, getItem(k) { return this.d[k] || null; }, setItem(k, v) { this.d[k] = v; } }
+  });
+  vm.runInContext(['videosSinCalificar', 'pintarHacer', 'pintarMasIndice', 'chatVistoDesde', 'contarChatNuevas', 'chatVisto'].map(extraer).join('\n'), ctx);
+  return { ctx, lista, mas, indice, hace, pintar: () => vm.runInContext('pintarHacer()', ctx) };
+}
+
+test('«Para hacer hoy» muestra solo lo pendiente de verdad, y si no hay nada lo dice', () => {
+  const { ctx, lista, mas, hace, pintar } = armarHacer();
+  pintar();
+  assert.match(lista.innerHTML, /Revisando…/, 'mientras no llegan los pedidos');
+  ctx.HACER.porEnviar = 0;
+  pintar();
+  assert.match(lista.innerHTML, /✓ Nada pendiente por ahora/);
+  assert.strictEqual(mas.hidden, true, 'sin pedidos por enviar, «Más» sin número');
+  ctx.HACER.porEnviar = 2; ctx.HACER.chatNuevas = 1; ctx.pendientes = 3;
+  ctx.VIDEOS.lista = [
+    { url: 'https://x/v1.mp4', fecha: hace(5) },
+    { url: 'https://x/v2.mp4', fecha: hace(10), calificacion: { gusta: false } },
+    { url: 'https://x/v3.mp4', fecha: hace(60) },
+    { url: 'https://x/v4.mp4', fecha: hace(1) }
+  ];
+  pintar();
+  const items = [...lista.innerHTML.matchAll(/<button type="button" class="hacer-i" onclick="([^"]+)">.*?<span class="ht">([^<]+)<\/span><b>(\d+)<\/b><\/button>/g)].map(m => [m[2], Number(m[3]), m[1]]);
+  assert.deepStrictEqual(items, [
+    ['Pedidos por enviar', 2, "hacerIr('sec-pedidos')"],
+    ['Conversación nueva en el chat', 1, "hacerIr('sec-chat')"],
+    ['Imágenes para calificar', 3, "hacerIr('sec-ideas','calif')"],
+    ['Video del día para calificar', 1, "hacerIr('sec-ideas','video')"]
+  ], 'el video ya calificado, el de hace más de 48 h y el cuarto no cuentan');
+  assert.strictEqual(mas.hidden, false);
+  assert.strictEqual(mas.textContent, '2');
+  // Si nada cambió, no se repinta (no se rearma bajo el dedo).
+  const n = lista.pintadas;
+  pintar();
+  assert.strictEqual(lista.pintadas, n);
+  ctx.HACER.porEnviar = 12;
+  pintar();
+  assert.strictEqual(mas.textContent, '9+');
+  // Cada cosa abre lo suyo; las imágenes, el calificador.
+  const ir = extraer('hacerIr');
+  assert.match(ir, /irA\(id\);/);
+  assert.match(ir, /que === 'calif' && typeof abrirCalif === 'function' && pendientesCalif\(\)\) abrirCalif\('panel'\)/);
+  assert.match(ir, /getElementById\('ideas-videos'\)/);
+  // Está arriba, a lo ancho, con «＋ Agregar venta» a mano.
+  assert.match(HTML, /<div class="hacer" id="sec-hacer">\s*<div class="hacer-h"><span class="k">✅ Para hacer hoy<\/span><button type="button" class="btn ghost hacer-add" onclick="abrirAltaVenta\(hoyUso\(\)\)">＋ Agregar venta<\/button><\/div>\s*<div class="hacer-lista" id="hacer-lista">/);
+  assert.ok(CSS.includes('.bento .hacer{grid-column:1/-1;}'));
+  // Se pone al día cuando llegan los pedidos, las calificaciones y los videos.
+  assert.match(extraer('pintarPedidos'), /HACER\.porEnviar = porEnviar; pintarHacer\(\);/);
+  assert.match(extraer('pintarResumenCalif'), /pintarHacer\(\);/);
+  assert.match(extraer('pintarVideosIdeas'), /pintarHacer\(\);/);
+});
+
+test('el chat cuenta solo las conversaciones nuevas desde la última vez que lo abrió', () => {
+  const { ctx, lista, hace } = armarHacer();
+  ctx.HACER.porEnviar = 0;
+  ctx.localStorage.d['deus-chat-visto'] = String(Date.now() - 3 * 3600000);
+  ctx.HACER.chats = [{ ultimo: hace(1) }, { inicio: hace(2) }, { ultimo: hace(5) }];
+  vm.runInContext('contarChatNuevas()', ctx);
+  assert.strictEqual(ctx.HACER.chatNuevas, 2);
+  assert.match(lista.innerHTML, /Conversaciones nuevas en el chat<\/span><b>2<\/b>/);
+  vm.runInContext('chatVisto()', ctx);
+  assert.strictEqual(ctx.HACER.chatNuevas, 0, 'al abrir el chat se limpian');
+  assert.match(lista.innerHTML, /✓ Nada pendiente por ahora/);
+  // La primera vez (sin marca), cuentan las de hoy.
+  delete ctx.localStorage.d['deus-chat-visto'];
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  assert.strictEqual(vm.runInContext('chatVistoDesde()', ctx), hoy.getTime());
+  assert.match(extraer('irA'), /if\(id==='sec-chat'\) chatVisto\(\);/);
+  assert.match(HTML, /HACER\.chats = convs; contarChatNuevas\(\);/);
+});
+
+test('«Más» en el celular: las secciones de un toque, con lo pendiente bajo su nombre', () => {
+  const { ctx, indice } = armarHacer();
+  ctx.HACER.porEnviar = 2; ctx.HACER.chatNuevas = 1; ctx.pendientes = 3;
+  vm.runInContext('pintarMasIndice()', ctx);
+  const items = [...indice.innerHTML.matchAll(/<button type="button" class="mi" onclick="irA\('([a-z-]+)'\)">.*?<span class="mi-n">([^<]+)(?:<small class="mi-p">([^<]+)<\/small>)?<\/span><\/button>/g)].map(m => [m[1], m[2], m[3] || '']);
+  assert.deepStrictEqual(items, [
+    ['sec-graficos', 'Gráficos', ''], ['sec-ideas', 'Ideas de anuncios', '3 por calificar'],
+    ['sec-pedidos', 'Pedidos', '2 por enviar'], ['sec-chat', 'Chat', '1 nueva']
+  ]);
+  const n = indice.pintadas;
+  vm.runInContext('pintarMasIndice()', ctx);
+  assert.strictEqual(indice.pintadas, n, 'sin cambios no se repinta');
+  // Solo lo que de verdad va en «Más» (Por mes está en Utilidad).
+  assert.match(extraer('pintarMasIndice'), /if \(!m \|\| pestDe\(m\[1\]\) !== 'mas'\) return;/);
+});
+
+test('Utilidad marca cuándo se pidió y cuándo llegó, y se pone al día al volver al panel', () => {
+  assert.match(HTML, /utilSt\.pedida = Date\.now\(\);\s*fetch\(BASE\+'\/admin\/utilidad-diaria\?dias='/);
+  assert.match(HTML, /utilSt\.leida = Date\.now\(\);/);
+  assert.match(HTML, /document\.addEventListener\('visibilitychange', function\(\)\{ if \(!document\.hidden && panelListo && PEST\.actual === 'utilidad'\) utilidadAlDia\(\); \}\);/);
+});
+
+test('el uso del panel sigue midiéndose con las pestañas', () => {
+  // Los toques en la barra de abajo y en «Más» cuentan como menú, y cada pestaña con su nombre.
+  assert.match(HTML, /\.sidebar,#tabbar,#mas-indice,\.mas-pie/);
+  assert.match(extraer('nombresUso'), /o\.mas='Más'; o\['sec-hacer'\]='Para hacer hoy';/);
+  assert.match(HTML, /#tabbar \.tb/);
+});
+
+// Sin lo redundante (pedido del dueño, 13-dic-2026: «Sácale las cosas
+// redundantes para optimizar datos útiles a la vista… sale dos veces ventas y
+// ventas histórico»).
+test('Hoy no repite números: sin «Ventas totales», y sin el mismo monto ni la misma palabra dos veces', () => {
+  // «Ventas del periodo» con «Todo» (como parte) ya es el histórico.
+  assert.ok(!HTML.includes('>Ventas totales</div>') && !HTML.includes('s-vent-tot'));
+  assert.match(extraer('pintarVentasPeriodo'), /if\(lbl\) lbl\.textContent='Ventas · histórico';/);
+  assert.match(HTML, /var RANGO_DIAS = 0;/);
+  // «Viendo ahora» va a lo ancho: con 5 tarjetas en la fila, no queda un hueco.
+  assert.match(HTML, /<div class="stat live ancha" data-va="Conducta"/);
+  // «Anuncios hoy» con una sola venta: el costo por venta era el mismo monto.
+  const ads = [];
+  const ctx = vm.createContext({
+    utilHist: { d: { adsOk: true, filas: [{ fecha: '2026-12-13', ads: 5760, pedidos: 1, ingresos: 62000, utilidad: 1 }] } },
+    ponerHTML: (id, h) => { if (id === 't-ads-d') ads.push(h); }, diasElegidosUtil: () => [], lineaUtilHora: () => '',
+    sparkSVG: () => '', pintarCascada: () => {}, pintarAlertasHoy: () => {},
+    money0: n => '$' + Math.round(n).toLocaleString('es-CL')
+  });
+  vm.runInContext(['filasUtil', 'pintarHoyUtil'].map(extraer).join('\n'), ctx);
+  vm.runInContext('pintarHoyUtil()', ctx);
+  assert.match(ads.at(-1), /^1 venta · 10,8x retorno$/);
+  ctx.utilHist.d.filas[0].pedidos = 2;
+  vm.runInContext('pintarHoyUtil()', ctx);
+  assert.match(ads.at(-1), /por venta · /, 'con 2 o más, el costo por venta sí dice algo');
+  // «Viendo ahora»: el tramo ya no repite «Última hora» ni «histórico» sale dos veces.
+  const html = [];
+  const ctx2 = vm.createContext({
+    ponerHTML: (id, h) => html.push(h), num0: n => String(n),
+    deltaHTML: (a, b, txt) => '▲ +26% ' + txt, Date
+  });
+  vm.runInContext(extraer('pintarUltimaHora'), ctx2);
+  vm.runInContext("pintarUltimaHora({ desde: '00:20', hasta: '01:20', completa: true, visitas: 26, historico: { promedio: 21, dias: 142, desde: '2026-07-23', diasPorHora: 20 } })", ctx2);
+  const visible = html.at(-1).replace(/ title="[^"]*"/g, '');
+  assert.strictEqual(visible, 'Última hora: <b>26</b><br><span>▲ +26% vs su promedio de 142 días (21)</span>');
+  assert.match(html.at(-1), /title="00:20–01:20 · histórico de 142 días \(desde el 23 jul\.?\)\. /);
+  // «Correos hoy»: el número de ayer a esta hora va una vez (como en «Ventas hoy»), y sin correos ayer no repite el 0.
+  assert.ok(HTML.includes("'%</b> vs ayer a esta hora (' + ch.ayerHastaAhora + ')') +"));
+  assert.ok(HTML.includes("(ch.ayerTotal ? '<br>ayer: ' + ch.ayerTotal + ' en el día' : '');"));
+  assert.ok(!HTML.includes("' a esta hora · ' + ch.ayerTotal"));
+});

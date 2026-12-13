@@ -51,7 +51,7 @@ test('la ✕ la esconde y lo recuerda; achicar la ventana no cambia la preferenc
     window: { dispatchEvent() {} },
     document: { getElementById: () => ({ classList: { remove() {}, add() {} } }), documentElement: { classList: { remove: (...c) => c.forEach(x => clases.delete(x)), toggle() {}, add: c => clases.add(c) } } },
     localStorage: { getItem: k => guardado[k] ?? null, setItem: (k, v) => { guardado[k] = v; } },
-    programarIA() {}, pintarSiCambio() {}, cargarChats() {}
+    programarIA() {}, pintarSiCambio() {}, cargarChats() {}, pestanaIA() {}
   });
   vm.runInContext(funcion('guardarPrefFijaIA') + '\n' + funcion('prefFijaIA') + '\n' + funcion('cerrarIA'), ctx);
   clases.add('ia-fija');
