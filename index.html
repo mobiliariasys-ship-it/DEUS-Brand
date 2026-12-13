@@ -1196,6 +1196,10 @@ body.sb-on .chat-panel{bottom:82px;}
   font-family:'DM Sans',sans-serif;color:#20160a;background:linear-gradient(160deg,#fbe7b0,#e2b766 45%,#c88e3a);
   box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 0 1px rgba(255,236,190,.65) inset;}
 .rl-flota[hidden]{display:none;}
+/* En el celular queda a la altura en px con que cargó (13-dic-2026, «tiene
+   saltos extraños»): con top:50%, en el navegador de Instagram saltaba 50-60
+   px cada vez que su barra de abajo se escondía o volvía. Ver fijarPestana(). */
+.rl-flota.fija{top:var(--rl-mitad,50%);}
 .rl-flota:focus-visible{outline:2px solid #fbe7b0;outline-offset:2px;}
 .rl-flota-brillo{position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 18px 5px rgba(255,205,110,.8);opacity:0;pointer-events:none;}
 .rl-flota-oro{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;}
@@ -3153,6 +3157,27 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   };
   window.addEventListener('resize', ajustarLienzo);
   pintarFlota();
+  // La pestaña queda a la altura en px con que cargó (pedido del dueño,
+  // 13-dic-2026: «tiene saltos extraños la barra lateral»). Con top:50%, en el
+  // navegador de Instagram saltaba 50-60 px cada vez que su barra de abajo se
+  // escondía o volvía (cambia el alto de la pantalla, y la mitad con él) y
+  // después volvía deslizándose. Fija desde arriba se mueve pegada a la
+  // página, como la barra del envío gratis. Solo en pantallas táctiles, y se
+  // recalcula solo si cambia el ancho (al girar el celular), no el alto (las
+  // barras del navegador o el teclado).
+  (function fijarPestana() {
+    var tab = document.getElementById('ruleta-tab'), ancho = 0;
+    if (!tab || !window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) return;
+    function fijar() {
+      var w = window.innerWidth, h = window.innerHeight;
+      if (w === ancho || h < 240) return;
+      ancho = w;
+      tab.style.setProperty('--rl-mitad', Math.round(h / 2) + 'px');
+      tab.classList.add('fija');
+    }
+    fijar();
+    window.addEventListener('resize', fijar);
+  })();
   // La barra de arriba anuncia el sorteo (opción B, 12-dic-2026): un toque la
   // abre y se cuenta aparte en el panel («Barra de arriba»).
   (function () {

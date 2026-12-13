@@ -7,6 +7,10 @@
 // tardaba en aparecer. El dueño eligió entonces la pestaña dorada (la opción
 // A de las maquetas laterales) «con la ruletita un poco más grande y que gire
 // y tire chispas como el que está ahora».
+// El 13-dic-2026 el dueño mandó un video: «tiene saltos extraños la barra
+// lateral». En el navegador de Instagram, con top:50%, saltaba 50-60 px cada
+// vez que su barra de abajo se escondía o volvía; desde entonces, en las
+// pantallas táctiles queda a la altura en px con que cargó (fijarPestana).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -49,6 +53,55 @@ test('sin arrastre: ningún script la cambia de lugar', () => {
   assert.ok(!html.includes("'deus-ruleta-tab'"), 'no guarda una altura');
   assert.ok(!/\.rl-flota\{[^}]*touch-action:none/.test(html), 'el dedo sobre ella mueve la página');
   assert.ok(!/\.rl-flota\{[^}]*transition:[^}]*transform/.test(html), 'sin transición de posición');
+  // Lo único que la ubica es fijarPestana, una vez al cargar y al girar el
+  // celular: no escucha el dedo ni el scroll, ni guarda nada.
+  const ini = html.indexOf('  (function fijarPestana() {');
+  assert.ok(ini > 0, 'falta fijarPestana');
+  const fp = html.slice(ini, html.indexOf('\n  })();\n', ini));
+  assert.ok(!/addEventListener\('(scroll|touch\w*|pointer\w*|mouse\w*)'/.test(fp), 'se mueve con el dedo o con el scroll');
+  assert.ok(!/Storage/.test(fp), 'guarda una altura');
+  assert.ok(!/\.style\.(left|top|bottom|right|transform)\b/.test(fp), 'toca la posición directo, no por --rl-mitad');
+});
+
+test('en el celular queda a la altura con que cargó: no salta cuando la barra de Instagram se esconde (13-dic-2026)', () => {
+  // Con la clase, la altura sale de --rl-mitad (y sin la variable, 50% como antes).
+  assert.ok(html.includes('.rl-flota.fija{top:var(--rl-mitad,50%);}'));
+  assert.ok(html.indexOf('.rl-flota.fija{') > html.indexOf('.rl-flota{position:fixed;'), 'la regla nueva va después de la base');
+  const ini = html.indexOf('  (function fijarPestana() {');
+  const codigo = html.slice(ini, html.indexOf('\n  })();\n', ini) + 8);
+  assert.ok(html.indexOf('<button type="button" class="rl-flota gira" id="ruleta-tab"') < ini, 'corre antes de que exista la pestaña');
+  function cargar(ancho, alto, tactil) {
+    const props = {}, clases = new Set(), oyentes = [];
+    const tab = { style: { setProperty: (k, v) => { props[k] = v; } }, classList: { add: c => clases.add(c) } };
+    const window = { innerWidth: ancho, innerHeight: alto, addEventListener: (ev, fn) => oyentes.push([ev, fn]),
+      matchMedia: q => ({ matches: q === '(pointer: coarse)' && tactil }) };
+    vm.runInNewContext(codigo, { window, document: { getElementById: id => (id === 'ruleta-tab' ? tab : null) } });
+    const cambiar = (w, h) => { window.innerWidth = w; window.innerHeight = h; oyentes.filter(o => o[0] === 'resize').forEach(o => o[1]()); };
+    return { props, clases, oyentes, cambiar };
+  }
+  // iPhone 13 en Instagram: carga con 664 px de alto.
+  const cel = cargar(390, 664, true);
+  assert.strictEqual(cel.props['--rl-mitad'], '332px');
+  assert.ok(cel.clases.has('fija'));
+  assert.deepStrictEqual(cel.oyentes.map(o => o[0]), ['resize'], 'solo escucha el cambio de tamaño');
+  // La barra de abajo se esconde y vuelve, y se abre el teclado: cambia solo el alto, no se mueve.
+  for (const h of [720, 664, 720, 400, 664]) { cel.cambiar(390, h); assert.strictEqual(cel.props['--rl-mitad'], '332px', 'se movió con alto ' + h); }
+  // Al girar el celular cambia el ancho: se recoloca al medio del nuevo alto, y de vuelta igual.
+  cel.cambiar(844, 340);
+  assert.strictEqual(cel.props['--rl-mitad'], '170px');
+  cel.cambiar(390, 700);
+  assert.strictEqual(cel.props['--rl-mitad'], '350px');
+  // En el PC (mouse) sigue con top:50%: se recentra si se agranda la ventana.
+  const pc = cargar(1366, 768, false);
+  assert.deepStrictEqual(pc.props, {});
+  assert.strictEqual(pc.clases.size, 0);
+  assert.strictEqual(pc.oyentes.length, 0);
+  // Si el navegador todavía no sabe su alto al cargar, espera al primer tamaño de verdad.
+  const tarde = cargar(390, 0, true);
+  assert.strictEqual(tarde.clases.size, 0);
+  tarde.cambiar(390, 664);
+  assert.strictEqual(tarde.props['--rl-mitad'], '332px');
+  assert.ok(tarde.clases.has('fija'));
 });
 
 test('gira y saca chispas solo con transform y opacity, y queda quieta con «reducir movimiento»', () => {
