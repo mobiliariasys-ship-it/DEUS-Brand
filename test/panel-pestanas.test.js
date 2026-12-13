@@ -8,7 +8,8 @@
 // con «Más». Las tarjetas de Hoy se tocan y llevan a su sección (pedido #202
 // de la IA), Utilidad carga sola al abrirla (pedido #313 de la IA) y lo
 // pendiente se marca en «Más». «Para hacer hoy», la tarjeta de Hoy con lo
-// pendiente, se sacó el mismo día por pedido del dueño.
+// pendiente, se sacó el mismo día por pedido del dueño, y también el título
+// grande de arriba y la campanita del aviso de ventas («ya sé que es hoy»).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -218,8 +219,50 @@ test('el menú del PC queda corto: Hoy, Utilidad (con Por mes), Ruleta, IA DEUS 
   assert.deepStrictEqual(botones(grupo), ['Gráficos', 'Checkout', 'Gasto por hora', 'Ads', 'Ideas de anuncios', 'Canales', 'Conducta', 'Convierte',
     'Negocio', 'Pedidos', 'Reseñas', 'Chat', 'Ventas', 'Sorteo']);
   assert.match(lado, /<button class="nav-i nav-mas" id="nav-mas" onclick="pestana\('mas'\)"><span class="ico">☰<\/span> Más<\/button>/);
-  // El encabezado dice la pestaña en que está.
-  assert.match(HTML, /<div class="h-title"><h1>Hoy<\/h1>/);
+});
+
+test('arriba no hay título ni campanita: «ya sé que es hoy» (pedido del dueño)', () => {
+  // A la vista queda solo la hora de la última actualización; el h1 con el
+  // nombre de la pestaña queda para el lector de pantalla.
+  const header = HTML.match(/<header>([\s\S]*?)<\/header>/)[1];
+  assert.match(header, /^\s*<h1 class="sr-only" id="pest-h1">Hoy<\/h1>\s*<div class="updated" id="updated">—<\/div>\s*$/);
+  assert.ok(!HTML.includes('h-title') && !HTML.includes('PEST_BAJADA'), 'sin título ni bajada por pestaña');
+  assert.match(extraer('aplicarPestana'), /var h = document\.getElementById\('pest-h1'\); if \(h\) h\.textContent = PEST_NOMBRE\[p\];/);
+  // La campanita va con «Excluir mis vistas» y «Salir»: al pie del menú en el
+  // PC y al final de «Más» en el celular.
+  const pieMenu = HTML.slice(HTML.indexOf('<div class="nav-sep"></div>'), HTML.indexOf('</aside>'));
+  assert.match(pieMenu, /<button class="nav-i" id="aviso-btn" data-aviso="corto" onclick="activarAvisoVentas\(\)"><span class="ico">🔔<\/span> <span class="aviso-txt">Activar aviso<\/span><\/button>\s*<button class="nav-i" id="btn-self"/);
+  const pieMas = HTML.match(/<div class="mas-pie" data-pest="mas">([\s\S]*?)<\/div>/)[1];
+  assert.match(pieMas, /^\s*<button type="button" class="btn ghost aviso-pie" id="aviso-btn-2" data-aviso onclick="activarAvisoVentas\(\)">🔔 <span class="aviso-txt">Activar aviso de ventas<\/span><\/button>\s*<button type="button" class="btn ghost" id="btn-self-2"/);
+  assert.strictEqual((HTML.match(/data-aviso(="corto")? onclick="activarAvisoVentas\(\)"/g) || []).length, 2, 'solo esas dos');
+  assert.match(CSS, /\.mas-pie \.aviso-pie\{flex-basis:100%;\}/, 'en «Más», en su propia fila');
+});
+
+test('las dos campanitas dicen lo mismo (la del menú, en corto) y no pierden el ícono', () => {
+  const boton = tipo => {
+    const clases = new Set(), txt = { textContent: '' };
+    return { clases, txt, title: '', classList: { toggle: (c, on) => { if (on) clases.add(c); else clases.delete(c); } },
+      getAttribute: a => (a === 'data-aviso' ? tipo : null), querySelector: s => (s === '.aviso-txt' ? txt : null) };
+  };
+  const pintar = (Notification, push) => {
+    const bs = [boton('corto'), boton('')];
+    const ctx = { document: { querySelectorAll: s => (s === '[data-aviso]' ? bs : []) }, window: Notification ? { Notification } : {}, Notification, avisoVentas: { push } };
+    vm.createContext(ctx);
+    vm.runInContext(extraer('pintarAvisoBtn') + '\npintarAvisoBtn();', ctx);
+    assert.strictEqual(bs[0].title, bs[1].title);
+    assert.ok(bs.every(b => b.textContent === undefined), 'escribe en .aviso-txt: el 🔔 queda');
+    return { menu: bs[0].txt.textContent, mas: bs[1].txt.textContent, on: bs[0].clases.has('on') && bs[1].clases.has('on'), title: bs[0].title };
+  };
+  const sinSoporte = pintar(null);
+  assert.deepStrictEqual([sinSoporte.mas, sinSoporte.menu, sinSoporte.on], ['Activar aviso de ventas', 'Activar aviso', false]);
+  assert.match(sinSoporte.title, /cómo activarlo en este teléfono/);
+  const sinPermiso = pintar({ permission: 'default' }, false);
+  assert.deepStrictEqual([sinPermiso.mas, sinPermiso.menu, sinPermiso.on], ['Activar aviso de ventas', 'Activar aviso', false]);
+  const conPush = pintar({ permission: 'granted' }, true);
+  assert.deepStrictEqual([conPush.mas, conPush.menu, conPush.on], ['Aviso de ventas activado', 'Aviso activado', true]);
+  const sinPush = pintar({ permission: 'granted' }, false);
+  assert.deepStrictEqual([sinPush.mas, sinPush.menu, sinPush.on], ['Aviso activado · solo con el panel abierto', 'Aviso a medias', true]);
+  assert.match(sinPush.title, /Toca para reintentar/);
 });
 
 test('las tarjetas de Hoy se tocan y llevan a su sección (pedido #202 de la IA)', () => {
