@@ -2882,14 +2882,16 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // sorteo que iba bajo el botón se sacó: casi nadie llegaba a verlo.
   // Opción 1 de los textos (elegida por el dueño el 13-dic-2026): la banda va
   // primero, «Gana una DEUS Band gratis», y abajo «y hasta $10.000 en
-  // descuentos», con el monto en dorado.
+  // descuentos», con el monto en dorado. El mismo día se sacó «· 1 ganador»
+  // del aviso del sorteo («desmotiva», dijo el dueño): queda «Sorteo de
+  // diciembre» y las bases siguen explicando cómo se elige al ganador.
   function pantallaInicio(segunda) {
     gajoApagado = -1;
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
       '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad · 2 premios' : '🎁 2 premios por visitarnos') + '</span>' +
       '<div class="rl-tit rl-tit-dos"><span class="rl-tit2"><span>Gana una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp" width="33" height="52" alt="" aria-hidden="true" decoding="async"></span>' +
       '<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +
-      '<div class="rl-kick">Sorteo de ' + nombreMes(mesActual()) + ' · 1 ganador</div>' +
+      '<div class="rl-kick">Sorteo de ' + nombreMes(mesActual()) + '</div>' +
       '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>' +
       '<p class="rl-sub">' + (segunda === true
         ? 'Tienes otra oportunidad: <b>premio seguro</b> para usar ahora en tu compra y quedas participando en el sorteo.'

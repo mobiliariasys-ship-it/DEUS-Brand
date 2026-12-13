@@ -251,11 +251,15 @@ test('la banda del título (opción B) es liviana, sin cuadro y con su brillo ro
   assert.ok(!html.includes('function cajaSorteo()') && !html.includes('rl-sb-caja'), 'volvió el cuadrito de la caja');
 });
 
-test('el aviso nombra el mes del sorteo ("Sorteo de diciembre · 1 ganador"), no "cada mes"', () => {
+test('el aviso nombra el mes del sorteo ("Sorteo de diciembre"), no "cada mes" ni «1 ganador»', () => {
   const html = leer('index.html');
   const i = html.indexOf('  function pantallaInicio(segunda) {');
   const fn = html.slice(i, html.indexOf('\n  }\n', i));
-  assert.ok(fn.includes(`'<div class="rl-kick">Sorteo de ' + nombreMes(mesActual()) + ' · 1 ganador</div>'`));
+  assert.ok(fn.includes(`'<div class="rl-kick">Sorteo de ' + nombreMes(mesActual()) + '</div>'`));
+  // El 13-dic-2026 el dueño pidió sacar «· 1 ganador»: «desmotiva». Las bases
+  // (bases-sorteo.html) siguen diciendo cómo se elige al ganador.
+  assert.ok(!/1 ganador/i.test(fn), 'volvió «1 ganador» al aviso del sorteo');
+  assert.match(leer('bases-sorteo.html'), /elige al azar un ganador/);
   // Y el último ganador (con el correo tapado) se sigue mostrando debajo.
   assert.ok(fn.includes(`'<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>'`));
   assert.ok(!/cada mes|al mes/.test(fn), 'el pedido del dueño: por diciembre, no por mes');
