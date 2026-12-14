@@ -204,7 +204,8 @@ test('Hoy, Ruleta y Utilidad van seguidas: tocar una baja a su comienzo, «Más�
   assert.strictEqual(vm.runInContext("irAPestana('top')", ctx), false);
   assert.strictEqual(ctx.PEST.actual, 'hoy');
   // irA pasa primero a la pestaña de la sección y después baja a ella.
-  assert.match(extraer('irA'), /var cambio=irAPestana\(id\); if\(t\) t\.scrollIntoView\(\{behavior:cambio\?'auto':'smooth',block:'start'\}\); marcarMenu\(id\);/);
+  // Anima solo si la vista no cambió y la sección está cerca (lejos salta directo: ver panel-flujo.test.js).
+  assert.match(extraer('irA'), /var cambio=irAPestana\(id\); if\(t\) t\.scrollIntoView\(\{behavior:!cambio && cercaParaAnimar\(t\.getBoundingClientRect\(\)\.top\)\?'smooth':'auto',block:'start'\}\); marcarMenu\(id\);/);
 });
 
 test('la IA DEUS: en el celular es una pestaña a pantalla completa y se cierra al ir a otra', () => {

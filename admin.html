@@ -873,8 +873,15 @@
     .stat .v small{display:block;margin-top:4px;font-size:.7rem;}
     .bento .stat.hero .v small{display:inline;margin-top:0;}
   }
+  /* En el celular, tarjetas sólidas del tono del vidrio, sin esmerilado
+     (14-dic-2026: el dueño mandó capturas del iPhone con partes del panel sin
+     dibujar). Con Hoy, Ruleta y Utilidad en una sola página, el iPhone tenía
+     que recalcular el desenfoque de cada tarjeta y sección al bajar y a veces
+     no alcanzaba a pintarlas. Es lo mismo que ya se hacía con el chat de la IA
+     abierto (ver html.ia-abierta); en el PC sigue el vidrio. */
   @media(max-width:820px),(max-height:520px) and (pointer:coarse){
-    section,.stat,.vm-caja{-webkit-backdrop-filter:blur(12px) saturate(130%);backdrop-filter:blur(12px) saturate(130%);}
+    section,.stat,.vm-caja{-webkit-backdrop-filter:none;backdrop-filter:none;
+      background:linear-gradient(118deg,rgba(180,244,244,.06),rgba(180,244,244,0) 40%),linear-gradient(160deg,#0b2226,#040c0f);}
   }
   /* ══ Pestañas (opción 2 de 4, elegida por el dueño el 13-dic-2026) ════════
      «Pestañas abajo, como una app»: Hoy, Utilidad, Ruleta, IA DEUS y Más. En
@@ -1748,7 +1755,7 @@
   // Ir desde la barra lateral a una sección plegada la abre. Con las
   // pestañas (13-dic-2026) primero pasa a la pestaña de esa sección, así
   // todos los enlaces y tarjetas que llevan a una sección siguen andando.
-  function irA(id, el){ marcarUso(id,'n'); var t=document.getElementById(id); if(t && t.classList.contains('cerrada')) plegar(id, true); var cambio=irAPestana(id); if(t) t.scrollIntoView({behavior:cambio?'auto':'smooth',block:'start'}); marcarMenu(id); if(id==='sec-chat') chatVisto(); }
+  function irA(id, el){ marcarUso(id,'n'); var t=document.getElementById(id); if(t && t.classList.contains('cerrada')) plegar(id, true); var cambio=irAPestana(id); if(t) t.scrollIntoView({behavior:!cambio && cercaParaAnimar(t.getBoundingClientRect().top)?'smooth':'auto',block:'start'}); marcarMenu(id); if(id==='sec-chat') chatVisto(); }
   // Pestaña a la vista y lo pendiente que se marca en «Más» (ver pestana() y pintarPendientes()).
   var PEST = { actual: 'hoy', scroll: {} };
   var PEND = { porEnviar: null, chats: null, chatNuevas: 0, htmlMas: '' };
@@ -4198,7 +4205,7 @@
       var t = e.target && e.target.closest ? e.target.closest('[data-ir]') : null; if (!t) return;
       var d = document.getElementById(t.getAttribute('data-ir')); if (!d) return;
       if (e.type === 'keydown') e.preventDefault();
-      d.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      d.scrollIntoView({ behavior: cercaParaAnimar(d.getBoundingClientRect().top) ? 'smooth' : 'auto', block: 'center' });
     };
     caja.addEventListener('click', ir);
     caja.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') ir(e); });
@@ -7101,12 +7108,15 @@
     }
     return g;
   }
+  // Lejos (más de pantalla y media) el salto es directo: animar por miles de
+  // puntos dejaba partes sin dibujar en el iPhone mientras pasaba (14-dic-2026).
+  function cercaParaAnimar(dy){ return Math.abs(dy) <= (window.innerHeight || 800) * 1.5; }
   // Baja (o sube) al comienzo de una sección. Hoy es el comienzo de la página.
   function irAGrupo(p, suave){
     var el = p === FLUJO[0] ? null : inicioGrupo(p);
     var top = el ? Math.max(0, Math.round(el.getBoundingClientRect().top + (window.pageYOffset || 0)) - 8) : 0;
     marcarSalto();
-    if (suave) window.scrollTo({ top: top, behavior: 'smooth' }); else window.scrollTo(0, top);
+    if (suave && cercaParaAnimar(top - (window.pageYOffset || 0))) window.scrollTo({ top: top, behavior: 'smooth' }); else window.scrollTo(0, top);
   }
   // Mientras el panel baja solo a una sección (por una pestaña o una tarjeta),
   // la pestaña no salta por las de al medio: espera a llegar (o 1,5 s).

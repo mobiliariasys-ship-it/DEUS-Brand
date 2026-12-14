@@ -68,17 +68,36 @@ test('la sección a la vista: la última que ya empezó antes del tercio de arri
   assert.strictEqual(vista(), 'hoy');
 });
 
-test('tocar una pestaña baja a su comienzo (Hoy es el comienzo de la página)', () => {
+test('tocar una pestaña baja a su comienzo (Hoy es el comienzo de la página); lejos, de un salto', () => {
   const scrolls = [];
+  let top = 300;
   const ctx = vm.createContext({
-    window: { pageYOffset: 1000, scrollTo: (a, b) => scrolls.push(typeof a === 'object' ? a : { top: b }) },
-    document: { querySelectorAll: () => [{ getClientRects: () => [1], getBoundingClientRect: () => ({ top: 300 }) }] },
+    window: { pageYOffset: 1000, innerHeight: 800, scrollTo: (a, b) => scrolls.push(typeof a === 'object' ? a : { top: b }) },
+    document: { querySelectorAll: () => [{ getClientRects: () => [1], getBoundingClientRect: () => ({ top }) }] },
     marcarSalto: () => {}, Math
   });
-  vm.runInContext(FLUJO + ['inicioGrupo', 'irAGrupo'].map(extraer).join('\n'), ctx);
+  vm.runInContext(FLUJO + ['inicioGrupo', 'cercaParaAnimar', 'irAGrupo'].map(extraer).join('\n'), ctx);
   vm.runInContext("irAGrupo('ruleta', true); irAGrupo('hoy', false)", ctx);
+  // Más de pantalla y media (1.200 px): animar por miles de puntos dejaba partes sin dibujar en el iPhone.
+  top = 1300;
+  vm.runInContext("irAGrupo('utilidad', true)", ctx);
+  // Hoy desde 1.000 px está cerca: anima.
+  vm.runInContext("irAGrupo('hoy', true)", ctx);
   // (Los objetos vienen de otro contexto: se comparan como JSON.)
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(scrolls)), [{ top: 1292, behavior: 'smooth' }, { top: 0 }], '8 px de aire arriba');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(scrolls)), [{ top: 1292, behavior: 'smooth' }, { top: 0 }, { top: 2292 }, { top: 0, behavior: 'smooth' }], '8 px de aire arriba');
+  // Lo mismo al ir a una sección (irA) y al tocar un número de Ruleta.
+  assert.match(HTML, /d\.scrollIntoView\(\{ behavior: cercaParaAnimar\(d\.getBoundingClientRect\(\)\.top\) \? 'smooth' : 'auto', block: 'center' \}\);/);
+});
+
+// «Derrepente no carga revisa ese error» (14-dic-2026, con capturas del
+// iPhone: la mitad de Ruleta y de Hoy sin dibujar).
+test('en el celular las tarjetas van sólidas, sin vidrio esmerilado; en el PC sigue el vidrio', () => {
+  const movil = HTML.match(/@media\(max-width:820px\),\(max-height:520px\) and \(pointer:coarse\)\{\s*section,\.stat,\.vm-caja\{([^}]*)\}\s*\}/);
+  assert.ok(movil, 'falta la regla del celular');
+  assert.match(movil[1], /-webkit-backdrop-filter:none;backdrop-filter:none;/);
+  assert.match(movil[1], /background:linear-gradient\(118deg,rgba\(180,244,244,\.06\),rgba\(180,244,244,0\) 40%\),linear-gradient\(160deg,#0b2226,#040c0f\);/);
+  assert.ok(!/blur\(12px\)/.test(HTML), 'ya no queda el esmerilado del celular');
+  assert.match(HTML, /section,\.stat,#login,\.vm-caja\{background:var\(--vidrio\);[^}]*backdrop-filter:blur\(22px\)/, 'en el PC sigue');
 });
 
 test('al bajar, la pestaña marcada sigue a la sección a la vista; mientras baja sola a una, no salta por las del medio', () => {
@@ -215,7 +234,6 @@ test('Ruleta arriba: cinco números que se tocan y bajan a su detalle', () => {
   for (const t of tarjetas) assert.ok(ruleta.includes('id="' + t.ir + '"'), t.ir + ' está en Ruleta');
   // Tocar (o Enter) baja al detalle; se nota que se tocan.
   assert.match(HTML, /caja\.addEventListener\('click', ir\);/);
-  assert.match(HTML, /d\.scrollIntoView\(\{ behavior: 'smooth', block: 'center' \}\);/);
   assert.match(HTML, /\.util-kpi\[data-ir\]\{position:relative;cursor:pointer;/);
   assert.match(HTML, /\.util-kpi\[data-ir\]::after\{content:'›';/);
   // Los totales de antes ya no van arriba (el total de correos sigue en la pastilla del título).
