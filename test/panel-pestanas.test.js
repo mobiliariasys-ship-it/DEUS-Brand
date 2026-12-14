@@ -150,17 +150,17 @@ function armarPestanas({ movil = false } = {}) {
 
 test('Hoy, Ruleta y Utilidad van seguidas: tocar una baja a su comienzo, «Más» recuerda dónde quedó y Utilidad se pone al día sola', () => {
   const { ctx, r, ir } = armarPestanas();
-  // De Hoy a Utilidad: baja suave a su comienzo, sin esconder nada.
+  // De Hoy a Utilidad: salta directo a su comienzo (como en una app), sin esconder nada.
   ctx.window.pageYOffset = 500;
   assert.strictEqual(ir('utilidad'), false, 'no cambia lo que se ve');
   assert.strictEqual(ctx.PEST.actual, 'utilidad');
-  assert.deepStrictEqual(r.scrolls, ['grupo:utilidad:suave']);
+  assert.deepStrictEqual(r.scrolls, ['grupo:utilidad']);
   assert.deepStrictEqual(r.usos, ['sec-utilidad:n'], 'cuenta como un salto a Utilidad');
   assert.strictEqual(r.utilidad, 1, 'Utilidad carga sola (pedido #313 de la IA)');
   assert.strictEqual(ctx.PEST.destino, 'utilidad', 'mientras baja, la pestaña no salta por Ruleta');
-  // Tocar la que ya está marcada vuelve a su comienzo, sin recargar ni contar otro salto.
+  // Tocar la que ya está marcada vuelve suave a su comienzo, sin recargar ni contar otro salto.
   assert.strictEqual(ir('utilidad'), false);
-  assert.deepStrictEqual(r.scrolls, ['grupo:utilidad:suave', 'grupo:utilidad:suave']);
+  assert.deepStrictEqual(r.scrolls, ['grupo:utilidad', 'grupo:utilidad:suave']);
   assert.strictEqual(r.utilidad, 1);
   assert.strictEqual(r.usos.length, 1);
   // Volver a Utilidad antes de un minuto no la pide de nuevo (no se duplica la consulta)...
@@ -168,7 +168,7 @@ test('Hoy, Ruleta y Utilidad van seguidas: tocar una baja a su comienzo, «Más�
   ir('utilidad');
   assert.strictEqual(r.utilidad, 1);
   ir('hoy');
-  assert.strictEqual(r.scrolls.at(-1), 'grupo:hoy:suave', 'Hoy es el comienzo de la página');
+  assert.strictEqual(r.scrolls.at(-1), 'grupo:hoy', 'Hoy es el comienzo de la página');
   // ...pero con más de un minuto, sí.
   ctx.utilSt.pedida = ctx.utilSt.leida = Date.now() - 61000;
   ir('utilidad');
@@ -216,6 +216,7 @@ test('la IA DEUS: en el celular es una pestaña a pantalla completa y se cierra 
   ir('ruleta');
   assert.strictEqual(r.cerrarIA, 1, 'ir a otra pestaña cierra la IA');
   assert.strictEqual(ctx.PEST.actual, 'ruleta');
+  assert.strictEqual(r.scrolls.at(-1), 'grupo:ruleta', 'saliendo de la IA, salto directo');
   // Con la IA abierta, tocar la pestaña de abajo en que estaba solo cierra la IA, sin mover la pantalla.
   ir('ia');
   const scrolls = r.scrolls.length;

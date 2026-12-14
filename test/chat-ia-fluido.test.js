@@ -28,9 +28,11 @@ test('con el chat abierto el refresco de 5 s no repinta el panel, pero avisa las
   const cargar = funcion('cargar');
   assert.match(cargar, /if \(!primera && \(\(IA\.abierto && !IA\.fija\) \|\| iaEscribiendo\(\)\)\) \{ statsPendientes = d; avisarVentas\(d\); return; \}/);
   assert.ok(cargar.indexOf('statsPendientes = d') < cargar.indexOf('pintarSiCambio(d, primera)'), 'se corta antes de pintar');
-  // Al cerrar el chat se pone al día con lo último que llegó.
+  // Al cerrar el chat se pone al día con lo último que llegó, un momento
+  // después para que la pestaña tocada cambie primero (14-dic-2026).
   const cerrar = funcion('cerrarIA');
-  assert.match(cerrar, /if \(statsPendientes\) \{ var d = statsPendientes; statsPendientes = null; pintarSiCambio\(d\); cargarChats\(\); \}/);
+  assert.match(cerrar, /if \(statsPendientes\) setTimeout\(function\(\)\{ if \(!IA\.abierto\) ponerseAlDiaIA\(\); \}, 150\);/);
+  assert.match(funcion('ponerseAlDiaIA'), /if \(statsPendientes\) \{ var d = statsPendientes; statsPendientes = null; pintarSiCambio\(d\); cargarChats\(\); \}/);
 });
 
 test('si los datos no cambiaron no se vuelve a pintar (salvo al minuto)', () => {
