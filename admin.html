@@ -928,6 +928,22 @@
     html.ia-fija .bento .stat.hero,html.ia-fija .bento .stat.cuarto{grid-column:span 3;}
     html.ia-fija .bento .stat.hero .v{font-size:2.3rem;}
   }
+  /* Arrastrar hacia abajo para actualizar (pedido del dueño, 14-dic-2026).
+     Solo con el panel instalado en la pantalla de inicio, donde el celular no
+     trae ese gesto: la píldora baja con el dedo y gira mientras actualiza. */
+  .ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:400;
+    transform:translate(-50%,-72px);opacity:0;pointer-events:none;
+    display:flex;align-items:center;gap:8px;padding:8px 15px;border-radius:999px;
+    background:rgba(16,16,16,.95);border:1px solid var(--border);color:var(--ink);
+    font-size:.8rem;font-weight:600;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.5);}
+  .ptr.anima{transition:transform .25s ease,opacity .25s ease;}
+  .ptr-ico{display:inline-block;color:var(--cyan);font-size:1rem;line-height:1;transition:transform .15s ease;}
+  .ptr.listo .ptr-ico{transform:rotate(180deg);}
+  .ptr.girando .ptr-ico{animation:ptr-gira .8s linear infinite;}
+  .ptr.hecho .ptr-ico{color:var(--cyan-soft);}
+  .ptr.error .ptr-ico{color:var(--red);}
+  @keyframes ptr-gira{to{transform:rotate(360deg);}}
+  @media (prefers-reduced-motion:reduce){.ptr.girando .ptr-ico{animation:none;}}
 </style>
 </head>
 <body>
@@ -4623,9 +4639,12 @@
     statsPintado.txt = txt; statsPintado.t = Date.now();
     pintar(d);
   }
+  // Cuándo llegaron bien las ventas por última vez (lo usa el «arrastrar
+  // hacia abajo para actualizar» para saber si de verdad se actualizó).
+  var statsLeidoEn = 0;
   function cargar(primera){
-    fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(respuestaStats).then(function(d){
-      intentosStats=0;
+    return fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(respuestaStats).then(function(d){
+      intentosStats=0; statsLeidoEn=Date.now();
       if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarIdeasAnuncios(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); else if(puedeFijarIA() && prefFijaIA()) abrirIA(true); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
       // Con el chat de la IA abierto no se repinta el panel cada 5 s (trababa
       // la escritura en la web y en el celular): se guarda lo último y se
@@ -6851,6 +6870,104 @@
     if(adsLeido && Date.now() - adsLeido >= HORA_MS) cargarAds();
     if(Date.now() - ghSt.leido >= MIN_MS) cargarGastoHora();
   });
+
+  // ── Arrastrar hacia abajo para actualizar ─────────────────────────────────
+  // Pedido del dueño (14-dic-2026): «que cuando arrastre para abajo se
+  // actualice». Con el panel instalado en la pantalla de inicio el celular no
+  // trae ese gesto (en Safari o Chrome sí, y recarga la página entera), así
+  // que va hecho aquí y solo ahí: arriba de todo se arrastra hacia abajo y, al
+  // soltar pasado el umbral, se vuelve a pedir TODO sin recargar la página
+  // (ventas, Meta, gasto por hora, ruleta, utilidad del mes, ideas, reseñas y
+  // la IA). No arranca desde el chat de la IA, una ventana encima, un campo de
+  // texto ni una lista con su propio scroll, ni si el dedo va de lado.
+  // Qué hace el gesto según cuánto bajó (dy) y se corrió de lado (dx) el dedo:
+  // 'nada' (no es para actualizar), 'espera', 'tira' o 'suelta' (ya actualiza).
+  function pasoArrastre(dy, dx, tirando){
+    var UMBRAL = 70;
+    if(!tirando){
+      if(dy < 0 || Math.abs(dx) > Math.max(dy, 10)) return 'nada';
+      if(dy < 10) return 'espera';
+    }
+    return dy >= UMBRAL ? 'suelta' : 'tira';
+  }
+  // Vuelve a pedir todo; responde si las ventas llegaron bien.
+  function refrescarPanel(){
+    var desde = Date.now();
+    var ventas = cargar(true); // true: repinta aunque no haya cambios
+    // Si una sección falla, las demás se actualizan igual.
+    [function(){ cargarAds(); }, function(){ cargarGastoHora(true); }, cargarRuleta, cargarUtilMensual,
+     cargarIdeasAnuncios, cargarResenasPanel, cargarAsistente].forEach(function(f){
+      try { f(); } catch(e){ console.warn('[actualizar]', e); }
+    });
+    return Promise.resolve(ventas).then(function(){ return statsLeidoEn >= desde; });
+  }
+  (function(){
+    if(!('ontouchstart' in window) || !esAppInstalada()) return;
+    var chip = document.createElement('div');
+    chip.className = 'ptr'; chip.setAttribute('role', 'status'); chip.setAttribute('aria-live', 'polite');
+    chip.innerHTML = '<span class="ptr-ico" aria-hidden="true">↓</span><span class="ptr-txt"></span>';
+    document.body.appendChild(chip);
+    var ico = chip.firstChild, txt = chip.lastChild;
+    var y0 = null, x0 = 0, tirando = false, listo = false, ocupado = false, tOcultar = 0;
+    function arriba(){ return (window.scrollY || document.documentElement.scrollTop || 0) <= 0; }
+    function bloqueado(el){
+      if(IA.abierto && !IA.fija) return true;
+      for(; el && el.nodeType === 1 && el !== document.body; el = el.parentElement){
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable) return true;
+        var cs = getComputedStyle(el);
+        if(cs.position === 'fixed') return true;
+        if(/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) return true;
+      }
+      return false;
+    }
+    function poner(clase, icono, texto){
+      chip.className = 'ptr' + (clase ? ' ' + clase : '');
+      ico.textContent = icono; txt.textContent = texto;
+    }
+    function mover(dy){
+      chip.style.transform = 'translate(-50%,' + Math.min(dy * 0.9 - 62, 12) + 'px)';
+      chip.style.opacity = String(Math.max(0, Math.min(1, dy / 45)));
+    }
+    function esconder(){
+      chip.classList.add('anima');
+      chip.style.transform = ''; chip.style.opacity = '';
+    }
+    document.addEventListener('touchstart', function(e){
+      y0 = null;
+      if(ocupado || e.touches.length !== 1 || !panelAbierto() || !arriba() || bloqueado(e.target)) return;
+      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; tirando = false; listo = false;
+    }, { passive: true });
+    document.addEventListener('touchmove', function(e){
+      if(y0 === null) return;
+      if(e.touches.length !== 1){ y0 = null; if(tirando){ tirando = listo = false; esconder(); } return; }
+      var paso = pasoArrastre(e.touches[0].clientY - y0, e.touches[0].clientX - x0, tirando);
+      if(paso === 'nada'){ y0 = null; return; }
+      if(paso === 'espera') return;
+      if(!tirando){ tirando = true; clearTimeout(tOcultar); }
+      listo = paso === 'suelta';
+      poner(listo ? 'listo' : '', '↓', listo ? 'Suelta para actualizar' : 'Desliza para actualizar');
+      mover(e.touches[0].clientY - y0);
+    }, { passive: true });
+    function soltar(e){
+      var era = tirando, actualiza = listo && e.type === 'touchend';
+      y0 = null; tirando = listo = false;
+      if(!era) return;
+      if(!actualiza){ esconder(); return; }
+      ocupado = true;
+      poner('anima girando', '↻', 'Actualizando…');
+      chip.style.transform = 'translate(-50%,0)'; chip.style.opacity = '1';
+      var minimo = new Promise(function(r){ setTimeout(r, 700); }), pedido;
+      try { pedido = refrescarPanel(); } catch(err){ console.warn('[actualizar]', err); pedido = false; }
+      Promise.all([pedido, minimo]).then(function(res){ return res[0]; }, function(){ return false; })
+        .then(function(ok){
+          if(ok) poner('anima hecho', '✓', 'Actualizado');
+          else poner('anima error', '!', 'Sin conexión: vuelve a intentar');
+          tOcultar = setTimeout(function(){ esconder(); ocupado = false; }, 1100);
+        });
+    }
+    document.addEventListener('touchend', soltar, { passive: true });
+    document.addEventListener('touchcancel', soltar, { passive: true });
+  })();
 </script>
 <script>
   // ── Fondo vivo: la tinta se mueve como humo, con brillo de gel ─────────────
