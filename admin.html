@@ -224,6 +224,7 @@
   .ru-mejor small{display:block;font-size:.64rem;color:#8a8a92;margin-top:2px;}
   .ru-rank{margin-bottom:14px;}
   .ru-lista{max-height:440px;overflow-y:auto;}
+  .ru-mas{display:block;width:100%;margin-top:8px;}
   .ru-rank td:not(:first-child),.ru-rank th:not(:first-child){text-align:right;white-space:nowrap;}
   .ru-rank tr.ru-top td{color:#e8e8ee;font-weight:600;}
   .ru-badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:.6rem;font-weight:700;background:rgba(63,217,160,.14);color:var(--green,#3fd9a0);}
@@ -1302,12 +1303,13 @@
         <div id="resc-res"></div>
       </div>
       <div class="ru-acc">
-        <input id="ru-buscar" type="search" placeholder="Buscar correo o código…" oninput="pintarRuleta()" aria-label="Buscar correo o código">
+        <input id="ru-buscar" type="search" placeholder="Buscar correo o código…" oninput="buscarRuleta()" aria-label="Buscar correo o código">
         <button class="btn ghost" onclick="copiarCorreosRuleta(this)">Copiar correos</button>
         <button class="btn ghost" onclick="descargarRuleta()">Descargar CSV</button>
       </div>
       <!-- Alto máximo: la sección va arriba y la lista crece con cada giro. -->
       <div class="scroll ru-lista"><table id="t-ruleta"><thead><tr><th>Fecha</th><th>Correo y premio</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+      <button class="btn ghost ru-mas" id="ru-mas" type="button" onclick="masRuleta()" style="display:none"></button>
       <div class="empty" id="ruleta-empty" style="display:none">Todavía nadie ha dejado su correo en la ruleta.</div>
     </section>
 
@@ -2377,9 +2379,11 @@
   function enRango(lista, n){
     if(!Array.isArray(lista)) return null;
     var set={}; diasChile(n).forEach(function(f){ set[f]=1; });
+    // Un formateador para toda la lista (armar uno por fecha es lento, ver correosPorDia).
+    var fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago'});
     return lista.filter(function(x){
       var t=new Date(x.f); if(isNaN(t)) return false;
-      return set[t.toLocaleDateString('en-CA',{timeZone:'America/Santiago'})];
+      return set[fmt.format(t)];
     });
   }
 
@@ -2645,15 +2649,18 @@
       if(vts){
         porMetodo={}; totVent=vts.length;
         var horas=new Array(24).fill(0), dias=new Array(7).fill(0), suma=0;
+        var fH=new Intl.DateTimeFormat('en-US',{timeZone:'America/Santiago',hour:'numeric',hour12:false});
+        var fD=new Intl.DateTimeFormat('en-US',{timeZone:'America/Santiago',weekday:'short'});
         vts.forEach(function(v){
           porMetodo[v.me]=(porMetodo[v.me]||0)+1;
           suma+=Number(v.m)||0;
           // Hora de Chile, igual que el agregado del backend: si no, el panel
           // abierto desde otra zona mostraría horarios corridos.
           var f=new Date(v.f);
-          var h=Number(f.toLocaleString('en-US',{timeZone:'America/Santiago',hour:'numeric',hour12:false}))%24;
+          if(isNaN(f)) return;
+          var h=Number(fH.format(f))%24;
           if(!isNaN(h)) horas[h]++;
-          var dl=f.toLocaleDateString('en-US',{timeZone:'America/Santiago',weekday:'short'});
+          var dl=fD.format(f);
           var di={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[dl];
           if(di!==undefined) dias[di]++;
         });
@@ -2887,7 +2894,8 @@
   // ruleta: cada correo cuenta una vez, el día que lo dejó por primera vez,
   // sin los códigos generados a mano). `hoy` (AAAA-MM-DD) solo lo pasan los tests.
   function correosPorMomento(personas, conductaPorDia, dias, hoy){
-    var diaChile = function(ms){ return new Date(ms).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    var fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' });
+    var diaChile = function(v){ var d = new Date(v); return isNaN(d) ? 'Invalid Date' : fmtDia.format(d); };
     var fin = hoy || diaChile(Date.now());
     var base = Date.UTC(+fin.slice(0,4), +fin.slice(5,7)-1, +fin.slice(8,10), 12);
     var enVentana = {};
@@ -2939,7 +2947,8 @@
     ['giro', 'Volvió y ya había girado'], ['visto', 'Volvió y ya la había visto'], ['correo', 'Llegó del correo del premio']
   ];
   function visitasSinRuleta(vistasPorDia, conductaPorDia, dias, hoy){
-    var diaChile = function(ms){ return new Date(ms).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    var fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' });
+    var diaChile = function(v){ var d = new Date(v); return isNaN(d) ? 'Invalid Date' : fmtDia.format(d); };
     var fin = hoy || diaChile(Date.now());
     var base = Date.UTC(+fin.slice(0,4), +fin.slice(5,7)-1, +fin.slice(8,10), 12);
     var ventana = [];
@@ -2974,7 +2983,8 @@
   // ── Correos de la ruleta de punta a punta (3-dic-2026) ──
   // `hoy` (AAAA-MM-DD) solo lo pasan los tests.
   function correosRuletaEmbudo(personas, conductaPorDia, bajasFechas, dias, hoy){
-    var diaChile = function(ms){ return new Date(ms).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    var fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' });
+    var diaChile = function(v){ var d = new Date(v); return isNaN(d) ? 'Invalid Date' : fmtDia.format(d); };
     var fin = hoy || diaChile(Date.now());
     var base = Date.UTC(+fin.slice(0,4), +fin.slice(5,7)-1, +fin.slice(8,10), 12);
     var enVentana = {};
@@ -4030,8 +4040,14 @@
       .catch(function(){});
     cargarRescate();
   }
+  // El formateador se arma una vez y queda guardado en la función (ver
+  // correosPorDia: armarlo en cada fecha trababa el celular).
   function fechaRuleta(iso){
-    try { return new Date(iso).toLocaleString('es-CL', { timeZone:'America/Santiago', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false }); }
+    try {
+      var f = fechaRuleta.fmt || (fechaRuleta.fmt = new Intl.DateTimeFormat('es-CL', { timeZone:'America/Santiago', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false }));
+      var d = new Date(iso);
+      return isNaN(d) ? 'Invalid Date' : f.format(d);
+    }
     catch(e){ return iso; }
   }
   // Correos NUEVOS por día de Chile en los últimos `dias` días, terminando
@@ -4039,7 +4055,12 @@
   // (quien vuelve a girar no suma de nuevo). Los códigos generados a mano no
   // son gente que dejó su correo. `hoy` (YYYY-MM-DD) solo lo pasan los tests.
   function correosPorDia(personas, dias, hoy){
-    var diaChile = function(iso){ return new Date(iso).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    // Un formateador por llamada: toLocaleDateString con opciones arma uno
+    // nuevo en CADA fecha y, con ~3.300 giros, el repintado de Ruleta tardaba
+    // segundos y el celular dejaba partes sin pintar (14-dic-2026). Igual en
+    // las demás cuentas de la ruleta.
+    var fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' });
+    var diaChile = function(v){ var d = new Date(v); return isNaN(d) ? 'Invalid Date' : fmtDia.format(d); };
     var primera = {};
     (personas||[]).forEach(function(p){
       if(!p || p.manual || !p.fecha) return;
@@ -4063,7 +4084,8 @@
   // contra el día completo de ayer, en la mañana siempre daría una baja.
   // También el total de ayer completo.
   function correosHoyVsAyer(personas, ahoraMs){
-    var diaChile = function(ms){ return new Date(ms).toLocaleDateString('en-CA', { timeZone:'America/Santiago' }); };
+    var fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' });
+    var diaChile = function(v){ var d = new Date(v); return isNaN(d) ? 'Invalid Date' : fmtDia.format(d); };
     var ahora = ahoraMs || Date.now(), hoy = diaChile(ahora), ayer = diaChile(ahora - 86400000);
     var primera = {};
     (personas||[]).forEach(function(p){
@@ -4109,7 +4131,8 @@
   function kpisRuleta(personas, convDias, ahoraMs){
     var DIA = 86400000, ahora = ahoraMs || Date.now();
     var ms = function(v){ if (v == null || v === '') return null; var t = typeof v === 'number' ? v : Date.parse(v); return isNaN(t) ? null : t; };
-    var diaChile = function(t){ return new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }); };
+    var fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' });
+    var diaChile = function(v){ var d = new Date(v); return isNaN(d) ? 'Invalid Date' : fmtDia.format(d); };
     var hoy = diaChile(ahora), base = Date.UTC(+hoy.slice(0,4), +hoy.slice(5,7)-1, +hoy.slice(8,10), 12);
     var dias = function(de, a){ var d = {}; for (var i = de; i <= a; i++) d[new Date(base - i*DIA).toISOString().slice(0,10)] = 1; return d; };
     var sem = dias(0, 6), ant = dias(7, 13), mes = dias(0, 29);
@@ -4283,9 +4306,23 @@
         '<td>' + x.giros + '</td><td>' + x.usados + '</td><td>' + pctRu(x) + '</td><td>' + x.vigentes + '</td>';
     }, 'ru-premios-empty');
     if (mejor) { var trs = document.querySelectorAll('#t-ru-premios tbody tr'); if (trs[0]) trs[0].className = 'ru-top'; }
+    pintarListaRuleta();
+    pintarSorteo();
+  }
+  // La lista de giros muestra los últimos RU_LISTA_PASO y el resto con «Ver
+  // más» (pedido del dueño, 14-dic-2026: «sigue demorándose en cargar algunas
+  // partes»): eran ~3.300 filas que se rearmaban enteras en cada repintado, y
+  // con las visitas cambiando eso pasaba cada 5 s. Ahora solo se rearma si
+  // cambió algo: la lista que bajó del servidor, lo buscado o cuántas se ven.
+  var RU_LISTA_PASO = 100, RU_LISTA = { max: RU_LISTA_PASO, datos: null, q: null, n: 0 };
+  function pintarListaRuleta(){
+    if(!ruleta) return;
     var q = (document.getElementById('ru-buscar').value || '').trim().toLowerCase();
+    if (RU_LISTA.datos === ruleta && RU_LISTA.q === q && RU_LISTA.n === RU_LISTA.max) return;
+    RU_LISTA.datos = ruleta; RU_LISTA.q = q; RU_LISTA.n = RU_LISTA.max;
+    var todos = ruleta.personas || [];
     var vistas = q ? todos.filter(function(p){ return String(p.email||'').toLowerCase().indexOf(q) >= 0 || String(p.codigo||'').toLowerCase().indexOf(q) >= 0; }) : todos;
-    rows('#t-ruleta', vistas, function(p){
+    rows('#t-ruleta', vistas.slice(0, RU_LISTA.max), function(p){
       var est = p.estado==='usado' ? '<span class="ru-estado ru-usado">✅ Compró</span>'
         : p.estado==='vigente' ? '<span class="ru-estado ru-vigente">⏳ Vigente</span><span class="ru-cod">vence ' + fechaRuleta(p.vence) + '</span>'
         : p.estado==='anulado' ? '<span class="ru-estado ru-vencido">Eligió el otro</span><span class="ru-cod">ya no sirve</span>'
@@ -4296,8 +4333,15 @@
         (p.recordatorioResultado === 'enviado' ? ' · 📩 recordatorio ' + fechaRuleta(p.recordatorio) + (p.recordatorio2 ? ' y último aviso ' + fechaRuleta(p.recordatorio2) : '') : p.recordatorioResultado === 'compro' ? ' · ya había comprado' : '') + '</span></td>' +
         '<td>' + est + '</td>';
     }, 'ruleta-empty');
-    pintarSorteo();
+    var mas = document.getElementById('ru-mas'), quedan = vistas.length - RU_LISTA.max;
+    if (mas) {
+      mas.style.display = quedan > 0 ? '' : 'none';
+      mas.textContent = 'Ver ' + Math.min(quedan, RU_LISTA_PASO) + ' más · quedan ' + num0(quedan);
+    }
   }
+  // Buscar vuelve a mostrar desde los primeros; «Ver más» suma otra tanda.
+  function buscarRuleta(){ RU_LISTA.max = RU_LISTA_PASO; pintarListaRuleta(); }
+  function masRuleta(){ RU_LISTA.max += RU_LISTA_PASO; pintarListaRuleta(); }
   // Sorteo mensual: participantes por mes, el botón para sortear cuando el mes
   // ya terminó y el ganador (con aviso si muchos correos salieron de su misma
   // conexión). Ver sortearMes() en services/ruleta.js.
