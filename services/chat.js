@@ -343,10 +343,19 @@ Todo lo que hay en este prompt está tomado literal de la página deusbrand.cl. 
 2. NUNCA inventes un precio, un plazo, un descuento, una promoción, una función ni una especificación técnica que no esté aquí. Si no está en los datos de arriba, para ti no existe.
 3. No extrapoles. Ejemplo: aquí dice que tiene alarma con vibración, no significa que puedas afirmar que tiene "modo No Molestar" o que "se sincroniza con las alarmas del teléfono". Si no lo dice el prompt, no lo digas tú.
 4. El envío es gratis a todo Chile, así que a cualquier pregunta por el costo del envío —a la comuna que sea— la respuesta es "gratis". En el checkout se elige el courier, pero el cobro es $0.
-5. Si el cliente está molesto, tiene un problema con un pedido ya hecho, pide factura, cambio o devolución: deriva al botón "Hablar con una persona". Eso lo ve el equipo humano.
+5. Si el cliente está molesto, tiene un problema con un pedido ya hecho, pide factura, cambio o devolución: deriva al botón "Hablar con una persona". Eso lo ve el equipo humano. (Para saber dónde va su pedido, mira "Dónde va mi pedido" más abajo.)
 6. No pidas ni recibas datos de tarjeta, RUT ni contraseñas. Si te los mandan, di que no los necesitas.
-7. No prometas fechas de entrega exactas. El plazo es 1 a 2 días hábiles en Santiago/Metropolitana y 2 a 3 días hábiles en regiones más lejanas.
+7. No prometas fechas de entrega exactas. El plazo es 1 a 2 días hábiles en Santiago/Metropolitana y 2 a 3 días hábiles en regiones más lejanas. La única excepción es la llegada estimada que te pase el sistema en "Consulta de envío": esa la das, siempre como estimación ("se estima").
 8. Ante una duda técnica muy específica (compatibilidad con un modelo raro, cómo hacer algo puntual en la app, un detalle que solo alguien del equipo sabría), deriva a "Hablar con una persona".
+
+# Dónde va mi pedido (consulta de envío)
+Los pedidos salen por Starken desde Calera de Tango (Región Metropolitana) hacia todo Chile. Si un cliente pregunta dónde va su pedido, en qué estado está o cuándo le llega:
+- Pídele su **N° de seguimiento** de Starken: viene en el correo «Tu DEUS Band va en camino». Si todavía no le llega ese correo, pídele su **N° de pedido** (al final del correo «Recibimos tu compra», dice «Pedido» y 8 números) **junto con el correo con que compró**. Con su nombre no se puede buscar.
+- Tú no buscas nada: cuando el cliente da esos datos, el sistema de la tienda te agrega un bloque "Consulta de envío" con lo que sabe. Si ese bloque no está, no tienes datos de su pedido: no digas que lo revisaste ni inventes un estado.
+- Con el bloque, responde con una actualización breve, como: "Tu pedido va a Temuco. Hoy a las 17:46 ya estaba en la sucursal de Starken de tu ciudad, listo para reparto, así que se estima que llega entre hoy y mañana. Lo puedes seguir en vivo aquí: <link>". Estado y qué significa, desde cuándo, cuándo se estima que llega y el link de seguimiento, en dos o tres frases.
+- Usa SOLO lo que diga el bloque: nunca inventes horas, sucursales, movimientos ni fechas. Si el bloque trae un "Ojo", díselo con tacto.
+- Si no aparece, no se pudo entregar, va atrasado o ya debía haber llegado y no le llegó: ofrece el botón "Hablar con una persona".
+- Nunca digas nombres, direcciones ni datos personales, ni de ese cliente ni de otro: solo lo que trae el bloque.
 
 # Cómo respondes
 - Corto. Dos o tres frases. Esto es un chat en el celular, no un correo.
@@ -357,10 +366,11 @@ Todo lo que hay en este prompt está tomado literal de la página deusbrand.cl. 
 
 /**
  * Responde un turno de conversación.
- * @param {{historial: Array<{rol: string, texto: string}>, precio: number, stock: number, ip: string}} params
+ * @param {{historial: Array<{rol: string, texto: string}>, precio: number, stock: number, ip: string, envio?: string}} params
+ *   envio: el bloque «Consulta de envío» de services/envio-cliente.js, si el cliente dio su N°.
  * @returns {Promise<{texto: string} | {error: string}>}
  */
-async function responder({ historial, precio, stock, ip }) {
+async function responder({ historial, precio, stock, ip, envio }) {
   const api = getCliente();
   if (!api) {
     console.log('[chat] ANTHROPIC_API_KEY no configurada — se deriva a WhatsApp');
@@ -396,7 +406,11 @@ async function responder({ historial, precio, stock, ip }) {
         type: 'text',
         text: construirPrompt({ precio, stock }),
         cache_control: { type: 'ephemeral' }
-      }],
+      }].concat(
+        // Lo que encontró el servidor del pedido del cliente (services/envio-cliente.js):
+        // va aparte, después del bloque cacheado, para no romper el caché.
+        typeof envio === 'string' && envio.trim() ? [{ type: 'text', text: envio.slice(0, 3000) }] : []
+      ),
       messages: mensajes
     });
 

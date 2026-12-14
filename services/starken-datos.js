@@ -13,6 +13,7 @@
 // número de adelante ("2|Antofagasta" → "Antofagasta") y la dirección
 // partida en calle, número y detalle (depto, casa, condominio…).
 
+const { CHILE } = require('./comunas-chile');
 const STARKEN_URL = 'https://www.starken.cl/crear_preemision';
 
 // En Chile se usan dos apellidos: con 3 palabras o más, las dos últimas son
@@ -142,20 +143,53 @@ function sinLugar(detalle, comuna, region) {
   return t.join(' ').replace(/\s+,/g, ',').trim();
 }
 
+// La comuna escrita al final de la dirección (pedido del dueño, 11-dic-2026:
+// un pedido decía comuna «Santiago» y la dirección «… depto 5 Las Condes»;
+// el envío es a Las Condes). Se busca solo en lo que viene DESPUÉS del número
+// (la calle puede llamarse como una comuna: Av. Vitacura, Av. Las Condes) y
+// entre las comunas de la región del pedido. En la RM, «Santiago» al final no
+// cuenta: ahí suele ser la ciudad. Tampoco si va después de «condominio»,
+// «villa», «población»… («Condominio Los Andes» no es la comuna Los Andes).
+// El marcador de starken.html hace lo MISMO (comunaEnDetalle) con los links
+// de correos ya enviados.
+function comunasDe(region) {
+  const r = normal(region);
+  const k = Object.keys(CHILE).find(x => normal(x) === r) || Object.keys(CHILE).find(x => r && r.includes(normal(x)));
+  return k ? CHILE[k] : [];
+}
+const ANTES_DE_NOMBRE = /^(condominio|cond|villa|poblacion|pob|pobl|edificio|edif|torre|sector|barrio|parcela|loteo|lote|conjunto|pasaje|pje|calle|avenida|av|block|hacienda|fundo|hijuela|camino|plaza|club|colegio|mall)$/;
+function comunaEnDetalle(detalle, region) {
+  const lista = comunasDe(region);
+  const rm = /metropolitana|santiago/.test(normal(region));
+  const t = sinLugar(detalle, '', region).replace(/,/g, ' ').split(/\s+/).filter(Boolean);
+  for (let n = Math.min(5, t.length); n >= 1; n--) {
+    const x = normal(t.slice(-n).join(' '));
+    const c = lista.find(y => normal(y) === x);
+    if (c && !(rm && x === 'santiago') && !ANTES_DE_NOMBRE.test(normal(t[t.length - n - 1]))) return c;
+  }
+  return '';
+}
+
 function datosStarken(pedido) {
   const c = (pedido && pedido.customer) || {};
   const dir = (pedido && pedido.shipping && pedido.shipping.address) || {};
   const { nombre, apellido } = partirNombre(c.name);
   const { calle, numero, detalle: resto } = partirDireccion(dir.address);
-  const detalle = sinLugar(resto, dir.commune, regionStarken(dir.region));
+  const region = regionStarken(dir.region);
+  // Si la dirección nombra otra comuna, gana esa: el marcador avisa con
+  // «comunaPedido» (la que eligió el cliente) para que el dueño la revise.
+  const elegida = String(dir.commune || '').trim(), enDir = comunaEnDetalle(resto, region);
+  const comuna = enDir || elegida;
+  const detalle = sinLugar(resto, comuna, region);
   return {
     rut: rutStarken(c.rut),
     nombre,
     apellido,
     email: String(c.email || '').trim(),
     telefono: telefonoStarken(c.phone),
-    region: regionStarken(dir.region),
-    comuna: String(dir.commune || '').trim(),
+    region,
+    comuna,
+    ...(enDir && normal(enDir) !== normal(elegida) ? { comunaPedido: elegida } : {}),
     calle,
     numero,
     depto: numeroDepto(detalle),
@@ -167,11 +201,24 @@ function datosStarken(pedido) {
 
 // El link del botón. base64url del JSON (sin + / =, que algunos clientes de
 // correo cambian en los links).
+const base64url = d => Buffer.from(JSON.stringify(d), 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const sirve = d => !!(d.nombre || d.calle);
 function linkStarken(pedido) {
   const d = datosStarken(pedido);
-  if (!d.nombre && !d.calle) return '';
-  const b64 = Buffer.from(JSON.stringify(d), 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return STARKEN_URL + '#deus=' + b64;
+  return sirve(d) ? STARKEN_URL + '#deus=' + base64url(d) : '';
 }
 
-module.exports = { STARKEN_URL, DEPTO_1, DEPTO_2, DEPTO_SOLO, REGION_RM, REGIONES, partirNombre, telefonoStarken, rutStarken, regionStarken, partirDireccion, sinLugar, numeroDepto, datosStarken, linkStarken };
+// Varios pedidos en un mismo link (pedido del dueño, 11-dic-2026: "cuando
+// agrego al carro no me deja agregar otro fácilmente"). El carro de Starken
+// vive en la pestaña: un link abierto en otra pestaña parte con el carro
+// vacío. Por eso el botón del panel lleva todos los por enviar: el primero
+// arriba, igual que linkStarken (un marcador viejo lo usa tal cual), y los
+// demás en "cola". El marcador de starken.html los guarda en la pestaña y,
+// después de «Agregar al carro» → «Crear otro envío», sigue con el siguiente.
+function linkStarkenVarios(pedidos) {
+  const l = (pedidos || []).map(datosStarken).filter(sirve);
+  if (!l.length) return '';
+  return STARKEN_URL + '#deus=' + base64url(l.length > 1 ? { ...l[0], cola: l.slice(1) } : l[0]);
+}
+
+module.exports = { STARKEN_URL, DEPTO_1, DEPTO_2, DEPTO_SOLO, REGION_RM, REGIONES, partirNombre, telefonoStarken, rutStarken, regionStarken, partirDireccion, sinLugar, numeroDepto, comunaEnDetalle, datosStarken, linkStarken, linkStarkenVarios };

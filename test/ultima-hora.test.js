@@ -103,6 +103,8 @@ test('el promedio histórico usa todas las visitas por día, repartidas por hora
 test('el panel muestra el promedio histórico y cuántos días abarca', () => {
   const fs = require('fs');
   const html = fs.readFileSync(require('path').join(__dirname, '..', 'admin.html'), 'utf8');
-  assert.ok(html.includes("'vs su promedio histórico (' + promH + ')'"));
+  // Desde el 13-dic-2026 (pedido del dueño: sacar lo redundante) va en una
+  // sola línea, con los días a la vista; el tramo y desde cuándo, en el title.
+  assert.ok(html.includes("'vs su promedio de ' + h.dias + ' días (' + promH + ')'"));
   assert.ok(html.includes("' · histórico de ' + h.dias + ' días'"));
 });

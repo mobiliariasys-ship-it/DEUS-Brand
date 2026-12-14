@@ -231,24 +231,38 @@ test('el servidor expone el sorteo y lo protege con la clave del panel', () => {
   assert.match(src, /girar\(correo_\.normalizar\(email\), \{ huella: huellaConexion\(ip\), origen \}\)/);
 });
 
-test('la caja del sorteo (Higgsfield) es liviana, se abre una vez y respeta "reducir movimiento"', () => {
+test('la banda del título (opción B) es liviana, sin cuadro y con su brillo rosado alrededor', () => {
+  // Pedido del dueño (12-dic-2026): el cuadrito con la foto de la caja delante
+  // del «+» quedaba raro; después, «arregla la parte rosada que se ve en la
+  // parte de abajo de la banda» (era el brillo que se colaba por el hueco de
+  // la correa) y «deja ese efecto rosado alrededor de la banda». Va recortada,
+  // con el hueco de la correa tapado en la misma imagen, y el brillo rosado
+  // parejo alrededor: centrado, sin correrse hacia abajo.
   const html = leer('index.html');
-  const fn = html.slice(html.indexOf('function cajaSorteo()'), html.indexOf('function cajaSorteo()') + 600);
-  assert.match(fn, /if \(quieto\) return '<img class="rl-sb-caja" src="img\/sorteo-caja-final\.webp"/);
-  assert.match(fn, /autoplay muted playsinline/);
-  assert.ok(!/\bloop\b/.test(fn), 'se abre una vez, no en bucle');
-  for (const f of ['sorteo-caja.webm', 'sorteo-caja.mp4', 'sorteo-caja-inicio.webp', 'sorteo-caja-final.webp']) {
-    const kb = fs.statSync(path.join(__dirname, '..', 'img', f)).size / 1024;
-    assert.ok(kb < 120, f + ' pesa ' + Math.round(kb) + ' KB');
+  const kb = fs.statSync(path.join(__dirname, '..', 'img', 'sorteo-banda.webp')).size / 1024;
+  assert.ok(kb < 15, 'sorteo-banda.webp pesa ' + Math.round(kb) + ' KB');
+  const regla = html.match(/\.rl-banda\{[^}]*\}/);
+  assert.ok(regla, 'falta el estilo de la banda');
+  assert.match(regla[0], /drop-shadow\(0 0 \d+px rgba\(255,143,191,\.\d+\)\)/, 'falta el brillo rosado alrededor de la banda');
+  const sombras = regla[0].match(/drop-shadow\([^)]*\)\)?/g) || [];
+  for (const s of sombras) {
+    if (/255,\s*143,\s*191/.test(s)) assert.match(s, /^drop-shadow\(0 0 /, 'el brillo rosado se corrió hacia un lado: ' + s);
   }
+  assert.ok(!html.includes('function cajaSorteo()') && !html.includes('rl-sb-caja'), 'volvió el cuadrito de la caja');
 });
 
-test('el aviso nombra el mes del sorteo ("1 ganador en diciembre"), no "cada mes"', () => {
+test('el aviso nombra el mes del sorteo ("Sorteo de diciembre"), no "cada mes" ni «1 ganador»', () => {
   const html = leer('index.html');
-  const i = html.indexOf('<div class="rl-sb">');
-  const aviso = html.slice(i, html.indexOf("'<form class=\"rl-form\"", i));
-  assert.match(aviso, /1 ganador en ' \+ nombreMes\(mesActual\(\)\)/);
-  assert.ok(!/cada mes|al mes/.test(aviso), 'el pedido del dueño: por diciembre, no por mes');
+  const i = html.indexOf('  function pantallaInicio(segunda) {');
+  const fn = html.slice(i, html.indexOf('\n  }\n', i));
+  assert.ok(fn.includes(`'<div class="rl-kick">Sorteo de ' + nombreMes(mesActual()) + '</div>'`));
+  // El 13-dic-2026 el dueño pidió sacar «· 1 ganador»: «desmotiva». Las bases
+  // (bases-sorteo.html) siguen diciendo cómo se elige al ganador.
+  assert.ok(!/1 ganador/i.test(fn), 'volvió «1 ganador» al aviso del sorteo');
+  assert.match(leer('bases-sorteo.html'), /elige al azar un ganador/);
+  // Y el último ganador (con el correo tapado) se sigue mostrando debajo.
+  assert.ok(fn.includes(`'<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>'`));
+  assert.ok(!/cada mes|al mes/.test(fn), 'el pedido del dueño: por diciembre, no por mes');
 });
 
 test('la letra chica de la ruleta no dice "Dura 48 horas" (se confundía con el sorteo)', () => {

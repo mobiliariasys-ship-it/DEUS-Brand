@@ -47,9 +47,13 @@ test('el conteo de tickets pasa a la sección plegada y la barra lateral la abre
   assert.ok(!HTML.includes('<div class="k">Tickets sorteo</div>'), 'ya no va en las tarjetas de arriba');
   assert.strictEqual((HTML.match(/id="s-tickets"/g) || []).length, 1);
   assert.match(HTML, /function irA\(id, el\)\{ marcarUso\(id,'n'\); var t=document\.getElementById\(id\); if\(t && t\.classList\.contains\('cerrada'\)\) plegar\(id, true\);/);
-  // Barra lateral en el mismo orden que el panel.
+  // Barra lateral en el mismo orden que el panel. Desde las pestañas (opción 2,
+  // 13-dic-2026) cada sección cuelga de la suya: «Por mes» de Utilidad, la
+  // ruleta en la suya y el resto en «Más», cada grupo en el orden del panel.
+  const PEST_DE = Function('return ' + HTML.match(/var PEST_DE = (\{[^}]*\});/)[1])();
+  const orden = id => ({ utilidad: 1, ruleta: 2 })[PEST_DE[id]] || 3;
   const nav = [...HTML.matchAll(/onclick="irA\('(sec-[a-z]+)',this\)"/g)].map(m => m[1]).filter(id => id !== 'sec-graficos');
-  const enPanel = nav.slice().sort((a, b) => pos(a) - pos(b));
+  const enPanel = nav.slice().sort((a, b) => orden(a) - orden(b) || pos(a) - pos(b));
   assert.deepStrictEqual(nav, enPanel);
 });
 
@@ -98,7 +102,7 @@ test('las tarjetas de arriba van en bento, en el orden de siempre, con el diseñ
   const ids = [...grid.matchAll(/<div class="stat([^"]*)"[^>]*>.*?<div class="v" id="([a-z0-9-]+)"/g)].map(m => [m[2], m[1].trim()]);
   assert.deepStrictEqual(ids.map(x => x[0]), [
     's-vent-hoy', 's-conv-hoy', 's-util', 's-correos-hoy',
-    's-live', 's-vhoy', 's-tprom', 's-perv', 's-vent-tot', 's-stock',
+    's-live', 's-vhoy', 's-tprom', 's-perv', 's-stock',
     's-conv-sem', 's-conv-mes', 's-conv', 't-ads',
   ]);
   for (const [id, cls] of ids.slice(0, 4)) assert.match(cls, /\bhero\b/, id + ' va grande');
@@ -115,7 +119,7 @@ test('las tarjetas de arriba van en bento, en el orden de siempre, con el diseñ
   assert.ok(!HTML.includes('sec-hoy-embudo'), 'sin el embudo de hoy');
   assert.ok(pos('id="chartConv"') < pos('<section id="sec-utilidad">'));
   assert.ok(pos('Plata · cuánto queda') < pos('<section id="sec-utilidad">'), 'el título del grupo Plata, arriba de la utilidad');
-  assert.ok(pos('<section id="sec-utilidad">') < pos('<section id="sec-cascada">'));
+  assert.ok(pos('<section id="sec-utilidad">') < pos('<section id="sec-cascada"'));
   // Entre el gráfico de conversión y la utilidad diaria no hay otra sección.
   const tramo = HTML.slice(pos('id="chartConv"'), pos('<section id="sec-utilidad">'));
   assert.ok(!tramo.includes('<section'), 'la utilidad va pegada al gráfico de conversión');
@@ -134,7 +138,8 @@ test('el checkout ya no va arriba de todo: queda después de los gráficos, en e
 });
 
 test('lo que el dueño mira menos empieza plegado; lo que pidió sacar ya no está (2-dic-2026)', () => {
-  for (const id of ['sec-checkout', 'sec-gastoh', 'sec-ads', 'sec-canales', 'sec-conducta', 'sec-convierte', 'sec-pedidos', 'sec-negocio', 'sec-resenas']) {
+  // El 13-dic-2026 pidió guardar también «De lo vendido a la utilidad» («nunca la veo»).
+  for (const id of ['sec-cascada', 'sec-checkout', 'sec-gastoh', 'sec-ads', 'sec-canales', 'sec-conducta', 'sec-convierte', 'sec-pedidos', 'sec-negocio', 'sec-resenas']) {
     assert.match(HTML, new RegExp('<section id="' + id + '" class="plegable cerrada">'), id + ' empieza plegada');
     assert.match(HTML, new RegExp("onclick=\"plegar\\('" + id + "'\\)\">Mostrar ▾</button>"), id + ' tiene su botón Mostrar');
   }
@@ -144,6 +149,8 @@ test('lo que el dueño mira menos empieza plegado; lo que pidió sacar ya no est
   // (ver test/pedidos-panel.test.js).
   assert.ok(!HTML.includes('id="sec-embudo"') && !HTML.includes('🫗 Conversión · dónde se cae la venta</div>'), 'sin el embudo general');
   assert.ok(!HTML.includes('Las visitas en vivo son en tiempo real'), 'sin la nota del pie');
+  // Plegada, la cascada esconde también su selector de días (sale al abrirla).
+  assert.match(HTML, /<div class="sec-h-acc"><div class="ctr-rango solo-abierta" id="cas-rango">/);
   // Al abrir una plegada, los gráficos se redibujan (escondidos quedaban de ancho 0).
   assert.match(HTML, /if\(!cerrar\)\{ try\{ window\.dispatchEvent\(new Event\('resize'\)\); \}catch\(e\)\{\} setTimeout\(graficosAlFinal, 60\); \}/);
 });

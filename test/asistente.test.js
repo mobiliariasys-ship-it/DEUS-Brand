@@ -323,7 +323,9 @@ test('el ajuste de stock solo acepta un número entero razonable y distinto del 
 });
 
 test('las instrucciones listan las secciones reales del panel y prohíben inventar el stock', () => {
-  assert.match(a.SISTEMA, /Las secciones del panel son: Dashboard, Gráficos/);
+  assert.match(a.SISTEMA, /El panel tiene 5 pestañas \(abajo en el celular, en el menú de la izquierda en el PC\): Hoy \(antes «Dashboard»/);
+  assert.match(a.SISTEMA, /Utilidad \(carga sola; trae Por mes y, plegada porque nunca la mira, «De lo vendido a la utilidad»\), Ruleta, IA DEUS \(este chat\) y Más, con el resto de las secciones: Gráficos, Checkout/);
+  assert.match(a.SISTEMA, /«Stock restante» de la pestaña Hoy/);
   assert.match(a.SISTEMA, /no inventes secciones/);
   assert.match(a.SISTEMA, /nunca lo inventes ni lo estimes/);
   const props = a.HERRAMIENTAS.find(x => x.name === 'proponer_accion').input_schema;

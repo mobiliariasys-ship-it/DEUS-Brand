@@ -506,6 +506,11 @@ html,body{overflow-x:hidden;overflow-x:clip;}
 .announce-bar .ab-in{display:flex;flex-direction:column;align-items:center;gap:3px;}
 .announce-bar .ab-titulo{font-size:.74rem;letter-spacing:2.4px;font-weight:700;}
 .announce-bar .ab-plazo{font-size:.6rem;letter-spacing:1.6px;color:#95989f;font-weight:500;}
+/* Sorteo en la barra (opción B, 12-dic-2026): un toque abre la ruleta y, si
+   ya participa este mes (html.rl-participa, lo pone la ruleta), lo dice. */
+.announce-bar .ab-sorteo{color:#ff9cc8;}
+.announce-bar:has(.ab-sorteo){cursor:pointer;}
+html:not(.rl-participa) .ab-rl-ya,html.rl-participa .ab-rl-si{display:none;}
 /* Cajitas del contador de la oferta en la barra superior. Cada dígito tiene
    su recuadro con su etiqueta abajo. Las del bloque de precio usan .cdb, que
    es el mismo lenguaje visual en chico. */
@@ -1178,17 +1183,61 @@ body.sb-on .chat-panel{bottom:82px;}
 .btn-review{background:transparent;border:1px solid #495162;color:#e7e8e9;padding:12px 26px;font-size:.62rem;letter-spacing:3px;text-transform:uppercase;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:700;transition:all .2s;border-radius:5px;}
 .btn-review:hover{border-color:#e7e8e9;background:#e7e8e9;color:#080808;}
 .btn-review.full{width:100%;margin-top:6px;}
-/* Sorteo mensual: pestaña lateral + modal */
-.rifa-tab{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:900;cursor:pointer;
-  background:linear-gradient(135deg,#4d5566,#3f4553);color:#bfe2f4;
-  writing-mode:vertical-rl;font-family:'DM Sans',sans-serif;font-weight:800;font-size:.66rem;
-  letter-spacing:2px;text-transform:uppercase;padding:16px 9px;border-radius:0 12px 12px 0;
-  box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 0 1px rgba(191,226,244,.28) inset;
-  display:flex;align-items:center;gap:8px;transition:padding .2s,filter .2s;animation:rifaPulse 2.6s ease-in-out infinite;}
-.rifa-tab:hover{padding-right:14px;filter:brightness(1.06);}
-.rifa-tab .rifa-rueda-tab{display:block;flex:none;width:30px;height:34px;}
-@keyframes rifaPulse{0%,100%{box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 0 1px rgba(191,226,244,.28) inset;}50%{box-shadow:0 6px 26px rgba(191,226,244,.5),0 0 0 1px rgba(191,226,244,.45) inset;}}
-@media(max-width:600px){.rifa-tab{font-size:.58rem;padding:13px 7px;letter-spacing:1.5px;}.rifa-tab .rifa-rueda-tab{width:26px;height:30px;}}
+/* Pestaña dorada del costado (pedido del dueño, 12-dic-2026: «mejor pone
+   este», la opción A de las maquetas laterales, con la ruletita «un poco más
+   grande y que gire y tire chispas» como la media ruleta que reemplaza, que
+   tardaba en aparecer). Va quieta al medio a la izquierda, donde estuvo la
+   pestaña gris, y se ve desde que carga la página. Cada 6,5 s la ruletita da
+   dos vueltas: la flecha tiquea, la pestaña brilla y saltan chispas. Solo se
+   animan transform y opacity (no traba el celular) y con «reducir
+   movimiento» queda quieta. */
+.rl-flota{position:fixed;left:0;top:50%;z-index:900;display:flex;flex-direction:column;align-items:center;gap:9px;width:46px;margin:0;padding:11px 0 14px;
+  border:0;border-radius:0 13px 13px 0;transform:translateY(-50%);cursor:pointer;-webkit-tap-highlight-color:transparent;
+  font-family:'DM Sans',sans-serif;color:#20160a;background:linear-gradient(160deg,#fbe7b0,#e2b766 45%,#c88e3a);
+  box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 0 1px rgba(255,236,190,.65) inset;}
+.rl-flota[hidden]{display:none;}
+/* En el celular queda a la altura en px con que cargó (13-dic-2026, «tiene
+   saltos extraños»): con top:50%, en el navegador de Instagram saltaba 50-60
+   px cada vez que su barra de abajo se escondía o volvía. Ver fijarPestana(). */
+.rl-flota.fija{top:var(--rl-mitad,50%);}
+.rl-flota:focus-visible{outline:2px solid #fbe7b0;outline-offset:2px;}
+.rl-flota-brillo{position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 18px 5px rgba(255,205,110,.8);opacity:0;pointer-events:none;}
+.rl-flota-oro{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;}
+.rl-flota-luz{position:absolute;left:-8px;right:-8px;top:-26px;height:22px;opacity:0;background:linear-gradient(180deg,transparent,rgba(255,255,255,.8),transparent);}
+.rl-flota-rueda{position:relative;flex:none;width:36px;height:36px;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.45);}
+.rl-flota-giro{display:block;width:36px;height:36px;}
+.rl-flota-flecha{position:absolute;left:12px;top:-7px;width:12px;height:12px;display:block;transform-origin:50% 0;}
+.rl-flota-chispas{position:absolute;left:18px;top:18px;}
+.rl-flota-chispas i{position:absolute;left:0;top:0;width:11px;height:3px;margin-top:-1.5px;border-radius:3px;opacity:0;transform-origin:0 50%;
+  background:linear-gradient(90deg,rgba(255,180,60,0),#fff3c4 45%,#ffb13b);box-shadow:0 0 6px 1px rgba(255,150,30,.95),0 0 2px rgba(120,60,0,.6);}
+.rl-flota-chispas i:nth-child(odd){width:7px;height:2px;margin-top:-1px;}
+.rl-flota-chispas i:nth-child(1){--a:-90deg;--d:36px;animation-delay:0s!important}
+.rl-flota-chispas i:nth-child(2){--a:-60deg;--d:42px;animation-delay:.05s!important}
+.rl-flota-chispas i:nth-child(3){--a:-30deg;--d:38px;animation-delay:.1s!important}
+.rl-flota-chispas i:nth-child(4){--a:0deg;--d:46px;animation-delay:.15s!important}
+.rl-flota-chispas i:nth-child(5){--a:30deg;--d:40px;animation-delay:.2s!important}
+.rl-flota-chispas i:nth-child(6){--a:60deg;--d:44px;animation-delay:.26s!important}
+.rl-flota-chispas i:nth-child(7){--a:90deg;--d:34px;animation-delay:.32s!important}
+.rl-flota-chispas i:nth-child(8){--a:-120deg;--d:30px;animation-delay:.38s!important}
+.rl-flota-chispas i:nth-child(9){--a:120deg;--d:30px;animation-delay:.44s!important}
+.rl-flota-chispas i:nth-child(10){--a:15deg;--d:34px;animation-delay:.52s!important}
+.rl-flota-chispas i:nth-child(11){--a:-45deg;--d:30px;animation-delay:.6s!important}
+.rl-flota-chispas i:nth-child(12){--a:45deg;--d:32px;animation-delay:.7s!important}
+.rl-flota-txt{position:relative;writing-mode:vertical-rl;white-space:nowrap;font-size:9.5px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;line-height:1;}
+.rl-flota-monto{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:17px;letter-spacing:1.2px;}
+.rl-flota.gira .rl-flota-giro{animation:rlRuedaGiro 6.5s infinite;}
+.rl-flota.gira .rl-flota-flecha{animation:rlFlecha 6.5s linear infinite;}
+.rl-flota.gira .rl-flota-brillo{animation:rlBrillo 6.5s ease-out infinite;}
+.rl-flota.gira .rl-flota-chispas i{animation:rlChispa 6.5s ease-out infinite;}
+.rl-flota.gira .rl-flota-luz{animation:rlLuz 6.5s linear infinite;}
+@keyframes rlRuedaGiro{0%{transform:rotate(0deg);animation-timing-function:ease-in-out;}5%{transform:rotate(-16deg);animation-timing-function:cubic-bezier(.12,.62,.25,1);}34%,100%{transform:rotate(720deg);}}
+@keyframes rlFlecha{0%,5%{transform:rotate(0deg);}6%{transform:rotate(-18deg);}7%{transform:rotate(2deg);}8%{transform:rotate(-18deg);}9%{transform:rotate(2deg);}10.5%{transform:rotate(-16deg);}12%{transform:rotate(2deg);}14%{transform:rotate(-14deg);}16%{transform:rotate(1deg);}18.5%{transform:rotate(-11deg);}21%{transform:rotate(1deg);}24%{transform:rotate(-8deg);}27%{transform:rotate(0deg);}30.5%{transform:rotate(-5deg);}34%,100%{transform:rotate(0deg);}}
+@keyframes rlBrillo{0%,5%{opacity:0;}10%{opacity:.95;}22%{opacity:.6;}36%,100%{opacity:0;}}
+@keyframes rlChispa{0%,6%{opacity:0;transform:rotate(var(--a)) translateX(17px) scaleX(.4);}7%{opacity:1;}12%{opacity:1;}16%,100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d)) scaleX(.7);}}
+@keyframes rlLuz{0%,33%{opacity:0;transform:skewY(-24deg) translateY(0);}34%{opacity:1;}46%{opacity:1;transform:skewY(-24deg) translateY(280px);}47%,100%{opacity:0;transform:skewY(-24deg) translateY(280px);}}
+@media (min-width:900px){.rl-flota{transform:translateY(-50%) scale(1.18);transform-origin:0 50%;}}
+@media (prefers-reduced-motion: reduce){.rl-flota *{animation:none!important;}}
+/* Sorteo mensual: modal */
 .rifa-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:2100;align-items:center;justify-content:center;
   padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));}
 .rifa-overlay.show{display:flex;}
@@ -2007,7 +2056,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
 
 <!-- Mismo marcado que arma htmlTopBar() en aplicarReserva(): si se toca uno, tocar el otro. -->
-<div class="announce-bar" id="offer-bar"><div class="ab-in"><b class="ab-titulo">🇨🇱 ENVÍO GRATIS<span class="solo-promo"> + TAPONES DE OÍDO GRATIS</span></b><span class="ab-plazo">1-2 días de envío a todo Chile</span></div></div>
+<div class="announce-bar" id="offer-bar"><div class="ab-in"><b class="ab-titulo">🇨🇱 ENVÍO GRATIS<span class="solo-promo"> + TAPONES DE OÍDO GRATIS</span><span class="ab-sorteo sin-promo"> · 🎁 SORTEO DEUS BAND</span></b><span class="ab-plazo">1-2 días de envío<span class="ab-rl-si"> · participa gratis en la ruleta ›</span><span class="ab-rl-ya"> · ya estás participando ✓</span></span></div></div>
 <div class="topbar" id="topbar">
 <header>
   <img src="img/logo-deus-brand.svg" alt="DEUS Brand — Recovery &amp; Wellness" class="logo-img" onclick="deusIrArriba()" style="cursor:pointer">
@@ -2076,7 +2125,21 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     var b = $('chat-body');
     var d = document.createElement('div');
     d.className = 'chat-msg ' + rol;
-    d.textContent = texto;
+    // Los links del bot (el seguimiento de Starken) se pueden tocar; solo los
+    // de sitios conocidos, y siempre como texto (nunca HTML del mensaje).
+    var LINK = /https:\/\/(?:www\.)?(?:starken\.cl|deusbrand\.cl|wa\.me)\/[^\s<>"')]*[^\s<>"').,;:!?]/g;
+    var resto = String(texto || ''), m, desde = 0;
+    if (rol === 'bot') {
+      while ((m = LINK.exec(resto))) {
+        if (m.index > desde) d.appendChild(document.createTextNode(resto.slice(desde, m.index)));
+        var a = document.createElement('a');
+        a.href = m[0]; a.textContent = m[0]; a.target = '_blank'; a.rel = 'noopener';
+        a.style.color = 'inherit'; a.style.textDecoration = 'underline'; a.style.wordBreak = 'break-all';
+        d.appendChild(a);
+        desde = m.index + m[0].length;
+      }
+    }
+    if (desde < resto.length) d.appendChild(document.createTextNode(resto.slice(desde)));
     b.appendChild(d);
     b.scrollTop = b.scrollHeight;
     return d;
@@ -2097,6 +2160,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     var v = mostrar ? '' : 'none';
     var fab = $('chat-fab'); if(fab) fab.style.display = v;
     var wa = document.querySelector('.wa-float'); if(wa) wa.style.display = v;
+    var rl = $('ruleta-tab'); if(rl) rl.style.display = v;   // el botón dorado de la ruleta
   }
 
   window.abrirChat = function(){
@@ -2223,6 +2287,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 .rl-tag{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:#f0c3ca;border:1px solid rgba(240,195,202,.35);background:rgba(240,195,202,.08);border-radius:999px;padding:5px 11px;}
 .rl-tit{font-family:'Bebas Neue',sans-serif;font-size:40px;letter-spacing:1.5px;line-height:1;margin:12px 0 6px;}
 .rl-tit b{color:#f0c3ca;font-weight:400;}
+/* «Gana hasta $10.000» con el monto en dorado, como el gajo del premio mayor. */
+.rl-tit b.oro{background:linear-gradient(180deg,#fbe7b0 0%,#e2b766 50%,#c88e3a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;}
 .rl-sub{font-size:13px;color:#a9a9b0;line-height:1.45;margin:0 auto 14px;max-width:290px;}
 .rl-rueda{position:relative;width:262px;height:262px;margin:4px auto 16px;touch-action:none;}
 .rl-aro{position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(from 0deg,#2a2a31,#3a3a43,#2a2a31,#3a3a43,#2a2a31);box-shadow:0 0 0 1px #45454f inset,0 10px 30px rgba(0,0,0,.5);}
@@ -2259,26 +2325,41 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 .rl-sorteo.ok b em{color:#7fc9a0;}
 .rl-sorteo a{color:#a9a9b0;text-decoration:underline;text-underline-offset:2px;}
 .rl-card.gano .rl-sorteo{margin:2px 0 14px;}
-/* Aviso del sorteo en la pantalla de inicio (elegido por el dueño el
-   1-dic-2026: diseño "dorado" con los colores rosados del borde que late).
-   La caja se abre una vez (img/sorteo-caja.*, hecha con Higgsfield a partir
-   de la foto real de la caja) y queda abierta mostrando la banda. */
-.rl-sb{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:10px 12px;border-radius:14px;text-align:left;color:#f2f2f2;
-  background:radial-gradient(120% 140% at 0% 0%,rgba(255,95,162,.22),rgba(20,20,23,.9) 60%);border:1px solid transparent;animation:rlSbPulso 1.8s ease-in-out infinite;}
-.rl-sb::after{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,200,225,.22),transparent);animation:rlSbBrillo 2.8s ease-in-out infinite;}
-@keyframes rlSbPulso{0%,100%{box-shadow:0 0 0 1px rgba(240,195,202,.6),0 0 14px rgba(255,95,162,.25)}50%{box-shadow:0 0 0 1px rgba(255,160,200,.9),0 0 26px rgba(255,95,162,.55)}}
-@keyframes rlSbBrillo{0%{transform:translateX(-120%) skewX(-20deg)}60%,100%{transform:translateX(320%) skewX(-20deg)}}
-.rl-sb-caja{flex:none;width:66px;height:66px;object-fit:cover;object-position:center 70%;border-radius:10px;border:1px solid rgba(255,143,191,.5);background:#efece6;}
-.rl-sb-k{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:#ff8fbf;font-weight:800;}
-.rl-sb-t{font-family:'Bebas Neue',sans-serif;font-size:27px;line-height:.95;letter-spacing:.8px;color:#fff;margin:2px 0 3px;}
-.rl-sb-t b{color:#ff8fbf;font-weight:400;}
-.rl-sb-s{font-size:11px;color:#a9a9b0;}
-.rl-sb-s:empty{display:none;}
-@media (prefers-reduced-motion: reduce){.rl-sb,.rl-sb::after{animation:none;}.rl-sb{box-shadow:0 0 0 1px rgba(240,195,202,.6);}}
-/* Pantallas bajas (iPhone SE): más compacto para que el botón de girar se vea sin bajar. */
-@media (max-height:700px){.rl-sb{padding:8px 10px;gap:10px;margin-bottom:10px;}.rl-sb-caja{width:54px;height:54px;}.rl-sb-t{font-size:22px;}.rl-sb-s:not(#rl-sorteo-gan){display:none;}}
+/* Opción B del sorteo (elegida por el dueño el 12-dic-2026): la DEUS Band
+   del sorteo sube al título, «Gana hasta $10.000 + una DEUS Band gratis», con
+   la banda recortada al final de la línea, sin cuadro y con su brillo rosado
+   alrededor (así lo pidió). El hueco de la correa va tapado en la imagen para
+   que el brillo no se cuele por dentro. Antes iba en un recuadro bajo el
+   botón, donde casi no se veía. */
+.rl-tit2{display:flex;align-items:center;justify-content:center;gap:7px;font-size:min(29px,7.2vw);margin-top:4px;color:#fff;}
+.rl-tit2 b{color:#ff8fbf;}
+.rl-banda{flex:none;display:block;width:auto;height:52px;margin:-13px 0 -11px;transform:rotate(-16deg);filter:drop-shadow(0 0 1px rgba(255,255,255,.6)) drop-shadow(0 0 9px rgba(255,143,191,.75));}
+/* Opción 1 de los textos (elegida por el dueño el 13-dic-2026): dos líneas,
+   la banda primero, «Gana una DEUS Band gratis», y abajo «y hasta $10.000 en
+   descuentos». Cada línea va entera, sin cortarse, también en celulares
+   angostos. */
+.rl-tit-dos{display:flex;flex-direction:column;align-items:center;}
+/* La 1ª línea se achica con el ancho (la banda mide lo mismo): en un
+   celular de 360 px la banda se salía de la tarjeta. */
+.rl-tit-dos .rl-tit2{gap:6px;margin-top:0;font-size:min(28px,calc((100vw - 116px) / 10.5));white-space:nowrap;}
+.rl-tit-dos .rl-banda{height:42px;margin:-10px 0 -8px;}
+.rl-tit3{display:block;font-size:min(24px,6vw);color:#ececf1;margin-top:8px;white-space:nowrap;}
+.rl-kick{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:#ff8fbf;font-weight:800;margin:2px 0 8px;}
+.rl-gan{font-size:11px;color:#a9a9b0;margin:-4px 0 8px;}
+.rl-gan:empty{display:none;}
+@media (max-width:359px){.rl-card.inicio .rl-tit{font-size:33px;}.rl-tit2{gap:4px;font-size:7vw;}.rl-banda{height:44px;}.rl-tit-dos .rl-tit2{gap:4px;}.rl-tit-dos .rl-banda{height:36px;margin:-8px 0 -6px;}}
 /* resultado */
 .rl-card.gano .rl-rueda{transform:scale(.58);margin:-42px auto -44px;}
+/* Inicio «premio a la vista» (pedido del dueño, 12-dic-2026): el correo y el
+   botón van justo bajo la rueda, antes del sorteo, y en pantallas bajas (el
+   celular) la rueda se achica para que se vean sin bajar. Se achica con
+   transform, como al ganar: las luces quedan en su lugar. */
+.rl-card.inicio .rl-form{margin:0 0 12px;}
+@media (max-height:799px){.rl-card.inicio .rl-rueda{transform:scale(.84);margin:-17px auto -5px;}}
+/* En pantallas bajas (iPhone SE, 548 px con la barra de Safari) la rueda se
+   achica un poco más y se juntan los textos, para que «Girar y participar» se
+   vea entero aunque esté la línea del último ganador. */
+@media (max-height:600px){.rl-card.inicio .rl-rueda{transform:scale(.64);margin:-43px auto -31px;}.rl-card.inicio .rl-tit{margin:8px 0 4px;}.rl-card.inicio .rl-sub{margin-bottom:10px;}}
 .rl-premio{font-family:'Bebas Neue',sans-serif;font-size:48px;line-height:.95;letter-spacing:1px;color:#f0c3ca;margin:8px 0 2px;}
 .rl-envio{font-size:13px;color:#a9a9b0;}
 .rl-texto{font-size:13px;color:#a9a9b0;line-height:1.45;margin:4px auto 12px;max-width:300px;}
@@ -2362,52 +2443,82 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 @media (prefers-reduced-motion: reduce){.rl-capa,.rl-card{transition:none;}.rl-rueda.golpe .rl-giro,.rl-card.temblor,.rl-ganador{animation:none;}.rl-flash{display:none;}}
 </style>
 
-<!-- Pestaña lateral: Gira y gana (antes, "Sorteo mensual") -->
-<div class="rifa-tab" id="ruleta-tab" onclick="abrirRuleta()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirRuleta();}" role="button" tabindex="0" aria-label="Abrir la ruleta Gira y gana">
-  <!-- Miniatura de la ruleta: mismos gajos que la real, sin textos -->
-  <svg class="rifa-rueda-tab" viewBox="0 0 40 46" aria-hidden="true">
-    <circle cx="20" cy="26" r="19.5" fill="#141416"/>
-    <path d="M20,26 L20,9 A17,17 0 0,1 33.29,15.4 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
-    <path d="M20,26 L33.29,15.4 A17,17 0 0,1 36.57,29.78 Z" fill="#a3a3a3"/>
-    <path d="M20,26 L36.57,29.78 A17,17 0 0,1 27.38,41.32 Z" fill="#f0c3ca"/>
-    <path d="M20,26 L27.38,41.32 A17,17 0 0,1 12.62,41.32 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
-    <path d="M20,26 L12.62,41.32 A17,17 0 0,1 3.43,29.78 Z" fill="#a3a3a3"/>
-    <path d="M20,26 L3.43,29.78 A17,17 0 0,1 6.71,15.4 Z" fill="#f0c3ca"/>
-    <path d="M20,26 L6.71,15.4 A17,17 0 0,1 20,9 Z" fill="#e2b766"/>
-    <circle cx="20" cy="26" r="5" fill="#141416" stroke="#f2f2f2" stroke-width="1.4"/>
-    <path d="M14.5,0 H25.5 L20,11.5 Z" fill="#f0c3ca" stroke="#141416" stroke-width="1.2" stroke-linejoin="round"/>
-  </svg>
-  Gira y gana
-</div>
+<!-- Pestaña dorada del costado (12-dic-2026, la opción A de las maquetas
+     laterales; antes, unas horas, una media ruleta que tardaba en aparecer):
+     la ruletita gira y saca chispas por CSS (clase «gira»), sin moverse de su
+     lugar, con el gajo dorado bajo la flecha al descansar. Antes de girar dice
+     «Gana hasta $10.000»; con un premio vivo, cuál es (lo pinta pintarFlota()
+     en el script de la ruleta). -->
+<button type="button" class="rl-flota gira" id="ruleta-tab" onclick="abrirRuleta()" aria-label="Gira la ruleta gratis: gana hasta $10.000">
+  <span class="rl-flota-brillo"></span>
+  <span class="rl-flota-oro"><i class="rl-flota-luz"></i></span>
+  <span class="rl-flota-rueda"><svg class="rl-flota-giro" viewBox="0 0 72 72" aria-hidden="true">
+    <defs><linearGradient id="rlFlotaOro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe7b0"/><stop offset=".5" stop-color="#e2b766"/><stop offset="1" stop-color="#c88e3a"/></linearGradient></defs>
+    <circle cx="36" cy="36" r="35.5" fill="#1b1b20"/>
+    <g transform="rotate(-90 36 36)">
+      <path d="M36,36 L65.10,23.95 A31.5,31.5 0 0,1 65.10,48.05 Z" fill="#e2b766"/>
+      <path d="M36,36 L65.10,48.05 A31.5,31.5 0 0,1 48.05,65.10 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
+      <path d="M36,36 L48.05,65.10 A31.5,31.5 0 0,1 23.95,65.10 Z" fill="#a3a3a3"/>
+      <path d="M36,36 L23.95,65.10 A31.5,31.5 0 0,1 6.90,48.05 Z" fill="#f0c3ca"/>
+      <path d="M36,36 L6.90,48.05 A31.5,31.5 0 0,1 6.90,23.95 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
+      <path d="M36,36 L6.90,23.95 A31.5,31.5 0 0,1 23.95,6.90 Z" fill="#a3a3a3"/>
+      <path d="M36,36 L23.95,6.90 A31.5,31.5 0 0,1 48.05,6.90 Z" fill="#f0c3ca"/>
+      <path d="M36,36 L48.05,6.90 A31.5,31.5 0 0,1 65.10,23.95 Z" fill="#141416" stroke="#3c3c42" stroke-width=".6"/>
+    </g>
+    <circle cx="36" cy="36" r="33.2" fill="none" stroke="url(#rlFlotaOro)" stroke-width="3.2"/>
+    <g fill="#fff"><circle cx="68.56" cy="42.48" r="1.05"/><circle cx="63.60" cy="54.44" r="1.05" opacity=".45"/><circle cx="54.44" cy="63.60" r="1.05"/><circle cx="42.48" cy="68.56" r="1.05" opacity=".45"/><circle cx="29.52" cy="68.56" r="1.05"/><circle cx="17.56" cy="63.60" r="1.05" opacity=".45"/><circle cx="8.40" cy="54.44" r="1.05"/><circle cx="3.44" cy="42.48" r="1.05" opacity=".45"/><circle cx="3.44" cy="29.52" r="1.05"/><circle cx="8.40" cy="17.56" r="1.05" opacity=".45"/><circle cx="17.56" cy="8.40" r="1.05"/><circle cx="29.52" cy="3.44" r="1.05" opacity=".45"/><circle cx="42.48" cy="3.44" r="1.05"/><circle cx="54.44" cy="8.40" r="1.05" opacity=".45"/><circle cx="63.60" cy="17.56" r="1.05"/><circle cx="68.56" cy="29.52" r="1.05" opacity=".45"/></g>
+    <circle cx="36" cy="36" r="8.5" fill="#141416" stroke="#e2b766" stroke-width="2"/>
+  </svg><svg class="rl-flota-flecha" viewBox="0 0 14 14" aria-hidden="true"><path d="M7,13 L1.6,1.6 L12.4,1.6 Z" fill="#f0c3ca" stroke="#1b1b20" stroke-width="1.2" stroke-linejoin="round"/></svg>
+  <span class="rl-flota-chispas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+  <span class="rl-flota-txt"><span class="rl-flota-pre">Gana hasta</span> <b class="rl-flota-monto">$10.000</b></span>
+</button>
 
 <script>
 (function () {
   'use strict';
   // Gajos en el sentido del reloj desde arriba. Los ids son los de
   // services/ruleta.js: el servidor devuelve uno y la ruleta se detiene ahí.
-  // Pedidos del dueño (19-nov-2026): el $10.000 va en dorado y al final, y
-  // el 7% arriba en negro, pegado al $10.000 (los dos a los lados del
-  // puntero); el 5% abajo, en gris. El color sale de la posición (negro,
-  // gris, rosado...), así que ningún gajo queda pegado a otro de su color.
-  // El 10% OFF salió de la ruleta el 20-nov y volvió el 5-dic-2026 como el
-  // premio que más sale (pedido del dueño): 8 gajos, el 10% en negro pegado
-  // al $10.000 dorado, y el 5% sigue abajo en gris.
+  // Orden pensado para que nadie sienta «casi me sale el $10.000» (pedido del
+  // dueño, 12-dic-2026: «que el 10% no quede al lado del $10.000, es
+  // frustrante que no le salga»). La rueda gira con el reloj: al frenar en un
+  // gajo, el de su derecha (i+1) acaba de pasar por el puntero y el de su
+  // izquierda (i-1) quedó a un paso.
+  //  1. Al lado del $10.000 van los dos premios más raros ($7.000 y tapones):
+  //     quedar pegado al dorado pasa en 2 de cada 100 giros (antes en 55: el
+  //     10% y el 7% estaban a sus lados).
+  //  2. El 10% (40% de los giros) queda lejos del dorado y entre premios más
+  //     chicos: frena justo después de pasar el $3.000, no el $10.000.
+  //  3. Los «gemelos» no se tocan: 10% y $10.000, 7% y $7.000. De reojo se
+  //     leen igual y el que cae en el chico siente que perdió el grande.
+  //  4. Quieta, el puntero queda entre el $10.000 y el $7.000: lo primero
+  //     que se ve son los dos premios más grandes.
+  // `nivel` ordena los premios por lo que valen a ojo (1 el más chico): la
+  // rueda frena del lado del vecino más chico (ver destino()).
+  // El color sale de la posición (negro, gris, rosado...; el dorado aparte),
+  // así que ningún gajo queda pegado a otro de su color. Siguen en pie los
+  // pedidos del 19-nov-2026: el $10.000 dorado arriba, a la izquierda del
+  // puntero, y el 5% abajo en gris.
   var GAJOS = [
-    { id: 'p7',      a: '7%',      b: 'OFF' },
-    { id: 'tapones', a: 'TAPONES', a2: 'DE OÍDO', b: 'GRATIS' },
-    { id: 'd3000',   a: '$3.000',  b: 'OFF' },
-    { id: 'd7000',   a: '$7.000',  b: 'OFF' },
-    { id: 'p5',      a: '5%',      b: 'OFF' },
-    { id: 'correa',  a: 'CORREA',  b: 'EXTRA' },
-    { id: 'p10',     a: '10%',     b: 'OFF' },
-    { id: 'd10000',  a: '$10.000', b: 'OFF', dorado: true }
+    { id: 'd7000',   a: '$7.000',  b: 'OFF', nivel: 7 },
+    { id: 'correa',  a: 'CORREA',  b: 'EXTRA', nivel: 4 },
+    { id: 'p10',     a: '10%',     b: 'OFF', nivel: 6 },
+    { id: 'd3000',   a: '$3.000',  b: 'OFF', nivel: 1 },
+    { id: 'p5',      a: '5%',      b: 'OFF', nivel: 2 },
+    { id: 'p7',      a: '7%',      b: 'OFF', nivel: 3 },
+    { id: 'tapones', a: 'TAPONES', a2: 'DE OÍDO', b: 'GRATIS', nivel: 5 },
+    { id: 'd10000',  a: '$10.000', b: 'OFF', dorado: true, nivel: 8 }
   ];
+  // El premio mayor (el gajo dorado), para «Gana hasta $10.000» en el popup y
+  // en el botón dorado de abajo.
+  var MAYOR = (GAJOS.filter(function (g) { return g.dorado; })[0] || {}).a || '$10.000';
   // Negro, gris y rosado: los colores de las bandas, en ese orden para los
   // gajos normales. El cuarto, dorado como el puntero, es solo para el gajo
   // con `dorado`.
   var PALETA = [['#2a2a2f', '#141416', '#f2f2f2'], ['#a3a3a3', '#7d7d7d', '#141416'], ['#f0c3ca', '#d99aa5', '#3a1820'], ['#f7dd9b', '#c88e3a', '#20160a']];
   var DORADO = 3;
   var CLAVE = 'deus-ruleta';
+  // Por qué no vio la ruleta en esta visita (ver «Por qué no se abrió» más abajo).
+  var CLAVE_NO = 'deus-ruleta-no';
   // 3 segundos de pestaña visible. Eran 11 hasta el 10-nov-2026 y 5,4 hasta
   // el 20-nov: el 55% de las visitas se iba antes y nunca la veía (pedido
   // del dueño: llegar a 100 correos al día).
@@ -2427,7 +2538,15 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 
   function leer() { try { return JSON.parse(localStorage.getItem(CLAVE) || 'null') || {}; } catch (e) { return {}; } }
   function guardar(o) { try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch (e) {} }
-  function evento(n) { try { if (window.deusEvento) window.deusEvento('accion:' + n); } catch (e) {} }
+  function evento(n) {
+    try {
+      if (!window.deusEvento) return;
+      window.deusEvento('accion:' + n);
+      // Ya se había anotado por qué no la veía (se fue y volvió): se descuenta.
+      var no = n === 'ruleta-vista' && sessionStorage.getItem(CLAVE_NO);
+      if (no) window.deusEvento('accion:ruleta-no-' + no + '-luego');
+    } catch (e) {}
+  }
   // El código aplicado en el checkout (deus-ruleta-aplicado), si hay uno.
   function codigoAplicado() { try { var ap = JSON.parse(localStorage.getItem('deus-ruleta-aplicado') || 'null'); return ap && ap.codigo; } catch (e) { return null; } }
   function checkoutAbierto() { var co = document.getElementById('checkout-overlay'); return !!(co && co.classList.contains('show')); }
@@ -2617,10 +2736,15 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // ── Giro: máximo 3 segundos, se detiene en el gajo que dice el servidor ──
   var girando = false, rot = -8, rotFinal = null, lucesTimer = null;
   function pintarRot(r) { var g = document.getElementById('rl-giro'); if (g) g.style.transform = 'rotate(' + r + 'deg)'; }
+  // Centro del gajo bajo el puntero, corrido hacia el vecino de menos valor
+  // (pedido del dueño, 12-dic-2026): el «casi» que se siente es «casi me sale
+  // uno más chico», nunca «casi el $10.000». Un valor positivo acerca el
+  // puntero al gajo de la izquierda (i-1); uno negativo, al de la derecha.
   function destino(id) {
-    var i = GAJOS.map(function (g) { return g.id; }).indexOf(id);
-    var paso = 360 / GAJOS.length, jitter = (Math.random() - .5) * paso * .6;
-    return -(i * paso + paso / 2) + jitter;   // centro del gajo bajo el puntero
+    var i = indiceDe(id), n = GAJOS.length, paso = 360 / n;
+    var izq = GAJOS[(i + n - 1) % n].nivel, der = GAJOS[(i + 1) % n].nivel;
+    var lado = izq < der ? 1 : izq > der ? -1 : (Math.random() < .5 ? 1 : -1);
+    return -(i * paso + paso / 2) + lado * paso * (.06 + Math.random() * .26);
   }
   function girar(pedido, alTerminar, alFallar) {
     girando = true;
@@ -2689,6 +2813,29 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // recién ahí se le puede ofrecer otro lanzamiento.
   var gajoApagado = -1, codigoVivo = null;
   function nombrePremio(p) { return p.tipo === 'correa' ? 'Correa extra' : p.tipo === 'tapones' ? 'Tapones de oído' : p.etiqueta; }
+  // Ruleta del costado (12-dic-2026): antes de girar dice «$10.000» (el premio
+  // mayor); con un premio vivo, cuál es, en corto (abre la pantalla del
+  // premio). Usado o vencido se esconde: ya no hay giro que dar.
+  function pintarFlota() {
+    var b = document.getElementById('ruleta-tab'); if (!b) return;
+    var e = leer(), giro = e.estado === 'giro' && !!e.premio, dos = !!(e.otro && e.otro.premio);
+    var vivo = giro && !e.usado && Date.now() < Date.parse(e.vence);
+    var corto = function (p) { return p.tipo === 'correa' ? 'Correa' : p.tipo === 'tapones' ? 'Tapones' : p.etiqueta; };
+    b.hidden = giro && !vivo;
+    b.querySelector('.rl-flota-pre').textContent = vivo ? (dos ? 'Tienes' : 'Tu premio ·') : 'Gana hasta';
+    b.querySelector('.rl-flota-monto').textContent = vivo ? (dos ? '2 premios' : corto(e.premio)) : MAYOR;
+    b.setAttribute('aria-label', vivo
+      ? (dos ? 'Tus premios de la ruleta: elige uno' : 'Tu premio de la ruleta: ' + nombrePremio(e.premio))
+      : 'Gira la ruleta gratis: gana hasta ' + MAYOR);
+    // La barra de arriba dice «ya estás participando» si se anotó este mes.
+    document.documentElement.classList.toggle('rl-participa', e.sorteo === mesActual());
+  }
+  // Al cerrar el popup, la ruleta del costado da su vuelta con chispas de una:
+  // así se ve adónde se fue la ruleta (reinicia la animación de la clase «gira»).
+  function girarFlota() {
+    var b = document.getElementById('ruleta-tab'); if (!b || b.hidden) return;
+    b.classList.remove('gira'); void b.offsetWidth; b.classList.add('gira');
+  }
   function cerrarRuleta() {
     if (!capa || girando) return;
     var e = leer(); if (!e.estado) { e.estado = 'visto'; e.cerro = Date.now(); guardar(e); }
@@ -2700,6 +2847,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     // Abierta desde el cuadrado del checkout: la página sigue sin scroll detrás.
     document.body.style.overflow = checkoutAbierto() ? 'hidden' : '';
     document.removeEventListener('keydown', teclaEsc);
+    pintarFlota(); girarFlota();
   }
   function teclaEsc(e) { if (e.key === 'Escape') cerrarRuleta(); }
   function montar(html) {
@@ -2726,42 +2874,42 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // Textos del 20-nov-2026 (para llegar a 100 correos al día): solo el 13% de
   // quienes la veían giraba. Ahora dice de entrada que todos los gajos son
   // premio y que basta el correo; la reaparición dice que es otra oportunidad.
+  // «Premio a la vista» (pedido del dueño, 12-dic-2026): el título nombra el
+  // premio mayor en dorado (antes «Gira y gana») y el correo va justo bajo la
+  // rueda: en el iPhone quedaba al fondo y el «No, gracias» se cortaba.
+  // Opción B del sorteo (el mismo día): la DEUS Band del sorteo va en el
+  // título, «2 premios», y el botón dice «Girar y participar». El recuadro del
+  // sorteo que iba bajo el botón se sacó: casi nadie llegaba a verlo.
+  // Opción 1 de los textos (elegida por el dueño el 13-dic-2026): la banda va
+  // primero, «Gana una DEUS Band gratis», y abajo «y hasta $10.000 en
+  // descuentos», con el monto en dorado. El mismo día se sacó «· 1 ganador»
+  // del aviso del sorteo («desmotiva», dijo el dueño): queda «Sorteo de
+  // diciembre» y las bases siguen explicando cómo se elige al ganador.
   function pantallaInicio(segunda) {
     gajoApagado = -1;
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
-      '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad' : '🎁 Un regalo por visitarnos') + '</span>' +
-      '<div class="rl-tit">Gira y <b>gana</b></div>' +
+      '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad · 2 premios' : '🎁 2 premios por visitarnos') + '</span>' +
+      '<div class="rl-tit rl-tit-dos"><span class="rl-tit2"><span>Gana una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp" width="33" height="52" alt="" aria-hidden="true" decoding="async"></span>' +
+      '<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +
+      '<div class="rl-kick">Sorteo de ' + nombreMes(mesActual()) + '</div>' +
+      '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>' +
       '<p class="rl-sub">' + (segunda === true
-        ? 'Tienes otra oportunidad de lanzamiento: <b>premio seguro</b> en cada giro y lo usas ahora mismo en tu compra.'
-        : '<b>Premio seguro</b> en cada giro: solo necesitas tu correo. Te lo mandamos al instante.') + '</p>' +
+        ? 'Tienes otra oportunidad: <b>premio seguro</b> para usar ahora en tu compra y quedas participando en el sorteo.'
+        : '<b>Premio seguro</b> en cada giro y quedas participando en el sorteo. Solo con tu correo.') + '</p>' +
       rueda(rot) +
-      '<div class="rl-sb">' + cajaSorteo() + '<div><div class="rl-sb-k">Sorteo de ' + nombreMes(mesActual()) + '</div>' +
-      '<div class="rl-sb-t">Gana una <b>DEUS Band</b> gratis</div>' +
-      '<div class="rl-sb-s">Solo por girar · 1 ganador en ' + nombreMes(mesActual()) + '</div>' +
-      '<div class="rl-sb-s" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div></div></div>' +
       '<form class="rl-form" id="rl-form" novalidate><input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Tu correo electrónico">' +
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
-      '<button class="rl-btn" id="rl-btn" type="submit">Girar la ruleta</button></form>' +
+      '<button class="rl-btn" id="rl-btn" type="submit">Girar y participar</button></form>' +
       '<button type="button" class="rl-no" id="rl-no">No, gracias</button>' +
       '<div class="rl-fino">Todos los gajos son premio · Un giro por persona · ' + BASES + '</div>');
+    card.classList.add('inicio');
     card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
     // Despierta el servidor mientras la persona escribe su correo (si estaba
     // dormido, el giro igual termina en 3 segundos) y de paso trae el último
     // ganador del sorteo. Antes despertaba validando un código inventado, que
     // contaba como un intento fallido de código.
     pedirSorteo();
-    // La caja del sorteo se abre una vez. Algunos navegadores no arrancan
-    // solo un video puesto con innerHTML: se le da play a mano (en silencio).
-    var caja = card.querySelector('video.rl-sb-caja');
-    if (caja) { try { var pr = caja.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (x) {} }
     card.querySelector('#rl-form').addEventListener('submit', function (e) { e.preventDefault(); intentarGiro(); });
-  }
-  // La caja que se abre (4 s, 40 KB). Con "reducir movimiento" va la foto de
-  // la caja ya abierta, sin animación.
-  function cajaSorteo() {
-    if (quieto) return '<img class="rl-sb-caja" src="img/sorteo-caja-final.webp" alt="" aria-hidden="true">';
-    return '<video class="rl-sb-caja" autoplay muted playsinline preload="auto" poster="img/sorteo-caja-inicio.webp" aria-hidden="true">' +
-      '<source src="img/sorteo-caja.webm" type="video/webm"><source src="img/sorteo-caja.mp4" type="video/mp4"></video>';
   }
   // «¿Quisiste decir …@gmail.com?» (pedido del dueño, 4-dic-2026): si el
   // dominio se parece mucho a uno común sin serlo (gmial.com, hotmal.com,
@@ -2832,7 +2980,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       finalFuerte(indiceDe(d.premio.id));
       setTimeout(function () { pantallaPremio(); }, quieto ? 300 : 1300);
     }, function (e) {
-      btn.disabled = false; btn.textContent = 'Girar la ruleta'; inp.readOnly = false;
+      btn.disabled = false; btn.textContent = 'Girar gratis'; inp.readOnly = false;
       err.textContent = (e && e.message && e.message !== 'error' && e.message !== 'tiempo') ? e.message : 'No pudimos girar la ruleta. Revisa tu conexión e intenta de nuevo.';
     });
   }
@@ -3023,6 +3171,39 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     evento('ruleta-vista');
   };
   window.addEventListener('resize', ajustarLienzo);
+  pintarFlota();
+  // La pestaña queda a la altura en px con que cargó (pedido del dueño,
+  // 13-dic-2026: «tiene saltos extraños la barra lateral»). Con top:50%, en el
+  // navegador de Instagram saltaba 50-60 px cada vez que su barra de abajo se
+  // escondía o volvía (cambia el alto de la pantalla, y la mitad con él) y
+  // después volvía deslizándose. Fija desde arriba se mueve pegada a la
+  // página, como la barra del envío gratis. Solo en pantallas táctiles, y se
+  // recalcula solo si cambia el ancho (al girar el celular), no el alto (las
+  // barras del navegador o el teclado).
+  (function fijarPestana() {
+    var tab = document.getElementById('ruleta-tab'), ancho = 0;
+    if (!tab || !window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) return;
+    function fijar() {
+      var w = window.innerWidth, h = window.innerHeight;
+      if (w === ancho || h < 240) return;
+      ancho = w;
+      tab.style.setProperty('--rl-mitad', Math.round(h / 2) + 'px');
+      tab.classList.add('fija');
+    }
+    fijar();
+    window.addEventListener('resize', fijar);
+  })();
+  // La barra de arriba anuncia el sorteo (opción B, 12-dic-2026): un toque la
+  // abre y se cuenta aparte en el panel («Barra de arriba»).
+  (function () {
+    var barra = document.getElementById('offer-bar');
+    if (!barra) return;
+    var abrir = function () { if (barra.querySelector('.ab-sorteo')) window.abrirRuleta('barra'); };
+    barra.setAttribute('role', 'button'); barra.tabIndex = 0;
+    barra.setAttribute('aria-label', 'Sorteo de una DEUS Band: gira gratis la ruleta');
+    barra.addEventListener('click', abrir);
+    barra.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(); } });
+  })();
 
   // ── Otra oportunidad de lanzamiento (20-nov-2026) ──
   // Pedido del dueño: a quien ya giró y no ha usado su premio, la reaparición
@@ -3072,7 +3253,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     }, function (x) {
       // Ya usado o vencido: no hay nada que reintentar.
       var fin = x && (x.tipo === 'usado' || x.tipo === 'vencido');
-      if (x && x.tipo === 'usado') { var est = leer(); est.usado = true; guardar(est); }
+      if (x && x.tipo === 'usado') { var est = leer(); est.usado = true; guardar(est); pintarFlota(); }
       btn.disabled = false; btn.textContent = 'Lanzar otra vez';
       if (fin) btn.style.display = 'none';
       err.textContent = (x && x.message && x.message !== 'error' && x.message !== 'tiempo') ? x.message : 'No pudimos lanzar la ruleta. Revisa tu conexión e intenta de nuevo.';
@@ -3186,6 +3367,38 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // códigos), rec1 (recordatorio), rec2 (último aviso), promo (correo 11:11) o
   // resc1 / resc2 (los dos correos del rescate).
   var correoUrl = /^(premio|premio2|rec1|rec2|promo|resc1|resc2)$/.test(qs.get('c') || '') ? qs.get('c') : '';
+  // ── Por qué no se abrió la ruleta en esta visita (pedido del dueño, 12-dic-2026) ──
+  // 1 de cada 3 visitas no ve la ruleta (~330 al día) y no se sabía cuántas
+  // se van antes de los 3 s y cuántas son de gente que vuelve y ya la conoce.
+  // La primera vez que la página queda oculta (se va, cambia de app o de
+  // pestaña) sin haber visto la ruleta, se anota UNA razón por visita:
+  //   sale-0 / sale-1 / sale-2: llegó sin conocerla y se fue a los 0-1, 1-2
+  //     o 2-3 s de página visible, antes de que se abriera sola;
+  //   ventana: pasaron los 3 s, pero tenía abierto el checkout, el chat…;
+  //   giro / visto: vuelve y ya había girado / ya la había visto;
+  //   correo: llegó del correo del premio (va directo al checkout).
+  // Si vuelve y la ve igual, se anota la misma razón con «-luego» (en
+  // evento()) para descontarla. No cambia nada de lo que ve el visitante.
+  // El panel lo muestra en «Visitas que no vieron la ruleta».
+  var esperaVisible = 0; // ms de página visible esperando los 3 s (solo quien no la conoce)
+  function razonNoVio() {
+    if (codigoUrl) return 'correo';
+    var e = leer();
+    if (e.estado === 'giro') return 'giro';
+    if (e.estado) return 'visto';
+    if (esperaVisible >= ESPERA_MS) return 'ventana';
+    return 'sale-' + Math.min(2, Math.floor(esperaVisible / 1000));
+  }
+  function anotarNoVio() {
+    try {
+      if (sessionStorage.getItem(CLAVE_NO) || sessionStorage.getItem('deus-ev-accion:ruleta-vista')) return;
+      var r = razonNoVio();
+      sessionStorage.setItem(CLAVE_NO, r);
+      evento('ruleta-no-' + r);
+    } catch (x) {}
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') anotarNoVio(); });
+  window.addEventListener('pagehide', anotarNoVio);
   if (codigoUrl) {
     var est = leer(); if (!est.estado) { est.estado = 'visto'; guardar(est); }
     // Se limpia la URL para que recargar la página no vuelva a abrir el checkout.
@@ -3218,11 +3431,11 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       return;
     }
     if (leer().estado) return;
-    var vistos = 0, PASO_MS = 200;
+    var PASO_MS = 200;
     var t = setInterval(function () {
       if (document.visibilityState !== 'visible') return;
-      vistos += PASO_MS;
-      if (vistos < ESPERA_MS) return;
+      esperaVisible += PASO_MS;
+      if (esperaVisible < ESPERA_MS) return;
       if (leer().estado) { clearInterval(t); return; }
       if (capa || otraVentanaAbierta()) return; // espera a que cierre la otra ventana
       clearInterval(t);
@@ -7396,9 +7609,9 @@ setInterval(pintarContadorOferta, 1000);
 function htmlTopBar() {
   return '<div class="ab-in">' +
     (ofertaActiva()
-      ? '<b class="ab-titulo">🇨🇱 ENVÍO GRATIS<span class="solo-promo"> + TAPONES DE OÍDO GRATIS</span></b>'
-      : '<b class="ab-titulo">🔥 Última unidad disponible</b>') +
-    '<span class="ab-plazo">1-2 días de envío a todo Chile</span>' +
+      ? '<b class="ab-titulo">🇨🇱 ENVÍO GRATIS<span class="solo-promo"> + TAPONES DE OÍDO GRATIS</span><span class="ab-sorteo sin-promo"> · 🎁 SORTEO DEUS BAND</span></b>' +
+        '<span class="ab-plazo">1-2 días de envío<span class="ab-rl-si"> · participa gratis en la ruleta ›</span><span class="ab-rl-ya"> · ya estás participando ✓</span></span>'
+      : '<b class="ab-titulo">🔥 Última unidad disponible</b><span class="ab-plazo">1-2 días de envío a todo Chile</span>') +
     '</div>';
 }
 

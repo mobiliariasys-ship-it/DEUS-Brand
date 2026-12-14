@@ -23,17 +23,33 @@ function extraer(nombre) {
   throw new Error('llaves sin cerrar en ' + nombre);
 }
 
-function htmlTopBar() {
-  const ctx = vm.createContext({ ofertaActiva: () => true });
+function htmlTopBar(oferta = true) {
+  const ctx = vm.createContext({ ofertaActiva: () => oferta });
   vm.runInContext(extraer('htmlTopBar'), ctx);
   return ctx.htmlTopBar();
 }
 
-test('la barra lleva "ENVÍO GRATIS" y el envío a todo Chile, sin contador', () => {
+test('la barra lleva "ENVÍO GRATIS", el plazo y el sorteo (opción B), sin contador', () => {
+  // Opción B del sorteo (elegida por el dueño el 12-dic-2026): la barra
+  // anuncia el sorteo y un toque abre la ruleta; si ya participa este mes, lo dice.
   const html = htmlTopBar();
   assert.match(html, /ENVÍO GRATIS/);
-  assert.match(html, /1-2 días de envío a todo Chile/);
+  assert.match(html, /1-2 días de envío/);
+  assert.match(html, /<span class="ab-sorteo sin-promo"> · 🎁 SORTEO DEUS BAND<\/span>/);
+  assert.match(html, /<span class="ab-rl-si"> · participa gratis en la ruleta ›<\/span><span class="ab-rl-ya"> · ya estás participando ✓<\/span>/);
   assert.doesNotMatch(html, /ab-reloj|abcd-box|role="timer"/, 'volvió a aparecer un contador en la barra');
+  // Con «Última unidad» no se anuncia el sorteo (y el toque no abre la ruleta).
+  const ultima = htmlTopBar(false);
+  assert.match(ultima, /Última unidad disponible/);
+  assert.match(ultima, /1-2 días de envío a todo Chile/);
+  assert.doesNotMatch(ultima, /ab-sorteo/);
+});
+
+test('un toque en la barra abre la ruleta (momento «barra») y cada texto se muestra cuando corresponde', () => {
+  assert.ok(SRC.includes("var abrir = function () { if (barra.querySelector('.ab-sorteo')) window.abrirRuleta('barra'); };"));
+  assert.ok(SRC.includes("barra.setAttribute('role', 'button'); barra.tabIndex = 0;"), 'también con el teclado');
+  assert.ok(SRC.includes('html:not(.rl-participa) .ab-rl-ya,html.rl-participa .ab-rl-si{display:none;}'));
+  assert.ok(SRC.includes("document.documentElement.classList.toggle('rl-participa', e.sorteo === mesActual());"));
 });
 
 test('el HTML de la página trae el mismo marcado que arma htmlTopBar()', () => {
