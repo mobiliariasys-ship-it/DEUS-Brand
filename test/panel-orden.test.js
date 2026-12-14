@@ -50,8 +50,10 @@ test('el conteo de tickets pasa a la sección plegada y la barra lateral la abre
   // Barra lateral en el mismo orden que el panel. Desde las pestañas (opción 2,
   // 13-dic-2026) cada sección cuelga de la suya: «Por mes» de Utilidad, la
   // ruleta en la suya y el resto en «Más», cada grupo en el orden del panel.
+  // Desde el 14-dic-2026 Ruleta va antes que Utilidad (pedido del dueño: «deja
+  // Hoy primero, después Ruleta y después Utilidad»).
   const PEST_DE = Function('return ' + HTML.match(/var PEST_DE = (\{[^}]*\});/)[1])();
-  const orden = id => ({ utilidad: 1, ruleta: 2 })[PEST_DE[id]] || 3;
+  const orden = id => ({ ruleta: 1, utilidad: 2 })[PEST_DE[id]] || 3;
   const nav = [...HTML.matchAll(/onclick="irA\('(sec-[a-z]+)',this\)"/g)].map(m => m[1]).filter(id => id !== 'sec-graficos');
   const enPanel = nav.slice().sort((a, b) => orden(a) - orden(b) || pos(a) - pos(b));
   assert.deepStrictEqual(nav, enPanel);

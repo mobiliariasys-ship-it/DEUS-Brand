@@ -253,9 +253,6 @@
   .promo-cifra{font-size:.8rem;color:#e8e8ee;margin:10px 0 8px;line-height:1.5;}
   .promo-cifra b{color:#e7cf9c;font-size:1rem;}
   .promo-ok{margin-top:8px;font-size:.72rem;color:#7fd589;line-height:1.5;}
-  .promo-pegar{margin-top:10px;font-size:.72rem;color:#c9c9d1;}
-  .promo-pegar summary{cursor:pointer;padding:4px 0;}
-  .promo-pegar textarea{width:100%;box-sizing:border-box;margin:8px 0;background:var(--card,#141418);border:1px solid var(--border);color:#e8e8ee;border-radius:8px;padding:9px 11px;font:inherit;font-size:.74rem;}
   .ru-manual{background:rgba(120,170,255,.14);color:#8fb4ff;}
   .ru-estado{display:inline-block;font-size:.66rem;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap;}
   .ru-usado{background:rgba(105,196,109,.14);color:#69c46d;}
@@ -891,9 +888,14 @@
      las pestañas van abajo (#tabbar) y la IA DEUS ocupa la pantalla sobre
      ellas; en el PC, el menú de la izquierda queda corto, con «Más». */
   :root{--tabbar-h:64px;}
-  html.p-hoy [data-pest]:not([data-pest="hoy"]),
-  html.p-utilidad [data-pest]:not([data-pest="utilidad"]),
-  html.p-ruleta [data-pest]:not([data-pest="ruleta"]),
+  /* Hoy, Ruleta y Utilidad van seguidas, en ese orden, en una sola página
+     (pedido del dueño, 14-dic-2026: «que a medida que vaya bajando vaya
+     cambiando de sección»): con cualquiera de las tres marcada se ven las
+     tres y solo se esconde «Más», que sigue siendo una vista aparte. Ver
+     ordenarFlujo() y seguirScroll(). */
+  html.p-hoy [data-pest="mas"],
+  html.p-utilidad [data-pest="mas"],
+  html.p-ruleta [data-pest="mas"],
   html.p-mas [data-pest]:not([data-pest="mas"]){display:none!important;}
   /* Los atajos («Lo que más usas») eran lo mismo que hoy hacen las pestañas, y
      los títulos de grupo de Utilidad y Ruleta repetían el de la pestaña. */
@@ -949,6 +951,12 @@
   .stat[data-va]::after{content:'›';position:absolute;top:11px;right:13px;font-size:.95rem;line-height:1;color:var(--aqua);opacity:.55;pointer-events:none;}
   .stat.hero[data-va]::after{content:attr(data-va) '  ›';top:16px;right:18px;font-size:.6rem;font-weight:600;letter-spacing:.8px;text-transform:uppercase;line-height:1.2;}
   .stat[data-va]:hover::after{opacity:1;}
+  /* Los números de arriba de Ruleta también se tocan y bajan a su detalle
+     (14-dic-2026; la IA contó toques que no hacían nada en Ruleta). */
+  .util-kpi[data-ir]{position:relative;cursor:pointer;transition:border-color .15s;}
+  .util-kpi[data-ir]:hover,.util-kpi[data-ir]:focus-visible{border-color:rgba(63,217,220,.45);outline:none;}
+  .util-kpi[data-ir]::after{content:'›';position:absolute;top:9px;right:11px;font-size:.95rem;line-height:1;color:var(--aqua);opacity:.55;pointer-events:none;}
+  @media(max-width:820px){#ru-kpis .util-kpi:last-child:nth-child(odd){grid-column:1/-1;}}
   /* Si el sistema pide menos transparencias, tarjetas sólidas. */
   @media(prefers-reduced-transparency:reduce){
     section,.stat,#login,.vm-caja,.sidebar{background:#071417;-webkit-backdrop-filter:none;backdrop-filter:none;}
@@ -1028,12 +1036,12 @@
     <aside class="sidebar">
       <div class="side-logo"><span class="side-mark"></span>DEUS</div>
       <!-- Pestañas (opción 2 de 4, elegida por el dueño el 13-dic-2026): lo que
-           usa (Hoy, Utilidad, Ruleta e IA DEUS) arriba y el resto en «Más». En
+           usa (Hoy, Ruleta, Utilidad e IA DEUS) arriba y el resto en «Más». En
            el celular este menú se esconde y las pestañas van abajo (#tabbar). -->
       <button class="nav-i active" onclick="irA('top',this)"><span class="ico">🏠</span> Hoy</button>
+      <button class="nav-i" onclick="irA('sec-ruleta',this)"><span class="ico">🎡</span> Ruleta</button>
       <button class="nav-i" onclick="irA('sec-utilidad',this)"><span class="ico">💰</span> Utilidad</button>
       <div class="nav-grupo nav-sub"><button class="nav-i" onclick="irA('sec-utilmes',this)"><span class="ico">📅</span> Por mes</button></div>
-      <button class="nav-i" onclick="irA('sec-ruleta',this)"><span class="ico">🎡</span> Ruleta</button>
       <button class="nav-i" onclick="abrirIA()"><span class="ico">🤖</span> IA DEUS</button>
       <button class="nav-i nav-mas" id="nav-mas" onclick="pestana('mas')"><span class="ico">☰</span> Más</button>
       <!-- Mismo orden que el panel: el resto de Plata, Conversión, Operación y Registros.
@@ -1285,26 +1293,6 @@
           <button class="btn ghost" onclick="cargarRescate()">Actualizar</button>
         </div>
         <div id="resc-res"></div>
-      </div>
-      <!-- Correo 11:11 (11-nov-2026): 10% OFF por 24 h a quien dejó su correo
-           y no compró. Ver services/promo.js. -->
-      <div class="ru-gen" id="promo-1111">
-        <div class="ru-gen-h">🪄 Correo 11:11 · 10% OFF por 24 horas</div>
-        <div class="ru-gen-nota">Le llega a quien dejó su correo en la ruleta o empezó un pago y no compró (los pagos de Webpay se guardan desde el 11-nov). Si alguien hizo varios pedidos y pagó uno, no le llega. Cada uno recibe su propio código: sirve una vez, solo con su correo, y vence 24 horas después de que le llega. Nadie lo recibe dos veces.</div>
-        <div class="promo-cifra" id="promo-cifra">Calculando a quiénes les llega…</div>
-        <div class="ru-acc">
-          <input id="promo-max" type="number" min="1" inputmode="numeric" placeholder="Máximo a enviar (vacío = todos)" aria-label="Máximo de correos a enviar">
-          <button class="btn" id="promo-btn" onclick="enviarPromo1111(this)" disabled>Enviar</button>
-          <button class="btn ghost" onclick="cargarPromo1111()">Actualizar</button>
-        </div>
-        <div class="ru-gen-nota">Si tu plan de Resend es el gratis (100 correos al día), pon un máximo y deja margen para las confirmaciones de compra de hoy.</div>
-        <div id="promo-res"></div>
-        <details class="promo-pegar">
-          <summary>Agregar correos de pedidos que no pagaron</summary>
-          <div class="ru-gen-nota">Pega correos sueltos o el texto de tus avisos "Nuevo pedido": se sacan los correos solos. Igual no le llega a quien compró.</div>
-          <textarea id="promo-pegar" rows="4" placeholder="correo1@gmail.com, correo2@hotmail.com…" aria-label="Correos a agregar"></textarea>
-          <button class="btn ghost" onclick="agregarCorreosPromo(this)">Agregar</button>
-        </details>
       </div>
       <div class="ru-acc">
         <input id="ru-buscar" type="search" placeholder="Buscar correo o código…" oninput="pintarRuleta()" aria-label="Buscar correo o código">
@@ -1666,12 +1654,13 @@
    </div>
 
    <!-- Pestañas abajo en el celular (opción 2 del panel, elegida por el dueño
-        el 13-dic-2026): Hoy, Utilidad, Ruleta, IA DEUS y Más, al alcance del
-        pulgar. En el PC van en el menú de la izquierda. Ver pestana(). -->
+        el 13-dic-2026): Hoy, Ruleta, Utilidad, IA DEUS y Más, al alcance del
+        pulgar (desde el 14-dic las tres primeras van seguidas al bajar). En el
+        PC van en el menú de la izquierda. Ver pestana(). -->
    <nav class="tabbar" id="tabbar" aria-label="Pestañas del panel">
      <button type="button" class="tb on" data-tab="hoy" onclick="pestana('hoy')" aria-current="page"><span class="tb-i" aria-hidden="true">🏠</span>Hoy</button>
-     <button type="button" class="tb" data-tab="utilidad" onclick="pestana('utilidad')"><span class="tb-i" aria-hidden="true">💰</span>Utilidad</button>
      <button type="button" class="tb" data-tab="ruleta" onclick="pestana('ruleta')"><span class="tb-i" aria-hidden="true">🎡</span>Ruleta</button>
+     <button type="button" class="tb" data-tab="utilidad" onclick="pestana('utilidad')"><span class="tb-i" aria-hidden="true">💰</span>Utilidad</button>
      <button type="button" class="tb" data-tab="ia" onclick="pestana('ia')"><span class="tb-i" aria-hidden="true">🤖</span>IA DEUS<span class="tb-n" id="tb-ia-n" hidden></span></button>
      <button type="button" class="tb" data-tab="mas" onclick="pestana('mas')"><span class="tb-i" aria-hidden="true">☰</span>Más<span class="tb-n" id="tb-mas-n" hidden></span></button>
    </nav>
@@ -4032,7 +4021,6 @@
       .then(function(r){ return r.json(); })
       .then(function(d){ if(!d || d.error) return; ruleta = d; pintarRuleta(); })
       .catch(function(){});
-    cargarPromo1111();
     cargarRescate();
   }
   function fechaRuleta(iso){
@@ -4105,28 +4093,126 @@
     return { linea: linea, hay: hay, hoy: linea.length ? linea[linea.length - 1] : null,
              total: sv ? sc / sv * 100 : null, visitas: sv };
   }
+  // Lo de arriba de Ruleta (pedido del dueño, 14-dic-2026: «dale mejores datos
+  // a la parte superior de la sección de la ruleta»): cómo va ESTA semana, no
+  // los totales desde que partió (el total de correos sigue en la pastilla del
+  // título). Los últimos 7 días de Chile, con hoy, contra los 7 anteriores
+  // hasta la misma hora: así en la mañana no sale siempre a la baja. Solo
+  // gente que giró (sin los códigos a mano). `ahoraMs` solo lo pasan los tests.
+  function kpisRuleta(personas, convDias, ahoraMs){
+    var DIA = 86400000, ahora = ahoraMs || Date.now();
+    var ms = function(v){ if (v == null || v === '') return null; var t = typeof v === 'number' ? v : Date.parse(v); return isNaN(t) ? null : t; };
+    var diaChile = function(t){ return new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }); };
+    var hoy = diaChile(ahora), base = Date.UTC(+hoy.slice(0,4), +hoy.slice(5,7)-1, +hoy.slice(8,10), 12);
+    var dias = function(de, a){ var d = {}; for (var i = de; i <= a; i++) d[new Date(base - i*DIA).toISOString().slice(0,10)] = 1; return d; };
+    var sem = dias(0, 6), ant = dias(7, 13), mes = dias(0, 29);
+    var enSem = function(t){ return t != null && t <= ahora && !!sem[diaChile(t)]; };
+    var enAnt = function(t){ return t != null && t <= ahora - 7*DIA && !!ant[diaChile(t)]; };
+    var enMes = function(t){ return t != null && t <= ahora && !!mes[diaChile(t)]; };
+    var pers = (personas || []).filter(function(p){ return p && !p.manual; });
+    var r = { correos: 0, correosAntes: 0, ventas: 0, ventasAntes: 0, giraron30: 0, compraron30: 0, horas: null,
+      vigentes: 0, vencen24: 0, rec: 0, recCompro: 0, visitas: 0, ventasWeb: 0 };
+    // Correos nuevos: la primera vez de cada correo (quien vuelve a girar no suma).
+    var primera = {}, compro = {}, pedidos = {}, horas = [];
+    pers.forEach(function(p){
+      var k = String(p.email || '').toLowerCase(), t = ms(p.fecha); if (!k || t == null) return;
+      if (primera[k] == null || t < primera[k]) primera[k] = t;
+    });
+    // Ventas con su código: una por pedido (los dos códigos del 2º lanzamiento
+    // son una sola compra). Cuánto tardó: del giro de ese código a la compra.
+    pers.forEach(function(p){
+      if (p.estado !== 'usado') return;
+      var k = String(p.email || '').toLowerCase(); if (k) compro[k] = 1;
+      var t = ms(p.usadoEn); if (t == null) return;
+      var id = p.orden ? 'o' + p.orden : 'c' + (p.codigo || k);
+      if (pedidos[id]) return;
+      pedidos[id] = 1;
+      if (enSem(t)) r.ventas++; else if (enAnt(t)) r.ventasAntes++;
+      var f = ms(p.fecha);
+      if (enMes(t) && f != null && t >= f) horas.push((t - f) / 3600000);
+    });
+    Object.keys(primera).forEach(function(k){
+      var t = primera[k];
+      if (enSem(t)) r.correos++; else if (enAnt(t)) r.correosAntes++;
+      if (enMes(t)) { r.giraron30++; if (compro[k]) r.compraron30++; }
+    });
+    if (horas.length) {
+      horas.sort(function(a, b){ return a - b; });
+      var m = horas.length >> 1;
+      r.horas = horas.length % 2 ? horas[m] : (horas[m - 1] + horas[m]) / 2;
+    }
+    pers.forEach(function(p){
+      // Premios que todavía pueden usar, por persona (sin la fila del 2º lanzamiento).
+      if (p.estado === 'vigente' && !p.segundo) {
+        r.vigentes++;
+        var v = ms(p.vence); if (v != null && v > ahora && v <= ahora + DIA) r.vencen24++;
+      }
+      // Recordatorio automático (5 h después del código, con el premio mejorado):
+      // los de esta semana y cuántos compraron después (con ese código o el otro del par).
+      if (p.recordatorioResultado === 'enviado' && enSem(ms(p.recordatorio))) {
+        r.rec++;
+        if (p.estado === 'usado' || p.estado === 'anulado') r.recCompro++;
+      }
+    });
+    // Visitas y ventas de la web en los mismos 7 días (las del gráfico de conversión).
+    (convDias || []).forEach(function(x){ if (x && sem[x.fecha]) { r.visitas += Number(x.visitas) || 0; r.ventasWeb += Number(x.ventas) || 0; } });
+    return r;
+  }
+  // «▲ +12% vs semana anterior (34)», con los colores de «Correos hoy».
+  function tendenciaRuleta(n, antes){
+    if (!antes) return n ? 'la semana anterior: 0' : '';
+    var v = (n - antes) / antes * 100, sube = v >= 0;
+    return '<b style="color:' + (sube ? '#69c46d' : '#e07a6a') + '">' + (sube ? '▲ +' : '▼ −') + Math.round(Math.abs(v)) + '%</b> vs semana anterior (' + antes + ')';
+  }
+  function horasRuleta(h){
+    if (h < 1) return Math.max(1, Math.round(h * 60)) + ' min';
+    if (h < 10) return (Math.round(h * 10) / 10).toLocaleString('es-CL') + ' h';
+    if (h < 48) return Math.round(h) + ' h';
+    return Math.round(h / 24) + ' días';
+  }
+  // Cada número se toca y baja a su detalle (data-ir: el id adonde va).
+  function kpiRuleta(id, ir, k, v, cls, sub){
+    return '<div class="util-kpi ' + (cls || '') + '" id="' + id + '" data-ir="' + ir + '" role="button" tabindex="0" title="Ver el detalle">' +
+      '<div class="k">' + k + '</div><div class="v">' + v + '</div>' + (sub ? '<div class="s">' + sub + '</div>' : '') + '</div>';
+  }
+  function pintarKpisRuleta(pers){
+    var caja = document.getElementById('ru-kpis'); if (!caja) return;
+    var r = kpisRuleta(pers, CONV_DIAS);
+    var junta = function(a){ return a.filter(Boolean).join('<br>'); };
+    caja.innerHTML =
+      kpiRuleta('ru-k-correos', 'chartCorreos', 'Correos · 7 días', num0(r.correos), '',
+        junta([r.visitas >= 30 ? fmtPct(r.correos / r.visitas * 100, 1) + ' de las visitas' : '', tendenciaRuleta(r.correos, r.correosAntes)])) +
+      kpiRuleta('ru-k-ventas', 't-ru-mail', 'Ventas con su código · 7 días', num0(r.ventas), r.ventas ? 'bien' : '',
+        junta([r.ventasWeb ? fmtPct(Math.min(100, r.ventas / r.ventasWeb * 100), 0) + ' de las ventas de la web' : '', tendenciaRuleta(r.ventas, r.ventasAntes)])) +
+      kpiRuleta('ru-k-conv', 'ru-mejor', 'Compran con su código', r.giraron30 ? fmtPct(r.compraron30 / r.giraron30 * 100, 1) : '—', '',
+        junta([r.compraron30 + ' de ' + r.giraron30 + ' que giraron en 30 días', r.horas != null ? 'la mitad compra en menos de ' + horasRuleta(r.horas) : ''])) +
+      kpiRuleta('ru-k-vigentes', 't-ruleta', 'Premios vigentes', num0(r.vigentes), '',
+        !r.vigentes ? 'nadie con premio por usar' : r.vencen24 ? r.vencen24 + (r.vencen24 === 1 ? ' vence' : ' vencen') + ' antes de 24 h' : 'ninguno vence antes de 24 h') +
+      kpiRuleta('ru-k-rec', 't-ru-mail', 'Recordatorios · 7 días', num0(r.rec), '',
+        r.rec ? r.recCompro + (r.recCompro === 1 ? ' compró' : ' compraron') + ' después (' + fmtPct(r.recCompro / r.rec * 100, 0) + ')' : 'salen 5 h después del código');
+  }
+  // Tocar un número (o Enter con el teclado) baja a su detalle, en el medio de la pantalla.
+  (function(){
+    var caja = document.getElementById('ru-kpis'); if (!caja) return;
+    var ir = function(e){
+      var t = e.target && e.target.closest ? e.target.closest('[data-ir]') : null; if (!t) return;
+      var d = document.getElementById(t.getAttribute('data-ir')); if (!d) return;
+      if (e.type === 'keydown') e.preventDefault();
+      d.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    caja.addEventListener('click', ir);
+    caja.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') ir(e); });
+  })();
   function pintarRuleta(){
     if(!ruleta) return;
     var todos = ruleta.personas || [];
     // Los códigos que generó el dueño no son gente que giró: no entran en los
     // números, pero sí se ven en la tabla (marcados 🎟️).
     var pers = todos.filter(function(p){ return !p.manual; });
-    // Con segundo lanzamiento la persona tiene dos filas que vencen juntas:
-    // vigentes y vencidos se cuentan por persona (sin la fila del 2º lanzamiento).
-    var contar = function(est){ return pers.filter(function(p){ return p.estado===est && (est==='usado' || !p.segundo); }).length; };
-    var usados = contar('usado'), vigentes = contar('vigente'), vencidos = contar('vencido');
-    var conRec = pers.filter(function(p){ return p.recordatorioResultado === 'enviado'; });
-    var recEnv = conRec.length, recCompro = conRec.filter(function(p){ return p.estado === 'usado' || p.estado === 'anulado'; }).length;
     // Un mismo correo puede girar de nuevo si su premio venció (24 h después
     // de vencer): cada giro es una fila, pero la persona se cuenta una vez.
     var vistosRu = {}, unicos = 0;
     pers.forEach(function(p){ var k = String(p.email||'').toLowerCase(); if(k && !vistosRu[k]){ vistosRu[k] = 1; unicos++; } });
-    var segundos = pers.filter(function(p){ return p.segundo; }).length;
-    var regiros = pers.length - segundos - unicos;
-    var subCorreo = [];
-    if (regiros > 0 || segundos > 0) subCorreo.push(pers.length + ' giros');
-    if (segundos > 0) subCorreo.push(segundos + ' con 2º lanzamiento');
-    if (regiros > 0) subCorreo.push(regiros + (regiros===1 ? ' volvió a girar' : ' volvieron a girar'));
     document.getElementById('ru-total').textContent = unicos + (unicos===1 ? ' correo' : ' correos');
     var dia = correosPorDia(pers, 30);
     var en30 = 0; dia.forEach(function(x){ en30 += x.valor; });
@@ -4162,14 +4248,7 @@
           (ch.ayerTotal ? '<br>ayer: ' + ch.ayerTotal + ' en el día' : '');
       }
     }
-    document.getElementById('ru-kpis').innerHTML =
-      kpi('Dejaron su correo', unicos, '', subCorreo.join(' · ')) +
-      kpi('Compraron con su código', usados, usados ? 'bien' : '', (unicos ? Math.round(usados*100/unicos) : 0) + '% de los que giraron') +
-      kpi('Premios vigentes', vigentes, '', 'todavía pueden comprar') +
-      kpi('Vencieron sin usar', vencidos) +
-      // Recordatorio automático (21-nov-2026): 5 h después del código, con el
-      // premio mejorado. "Compraron después": usaron el código (o el otro del par).
-      kpi('Recordatorios enviados', recEnv, '', recEnv ? recCompro + (recCompro === 1 ? ' compró después' : ' compraron después') : 'salen 5 h después del código');
+    pintarKpisRuleta(pers);
     // Qué premio convierte mejor: de los que lo ganaron, cuántos compraron con
     // su código. Solo gente que giró (sin los códigos generados a mano). Los
     // vigentes todavía pueden comprar, así que la tasa puede subir.
@@ -4354,66 +4433,6 @@
     });
   }
 
-  // ── Correo 11:11 ──
-  var promoTimer = null, promoTotal = 0;
-  function pintarPromo1111(d){
-    var cifra = document.getElementById('promo-cifra'), btn = document.getElementById('promo-btn'), res = document.getElementById('promo-res');
-    if(!cifra) return;
-    if(!d || d.error){ cifra.textContent = (d && d.error) || 'No se pudo calcular.'; btn.disabled = true; return; }
-    if(typeof d.total === 'number'){
-      promoTotal = d.total;
-      cifra.innerHTML = d.total
-        ? 'Le llegaría a <b>' + d.total + '</b> persona' + (d.total === 1 ? '' : 's') + ' (' + d.porOrigen.ruleta + ' de la ruleta, ' + d.porOrigen.checkout + ' de pagos sin terminar).'
-        : 'No queda nadie por recibirlo.';
-      if(d.yaRecibieron) cifra.innerHTML += '<br><small>Ya lo recibieron ' + d.yaRecibieron + '.</small>';
-    }
-    var enviando = d.estado === 'enviando';
-    btn.disabled = enviando || !promoTotal;
-    btn.textContent = enviando ? 'Enviando…' : 'Enviar';
-    if(d.estado === 'enviando' || d.estado === 'listo' || d.estado === 'detenido'){
-      var txt = (enviando ? 'Enviando: ' : (d.estado === 'listo' ? '✅ Listo: ' : '⚠️ Se detuvo: ')) + d.enviados + ' de ' + d.totalEnvio + ' enviados' + (d.fallidos ? ' · ' + d.fallidos + ' fallaron' : '') + '.';
-      res.innerHTML = '<div class="' + (d.estado === 'detenido' ? 'ru-gen-err' : 'promo-ok') + '">' + esc(txt) + (d.motivo ? '<br>' + esc(d.motivo) : '') + '</div>';
-    }
-    clearTimeout(promoTimer);
-    if(enviando) promoTimer = setTimeout(cargarPromo1111, 3000);
-  }
-  function cargarPromo1111(){
-    fetch(BASE+'/admin/promo-1111?clave='+encodeURIComponent(clave), { cache:'no-store' })
-      .then(function(r){ return r.json(); }).then(pintarPromo1111)
-      .catch(function(){ pintarPromo1111({ error: 'No hubo conexión con el servidor.' }); });
-  }
-  function agregarCorreosPromo(btn){
-    var t = document.getElementById('promo-pegar');
-    if(!t.value.trim()) return;
-    var txt = btn.textContent; btn.disabled = true; btn.textContent = 'Agregando…';
-    fetch(BASE+'/admin/promo-1111/agregar?clave='+encodeURIComponent(clave), {
-      method:'POST', cache:'no-store', headers:{ 'Content-Type':'application/json' },
-      body: JSON.stringify({ correos: t.value })
-    }).then(function(r){ return r.json(); }).then(function(d){
-      if(!d || d.error){ document.getElementById('promo-res').innerHTML = '<div class="ru-gen-err">' + esc((d && d.error) || 'No se pudieron agregar.') + '</div>'; return; }
-      t.value = '';
-      pintarPromo1111(d);
-      document.getElementById('promo-res').innerHTML = '<div class="promo-ok">Se agregaron ' + d.agregados + ' correos nuevos (los repetidos y los que compraron no cuentan).</div>';
-    }).catch(function(){
-      document.getElementById('promo-res').innerHTML = '<div class="ru-gen-err">No hubo conexión con el servidor. Intenta de nuevo.</div>';
-    }).then(function(){ btn.disabled = false; btn.textContent = txt; });
-  }
-  function enviarPromo1111(btn){
-    var max = parseInt(document.getElementById('promo-max').value, 10);
-    var n = max > 0 ? Math.min(max, promoTotal) : promoTotal;
-    if(!n || !confirm('¿Enviar el correo 11:11 (10% OFF por 24 horas) a ' + n + ' persona' + (n === 1 ? '' : 's') + '? No se puede deshacer.')) return;
-    btn.disabled = true; btn.textContent = 'Enviando…';
-    fetch(BASE+'/admin/promo-1111/enviar?clave='+encodeURIComponent(clave), {
-      method:'POST', cache:'no-store', headers:{ 'Content-Type':'application/json' },
-      body: JSON.stringify({ maximo: max > 0 ? max : null })
-    }).then(function(r){ return r.json(); }).then(function(d){
-      pintarPromo1111(d);
-      promoTimer = setTimeout(cargarPromo1111, 2000);
-    }).catch(function(){
-      document.getElementById('promo-res').innerHTML = '<div class="ru-gen-err">No hubo conexión con el servidor. Intenta de nuevo.</div>';
-      btn.disabled = false; btn.textContent = 'Enviar';
-    });
-  }
   // 🎨 Ideas de anuncios con imágenes de Higgsfield (services/ideas-anuncios.js).
   var ideasAnuncios = [];
   function cargarIdeasAnuncios(){
@@ -7050,8 +7069,68 @@
   // En el celular la IA DEUS es una pestaña (pantalla completa sobre la barra).
   function iaComoPestana(){ try { return matchMedia(MQ_MOVIL).matches; } catch (e) { return false; } }
   function marcarSalto(){ if (typeof SCR !== 'undefined') SCR.salto = Date.now(); }
-  // Cambia de pestaña. Tocar la pestaña en que ya estás vuelve arriba. Al
-  // volver a una pestaña, queda donde la dejaste. Devuelve si cambió.
+  // Hoy, Ruleta y Utilidad van seguidas en una sola página (pedido del dueño,
+  // 14-dic-2026: «que a medida que vaya bajando vaya cambiando de sección,
+  // deja Hoy primero, después Ruleta y después Utilidad»). «Más» es aparte.
+  var FLUJO = ['hoy', 'ruleta', 'utilidad'];
+  function enFlujo(p){ return FLUJO.indexOf(p) >= 0; }
+  // En el HTML Utilidad va antes que Ruleta: los bloques de Ruleta pasan
+  // antes del primero de Utilidad. Lo demás queda donde está.
+  function ordenarFlujo(){
+    var main = document.getElementById('top'); if (!main) return;
+    var hijos = Array.prototype.slice.call(main.children), util = null;
+    for (var i = 0; i < hijos.length && !util; i++) if (hijos[i].getAttribute('data-pest') === 'utilidad') util = hijos[i];
+    if (!util) return;
+    hijos.forEach(function(el){ if (el.getAttribute('data-pest') === 'ruleta') main.insertBefore(el, util); });
+  }
+  // Dónde empieza cada sección: su primer bloque a la vista (los títulos de grupo van escondidos).
+  function inicioGrupo(p){
+    var hijos = document.querySelectorAll('#top > [data-pest="' + p + '"]');
+    for (var i = 0; i < hijos.length; i++) if (hijos[i].getClientRects().length) return hijos[i];
+    return null;
+  }
+  // La sección a la vista: la última que ya empezó antes del tercio de arriba
+  // de la pantalla. Al fondo de la página, la última aunque sea corta.
+  function grupoALaVista(){
+    var alto = window.innerHeight || 800, y = window.pageYOffset || 0;
+    if (y > 0 && y + alto >= document.documentElement.scrollHeight - 8) return FLUJO[FLUJO.length - 1];
+    var g = FLUJO[0];
+    for (var i = 1; i < FLUJO.length; i++) {
+      var el = inicioGrupo(FLUJO[i]);
+      if (el && el.getBoundingClientRect().top <= alto * 0.35) g = FLUJO[i];
+    }
+    return g;
+  }
+  // Baja (o sube) al comienzo de una sección. Hoy es el comienzo de la página.
+  function irAGrupo(p, suave){
+    var el = p === FLUJO[0] ? null : inicioGrupo(p);
+    var top = el ? Math.max(0, Math.round(el.getBoundingClientRect().top + (window.pageYOffset || 0)) - 8) : 0;
+    marcarSalto();
+    if (suave) window.scrollTo({ top: top, behavior: 'smooth' }); else window.scrollTo(0, top);
+  }
+  // Mientras el panel baja solo a una sección (por una pestaña o una tarjeta),
+  // la pestaña no salta por las de al medio: espera a llegar (o 1,5 s).
+  function fijarDestino(p){ PEST.destino = p; PEST.quieto = Date.now() + 1500; }
+  // Al bajar o subir con el dedo, la pestaña marcada sigue a la sección a la
+  // vista; al llegar a Utilidad, se pone al día si lo último tiene más de un minuto.
+  function seguirScroll(){
+    PEST.cuadro = 0;
+    if (!enFlujo(PEST.actual) || (IA.abierto && iaComoPestana())) return;
+    var g = grupoALaVista();
+    if (PEST.destino) {
+      if (g !== PEST.destino && Date.now() < PEST.quieto) return;
+      PEST.destino = null;
+    }
+    if (g === PEST.actual) return;
+    PEST.actual = g;
+    aplicarPestana();
+    if (g === 'utilidad') utilidadAlDia();
+  }
+  function alScroll(){ if (!PEST.cuadro) PEST.cuadro = requestAnimationFrame(seguirScroll); }
+  // Cambia de pestaña. Entre Hoy, Ruleta y Utilidad no se esconde nada: tocar
+  // una baja a su comienzo (también la que ya está marcada). «Más» es otra
+  // vista: al volver de ahí, queda donde la dejaste. Devuelve si cambió lo que
+  // se ve (irA salta sin animar cuando la vista cambió).
   function pestana(p, op){
     op = op || {};
     if (p === 'ia') {
@@ -7062,11 +7141,25 @@
     if (!PEST_NOMBRE[p]) p = 'hoy';
     var antes = PEST.actual, conIA = !!(IA.abierto && iaComoPestana());
     if (conIA) cerrarIA();
-    if (p === antes) {
+    if (p === antes && (p === 'mas' || conIA || op.sinScroll)) {
+      // Con la IA abierta, tocar la pestaña en que estaba solo cierra la IA.
       if (!op.sinScroll && !conIA) { marcarSalto(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
       return false;
     }
-    PEST.scroll[antes] = window.pageYOffset || 0;
+    if (enFlujo(p) && enFlujo(antes)) {
+      if (p !== antes) {
+        PEST.actual = p;
+        aplicarPestana();
+        if (!op.sinUso) marcarUso(PEST_USO[p], 'n');
+        if (p === 'utilidad') utilidadAlDia();
+      }
+      fijarDestino(p);
+      if (!op.sinScroll) irAGrupo(p, !conIA);
+      return false;
+    }
+    // Entre «Más» y las otras tres: cambia lo que se ve.
+    if (enFlujo(antes)) PEST.scroll.flujo = { p: antes, y: window.pageYOffset || 0 };
+    else PEST.scroll[antes] = window.pageYOffset || 0;
     PEST.actual = p;
     aplicarPestana();
     if (!op.sinUso) marcarUso(PEST_USO[p], 'n');
@@ -7075,7 +7168,13 @@
     // Los gráficos que estaban escondidos recién tienen ancho: se redibujan.
     try { window.dispatchEvent(new Event('resize')); } catch (e) {}
     setTimeout(graficosAlFinal, 60);
-    if (!op.sinScroll) { marcarSalto(); window.scrollTo(0, PEST.scroll[p] || 0); }
+    if (enFlujo(p)) fijarDestino(p);
+    if (!op.sinScroll) {
+      var f = PEST.scroll.flujo;
+      if (p === 'mas') { marcarSalto(); window.scrollTo(0, PEST.scroll.mas || 0); }
+      else if (f && f.p === p) { marcarSalto(); window.scrollTo(0, f.y); }
+      else irAGrupo(p, false);
+    }
     return true;
   }
   function irAPestana(id){ return pestana(pestDe(id), { sinScroll: true, sinUso: true }); }
@@ -7156,11 +7255,15 @@
     pintarPendientes();
   }
   function chatVisto(){ try { localStorage.setItem('deus-chat-visto', String(Date.now())); } catch (e) {} contarChatNuevas(); }
-  document.addEventListener('visibilitychange', function(){ if (!document.hidden && panelListo && PEST.actual === 'utilidad') utilidadAlDia(); });
+  // Utilidad está en la misma página que Hoy y Ruleta: al volver al panel se
+  // pone al día aunque no esté a la vista (solo si lo último tiene más de un minuto).
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden && panelListo && enFlujo(PEST.actual)) utilidadAlDia(); });
   try { matchMedia(MQ_MOVIL).addEventListener('change', function(){ pestanaIA(IA.abierto); }); } catch (e) {}
   asignarPestanas();
+  ordenarFlujo();
   document.documentElement.classList.add('pestanas');
   aplicarPestana();
+  window.addEventListener('scroll', alScroll, { passive: true });
 
   // Auto-login si ya hay clave guardada
   if(clave){ modoConectando('Entrando al panel…'); cargar(true); }

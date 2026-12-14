@@ -204,10 +204,13 @@ test('el correo: varita en el asunto, aviso, 24 horas, precio con 10% y cómo da
   assert.match(html, /jueves 12 de noviembre a las 14:00/);
 });
 
-test('el panel tiene el envío 11:11 con confirmación y el servidor lo protege con la clave', () => {
+// «En ruleta saca la sección de 1111» (pedido del dueño, 14-dic-2026): el
+// panel ya no tiene el envío 11:11. Las rutas siguen en el servidor, con clave.
+test('el panel ya no tiene el envío 11:11 y el servidor sigue protegiéndolo con la clave', () => {
   const admin = leer('admin.html');
-  assert.match(admin, /id="promo-1111"/);
-  assert.match(admin, /confirm\('¿Enviar el correo 11:11/);
+  assert.ok(!admin.includes('id="promo-1111"') && !admin.includes('/admin/promo-1111'), 'sin la sección ni sus llamadas');
+  assert.ok(!/function (pintarPromo1111|cargarPromo1111|agregarCorreosPromo|enviarPromo1111)\(/.test(admin), 'sin su lógica');
+  assert.ok(!admin.includes('promo-pegar'), 'sin su CSS');
   const server = leer('server.js');
   for (const ruta of ["app.get('/admin/promo-1111'", "app.post('/admin/promo-1111/enviar'"]) {
     const i = server.indexOf(ruta);

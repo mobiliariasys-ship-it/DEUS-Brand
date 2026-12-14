@@ -10,6 +10,8 @@
 // pendiente se marca en «Más». «Para hacer hoy», la tarjeta de Hoy con lo
 // pendiente, se sacó el mismo día por pedido del dueño, y también el título
 // grande de arriba y la campanita del aviso de ventas («ya sé que es hoy»).
+// Desde el 14-dic-2026 Hoy, Ruleta y Utilidad van seguidas en una sola página
+// y la pestaña marcada sigue a la sección a la vista (ver panel-flujo.test.js).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -48,11 +50,11 @@ const CSS = (() => {
 })();
 const MOVIL = bloque(CSS, '@media(max-width:820px),(max-height:520px) and (pointer:coarse){');
 
-test('en el celular las pestañas van abajo: Hoy, Utilidad, Ruleta, IA DEUS y Más', () => {
+test('en el celular las pestañas van abajo: Hoy, Ruleta, Utilidad, IA DEUS y Más', () => {
   const nav = HTML.match(/<nav class="tabbar" id="tabbar"[^>]*>([\s\S]*?)<\/nav>/);
   assert.ok(nav, 'falta la barra de pestañas');
   const tabs = [...nav[1].matchAll(/<button type="button" class="tb[^"]*" data-tab="([a-z]+)" onclick="pestana\('([a-z]+)'\)"/g)];
-  assert.deepStrictEqual(tabs.map(m => m[1]), ['hoy', 'utilidad', 'ruleta', 'ia', 'mas']);
+  assert.deepStrictEqual(tabs.map(m => m[1]), ['hoy', 'ruleta', 'utilidad', 'ia', 'mas']);
   for (const m of tabs) assert.strictEqual(m[1], m[2], 'cada botón abre su pestaña');
   assert.match(nav[1], /IA DEUS<span class="tb-n" id="tb-ia-n" hidden><\/span>/, 'los mensajes nuevos de la IA, en su pestaña');
   assert.match(nav[1], /Más<span class="tb-n" id="tb-mas-n" hidden><\/span>/, 'los pedidos por enviar, en «Más»');
@@ -63,9 +65,10 @@ test('en el celular las pestañas van abajo: Hoy, Utilidad, Ruleta, IA DEUS y M�
   assert.match(HTML, /<button class="nav-i" onclick="abrirIA\(\)"><span class="ico">🤖<\/span> IA DEUS<\/button>/);
 });
 
-test('cada pestaña muestra solo lo suyo; en el celular se esconden el menú de arriba y la burbuja de la IA', () => {
-  for (const p of ['hoy', 'utilidad', 'ruleta', 'mas']) {
-    assert.ok(CSS.includes('html.p-' + p + ' [data-pest]:not([data-pest="' + p + '"])'), 'pestaña ' + p);
+test('Hoy, Ruleta y Utilidad se ven juntas y «Más» va aparte; en el celular se esconden el menú de arriba y la burbuja de la IA', () => {
+  for (const p of ['hoy', 'ruleta', 'utilidad']) {
+    assert.ok(CSS.includes('html.p-' + p + ' [data-pest="mas"]'), 'con ' + p + ' marcada solo se esconde «Más»');
+    assert.ok(!CSS.includes('html.p-' + p + ' [data-pest]:not('), 'con ' + p + ' marcada se ven las tres');
   }
   assert.match(CSS, /html\.p-mas \[data-pest\]:not\(\[data-pest="mas"\]\)\{display:none!important;\}/);
   // Los atajos («Lo que más usas») eran lo mismo que hoy hacen las pestañas, y
@@ -123,7 +126,7 @@ test('cada bloque del panel queda en su pestaña, sin tocar el orden de las secc
   assert.match(HTML, /<section id="sec-ruleta">/);
   assert.match(HTML, /<section id="sec-pedidos" class="plegable cerrada">/);
   assert.ok(!/<section[^>]* data-pest=/.test(HTML));
-  assert.match(HTML, /asignarPestanas\(\);\s*document\.documentElement\.classList\.add\('pestanas'\);\s*aplicarPestana\(\);/);
+  assert.match(HTML, /asignarPestanas\(\);\s*ordenarFlujo\(\);\s*document\.documentElement\.classList\.add\('pestanas'\);\s*aplicarPestana\(\);\s*window\.addEventListener\('scroll', alScroll, \{ passive: true \}\);/);
 });
 
 // Lo justo para correr pestana() sin navegador.
@@ -137,50 +140,68 @@ function armarPestanas({ movil = false } = {}) {
     marcarUso: (id, t) => r.usos.push(id + ':' + t), aplicarPestana: () => r.aplicada++, pintarMasIndice: () => r.indice++, graficosAlFinal: () => {},
     cargarUtilidad: () => { r.utilidad++; ctx.utilSt.pedida = Date.now(); },
     abrirIA: () => { r.abrirIA++; ctx.IA.abierto = true; }, cerrarIA: () => { r.cerrarIA++; ctx.IA.abierto = false; },
-    iaComoPestana: () => movil, marcarSalto: () => {}
+    iaComoPestana: () => movil, marcarSalto: () => {},
+    irAGrupo: (p, suave) => r.scrolls.push('grupo:' + p + (suave ? ':suave' : ''))
   });
-  vm.runInContext(variable('PEST_NOMBRE') + variable('PEST_USO') + ['pestana', 'irAPestana', 'pestDe', 'utilidadAlDia'].map(extraer).join('\n'), ctx);
+  vm.runInContext(HTML.match(/var FLUJO = \[[^\]]*\];/)[0] + variable('PEST_NOMBRE') + variable('PEST_USO') +
+    ['pestana', 'irAPestana', 'pestDe', 'utilidadAlDia', 'enFlujo', 'fijarDestino'].map(extraer).join('\n'), ctx);
   return { ctx, r, ir: (p, op) => vm.runInContext('pestana(' + JSON.stringify(p) + (op ? ',' + JSON.stringify(op) : '') + ')', ctx) };
 }
 
-test('cambiar de pestaña: cada una recuerda dónde quedó, tocar la misma vuelve arriba y Utilidad se pone al día sola', () => {
+test('Hoy, Ruleta y Utilidad van seguidas: tocar una baja a su comienzo, «Más» recuerda dónde quedó y Utilidad se pone al día sola', () => {
   const { ctx, r, ir } = armarPestanas();
+  // De Hoy a Utilidad: baja suave a su comienzo, sin esconder nada.
   ctx.window.pageYOffset = 500;
-  assert.strictEqual(ir('utilidad'), true);
+  assert.strictEqual(ir('utilidad'), false, 'no cambia lo que se ve');
   assert.strictEqual(ctx.PEST.actual, 'utilidad');
-  assert.strictEqual(ctx.PEST.scroll.hoy, 500);
+  assert.deepStrictEqual(r.scrolls, ['grupo:utilidad:suave']);
   assert.deepStrictEqual(r.usos, ['sec-utilidad:n'], 'cuenta como un salto a Utilidad');
-  assert.strictEqual(r.utilidad, 1, 'Utilidad carga sola al abrirla (pedido #313 de la IA)');
-  assert.deepStrictEqual(r.scrolls, [0], 'parte arriba la primera vez');
-  // Tocar la pestaña en que ya está: vuelve arriba, sin recargar nada.
+  assert.strictEqual(r.utilidad, 1, 'Utilidad carga sola (pedido #313 de la IA)');
+  assert.strictEqual(ctx.PEST.destino, 'utilidad', 'mientras baja, la pestaña no salta por Ruleta');
+  // Tocar la que ya está marcada vuelve a su comienzo, sin recargar ni contar otro salto.
   assert.strictEqual(ir('utilidad'), false);
-  assert.deepStrictEqual(r.scrolls, [0, 'arriba']);
+  assert.deepStrictEqual(r.scrolls, ['grupo:utilidad:suave', 'grupo:utilidad:suave']);
   assert.strictEqual(r.utilidad, 1);
-  // Vuelve a Hoy donde lo dejó.
-  ctx.window.pageYOffset = 120;
-  ir('hoy');
-  assert.strictEqual(r.scrolls.at(-1), 500);
+  assert.strictEqual(r.usos.length, 1);
   // Volver a Utilidad antes de un minuto no la pide de nuevo (no se duplica la consulta)...
+  ir('ruleta');
   ir('utilidad');
-  assert.strictEqual(r.scrolls.at(-1), 120);
   assert.strictEqual(r.utilidad, 1);
-  // ...pero con más de un minuto, sí.
   ir('hoy');
+  assert.strictEqual(r.scrolls.at(-1), 'grupo:hoy:suave', 'Hoy es el comienzo de la página');
+  // ...pero con más de un minuto, sí.
   ctx.utilSt.pedida = ctx.utilSt.leida = Date.now() - 61000;
   ir('utilidad');
   assert.strictEqual(r.utilidad, 2);
-  // «Más» arma su índice al abrirse; algo desconocido vuelve a Hoy.
-  ir('mas');
+  // «Más» es otra vista: arma su índice, parte arriba y al volver queda donde lo dejó.
+  ir('ruleta');
+  ctx.window.pageYOffset = 1800;
+  assert.strictEqual(ir('mas'), true);
   assert.strictEqual(r.indice, 1);
+  assert.strictEqual(r.scrolls.at(-1), 0);
+  ctx.window.pageYOffset = 300;
+  assert.strictEqual(ir('ruleta'), true);
+  assert.strictEqual(r.scrolls.at(-1), 1800, 'vuelve donde estaba');
+  ctx.window.pageYOffset = 1900;
+  ir('mas');
+  assert.strictEqual(r.scrolls.at(-1), 300, '«Más» también recuerda dónde quedó');
+  // Desde «Más» a otra de las tres: a su comienzo, sin animar (la vista cambió).
+  ir('utilidad');
+  assert.strictEqual(r.scrolls.at(-1), 'grupo:utilidad');
+  // Tocar «Más» estando en «Más» vuelve arriba; algo desconocido va a Hoy.
+  ir('mas');
+  ir('mas');
+  assert.strictEqual(r.scrolls.at(-1), 'arriba');
   ir('xx');
   assert.strictEqual(ctx.PEST.actual, 'hoy');
-  // Ir a una sección desde una tarjeta: cambia a su pestaña sin contar otro salto ni mover la pantalla (irA baja a la sección).
+  // Ir a una sección desde una tarjeta: marca su pestaña sin contar otro salto ni mover la pantalla (irA baja a la sección).
   const usos = r.usos.length, scrolls = r.scrolls.length;
-  assert.strictEqual(vm.runInContext("irAPestana('sec-cascada')", ctx), true);
+  assert.strictEqual(vm.runInContext("irAPestana('sec-cascada')", ctx), false, 'entre las tres no cambia lo que se ve: irA baja suave');
   assert.strictEqual(ctx.PEST.actual, 'utilidad');
+  assert.strictEqual(ctx.PEST.destino, 'utilidad');
   assert.strictEqual(r.usos.length, usos);
   assert.strictEqual(r.scrolls.length, scrolls);
-  assert.strictEqual(vm.runInContext("irAPestana('top')", ctx), true);
+  assert.strictEqual(vm.runInContext("irAPestana('top')", ctx), false);
   assert.strictEqual(ctx.PEST.actual, 'hoy');
   // irA pasa primero a la pestaña de la sección y después baja a ella.
   assert.match(extraer('irA'), /var cambio=irAPestana\(id\); if\(t\) t\.scrollIntoView\(\{behavior:cambio\?'auto':'smooth',block:'start'\}\); marcarMenu\(id\);/);
@@ -209,11 +230,11 @@ test('la IA DEUS: en el celular es una pestaña a pantalla completa y se cierra 
   assert.match(extraer('cerrarIA'), /pestanaIA\(false\)/);
 });
 
-test('el menú del PC queda corto: Hoy, Utilidad (con Por mes), Ruleta, IA DEUS y Más con el resto', () => {
+test('el menú del PC queda corto: Hoy, Ruleta, Utilidad (con Por mes), IA DEUS y Más con el resto', () => {
   const lado = HTML.slice(HTML.indexOf('<aside class="sidebar"'), HTML.indexOf('</aside>'));
   const principal = lado.replace(/<div class="nav-grupo[^>]*>[\s\S]*?<\/div>/g, '');
   const botones = s => [...s.matchAll(/<button class="nav-i[^"]*"[^>]*>(?:<span class="ico">[^<]*<\/span>)?\s*([^<]+)<\/button>/g)].map(m => m[1].trim());
-  assert.deepStrictEqual(botones(principal), ['Hoy', 'Utilidad', 'Ruleta', 'IA DEUS', 'Más', 'Excluir mis vistas', 'Salir']);
+  assert.deepStrictEqual(botones(principal), ['Hoy', 'Ruleta', 'Utilidad', 'IA DEUS', 'Más', 'Excluir mis vistas', 'Salir']);
   assert.match(lado, /onclick="irA\('sec-utilidad',this\)"><span class="ico">💰<\/span> Utilidad<\/button>\s*<div class="nav-grupo nav-sub"><button class="nav-i" onclick="irA\('sec-utilmes',this\)"><span class="ico">📅<\/span> Por mes<\/button><\/div>/);
   const grupo = lado.match(/<div class="nav-grupo" id="nav-grupo">([\s\S]*?)<\/div>/)[1];
   assert.deepStrictEqual(botones(grupo), ['Gráficos', 'Checkout', 'Gasto por hora', 'Ads', 'Ideas de anuncios', 'Canales', 'Conducta', 'Convierte',
@@ -375,7 +396,8 @@ test('«Más» en el celular: las secciones de un toque, con lo pendiente bajo s
 test('Utilidad marca cuándo se pidió y cuándo llegó, y se pone al día al volver al panel', () => {
   assert.match(HTML, /utilSt\.pedida = Date\.now\(\);\s*fetch\(BASE\+'\/admin\/utilidad-diaria\?dias='/);
   assert.match(HTML, /utilSt\.leida = Date\.now\(\);/);
-  assert.match(HTML, /document\.addEventListener\('visibilitychange', function\(\)\{ if \(!document\.hidden && panelListo && PEST\.actual === 'utilidad'\) utilidadAlDia\(\); \}\);/);
+  // Utilidad está en la misma página que Hoy y Ruleta: al volver al panel se pone al día.
+  assert.match(HTML, /document\.addEventListener\('visibilitychange', function\(\)\{ if \(!document\.hidden && panelListo && enFlujo\(PEST\.actual\)\) utilidadAlDia\(\); \}\);/);
 });
 
 test('el uso del panel sigue midiéndose con las pestañas', () => {

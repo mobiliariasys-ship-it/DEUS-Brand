@@ -160,7 +160,7 @@ test('servidor y panel: rutas con la clave, el último aviso sale solo y el bot�
   assert.ok(S.includes('rescate_.iniciar(fuentesPromo);'), 'la vuelta diaria y los últimos avisos, cada 10 minutos');
   assert.match(leer('services', 'rescate.js'), /await rescate\(\)\.revisarDiario\(f\); await rescate\(\)\.revisarSegundos\(f\);/);
   const P = leer('admin.html');
-  assert.ok(P.indexOf('id="rescate"') < P.indexOf('id="promo-1111"'), 'antes del correo 11:11');
+  assert.ok(P.indexOf('id="sec-ruleta"') < P.indexOf('id="rescate"'), 'en la sección de la ruleta');
   assert.ok(P.includes('    cargarRescate();\n'));
   assert.ok(P.includes("onclick=\"enviarRescate(this)\""));
   // La tabla de correos cuenta el rescate por su campaña.
