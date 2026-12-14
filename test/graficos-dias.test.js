@@ -40,8 +40,8 @@ function montar(ancho) {
     document: { getElementById: () => canvas, querySelectorAll: () => [] },
     requestAnimationFrame: () => {},
   });
-  vm.runInContext("var charts = {}; var FUENTE_GRAF = 'x'; var COLOR_LINEA = '#f2c14e';\n" +
-    ['dibujarBarras', 'graficosAlFinal', 'arrancarChart', 'frameBarras', 'pct1', 'fmtPct'].map(extraer).join('\n'), c);
+  vm.runInContext("var charts = {}; var FUENTE_GRAF = 'x'; var COLOR_LINEA = '#f2c14e'; var alFinalPedido = 0;\n" +
+    ['dibujarBarras', 'graficosAlFinal', 'pedirGraficosAlFinal', 'arrancarChart', 'frameBarras', 'pct1', 'fmtPct'].map(extraer).join('\n'), c);
   return { textos, run: s => vm.runInContext(s, c) };
 }
 const fechas = Array.from({ length: 30 }, (_, i) => '2026-11-' + String(i + 1).padStart(2, '0'));

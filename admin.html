@@ -591,8 +591,12 @@
   .ia-s{font-size:.62rem;color:#79839b;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .ia-hbtn{margin-left:auto;flex:none;background:#2c313b;border:1px solid #373d4a;color:#c4c7cc;border-radius:9px;padding:5px 9px;font-size:.72rem;cursor:pointer;font-family:inherit;}
   .ia-hbtn:hover,.ia-hbtn[aria-expanded="true"]{border-color:#46b26a;color:#fff;}
-  .ia-close{flex:none;background:none;border:none;color:#778199;font-size:1.5rem;line-height:1;cursor:pointer;padding:0 2px;font-family:inherit;}
+  /* La X mide 44×44 (lo que pide un dedo) sin agrandar el encabezado: era de
+     17×24, pegada al 🧠, y es lo que más se toca en la IA; se fallaba y «se
+     demoraba en cerrar» (dueño, 14-dic-2026). */
+  .ia-close{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-10px -12px -10px 0;border-radius:12px;background:none;border:none;color:#778199;font-size:1.6rem;line-height:1;cursor:pointer;padding:0;font-family:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
   .ia-close:hover{color:#fff;}
+  .ia-close:active{background:rgba(255,255,255,.08);color:#fff;}
   .ia-mem{max-height:46%;overflow-y:auto;padding:12px 15px;background:#1f232a;border-bottom:1px solid #323844;font-size:.74rem;color:#c9ccd2;line-height:1.45;flex-shrink:0;}
   .ia-mem[hidden]{display:none;}
   .ia-mem h4{margin:0 0 6px;font-size:.64rem;letter-spacing:1.2px;text-transform:uppercase;color:#8a93a6;}
@@ -1744,9 +1748,13 @@
   var clave=leerClave();
   var tickets=[];
 
-  function money(n){ return '$'+(Number(n)||0).toLocaleString('es-CL'); }
+  // Números y fechas con un formateador guardado en la misma función:
+  // toLocaleString('es-CL') arma uno nuevo en cada llamada y los gráficos lo
+  // pedían por cada cifra en cada cuadro (14-dic-2026: «optimiza las
+  // velocidades de todo DEUS»). Da exactamente el mismo texto.
+  function money(n){ return '$'+(money.f||(money.f=new Intl.NumberFormat('es-CL'))).format(Number(n)||0); }
   function tiempo(seg){ seg=Number(seg)||0; if(seg<60) return seg+'s'; var m=Math.floor(seg/60), s=seg%60; return m+'m '+(s<10?'0':'')+s+'s'; }
-  function fecha(s){ try{ return new Date(s).toLocaleString('es-CL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(e){ return '—'; } }
+  function fecha(s){ try{ var d=new Date(s); return isNaN(d)?'Invalid Date':(fecha.f||(fecha.f=new Intl.DateTimeFormat('es-CL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))).format(d); }catch(e){ return '—'; } }
 
   // Navegación del sidebar (scroll a la sección + estado activo)
   // Secciones plegables: empiezan cerradas para que el panel muestre primero
@@ -2273,7 +2281,7 @@
 
   function veces(x){
     if(!(x>0)) return '';
-    return (x>=10 ? Math.round(x) : (Math.round(x*10)/10)).toLocaleString('es-CL');
+    return (veces.f||(veces.f=new Intl.NumberFormat('es-CL'))).format(x>=10 ? Math.round(x) : (Math.round(x*10)/10));
   }
 
   function pintarConversion(convAcc, conducta, nComp){
@@ -2725,7 +2733,7 @@
   //  · utilidad y anuncios: con el promedio de 7 días como referencia, sin %
   //    (el gasto de Meta llega por día, no por hora).
   var hoyDatos = null, correosHoyN = null;
-  function fmtPct(n, dec){ return (Number(n)||0).toLocaleString('es-CL', { maximumFractionDigits: dec==null ? 2 : dec }) + '%'; }
+  function fmtPct(n, dec){ var k=dec==null ? 2 : dec, c=fmtPct.f||(fmtPct.f={}); return (c[k]||(c[k]=new Intl.NumberFormat('es-CL', { maximumFractionDigits: k }))).format(Number(n)||0) + '%'; }
   function ponerHTML(id, html){ var e = document.getElementById(id); if (e) e.innerHTML = html; }
   // Línea de tendencia (sin ejes): solo la forma de los últimos días.
   function sparkSVG(arr, color){
@@ -2903,8 +2911,8 @@
   // ruleta: cada correo cuenta una vez, el día que lo dejó por primera vez,
   // sin los códigos generados a mano). `hoy` (AAAA-MM-DD) solo lo pasan los tests.
   function correosPorMomento(personas, conductaPorDia, dias, hoy){
-    var fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' });
-    var diaChile = function(v){ var d = new Date(v); return isNaN(d) ? 'Invalid Date' : fmtDia.format(d); };
+    var dc = correosPorMomento.dc || (correosPorMomento.dc = { f: new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' }), m: Object.create(null), n: 0 });
+    var diaChile = function(v){ var r = dc.m[v]; if (r) return r; var d = new Date(v); if (isNaN(d)) return 'Invalid Date'; if (++dc.n > 50000) { dc.m = Object.create(null); dc.n = 1; } return (dc.m[v] = dc.f.format(d)); };
     var fin = hoy || diaChile(Date.now());
     var base = Date.UTC(+fin.slice(0,4), +fin.slice(5,7)-1, +fin.slice(8,10), 12);
     var enVentana = {};
@@ -2992,8 +3000,8 @@
   // ── Correos de la ruleta de punta a punta (3-dic-2026) ──
   // `hoy` (AAAA-MM-DD) solo lo pasan los tests.
   function correosRuletaEmbudo(personas, conductaPorDia, bajasFechas, dias, hoy){
-    var fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' });
-    var diaChile = function(v){ var d = new Date(v); return isNaN(d) ? 'Invalid Date' : fmtDia.format(d); };
+    var dc = correosRuletaEmbudo.dc || (correosRuletaEmbudo.dc = { f: new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' }), m: Object.create(null), n: 0 });
+    var diaChile = function(v){ var r = dc.m[v]; if (r) return r; var d = new Date(v); if (isNaN(d)) return 'Invalid Date'; if (++dc.n > 50000) { dc.m = Object.create(null); dc.n = 1; } return (dc.m[v] = dc.f.format(d)); };
     var fin = hoy || diaChile(Date.now());
     var base = Date.UTC(+fin.slice(0,4), +fin.slice(5,7)-1, +fin.slice(8,10), 12);
     var enVentana = {};
@@ -3095,14 +3103,19 @@
   function formatoIA(t){
     return esc(t).replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>');
   }
-  function diaCL(d){ return d.toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }); }
+  // Los formateadores se arman una vez y quedan guardados en la función: el
+  // chat pedía tres por mensaje en cada consulta (cada 2,5 a 60 s) y con
+  // cientos de mensajes trababa el panel hasta 1 s (14-dic-2026).
+  function diaCL(d){ return (diaCL.f || (diaCL.f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }))).format(d); }
   function horaIA(iso){
     try {
       var d = new Date(iso);
       if (isNaN(d)) return '';
-      var op = { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false };
-      if (diaCL(d) !== diaCL(new Date())) { op.day = '2-digit'; op.month = '2-digit'; }
-      return d.toLocaleString('es-CL', op);
+      var f = horaIA.f || (horaIA.f = {
+        hoy: new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false }),
+        otro: new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false, day: '2-digit', month: '2-digit' })
+      });
+      return (diaCL(d) !== diaCL(new Date()) ? f.otro : f.hoy).format(d);
     } catch(e){ return ''; }
   }
   function haceIA(iso){
@@ -3532,6 +3545,29 @@
     cargarAsistente();
   }
   // porTamano: la ventana se achicó y ya no cabe al lado (no cambia la preferencia).
+  // Con el teclado abierto en el celular, la IA a pantalla completa se ajusta a
+  // lo que queda a la vista. El iPhone no achica la pantalla con el teclado:
+  // corre la vista hacia abajo, y el encabezado con la X quedaba arriba, fuera
+  // de la pantalla (al enviar, el teclado sigue abierto); para cerrar había que
+  // bajar el teclado primero (dueño, 14-dic-2026: «la x de la IA DEUS se
+  // demora en cerrar»).
+  function ajustarIATeclado(){
+    var p = document.getElementById('ia-panel'), vv = window.visualViewport;
+    if (!p) return;
+    var alto = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0);
+    var teclado = !!vv && IA.abierto && iaComoPestana() && alto - vv.height > 80;
+    if (!teclado) {
+      if (p.style.height) { p.style.height = ''; p.style.bottom = ''; p.style.transform = ''; }
+      return;
+    }
+    p.style.bottom = 'auto';
+    p.style.height = Math.round(vv.height) + 'px';
+    p.style.transform = 'translateY(' + Math.round(vv.offsetTop) + 'px)';
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', ajustarIATeclado);
+    window.visualViewport.addEventListener('scroll', ajustarIATeclado);
+  }
   function cerrarIA(porTamano){
     if (typeof CALIF !== 'undefined' && CALIF.donde === 'ia') cerrarCalif();
     var p = document.getElementById('ia-panel');
@@ -3540,6 +3576,7 @@
     IA.abierto = false;
     IA.fija = false;
     IA.sobre = false;
+    ajustarIATeclado();
     document.documentElement.classList.remove('ia-abierta', 'ia-fija', 'ia-escribe');
     pestanaIA(false);
     if (eraFija) { if (porTamano !== true) guardarPrefFijaIA(false); window.dispatchEvent(new Event('resize')); }
@@ -3832,7 +3869,7 @@
       });
     }
     arrancarChart(id);
-    graficosAlFinal();
+    pedirGraficosAlFinal();
   }
   // Gráficos más anchos que la pantalla (en el celular se deslizan de lado):
   // parten mostrando lo más nuevo, a la derecha (pedido del dueño, 2-dic-2026:
@@ -3845,10 +3882,18 @@
       c.scrollLeft = c.scrollWidth; c.dataset.alFinal = '1';
     });
   }
+  // Una vez por cuadro: graficosAlFinal lee el ancho de todos los gráficos y,
+  // llamado por cada gráfico dibujado en medio de un repintado, obligaba a
+  // recalcular la página entera decenas de veces seguidas (14-dic-2026).
+  var alFinalPedido = 0;
+  function pedirGraficosAlFinal(){
+    if (alFinalPedido) return;
+    alFinalPedido = requestAnimationFrame(function(){ alFinalPedido = 0; graficosAlFinal(); }) || 1;
+  }
   // Al abrir una sección plegada o al cambiar el tamaño, el gráfico recién
   // tiene ancho: ahí se acomoda (los de anuncios se dibujan en su propio código).
   if (window.ResizeObserver) {
-    var obsGraficos = new ResizeObserver(function(){ graficosAlFinal(); });
+    var obsGraficos = new ResizeObserver(function(){ pedirGraficosAlFinal(); });
     Array.prototype.forEach.call(document.querySelectorAll('.chart-container,.ctr-scroll'), function(c){ obsGraficos.observe(c); });
   }
   // Vuelve a poner en marcha la animacion de un canvas ya dibujado (se usa al
@@ -3877,6 +3922,13 @@
     // las cifras quedaban a la mitad de su tamaño y borrosas.
     var dpr=window.devicePixelRatio||1;
     var w=canvas.clientWidth||820, h=canvas.clientHeight||210;
+    // Si nada cambió desde el último dibujo terminado (datos, opciones, tamaño,
+    // letra y el mismo lienzo), no se dibuja de nuevo: el panel llama a
+    // dibujarBarras en cada refresco y cada gráfico se redibujaba igual
+    // (14-dic-2026: «optimiza las velocidades de todo DEUS»).
+    var firma=null;
+    try{ firma=w+'x'+h+'@'+dpr+'|'+st.colorBase+'|'+(document.fonts?document.fonts.status:'')+'|'+JSON.stringify(st.datos)+JSON.stringify(st.opts); }catch(e){}
+    if(firma && firma===st.dibujado && canvas===st.lienzo){ st.corriendo=false; return; }
     if(canvas.width!==Math.round(w*dpr) || canvas.height!==Math.round(h*dpr)){
       canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
     }
@@ -4006,7 +4058,7 @@
         for(var pi=0;pi<n;pi++){
           if(ln[pi]==null) continue;
           // pctDec: siempre esa cantidad de decimales (0,90% y no 0,9%), para que la fila se lea pareja.
-          var tx=st.opts.pctDec ? (Number(ln[pi])||0).toLocaleString('es-CL', { minimumFractionDigits: st.opts.pctDec, maximumFractionDigits: st.opts.pctDec })+'%' : pct1(ln[pi]), cxR=padX+pi*(barW+gap)+barW/2;
+          var tx=st.opts.pctDec ? ((frameBarras.fd||(frameBarras.fd={}))[st.opts.pctDec]||(frameBarras.fd[st.opts.pctDec]=new Intl.NumberFormat('es-CL', { minimumFractionDigits: st.opts.pctDec, maximumFractionDigits: st.opts.pctDec }))).format(Number(ln[pi])||0)+'%' : pct1(ln[pi]), cxR=padX+pi*(barW+gap)+barW/2;
           // Como su barra: tenue si el día tuvo muy pocas visitas, y apagado si
           // hay días elegidos y este no es uno de ellos.
           ctx.globalAlpha=(st.datos[pi].tenue?0.45:1)*((!haySel || st.opts.sel[st.datos[pi].fecha])?1:0.35);
@@ -4024,7 +4076,7 @@
         ctx.restore();
       }
     }
-    if(quieto){ st.corriendo=false; return; }
+    if(quieto){ st.corriendo=false; st.dibujado=firma; st.lienzo=canvas; return; }
     requestAnimationFrame(function(){ frameBarras(id); });
   }
 
@@ -4067,12 +4119,13 @@
   // (quien vuelve a girar no suma de nuevo). Los códigos generados a mano no
   // son gente que dejó su correo. `hoy` (YYYY-MM-DD) solo lo pasan los tests.
   function correosPorDia(personas, dias, hoy){
-    // Un formateador por llamada: toLocaleDateString con opciones arma uno
-    // nuevo en CADA fecha y, con ~3.300 giros, el repintado de Ruleta tardaba
-    // segundos y el celular dejaba partes sin pintar (14-dic-2026). Igual en
-    // las demás cuentas de la ruleta.
-    var fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' });
-    var diaChile = function(v){ var d = new Date(v); return isNaN(d) ? 'Invalid Date' : fmtDia.format(d); };
+    // Un solo formateador, guardado en la función, y el día de cada fecha se
+    // recuerda: toLocaleDateString con opciones arma un formateador nuevo en
+    // CADA fecha y, con ~3.300 giros, el repintado de Ruleta tardaba segundos;
+    // el celular dejaba partes sin pintar (14-dic-2026). Igual en las demás
+    // cuentas de la ruleta (las mismas fechas vuelven cada 5 s).
+    var dc = correosPorDia.dc || (correosPorDia.dc = { f: new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' }), m: Object.create(null), n: 0 });
+    var diaChile = function(v){ var r = dc.m[v]; if (r) return r; var d = new Date(v); if (isNaN(d)) return 'Invalid Date'; if (++dc.n > 50000) { dc.m = Object.create(null); dc.n = 1; } return (dc.m[v] = dc.f.format(d)); };
     var primera = {};
     (personas||[]).forEach(function(p){
       if(!p || p.manual || !p.fecha) return;
@@ -4096,8 +4149,8 @@
   // contra el día completo de ayer, en la mañana siempre daría una baja.
   // También el total de ayer completo.
   function correosHoyVsAyer(personas, ahoraMs){
-    var fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' });
-    var diaChile = function(v){ var d = new Date(v); return isNaN(d) ? 'Invalid Date' : fmtDia.format(d); };
+    var dc = correosHoyVsAyer.dc || (correosHoyVsAyer.dc = { f: new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' }), m: Object.create(null), n: 0 });
+    var diaChile = function(v){ var r = dc.m[v]; if (r) return r; var d = new Date(v); if (isNaN(d)) return 'Invalid Date'; if (++dc.n > 50000) { dc.m = Object.create(null); dc.n = 1; } return (dc.m[v] = dc.f.format(d)); };
     var ahora = ahoraMs || Date.now(), hoy = diaChile(ahora), ayer = diaChile(ahora - 86400000);
     var primera = {};
     (personas||[]).forEach(function(p){
@@ -4143,8 +4196,8 @@
   function kpisRuleta(personas, convDias, ahoraMs){
     var DIA = 86400000, ahora = ahoraMs || Date.now();
     var ms = function(v){ if (v == null || v === '') return null; var t = typeof v === 'number' ? v : Date.parse(v); return isNaN(t) ? null : t; };
-    var fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' });
-    var diaChile = function(v){ var d = new Date(v); return isNaN(d) ? 'Invalid Date' : fmtDia.format(d); };
+    var dc = kpisRuleta.dc || (kpisRuleta.dc = { f: new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' }), m: Object.create(null), n: 0 });
+    var diaChile = function(v){ var r = dc.m[v]; if (r) return r; var d = new Date(v); if (isNaN(d)) return 'Invalid Date'; if (++dc.n > 50000) { dc.m = Object.create(null); dc.n = 1; } return (dc.m[v] = dc.f.format(d)); };
     var hoy = diaChile(ahora), base = Date.UTC(+hoy.slice(0,4), +hoy.slice(5,7)-1, +hoy.slice(8,10), 12);
     var dias = function(de, a){ var d = {}; for (var i = de; i <= a; i++) d[new Date(base - i*DIA).toISOString().slice(0,10)] = 1; return d; };
     var sem = dias(0, 6), ant = dias(7, 13), mes = dias(0, 29);
@@ -6598,7 +6651,7 @@
   var GH_HOY = '#1ec8f0', GH_PROM = '#9a9a9a', GH_VENTA = '#8fce4a';
   function pad2(n){ return (n < 10 ? '0' : '') + n; }
   function cpmDe(g, i){ return i ? g / i * 1000 : 0; }
-  function moneyK(n){ n = Number(n) || 0; return n >= 1000 ? '$' + (Math.round(n / 100) / 10).toLocaleString('es-CL') + 'k' : '$' + Math.round(n); }
+  function moneyK(n){ n = Number(n) || 0; return n >= 1000 ? '$' + (moneyK.f||(moneyK.f=new Intl.NumberFormat('es-CL'))).format(Math.round(n / 100) / 10) + 'k' : '$' + Math.round(n); }
   function sumaDe(l, k){ return l.reduce(function(a, x){ return a + (Number(x[k]) || 0); }, 0); }
 
   function cargarGastoHora(forzar){
@@ -6741,7 +6794,7 @@
   // Ads Manager (Meta): se actualiza solo cada UNA HORA (ver el setInterval al
   // final) y con el botón "Actualizar"; no cada 5s como el resto del panel,
   // para no gastar el rate limit de Meta.
-  function money0(n){ return '$'+Math.round(Number(n)||0).toLocaleString('es-CL'); }
+  function money0(n){ return '$'+(money0.f||(money0.f=new Intl.NumberFormat('es-CL'))).format(Math.round(Number(n)||0)); }
   var adsLeido = 0;   // cuándo se pidió por última vez todo lo de Meta
   function marcarAct(id){
     var el = document.getElementById(id); if(!el) return;
@@ -6782,8 +6835,8 @@
   }
   // Vertical (una métrica por fila) en vez de la tabla horizontal de Meta Ads
   // Manager — más fácil de leer de un vistazo para decidir qué ajustar.
-  function pct1(n){ return (Math.round((Number(n)||0)*10)/10).toLocaleString('es-CL')+'%'; }
-  function num0(n){ return Math.round(Number(n)||0).toLocaleString('es-CL'); }
+  function pct1(n){ return (pct1.f||(pct1.f=new Intl.NumberFormat('es-CL'))).format(Math.round((Number(n)||0)*10)/10)+'%'; }
+  function num0(n){ return (num0.f||(num0.f=new Intl.NumberFormat('es-CL'))).format(Math.round(Number(n)||0)); }
   function mtr(lbl, val, cls){ return '<div class="mtr-row'+(cls?(' '+cls):'')+'"><div class="mtr-lbl">'+lbl+'</div><div class="mtr-val'+(cls==='total'?' hi':'')+'">'+val+'</div></div>'; }
 
   function pintarAds(campañas){
@@ -6875,7 +6928,8 @@
   // (services/uso-panel.js). «Restablecer» lo borra y vuelve a como venía.
   var USO_CLAVE='deus-uso-panel', USO_DIAS=21, usoSucio=false, usoEnviado=0;
   var USO=(function(){ try{ var u=JSON.parse(localStorage.getItem(USO_CLAVE)||'null'); if(u&&u.dias&&typeof u.dias==='object') return u; }catch(e){} return {dias:{}}; })();
-  function hoyUso(){ try{ return new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}); }catch(e){ return new Date().toISOString().slice(0,10); } }
+  // Se llama en cada toque y cada cuadro de scroll: el formateador va guardado (14-dic-2026).
+  function hoyUso(){ try{ return (hoyUso.f||(hoyUso.f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago'}))).format(new Date()); }catch(e){ return new Date().toISOString().slice(0,10); } }
   function diaUso(){
     var f=hoyUso(), d=USO.dias[f];
     if(!d){ d=USO.dias[f]={s:{}}; var ks=Object.keys(USO.dias).sort(); while(ks.length>USO_DIAS) delete USO.dias[ks.shift()]; }

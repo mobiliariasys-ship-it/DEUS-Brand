@@ -41,8 +41,27 @@ test('los gráficos que no caben parten mostrando el final, una sola vez', () =>
 
 test('se acomodan al dibujar, al abrir una sección plegada y cuando cambia el tamaño', () => {
   const dib = extraer('dibujarBarras');
-  assert.match(dib, /arrancarChart\(id\);\s*graficosAlFinal\(\);/, 'al dibujar vistas, ventas, conversión y correos');
+  // Al dibujar y al cambiar el tamaño se pide para el próximo cuadro (una sola
+  // vez aunque se dibujen muchos gráficos seguidos, ver el test de abajo).
+  assert.match(dib, /arrancarChart\(id\);\s*pedirGraficosAlFinal\(\);/, 'al dibujar vistas, ventas, conversión y correos');
   assert.match(extraer('plegar'), /setTimeout\(graficosAlFinal, 60\)/, 'al abrir una plegada (anuncios)');
-  assert.match(HTML, /new ResizeObserver\(function\(\)\{ graficosAlFinal\(\); \}\)/);
+  assert.match(HTML, /new ResizeObserver\(function\(\)\{ pedirGraficosAlFinal\(\); \}\)/);
   assert.ok(!HTML.includes('cajaCorreos'), 'sin el arreglo particular del gráfico de correos');
+});
+
+// «Optimiza las velocidades de todo DEUS» (14-dic-2026): graficosAlFinal lee
+// el ancho de cada gráfico, y llamado por cada gráfico dibujado en medio de
+// un repintado obligaba a recalcular la página entera decenas de veces.
+test('dibujar muchos gráficos seguidos pide acomodarlos UNA vez, en el próximo cuadro', () => {
+  const cuadros = [];
+  let veces = 0;
+  const ctx = vm.createContext({ requestAnimationFrame: f => { cuadros.push(f); return cuadros.length; }, graficosAlFinal: () => veces++ });
+  vm.runInContext(HTML.match(/var alFinalPedido = 0;/)[0] + extraer('pedirGraficosAlFinal'), ctx);
+  vm.runInContext('pedirGraficosAlFinal(); pedirGraficosAlFinal(); pedirGraficosAlFinal();', ctx);
+  assert.strictEqual(cuadros.length, 1, 'un solo cuadro pedido');
+  assert.strictEqual(veces, 0, 'nada se lee en medio del repintado');
+  cuadros[0]();
+  assert.strictEqual(veces, 1);
+  vm.runInContext('pedirGraficosAlFinal();', ctx);
+  assert.strictEqual(cuadros.length, 2, 'después del cuadro se puede pedir otra vez');
 });

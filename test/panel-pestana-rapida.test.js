@@ -30,7 +30,7 @@ function armarCierre() {
     IA: { abierto: true, fija: false },
     document: { getElementById: () => ({ classList: { remove() {} } }), documentElement: { classList: { remove() {} } } },
     window: { dispatchEvent() {} }, Event: function Event() {},
-    pestanaIA() {}, guardarPrefFijaIA() {}, programarIA() {},
+    pestanaIA() {}, guardarPrefFijaIA() {}, programarIA() {}, ajustarIATeclado() {},
     pintarSiCambio: d => r.pintados.push(d), cargarChats: () => r.chats++,
     setTimeout: (f, ms) => r.timers.push({ f, ms })
   });
