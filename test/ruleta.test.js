@@ -101,7 +101,9 @@ test('premio a la vista y opción B: los dos premios en el título y «Girar y p
   // 7vw, en un celular de 360 px la banda se salía de la tarjeta.
   assert.match(HTML, /\.rl-tit-dos \.rl-tit2\{[^}]*font-size:min\(28px,calc\(\(100vw - 116px\) \/ 10\.5\)\);white-space:nowrap;\}/);
   assert.match(HTML, /\.rl-tit3\{[^}]*white-space:nowrap;\}/);
-  assert.ok(fn.includes("'🎁 2 premios por visitarnos'"));
+  // «Un solo premio por correo» (pedido del dueño, 15-dic-2026): ya no dice «2 premios».
+  assert.ok(fn.includes("'🎁 Un premio por visitarnos'"));
+  assert.ok(!fn.includes('2 premios'));
   const rueda = fn.indexOf('rueda(rot)'), form = fn.indexOf(`'<form class="rl-form"`), no = fn.indexOf('id="rl-no"');
   assert.ok(rueda > 0 && form > rueda && no > form, 'el orden debe ser rueda, correo y «No, gracias»');
   assert.ok(!fn.includes('sorteo +') && !fn.includes('rl-sb'), 'volvió el recuadro del sorteo bajo el botón');
@@ -808,4 +810,14 @@ test('la página ofrece otro lanzamiento a quien giró y no usó su premio', () 
   assert.ok(HTML.includes('rueda(rot, undefined, gajoApagado)'));
   // Los nombres de los eventos caben en lo que acepta el panel (24 caracteres).
   for (const ev of ['ruleta-otro-ofrecido', 'ruleta-otro-checkout', 'ruleta-otro-giro', 'ruleta-otro-usar']) assert.ok(ev.length <= 24);
+});
+
+test('un solo premio por correo (15-dic-2026): la página ya no ofrece otro lanzamiento y el servidor lo rechaza', () => {
+  assert.ok(HTML.includes('var OTRO_LANZAMIENTO = false;'));
+  const f = HTML.slice(HTML.indexOf('function puedeOtroLanzamiento'), HTML.indexOf('function pantallaOtroLanzamiento'));
+  assert.match(f, /if \(!OTRO_LANZAMIENTO\) return false;/);
+  assert.ok(HTML.includes("if (!d || !d.ok || !OTRO_LANZAMIENTO) return;"), 'al volver no queda esperando ofrecerlo');
+  const src = leer('server.js');
+  const ep = src.slice(src.indexOf("app.post('/ruleta/otra'"));
+  assert.match(ep.slice(0, 900), /process\.env\.RULETA_OTRO !== 'si'\) return res\.status\(410\)/);
 });

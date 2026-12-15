@@ -2087,6 +2087,7 @@ window.NAVIDAD = { fin: '2026-12-26T03:00:00Z', llegaHasta: '2026-12-22T03:00:00
 /* Sin nieve cayendo (pedido del dueño, 15-dic-2026): queda solo la nieve de los bordes. */
 .nv-llega{display:flex;align-items:center;gap:8px;margin:9px 0 0;padding:8px 11px;border-radius:11px;font-size:.72rem;line-height:1.3;font-weight:600;letter-spacing:.2px;background:linear-gradient(90deg,rgba(226,183,102,.16),rgba(226,183,102,.05));border:1px solid rgba(226,183,102,.38);color:#f6e2a8;}
 .nv-llega b{font-weight:800;}
+.nv-llega .nv-caja{flex:none;width:46px;height:46px;object-fit:cover;object-position:center 70%;border-radius:8px;border:1px solid rgba(226,183,102,.5);background:#efece6;}
 .nv-llega small{display:block;font-size:.62rem;font-weight:500;color:#c9b98f;margin-top:2px;}
 .nv-mono{position:absolute;z-index:6;width:86px;height:86px;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35));}
 .nv-mono svg{width:100%;height:100%;display:block;}
@@ -2992,7 +2993,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   function pantallaInicio(segunda) {
     gajoApagado = -1;
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
-      '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad · 2 premios' : '🎁 2 premios por visitarnos') + '</span>' +
+      '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad' : '🎁 Un premio por visitarnos') + '</span>' +
       '<div class="rl-tit rl-tit-dos"><span class="rl-tit2"><span>Gana una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp" width="33" height="52" alt="" aria-hidden="true" decoding="async"></span>' +
       '<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +
       '<div class="rl-kick">Sorteo de ' + nombreMes(mesActual()) + '</div>' +
@@ -3340,7 +3341,12 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // lo permite una vez por correo y pide el código del primer giro (ver
   // otroLanzamiento en services/ruleta.js).
   function armarOtroLanzamiento(codigo) { codigoVivo = codigo; desde = Date.now(); }
+  // Un solo premio por correo (pedido del dueño, 15-dic-2026: «que sea un solo premio por correo, ya
+  // no hagamos las dos tiradas»): ya no se ofrece el otro lanzamiento. Los pares que ya existían
+  // siguen sirviendo hasta que venzan.
+  var OTRO_LANZAMIENTO = false;
   function puedeOtroLanzamiento(e) {
+    if (!OTRO_LANZAMIENTO) return false;
     if (!e.codigo || !e.email || e.codigo !== codigoVivo || e.usado || e.otro) return false;
     if (!(Date.now() < Date.parse(e.vence))) return false;
     // Con OTRO código aplicado en el checkout (p. ej. uno que regaló el dueño), no.
@@ -3398,7 +3404,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (d && (d.error === 'usado' || d.error === 'par-usado')) { var est = leer(); est.usado = true; guardar(est); return; }
-        if (!d || !d.ok) return;
+        if (!d || !d.ok || !OTRO_LANZAMIENTO) return;
         armarOtroLanzamiento(e.codigo);
         var giro = e.giroEn || (Date.parse(e.vence) - 48 * 60 * 60 * 1000);
         if (Date.now() - giro < VUELTA_MS) return;
@@ -4061,8 +4067,22 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     if (!ben) return;
     var d = document.createElement('div');
     d.className = 'nv-llega';
-    d.innerHTML = '<span aria-hidden="true">🎄</span><span><b>Llega antes de Navidad</b> si compras antes del <b>' + FECHA_LARGA + '</b><small>A todo Chile menos Aysén y Magallanes, por Starken</small></span>';
+    // La caja DEUS que se abre (img/sorteo-caja.*, 4 s, ~40 KB) en lugar del 🎄 (pedido del dueño,
+    // 15-dic-2026): se abre una vez cuando el recuadro se ve y queda abierta mostrando la banda.
+    var quieta = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var caja = quieta ? '<img class="nv-caja" src="img/sorteo-caja-final.webp" alt="" aria-hidden="true">'
+      : '<video class="nv-caja" muted playsinline preload="metadata" poster="img/sorteo-caja-inicio.webp" aria-hidden="true">' +
+        '<source src="img/sorteo-caja.webm" type="video/webm"><source src="img/sorteo-caja.mp4" type="video/mp4"></video>';
+    d.innerHTML = caja + '<span><b>Llega antes de Navidad</b> si compras antes del <b>' + FECHA_LARGA + '</b><small>A todo Chile menos Aysén y Magallanes, por Starken</small></span>';
     ben.parentNode.insertBefore(d, ben.nextSibling);
+    var v = d.querySelector('video.nv-caja');
+    if (!v) return;
+    var abrir = function () { try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (x) {} };
+    if (!('IntersectionObserver' in window)) { abrir(); return; }
+    var io = new IntersectionObserver(function (es) {
+      if (es.some(function (x) { return x.isIntersecting; })) { io.disconnect(); abrir(); }
+    }, { threshold: 0.6 });
+    io.observe(d);
   }
   function resto() {
     nieveSobre('precio', document.querySelector('.buybox'), { alto: 9, labio: 3, grumo: 3.6, semilla: 31, izq: 9, der: 9 });

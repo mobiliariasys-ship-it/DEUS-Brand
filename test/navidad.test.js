@@ -67,3 +67,14 @@ test('la nieve sale con la página: no espera al «load» y lo animado no está 
   assert.ok(!SRC.includes('nv-nevada') && !/function nevada\(/.test(SRC), 'volvió la nieve que cae');
   assert.match(js, /function ponerNieve\(/, 'la nieve de los bordes se queda');
 });
+
+test('el recuadro «Llega antes de Navidad» lleva la caja DEUS que se abre en vez del 🎄', () => {
+  const fs = require('fs'), path = require('path');
+  const h = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const f = h.slice(h.indexOf('function llega()'), h.indexOf('function resto()'));
+  assert.ok(f.includes('img/sorteo-caja.webm') && f.includes('img/sorteo-caja.mp4') && f.includes('img/sorteo-caja-final.webp'));
+  assert.ok(!f.includes('🎄</span>'), 'volvió el árbol en el recuadro');
+  assert.match(f, /IntersectionObserver/);
+  assert.match(h, /\.nv-llega \.nv-caja\{/);
+});
+
