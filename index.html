@@ -3908,6 +3908,8 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   //    o.alto: alto del montón sobre el borde (0 = alero) · o.labio: cuánto baja por delante
   //    o.grumo: hondo de los grumos · o.carambanos: prob. por grumo · o.largoC / o.anchoC: [min,max]
   //    o.gotean: cuántos carámbanos gotean · o.chispas: destellos · o.oro: reflejos dorados
+  //    Desde el 15-dic-2026 (pedido del dueño: «deja solo la nieve y pequeños copos, saca el hielo
+  //    derritiéndose») ninguna pieza lleva carámbanos ni gotas: solo nieve y sus copitos (chispas).
   function nieve(W, o) {
     var R = azar(o.semilla || 7), id = 'nvn' + (++uid);
     var A = o.alto || 0, lab = o.labio == null ? 2.5 : o.labio, G = o.grumo || 3.5;
@@ -4034,7 +4036,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   function foto() {
     var gal = document.getElementById('galSlider'), det = document.querySelector('.detail');
     if (!gal || !det) return;
-    nieveSobre('foto', gal, { alto: 10, labio: 3, grumo: 4, carambanos: 0.5, largoC: [6, 19], gotean: 2, semilla: 23, izq: 3, der: 3 }, det);
+    nieveSobre('foto', gal, { alto: 10, labio: 3, grumo: 4, semilla: 23, izq: 3, der: 3 }, det);
     quitar('mono');
     var g = gal.getBoundingClientRect(), d = det.getBoundingClientRect();
     var m = document.createElement('div'); m.className = 'nv-mono'; m.setAttribute('aria-hidden', 'true'); m.innerHTML = mono();
@@ -4044,7 +4046,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   function alero() {
     var bar = document.getElementById('offer-bar');
     if (!bar) return;
-    nieveSobre('alero', bar, { alero: true, labio: 4.6, grumo: 4.8, carambanos: movil ? 0.55 : 0.32, largoC: [6, 22], anchoC: [3.2, 5.6], gotean: movil ? 3 : 5, chispas: movil ? 6 : 14, semilla: 7 });
+    nieveSobre('alero', bar, { alero: true, labio: 4.6, grumo: 4.8, chispas: movil ? 6 : 14, semilla: 7 });
   }
   function plazo() {
     if (!html.classList.contains('nav-llega')) return;
@@ -4063,10 +4065,10 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     ben.parentNode.insertBefore(d, ben.nextSibling);
   }
   function resto() {
-    nieveSobre('precio', document.querySelector('.buybox'), { alto: 9, labio: 3, grumo: 3.6, carambanos: 0.34, largoC: [4, 10], gotean: 1, semilla: 31, izq: 9, der: 9 });
-    nieveSobre('compra', document.getElementById('stickyBuy'), { alto: 7, labio: 2.4, grumo: 2.6, carambanos: 0, semilla: 41 });
+    nieveSobre('precio', document.querySelector('.buybox'), { alto: 9, labio: 3, grumo: 3.6, semilla: 31, izq: 9, der: 9 });
+    nieveSobre('compra', document.getElementById('stickyBuy'), { alto: 7, labio: 2.4, grumo: 2.6, semilla: 41 });
     var tab = document.getElementById('ruleta-tab');
-    nieveSobre('pestana', tab && !tab.hidden ? tab : null, { alto: 6, labio: 2, grumo: 2.4, carambanos: 0.3, largoC: [3, 8], anchoC: [2.2, 3.4], semilla: 3, der: 9, chispas: 1 });
+    nieveSobre('pestana', tab && !tab.hidden ? tab : null, { alto: 6, labio: 2, grumo: 2.4, semilla: 3, der: 9, chispas: 1 });
   }
 
   // El checkout: solo una capa fina de nieve sobre el borde de arriba, sin carámbanos ni destellos
@@ -4077,7 +4079,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     var m = document.querySelector('.checkout-modal');
     if (!m || !m.offsetWidth || (piezas.checkout && piezas.checkout.parentNode === m && anchoCo === m.offsetWidth)) return;
     anchoCo = m.offsetWidth;
-    nieveSobre('checkout', m, { alto: 7, labio: 2.4, grumo: 3, carambanos: 0, chispas: 0, semilla: 31, izq: 6, der: 6 });
+    nieveSobre('checkout', m, { alto: 7, labio: 2.4, grumo: 3, chispas: 0, semilla: 31, izq: 6, der: 6 });
   }
   function alTerminar() {
     resto();
@@ -4091,7 +4093,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   function decorarRuleta(card) {
     if (!card || card.querySelector('.nv-deco')) return;
     var br = document.createElement('div'); br.className = 'nv-brillo-card'; card.insertBefore(br, card.firstChild);
-    var c = ponerNieve(card, { alero: true, labio: 6, grumo: 6, carambanos: 0.6, largoC: [7, 24], anchoC: [3.4, 6], gotean: 3, chispas: 5, oro: true, semilla: 9 });
+    var c = ponerNieve(card, { alero: true, labio: 6, grumo: 6, chispas: 5, oro: true, semilla: 9 });
     if (c) { c.classList.add('nv-arriba'); c.style.top = '0px'; }
     var tag = card.querySelector('.rl-tag');
     if (tag && tag.firstChild && tag.firstChild.nodeType === 3) tag.firstChild.nodeValue = tag.firstChild.nodeValue.replace('🎁', '🎄');
