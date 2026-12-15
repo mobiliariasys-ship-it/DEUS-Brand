@@ -2084,19 +2084,7 @@ window.NAVIDAD = { fin: '2026-12-26T03:00:00Z', llegaHasta: '2026-12-22T03:00:00
 @keyframes nvChispa{0%,100%{opacity:0;transform:scale(.2) rotate(0deg)}40%{opacity:1;transform:scale(1) rotate(25deg)}70%{opacity:0;transform:scale(.4) rotate(45deg)}}
 .nv-destello{position:absolute;width:1.6px;height:3px;border-radius:1px;background:#fff;opacity:0;animation:nvDestello var(--d,5s) ease-in var(--dl,0s) infinite;}
 @keyframes nvDestello{0%,55%{opacity:0;transform:translateY(0)}64%{opacity:.95}100%{opacity:0;transform:translateY(calc(var(--l) * 1px))}}
-/* La nevada va sobre las barras de vidrio (z 900-950): si pasara por detrás, su desenfoque se
-   recalcularía en cada cuadro. Mientras la ruleta está abierta no nieva. */
-.nv-nevada{position:fixed;inset:0;pointer-events:none;z-index:955;overflow:hidden;contain:strict;}
-html.nv-ruleta .nv-nevada{display:none;}
-.nv-nevada span{position:absolute;top:-24px;left:var(--x);width:var(--s);height:var(--s);opacity:var(--o);animation:nvCae var(--d) linear var(--dl) infinite;will-change:transform;}
-.nv-nevada i{display:block;width:100%;height:100%;animation:nvVaiven var(--v) ease-in-out var(--dl) infinite alternate;}
-@keyframes nvCae{from{transform:translate3d(0,-4vh,0)}to{transform:translate3d(0,108vh,0)}}
-@keyframes nvVaiven{from{transform:translateX(calc(var(--a) * -1))}to{transform:translateX(var(--a))}}
-.nv-c-lejos i{border-radius:50%;background:radial-gradient(circle,#fff 0 38%,rgba(255,255,255,0) 72%);}
-.nv-c-medio i{border-radius:50%;background:radial-gradient(circle,#fff 0 44%,rgba(232,244,255,.75) 58%,rgba(255,255,255,0) 74%);}
-.nv-c-cerca i{border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95) 0 22%,rgba(255,255,255,.55) 42%,rgba(240,248,255,.18) 60%,rgba(255,255,255,0) 72%);}
-.nv-c-cristal svg{display:block;width:100%;height:100%;overflow:visible;animation:nvGira var(--g,9s) linear infinite;}
-@keyframes nvGira{to{transform:rotate(360deg)}}
+/* Sin nieve cayendo (pedido del dueño, 15-dic-2026): queda solo la nieve de los bordes. */
 .nv-llega{display:flex;align-items:center;gap:8px;margin:9px 0 0;padding:8px 11px;border-radius:11px;font-size:.72rem;line-height:1.3;font-weight:600;letter-spacing:.2px;background:linear-gradient(90deg,rgba(226,183,102,.16),rgba(226,183,102,.05));border:1px solid rgba(226,183,102,.38);color:#f6e2a8;}
 .nv-llega b{font-weight:800;}
 .nv-llega small{display:block;font-size:.62rem;font-weight:500;color:#c9b98f;margin-top:2px;}
@@ -2143,7 +2131,7 @@ html.nvr-oro .rl-col.on .ck{background-color:#e2b766;}
 html.nvr-oro .rl-cod{border-color:rgba(240,208,138,.55);background:rgba(226,183,102,.07);}
 html.nvr-oro .rl-flota-chispas i{background:linear-gradient(90deg,rgba(226,183,102,0),#fff1c7 45%,#e2b766);box-shadow:0 0 6px 1px rgba(226,183,102,.95),0 0 2px rgba(120,80,20,.6);}
 html.nvr-oro .rl-flota-giro path[fill="#f0c3ca"]{fill:#9b2335}html.nvr-oro .rl-flota-giro path[fill="#a3a3a3"]{fill:#23694f}
-@media (prefers-reduced-motion: reduce){.nv-nevada{display:none}.nv-agua,.nv-chispa,.nv-destello{animation:none!important}.nv-agua,.nv-destello{opacity:0}}
+@media (prefers-reduced-motion: reduce){.nv-agua,.nv-chispa,.nv-destello{animation:none!important}.nv-agua,.nv-destello{opacity:0}}
 </style>
 </head>
 <body>
@@ -3894,8 +3882,8 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 <script>
 /* ── Navidad 2026 «Nieve de vidrio dorada» (opción 3, elegida por el dueño el 15-dic-2026).
    Nieve esponjosa con carámbanos de vidrio sobre la foto, el precio, la barra de compra y la
-   pestaña de la ruleta; alero de nieve con carámbanos bajo la barra de arriba; nevada con
-   profundidad; moño dorado; ruleta de vidrio ahumado dorado con nieve blanca arriba (el dueño la
+   pestaña de la ruleta; alero de nieve con carámbanos bajo la barra de arriba (la nevada
+   que caía se sacó el 15-dic-2026, a pedido del dueño); moño dorado; ruleta de vidrio ahumado dorado con nieve blanca arriba (el dueño la
    pidió blanca el 15-dic-2026: antes era oro que gotea). Es solo decoración: no
    toca precios, premios, códigos ni pasos de compra. Se prende con las clases del <head>
    (window.NAVIDAD) y se apaga sola el 26-dic. La barra de arriba y la ruleta se rearman solas
@@ -4023,33 +4011,6 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     return c;
   }
 
-  // ── Nevada con profundidad: copos lejanos chicos y lentos, medianos, cercanos grandes y
-  //    desenfocados, y cristales de seis puntas que giran. Solo transform y opacity.
-  function simboloCopo() {
-    if (document.getElementById('nv-copo')) return;
-    var brazo = '<path d="M0 0V-10.5M0-5.4L-3.2-7.9M0-5.4L3.2-7.9M0-8.3L-1.9-9.8M0-8.3L1.9-9.8"/>', g = '';
-    for (var k = 0; k < 6; k++) g += '<g transform="rotate(' + k * 60 + ')">' + brazo + '</g>';
-    var s = document.createElement('div');
-    s.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-    s.innerHTML = '<svg width="0" height="0" aria-hidden="true"><symbol id="nv-copo" viewBox="-12 -12 24 24"><g fill="none" stroke="#fff" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">' + g + '</g><circle r="1.7" fill="#fff"/></symbol></svg>';
-    document.body.appendChild(s);
-  }
-  function nevada(n) {
-    simboloCopo();
-    var capa = document.createElement('div');
-    capa.className = 'nv-nevada'; capa.setAttribute('aria-hidden', 'true');
-    var R = azar(91), h = '';
-    for (var i = 0; i < n; i++) {
-      var p = R(), t, s, dur, a, o, dentro = '';
-      if (p < 0.42) { t = 'lejos'; s = 1.8 + R() * 1.6; dur = 15 + R() * 8; a = 5 + R() * 8; o = 0.35 + R() * 0.3; }
-      else if (p < 0.78) { t = 'medio'; s = 3.6 + R() * 2.6; dur = 9.5 + R() * 4.5; a = 10 + R() * 14; o = 0.72 + R() * 0.24; }
-      else if (p < 0.86) { t = 'cerca'; s = 9 + R() * 6; dur = 6 + R() * 2.5; a = 18 + R() * 20; o = 0.55 + R() * 0.25; }
-      else { t = 'cristal'; s = 10 + R() * 6; dur = 11 + R() * 5; a = 12 + R() * 14; o = 0.78 + R() * 0.2; dentro = '<svg viewBox="-12 -12 24 24" style="--g:' + (7 + R() * 7).toFixed(1) + 's' + (R() < 0.5 ? ';animation-direction:reverse' : '') + '"><use href="#nv-copo"/></svg>'; }
-      h += '<span class="nv-c-' + t + '" style="--x:' + (R() * 100).toFixed(2) + '%;--s:' + s.toFixed(1) + 'px;--d:' + dur.toFixed(1) + 's;--dl:-' + (R() * dur).toFixed(1) + 's;--a:' + a.toFixed(0) + 'px;--v:' + (2.6 + R() * 2.6).toFixed(1) + 's;--o:' + o.toFixed(2) + '"><i>' + dentro + '</i></span>';
-    }
-    capa.innerHTML = h;
-    document.body.appendChild(capa);
-  }
   function mono() {
     return '<svg viewBox="0 0 120 120" aria-hidden="true"><defs>' +
       '<linearGradient id="nvC1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c7"/><stop offset=".55" stop-color="#e2b766"/><stop offset="1" stop-color="#9a6a1f"/></linearGradient>' +
@@ -4142,7 +4103,6 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 
   function iniciar() {
     llega(); plazo(); alero(); foto(); resto();
-    nevada(movil ? 44 : 76);
     var bar = document.getElementById('offer-bar');
     if (bar) new MutationObserver(function () { plazo(); if (!bar.querySelector('.nv-nieve')) alero(); }).observe(bar, { childList: true });
     document.querySelectorAll('.rl-capa').forEach(vigilarCapa);

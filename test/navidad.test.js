@@ -63,7 +63,7 @@ test('la nieve sale con la página: no espera al «load» y lo animado no está 
   assert.doesNotMatch(js, /addEventListener\('load'/, 'esperar al load la atrasaba segundos en el celular');
   assert.match(js, /\n  iniciar\(\);\n/);
   assert.doesNotMatch(js, /<ellipse class="nv-(agua|destello)"|<path class="nv-chispa"/, 'lo que se mueve va en <i>, no dentro del SVG');
-  // La nevada pasa por encima de las barras de vidrio (z 900 a 950) y se esconde con la ruleta abierta.
-  assert.match(SRC, /\.nv-nevada\{position:fixed;inset:0;pointer-events:none;z-index:955;/);
-  assert.ok(SRC.includes('html.nv-ruleta .nv-nevada{display:none;}'));
+  // Sin nieve cayendo (pedido del dueño, 15-dic-2026): solo la nieve de los bordes.
+  assert.ok(!SRC.includes('nv-nevada') && !/function nevada\(/.test(SRC), 'volvió la nieve que cae');
+  assert.match(js, /function ponerNieve\(/, 'la nieve de los bordes se queda');
 });
