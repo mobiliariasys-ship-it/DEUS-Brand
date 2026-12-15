@@ -78,3 +78,9 @@ test('el recuadro «Llega antes de Navidad» lleva la caja DEUS que se abre en v
   assert.match(h, /\.nv-llega \.nv-caja\{/);
 });
 
+test('el recuadro de Navidad ya no nombra Aysén ni Magallanes (pedido del dueño, 15-dic-2026)', () => {
+  const fs = require('fs'), path = require('path');
+  const h = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const f = h.slice(h.indexOf('function llega()'), h.indexOf('function resto()'));
+  assert.ok(!/<small>[^<]*Ays/.test(f));
+});

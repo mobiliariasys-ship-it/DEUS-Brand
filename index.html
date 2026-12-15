@@ -4073,7 +4073,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     var caja = quieta ? '<img class="nv-caja" src="img/sorteo-caja-final.webp" alt="" aria-hidden="true">'
       : '<video class="nv-caja" muted playsinline preload="metadata" poster="img/sorteo-caja-inicio.webp" aria-hidden="true">' +
         '<source src="img/sorteo-caja.webm" type="video/webm"><source src="img/sorteo-caja.mp4" type="video/mp4"></video>';
-    d.innerHTML = caja + '<span><b>Llega antes de Navidad</b> si compras antes del <b>' + FECHA_LARGA + '</b><small>A todo Chile menos Aysén y Magallanes, por Starken</small></span>';
+    d.innerHTML = caja + '<span><b>Llega antes de Navidad</b> si compras antes del <b>' + FECHA_LARGA + '</b></span>'; // Sin la línea de Aysén y Magallanes (pedido del dueño, 15-dic-2026).
     ben.parentNode.insertBefore(d, ben.nextSibling);
     var v = d.querySelector('video.nv-caja');
     if (!v) return;
