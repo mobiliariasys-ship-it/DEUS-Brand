@@ -2070,10 +2070,7 @@ window.NAVIDAD = { fin: '2026-12-26T03:00:00Z', llegaHasta: '2026-12-22T03:00:00
 .nv-abajo{top:100%;margin-top:-1px;}
 .nv-arriba{top:0;}
 .nv-nieve{z-index:4;}
-.nv-goteo,.nv-nieve-svg{display:block;overflow:visible;}
-.nv-goteo.oro{filter:drop-shadow(0 2px 2px rgba(0,0,0,.45));}
-.nv-gota{transform-box:fill-box;transform-origin:50% 0;animation:nvGota var(--d,4s) cubic-bezier(.5,0,.9,.6) var(--dl,0s) infinite;}
-@keyframes nvGota{0%{transform:translateY(0) scale(0);opacity:0}38%{transform:translateY(0) scale(1);opacity:1}52%{transform:translateY(1px) scale(.95,1.12);opacity:1}100%{transform:translateY(34px) scale(.85);opacity:0}}
+.nv-nieve-svg{display:block;overflow:visible;}
 .nv-agua{position:absolute;width:2.6px;height:3.4px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:rgba(230,244,255,.92);box-shadow:inset 0 0 0 .4px #fff;transform-origin:50% 0;transform:scale(0);animation:nvAgua var(--d,4.5s) cubic-bezier(.55,0,.9,.5) var(--dl,0s) infinite;}
 @keyframes nvAgua{0%{transform:translateY(0) scale(0);opacity:0}48%{transform:translateY(0) scale(1);opacity:1}58%{transform:translateY(1px) scale(.9,1.18);opacity:1}100%{transform:translateY(30px) scale(.75);opacity:0}}
 .nv-chispa{position:absolute;width:var(--t);height:var(--t);margin:calc(var(--t) / -2) 0 0 calc(var(--t) / -2);opacity:0;background:radial-gradient(circle,#fff 0 .8px,rgba(255,255,255,0) 1.6px),linear-gradient(#fff,#fff) 50% 50%/100% 1px no-repeat,linear-gradient(#fff,#fff) 50% 50%/1px 100% no-repeat;animation:nvChispa var(--d,2.8s) ease-in-out var(--dl,0s) infinite;}
@@ -2110,7 +2107,7 @@ html.nvp-vidrio header{background:rgba(44,52,66,.62);border-color:rgba(190,225,2
 html.nvp-vidrio .buybox{background:linear-gradient(180deg,rgba(190,225,255,.07),rgba(255,255,255,.015));border-color:rgba(190,225,255,.2);}
 html.nvp-vidrio .sticky-buy{background:rgba(34,40,52,.62);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);border-top:1px solid rgba(190,225,255,.22);}
 html.nvp-vidrio .chat-fab{background:rgba(93,98,107,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);}
-/* Ruleta de la Noche dorada: vidrio ahumado y oro que gotea */
+/* Ruleta: vidrio ahumado dorado con nieve blanca y carámbanos en el borde de arriba */
 .rl-card .nv-arriba,.rl-card .nv-brillo-card{z-index:-1;}
 .nv-brillo-card{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.13),rgba(255,255,255,0) 32%,rgba(255,255,255,0) 70%,rgba(255,236,190,.07));}
 html.nav .rl-capa{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(8,8,12,.46);}
@@ -2128,7 +2125,7 @@ html.nvr-oro .rl-luces i{background:#ffd77a;box-shadow:0 0 8px 2px rgba(255,200,
 html.nvr-oro .rl-luces i.off{background:#6b5a35;box-shadow:none;}
 html.nvr-oro .rl-hub{border-color:#e9c77e;box-shadow:0 0 0 3px rgba(226,183,102,.25),0 0 18px rgba(226,183,102,.35);}
 html.nvr-oro .rl-flota-giro path[fill="#f0c3ca"]{fill:#9b2335}html.nvr-oro .rl-flota-giro path[fill="#a3a3a3"]{fill:#23694f}
-@media (prefers-reduced-motion: reduce){.nv-nevada{display:none}.nv-gota,.nv-agua,.nv-chispa,.nv-destello{animation:none!important}.nv-agua,.nv-destello{opacity:0}}
+@media (prefers-reduced-motion: reduce){.nv-nevada{display:none}.nv-agua,.nv-chispa,.nv-destello{animation:none!important}.nv-agua,.nv-destello{opacity:0}}
 </style>
 </head>
 <body>
@@ -3791,7 +3788,8 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 /* ── Navidad 2026 «Nieve de vidrio dorada» (opción 3, elegida por el dueño el 15-dic-2026).
    Nieve esponjosa con carámbanos de vidrio sobre la foto, el precio, la barra de compra y la
    pestaña de la ruleta; alero de nieve con carámbanos bajo la barra de arriba; nevada con
-   profundidad; moño dorado; ruleta de vidrio ahumado con oro que gotea. Es solo decoración: no
+   profundidad; moño dorado; ruleta de vidrio ahumado dorado con nieve blanca arriba (el dueño la
+   pidió blanca el 15-dic-2026: antes era oro que gotea). Es solo decoración: no
    toca precios, premios, códigos ni pasos de compra. Se prende con las clases del <head>
    (window.NAVIDAD) y se apaga sola el 26-dic. La barra de arriba y la ruleta se rearman solas
    (aplicarReserva, montar): por eso se vigilan y se les vuelve a poner lo suyo. Va justo después
@@ -3807,53 +3805,6 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   function azar(semilla) { var s = semilla >>> 0 || 1; return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
   var uid = 0;
   function f(v) { return v.toFixed(1); }
-
-  // ── Oro que gotea (el de la Noche dorada).
-  function goteo(W, o) {
-    var R = azar(o.semilla || 11), id = 'nvg' + (++uid);
-    var B = o.base, d = 'M0 0 H' + W + ' V' + B;
-    var gotas = [], cx = W - 8 - R() * 20;
-    while (cx > 8) {
-      var r = o.r[0] + R() * (o.r[1] - o.r[0]);
-      var L = R() < o.largas ? o.largo[0] + R() * (o.largo[1] - o.largo[0]) : r * (2 + R() * 1.4);
-      L = Math.max(L, r * 2);
-      var n = r * 0.72, fi = r * 0.85;
-      if (cx + n + fi < W - 2 && cx - n - fi > 2) gotas.push({ cx: cx, r: r, L: L, n: n, f: fi });
-      cx -= 2 * r + o.hueco[0] + R() * (o.hueco[1] - o.hueco[0]);
-    }
-    var brillos = '';
-    gotas.forEach(function (g) {
-      var c = g.cx, r = g.r, n = g.n, fi = g.f, L = g.L, k = (L - r - fi) * 0.45, k2 = (L - r - fi) * 0.35;
-      d += ' L' + f(c + n + fi) + ' ' + B + ' Q' + f(c + n) + ' ' + B + ' ' + f(c + n) + ' ' + f(B + fi) +
-        ' C' + f(c + n) + ' ' + f(B + fi + k) + ' ' + f(c + r) + ' ' + f(B + L - r - k2) + ' ' + f(c + r) + ' ' + f(B + L - r) +
-        ' A' + f(r) + ' ' + f(r) + ' 0 0 1 ' + f(c - r) + ' ' + f(B + L - r) +
-        ' C' + f(c - r) + ' ' + f(B + L - r - k2) + ' ' + f(c - n) + ' ' + f(B + fi + k) + ' ' + f(c - n) + ' ' + f(B + fi) +
-        ' Q' + f(c - n) + ' ' + B + ' ' + f(c - n - fi) + ' ' + B;
-      brillos += '<ellipse cx="' + f(c - r * 0.38) + '" cy="' + f(B + L - r * 1.05) + '" rx="' + f(r * 0.2) + '" ry="' + f(r * 0.42) + '" fill="#fff" opacity="' + o.brillo + '"/>';
-    });
-    d += ' L0 ' + B + ' Z';
-    var caen = '';
-    gotas.slice().sort(function (a, b) { return b.L - a.L; }).slice(0, o.caen || 0).forEach(function (g, i) {
-      caen += '<ellipse class="nv-gota" cx="' + f(g.cx) + '" cy="' + f(B + g.L + g.r * 0.15) + '" rx="' + f(g.r * 0.62) + '" ry="' + f(g.r * 0.8) + '" fill="url(#' + id + ')" style="--d:' + (3.6 + i * 0.9).toFixed(1) + 's;--dl:-' + (i * 1.7).toFixed(1) + 's"/>';
-    });
-    var maxL = gotas.reduce(function (m, g) { return Math.max(m, g.L); }, 0);
-    var H = Math.ceil(B + maxL + (o.caen ? 40 : 4));
-    return '<svg class="nv-goteo oro" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true" focusable="false">' +
-      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe7b0"/><stop offset=".45" stop-color="#e2b766"/><stop offset="1" stop-color="#b07a2a"/></linearGradient></defs>' +
-      '<path d="' + d + '" fill="url(#' + id + ')"/><path d="M0 ' + f(B * 0.38) + ' H' + W + '" stroke="#fff" stroke-opacity=".3" stroke-width="1"/>' + brillos + caen + '</svg>';
-  }
-  function ponerGoteo(el, o) {
-    if (!el) return null;
-    var izq = o.izq || 0, der = o.der || 0, W = el.offsetWidth - izq - der;
-    if (W < 20) return null;
-    var c = document.createElement('div');
-    c.className = 'nv-deco ' + (o.donde === 'arriba' ? 'nv-arriba' : 'nv-abajo');
-    c.innerHTML = goteo(W, o);
-    c.style.left = izq + 'px'; c.style.right = 'auto'; c.style.width = W + 'px';
-    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
-    el.appendChild(c);
-    return c;
-  }
 
   // ── Nieve acumulada: montón esponjoso sobre un borde (o alero que cuelga de él), con labio
   //    redondeado, sombra azulada abajo para dar volumen, destellos que titilan y carámbanos de
@@ -4048,12 +3999,13 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     nieveSobre('pestana', tab && !tab.hidden ? tab : null, { alto: 6, labio: 2, grumo: 2.4, carambanos: 0.3, largoC: [3, 8], anchoC: [2.2, 3.4], semilla: 3, der: 9, chispas: 1 });
   }
 
-  // La ruleta: vidrio ahumado (CSS) y oro que gotea arriba de la tarjeta.
-  var ORO = { base: 3.5, r: [2.7, 5.6], largo: [12, 24], largas: 0.42, hueco: [10, 34], brillo: 0.55, caen: 4, semilla: 9, donde: 'arriba' };
+  // La ruleta: vidrio ahumado dorado (CSS) y nieve blanca con carámbanos colgando del borde de
+  // arriba, por dentro (la tarjeta recorta lo que sobresale), detrás de los textos.
   function decorarRuleta(card) {
     if (!card || card.querySelector('.nv-deco')) return;
     var br = document.createElement('div'); br.className = 'nv-brillo-card'; card.insertBefore(br, card.firstChild);
-    ponerGoteo(card, ORO);
+    var c = ponerNieve(card, { alero: true, labio: 6, grumo: 6, carambanos: 0.6, largoC: [7, 24], anchoC: [3.4, 6], gotean: 3, chispas: 5, oro: true, semilla: 9 });
+    if (c) { c.classList.add('nv-arriba'); c.style.top = '0px'; }
     var tag = card.querySelector('.rl-tag');
     if (tag && tag.firstChild && tag.firstChild.nodeType === 3) tag.firstChild.nodeValue = tag.firstChild.nodeValue.replace('🎁', '🎄');
   }
