@@ -42,7 +42,9 @@ test('las probabilidades son las que eligió el dueño y suman 100%', () => {
   // 5% sube a 7% y el $3.000 baja a 19,3% para cerrar en 100%.
   // 12-dic-2026: la correa baja de 15% a 5% y esos 10 puntos van al $10.000
   // (1,5% → 11,5%), el que más compra por cada vez que sale.
-  assert.deepStrictEqual(p, { d3000: 0.193, p5: 0.07, correa: 0.05, p7: 0.15, d7000: 0.02, d10000: 0.115, tapones: 0.002, p10: 0.40 });
+  // 15-dic-2026: el $10.000 sube a 25%; los 13,5 puntos salen del 5% (7% → 1%)
+  // y del $3.000 (19,3% → 11,8%), los que casi no venden.
+  assert.deepStrictEqual(p, { d3000: 0.118, p5: 0.01, correa: 0.05, p7: 0.15, d7000: 0.02, d10000: 0.25, tapones: 0.002, p10: 0.40 });
   assert.ok(p.p10 > p.d3000 && p.p10 > p.p7, 'el 10% es el que más sale');
   // Tope del dueño: en promedio, cada giro no puede descontar más de $3.800
   // en plata (una banda; la correa y los tapones van aparte).
@@ -50,7 +52,8 @@ test('las probabilidades son las que eligió el dueño y suman 100%', () => {
   // 20-nov-2026: el 0,5% del 10% pasó al $10.000 y el tope subió a $3.810.
   // 5-dic-2026: con el 10% en 40% queda en ≈ $4.595 y el dueño aceptó $4.600.
   // 12-dic-2026: con el $10.000 en 11,5% queda en ≈ $5.595 y el dueño aceptó ese tope.
-  assert.ok(promedio <= 5595, 'descuento promedio por giro $' + promedio.toFixed(0));
+  // 15-dic-2026: con el $10.000 en 25% queda en ≈ $6.513 y el dueño aceptó ese tope.
+  assert.ok(promedio <= 6513, 'descuento promedio por giro $' + promedio.toFixed(0));
   const suma = ruleta.PREMIOS.reduce((s, x) => s + x.prob, 0);
   assert.ok(Math.abs(suma - 1) < 1e-9, 'suman ' + suma);
 });
@@ -595,11 +598,13 @@ test('rueda sin «casi $10.000»: el 10% lejos del dorado y los premios más rar
   // El 10% lejos del $10.000 y los «gemelos» separados: de reojo se leen igual.
   assert.ok(dist('p10', 'd10000') >= 3, 'el 10% quedó cerca del $10.000');
   assert.ok(dist('p7', 'd7000') >= 2, 'el 7% quedó pegado al $7.000');
-  // Al lado del dorado van los dos premios que menos salen: quedar pegado al
-  // $10.000 pasa en menos de 3 de cada 100 giros (antes en 55).
+  // Al lado del dorado van premios de los que menos salen: quedar pegado al
+  // $10.000 pasa en menos de 3 de cada 100 giros (antes en 55). Desde el
+  // 15-dic-2026 el 5% (1%) sale menos que el $7.000 (2%), pero el 5% va abajo
+  // (19-nov-2026): basta con que los dos vecinos estén entre los 3 más raros.
   const prob = Object.fromEntries(ruleta.PREMIOS.map(p => [p.id, p.prob]));
-  const raros = ruleta.PREMIOS.filter(p => p.id !== 'd10000').sort((a, b) => a.prob - b.prob).slice(0, 2).map(p => p.id);
-  assert.deepStrictEqual(vecinos('d10000').sort(), raros.sort());
+  const raros = ruleta.PREMIOS.filter(p => p.id !== 'd10000').sort((a, b) => a.prob - b.prob).slice(0, 3).map(p => p.id);
+  vecinos('d10000').forEach(v => assert.ok(raros.includes(v), v + ' sale mucho para ir al lado del $10.000'));
   assert.ok(vecinos('d10000').reduce((s, id) => s + prob[id], 0) < .03);
   // El premio que más sale tiene a los dos lados premios más chicos.
   const nivel = Object.fromEntries(GAJOS.map(g => [g.id, g.nivel]));
@@ -638,7 +643,9 @@ test('la rueda frena dentro del gajo ganador, del lado del vecino más chico', (
 // el segundo caía en el $7.000).
 
 test('otro lanzamiento: solo quien giró (con su código), una vez, y sale un premio distinto', async () => {
-  const { s, avanzar } = servicio({ azar: () => 0.4 });
+  // 0,3: en el 1º sale el 7% y en el 2º (sin el 7%, pesos normalizados del
+  // 15-dic-2026) el $10.000.
+  const { s, avanzar } = servicio({ azar: () => 0.3 });
   const a = (await s.girar('lanza@gmail.com')).publico;
   assert.strictEqual(a.premio.id, 'p7');
   // Sin el código del primer giro (o con otro correo) no se puede.

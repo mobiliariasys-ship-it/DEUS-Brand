@@ -58,14 +58,21 @@ const { precioBanda, descuentoPremio } = require('./precio');
 // pasa de 15% a 5% y esos 10 puntos van al $10.000 (1,5% → 11,5%). El
 // descuento promedio por giro sube de ≈ $4.595 a ≈ $5.595 y el dueño aceptó
 // ese tope (test/ruleta.test.js).
+// El 15-dic-2026 el dueño pidió subir el $10.000 a 25%: con sus costos, una
+// venta con $10.000 deja $35.925 antes de publicidad y le basta vender 8% más
+// que el 10% OFF (19% más que el $3.000) para empatar; según el panel vendía
+// ~14 de cada 100 giros, contra ~4 de los premios chicos. Los 13,5 puntos
+// salen de los que casi no venden: el 5% OFF 7% → 1% y el $3.000 19,3% →
+// 11,8%. El descuento promedio por giro sube de ≈ $5.595 a ≈ $6.513 y el
+// dueño aceptó ese tope (test/ruleta.test.js).
 const PREMIOS = [
-  { id: 'd3000',   etiqueta: '$3.000 OFF',     tipo: 'descuento', monto: 3000, prob: 0.193, prefijo: 'DEUS3K' },
-  { id: 'p5',      etiqueta: '5% OFF',         tipo: 'descuento', pct: 5,      prob: 0.07,  prefijo: 'DEUS5' },
+  { id: 'd3000',   etiqueta: '$3.000 OFF',     tipo: 'descuento', monto: 3000, prob: 0.118, prefijo: 'DEUS3K' },
+  { id: 'p5',      etiqueta: '5% OFF',         tipo: 'descuento', pct: 5,      prob: 0.01,  prefijo: 'DEUS5' },
   { id: 'correa',  etiqueta: 'Correa extra',   tipo: 'correa',                 prob: 0.05,  prefijo: 'CORREA' },
   { id: 'p7',      etiqueta: '7% OFF',         tipo: 'descuento', pct: 7,      prob: 0.15,  prefijo: 'DEUS7' },
   { id: 'd7000',   etiqueta: '$7.000 OFF',     tipo: 'descuento', monto: 7000, prob: 0.02,  prefijo: 'DEUS7K' },
   // El $10.000 va en dorado en la ruleta de la página (GAJOS, dorado: true).
-  { id: 'd10000',  etiqueta: '$10.000 OFF',    tipo: 'descuento', monto: 10000, prob: 0.115, prefijo: 'DEUS10K' },
+  { id: 'd10000',  etiqueta: '$10.000 OFF',    tipo: 'descuento', monto: 10000, prob: 0.25,  prefijo: 'DEUS10K' },
   // Los tapones tienen que poder salir: un premio que se muestra en la ruleta
   // y nunca sale sería publicidad engañosa (SERNAC).
   { id: 'tapones', etiqueta: 'Tapones de oído gratis', tipo: 'tapones',        prob: 0.002, prefijo: 'TAPONES' },
