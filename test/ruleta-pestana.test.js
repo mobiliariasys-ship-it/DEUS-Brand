@@ -125,7 +125,7 @@ test('gira y saca chispas solo con transform y opacity, y queda quieta con «red
   assert.match(html, /<g transform="rotate\(-90 36 36\)">\n\s*<path d="M36,36 L65\.10,23\.95 A31\.5,31\.5 0 0,1 65\.10,48\.05 Z" fill="#e2b766"\/>/);
 });
 
-test('dice lo que corresponde: antes de girar, con premio vivo, y se esconde usado o vencido', () => {
+test('dice lo que corresponde: antes de girar, con premio vivo, usado o vencido (y nunca se esconde)', () => {
   // Corre pintarFlota() de la página con un botón y un estado de mentira.
   const trozo = (desde) => { const i = html.indexOf(desde); return html.slice(i, html.indexOf('\n', i)); };
   const ini = html.indexOf('  function pintarFlota() {');
@@ -157,8 +157,11 @@ test('dice lo que corresponde: antes de girar, con premio vivo, y se esconde usa
   r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, otro: { premio: { id: 'd3000', etiqueta: '$3.000 OFF' } } });
   assert.strictEqual(r.texto, 'Tienes 2 premios');
   assert.strictEqual(r.aria, 'Tus premios de la ruleta: elige uno');
-  assert.strictEqual(pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, usado: true }).hidden, true, 'usado');
-  assert.strictEqual(pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: antes }).hidden, true, 'vencido');
+  // Antes se escondía usado o vencido; el dueño la echó de menos en su PC (15-dic-2026): queda siempre.
+  r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, usado: true });
+  assert.deepStrictEqual([r.hidden, r.texto, r.aria], [false, 'Sorteo DEUS Band', 'Sorteo mensual de una DEUS Band'], 'usado: invita al sorteo');
+  r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: antes });
+  assert.deepStrictEqual([r.hidden, r.texto], [false, 'Gana hasta $10.000'], 'vencido: la pantalla ofrece girar de nuevo');
   // Anotado en el sorteo de un mes pasado: la barra lo invita a participar de nuevo.
   assert.strictEqual(pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, sorteo: '2026-11' }).participa, false);
 });

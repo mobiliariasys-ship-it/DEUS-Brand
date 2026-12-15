@@ -2096,7 +2096,7 @@ html.nv-ruleta .nv-nevada{display:none;}
 .nv-mono{position:absolute;z-index:6;width:86px;height:86px;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35));}
 .nv-mono svg{width:100%;height:100%;display:block;}
 html.nav .btn-p{box-shadow:0 12px 28px -12px rgba(255,214,130,.55),0 0 0 1.5px rgba(226,183,102,.75),inset 0 -2px 0 rgba(0,0,0,.08);}
-@media (max-width:699px){html.nav-llega .ab-rl-si{display:none;}}
+@media (max-width:699px){html.nav-llega .ab-rl-si,html.nav-llega .ab-rl-ya{display:none;}}
 /* Página de vidrio con toques dorados */
 html.nvp-vidrio body{background:radial-gradient(1200px 700px at 50% -10%,#2f3d52 0%,#262a33 55%) fixed;}
 html.nvp-vidrio .announce-bar{background:linear-gradient(180deg,rgba(150,195,235,.24),rgba(60,86,120,.4));box-shadow:inset 0 1px 0 rgba(255,255,255,.18);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);border-bottom:1px solid rgba(190,225,255,.18);}
@@ -2124,6 +2124,12 @@ html.nvr-oro #rl-giro text[fill="#141416"]{fill:#f7efe2}
 html.nvr-oro .rl-luces i{background:#ffd77a;box-shadow:0 0 8px 2px rgba(255,200,90,.85);}
 html.nvr-oro .rl-luces i.off{background:#6b5a35;box-shadow:none;}
 html.nvr-oro .rl-hub{border-color:#e9c77e;box-shadow:0 0 0 3px rgba(226,183,102,.25),0 0 18px rgba(226,183,102,.35);}
+html.nvr-oro .rl-rueda.golpe .rl-giro{animation-name:nvGolpe;}
+@keyframes nvGolpe{0%{filter:brightness(1)}18%{filter:brightness(1.7) drop-shadow(0 0 18px #e2b766)}100%{filter:brightness(1)}}
+html.nvr-oro .rl-ganador{fill:rgba(247,221,155,.3);stroke:#fff1c7;}
+html.nvr-oro .rl-premio{color:#f6e2a8;}
+html.nvr-oro .rl-cod{border-color:rgba(240,208,138,.55);background:rgba(226,183,102,.07);}
+html.nvr-oro .rl-flota-chispas i{background:linear-gradient(90deg,rgba(226,183,102,0),#fff1c7 45%,#e2b766);box-shadow:0 0 6px 1px rgba(226,183,102,.95),0 0 2px rgba(120,80,20,.6);}
 html.nvr-oro .rl-flota-giro path[fill="#f0c3ca"]{fill:#9b2335}html.nvr-oro .rl-flota-giro path[fill="#a3a3a3"]{fill:#23694f}
 @media (prefers-reduced-motion: reduce){.nv-nevada{display:none}.nv-agua,.nv-chispa,.nv-destello{animation:none!important}.nv-agua,.nv-destello{opacity:0}}
 </style>
@@ -2720,7 +2726,14 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   function indiceDe(id) { return GAJOS.map(function (g) { return g.id; }).indexOf(id); }
 
   // ── Rayos rosados (canvas sobre la tarjeta) ──
+  // Con la ruleta dorada de Navidad (html.nvr-oro) son dorados, del oro del gajo
+  // de $10.000 OFF (pedido del dueño, 15-dic-2026).
   var lienzo = null, ctx = null, rayos = [], dibujando = false, ultimoRayo = 0;
+  function colorRayos() {
+    return document.documentElement.classList.contains('nvr-oro')
+      ? { halo: '#e2b766', borde: '226,170,80', centro: '255,241,199', rama: '247,221,155', luz: '255,248,226' }
+      : { halo: '#ff5fa2', borde: '255,95,162', centro: '255,214,231', rama: '255,170,205', luz: '255,235,244' };
+  }
   function prepararLienzo(card) {
     lienzo = document.createElement('canvas');
     lienzo.className = 'rl-rayos';
@@ -2769,16 +2782,17 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    var col = colorRayos();
     rayos.forEach(function (b) {
       var vida = 1 - (ahora - b.t) / b.vida, parpadeo = Math.random() < .18 ? .35 : 1, al = vida * parpadeo;
       if (b.final) al = Math.min(1, vida * 1.6) * parpadeo;
       var radio = b.final ? 58 : (b.fuerte ? 34 : 20);
-      ctx.shadowColor = '#ff5fa2'; ctx.shadowBlur = b.final ? 40 : (b.fuerte ? 26 : 16);
-      ctx.strokeStyle = 'rgba(255,95,162,' + (.45 * al) + ')'; ctx.lineWidth = b.final ? 16 : (b.fuerte ? 9 : 6); trazo(b.pts);
-      ctx.strokeStyle = 'rgba(255,214,231,' + al + ')'; ctx.lineWidth = b.final ? 4.5 : (b.fuerte ? 2.6 : 1.7); trazo(b.pts);
-      b.ramas.forEach(function (rp) { ctx.strokeStyle = 'rgba(255,170,205,' + (.7 * al) + ')'; ctx.lineWidth = b.final ? 2 : 1.1; trazo(rp); });
+      ctx.shadowColor = col.halo; ctx.shadowBlur = b.final ? 40 : (b.fuerte ? 26 : 16);
+      ctx.strokeStyle = 'rgba(' + col.borde + ',' + (.45 * al) + ')'; ctx.lineWidth = b.final ? 16 : (b.fuerte ? 9 : 6); trazo(b.pts);
+      ctx.strokeStyle = 'rgba(' + col.centro + ',' + al + ')'; ctx.lineWidth = b.final ? 4.5 : (b.fuerte ? 2.6 : 1.7); trazo(b.pts);
+      b.ramas.forEach(function (rp) { ctx.strokeStyle = 'rgba(' + col.rama + ',' + (.7 * al) + ')'; ctx.lineWidth = b.final ? 2 : 1.1; trazo(rp); });
       var g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, radio);
-      g.addColorStop(0, 'rgba(255,235,244,' + (.95 * al) + ')'); g.addColorStop(1, 'rgba(255,95,162,0)');
+      g.addColorStop(0, 'rgba(' + col.luz + ',' + (.95 * al) + ')'); g.addColorStop(1, 'rgba(' + col.borde + ',0)');
       ctx.shadowBlur = 0; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, radio, 0, Math.PI * 2); ctx.fill();
     });
     ctx.restore();
@@ -2894,18 +2908,22 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   function nombrePremio(p) { return p.tipo === 'correa' ? 'Correa extra' : p.tipo === 'tapones' ? 'Tapones de oído' : p.etiqueta; }
   // Ruleta del costado (12-dic-2026): antes de girar dice «$10.000» (el premio
   // mayor); con un premio vivo, cuál es, en corto (abre la pantalla del
-  // premio). Usado o vencido se esconde: ya no hay giro que dar.
+  // premio). Antes se escondía con el premio usado o vencido, y el dueño la
+  // echó de menos en su PC (15-dic-2026): ahora queda siempre. Vencido vuelve
+  // a «Gana hasta $10.000» (la pantalla ofrece girar de nuevo); usado invita
+  // al sorteo del mes.
   function pintarFlota() {
     var b = document.getElementById('ruleta-tab'); if (!b) return;
     var e = leer(), giro = e.estado === 'giro' && !!e.premio, dos = !!(e.otro && e.otro.premio);
     var vivo = giro && !e.usado && Date.now() < Date.parse(e.vence);
     var corto = function (p) { return p.tipo === 'correa' ? 'Correa' : p.tipo === 'tapones' ? 'Tapones' : p.etiqueta; };
-    b.hidden = giro && !vivo;
-    b.querySelector('.rl-flota-pre').textContent = vivo ? (dos ? 'Tienes' : 'Tu premio ·') : 'Gana hasta';
-    b.querySelector('.rl-flota-monto').textContent = vivo ? (dos ? '2 premios' : corto(e.premio)) : MAYOR;
+    var usado = giro && !!e.usado;
+    b.hidden = false;
+    b.querySelector('.rl-flota-pre').textContent = vivo ? (dos ? 'Tienes' : 'Tu premio ·') : usado ? 'Sorteo' : 'Gana hasta';
+    b.querySelector('.rl-flota-monto').textContent = vivo ? (dos ? '2 premios' : corto(e.premio)) : usado ? 'DEUS Band' : MAYOR;
     b.setAttribute('aria-label', vivo
       ? (dos ? 'Tus premios de la ruleta: elige uno' : 'Tu premio de la ruleta: ' + nombrePremio(e.premio))
-      : 'Gira la ruleta gratis: gana hasta ' + MAYOR);
+      : usado ? 'Sorteo mensual de una DEUS Band' : 'Gira la ruleta gratis: gana hasta ' + MAYOR);
     // La barra de arriba dice «ya estás participando» si se anotó este mes.
     document.documentElement.classList.toggle('rl-participa', e.sorteo === mesActual());
   }
@@ -3999,6 +4017,23 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     nieveSobre('pestana', tab && !tab.hidden ? tab : null, { alto: 6, labio: 2, grumo: 2.4, carambanos: 0.3, largoC: [3, 8], anchoC: [2.2, 3.4], semilla: 3, der: 9, chispas: 1 });
   }
 
+  // El checkout: solo una capa fina de nieve sobre el borde de arriba, sin carámbanos ni destellos
+  // (pedido del dueño, 15-dic-2026: «serio, ya que es el pago, solo un toque»). El cuadro está
+  // escondido hasta que se abre, así que se pone al abrirlo (y se rehace si cambió el ancho).
+  var anchoCo = 0;
+  function checkout() {
+    var m = document.querySelector('.checkout-modal');
+    if (!m || !m.offsetWidth || (piezas.checkout && piezas.checkout.parentNode === m && anchoCo === m.offsetWidth)) return;
+    anchoCo = m.offsetWidth;
+    nieveSobre('checkout', m, { alto: 7, labio: 2.4, grumo: 3, carambanos: 0, chispas: 0, semilla: 31, izq: 6, der: 6 });
+  }
+  function alTerminar() {
+    resto();
+    var ov = document.getElementById('checkout-overlay');
+    if (ov) new MutationObserver(checkout).observe(ov, { attributes: true, attributeFilter: ['class'] });
+    checkout();
+  }
+
   // La ruleta: vidrio ahumado dorado (CSS) y nieve blanca con carámbanos colgando del borde de
   // arriba, por dentro (la tarjeta recorta lo que sobresale), detrás de los textos.
   function decorarRuleta(card) {
@@ -4037,16 +4072,16 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     var ancho = innerWidth, espera = 0;
     addEventListener('resize', function () {
       clearTimeout(espera);
-      espera = setTimeout(function () { if (innerWidth === ancho) return; ancho = innerWidth; movil = ancho < 700; alero(); foto(); resto(); }, 200);
+      espera = setTimeout(function () { if (innerWidth === ancho) return; ancho = innerWidth; movil = ancho < 700; alero(); foto(); resto(); checkout(); }, 200);
     });
     // La pestaña de la ruleta se esconde o aparece según el premio: se le pone o saca la nieve.
     var tab = document.getElementById('ruleta-tab');
     if (tab) new MutationObserver(function () { resto(); }).observe(tab, { attributes: true, attributeFilter: ['hidden'] });
   }
   // Va justo después de la caja del precio: la barra, la pestaña, la foto y el precio ya existen, así
-  // que la nieve sale con la página. La barra de compra viene más abajo: se le pone al terminar el HTML.
+  // que la nieve sale con la página. La barra de compra y el checkout vienen más abajo: al terminar el HTML.
   iniciar();
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', resto);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', alTerminar); else alTerminar();
 })();
 </script>
       <!-- Caja de tapones de regalo — retirada: la oferta era solo para reserva. -->
