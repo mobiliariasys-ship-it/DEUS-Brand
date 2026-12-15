@@ -408,7 +408,7 @@
   #chartDias,#chartVentas,#chartConv,#chartCorreos{width:100%;height:210px;display:block;min-width:520px;}
   /* Correos por día: cada día lleva su cifra y su % arriba (pedido del dueño,
      2-dic-2026: antes salían día por medio porque no cabían). ~40 px por día. */
-  #chartCorreos{min-width:1200px;height:240px;}
+  #chartCorreos{min-width:1200px;height:262px;}
   /* Vistas, ventas y conversión con ese mismo ancho (pedido del dueño,
      2-dic-2026): caben la cifra de cada día en vistas (antes salían día por
      medio) y el % de cada día arriba en conversión, y los días de los tres
@@ -1235,7 +1235,7 @@
            mano ni a quien vuelve a girar, que ya se contó el día que dejó su
            correo por primera vez. -->
       <div class="ru-dia">
-        <div class="ru-dia-h"><span>📧 Correos nuevos por día · últimos 30 días <small style="color:#f2c14e;font-weight:600">— arriba: % de las visitas que dejó su correo</small></span><span class="pill" id="ru-dia-total"></span></div>
+        <div class="ru-dia-h"><span>📧 Correos nuevos por día · últimos 30 días <small style="color:#f2c14e;font-weight:600">— arriba: % de las visitas que dejó su correo</small> <small style="color:#b48cff;font-weight:600">· morado: % de esos correos que compró</small></span><span class="pill" id="ru-dia-total"></span></div>
         <div class="chart-container"><canvas id="chartCorreos" width="820" height="200"></canvas></div>
       </div>
       <!-- Correos por momento (pedido del dueño, 3-dic-2026: "medir por momento"):
@@ -3914,6 +3914,8 @@
   // La línea de % que va sobre las barras (gráfico de correos): ámbar, para
   // que no se confunda con las barras.
   var COLOR_LINEA='#f2c14e';
+  // Conversión de los correos de cada día, en la fila de abajo (15-dic-2026).
+  var COLOR_MORADO='#b48cff';
   function frameBarras(id){
     var st=charts[id], canvas=document.getElementById(id);
     if(!canvas||!st||!st.datos.length){ if(st) st.corriendo=false; return; }
@@ -3934,7 +3936,7 @@
     }
     var ctx=canvas.getContext('2d');
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    var padB=26, padT=st.opts.pctArriba?50:22, padX=10;
+    var padB=26, padT=st.opts.pctArriba?(st.opts.linea2?72:50):22, padX=10;
     ctx.clearRect(0,0,w,h);
     // Líneas guía horizontales (estilo dashboard)
     ctx.strokeStyle='rgba(63,217,220,.10)'; ctx.lineWidth=1;
@@ -4072,6 +4074,22 @@
           ctx.strokeStyle='rgba(242,193,78,.75)'; ctx.lineWidth=1; ctx.stroke();
           ctx.fillStyle=COLOR_LINEA; ctx.fillText(tx, cxR, yR+altoR/2+.5);
         }
+        // Segunda fila, en morado (15-dic-2026): de los correos de ese día, cuántos compraron.
+        var l2=st.opts.linea2, yR2=yR+altoR+4, r2=4;
+        if(l2 && l2.length===n) for(var qi=0;qi<n;qi++){
+          if(l2[qi]==null) continue;
+          var tx2=pct1(l2[qi]), cx2=padX+qi*(barW+gap)+barW/2;
+          ctx.globalAlpha=(!haySel || st.opts.sel[st.datos[qi].fecha])?1:0.35;
+          var an2=Math.min(barW+gap-2, ctx.measureText(tx2).width+8), x2=cx2-an2/2;
+          ctx.beginPath();
+          ctx.moveTo(x2+r2,yR2); ctx.lineTo(x2+an2-r2,yR2); ctx.quadraticCurveTo(x2+an2,yR2,x2+an2,yR2+r2);
+          ctx.lineTo(x2+an2,yR2+altoR-r2); ctx.quadraticCurveTo(x2+an2,yR2+altoR,x2+an2-r2,yR2+altoR);
+          ctx.lineTo(x2+r2,yR2+altoR); ctx.quadraticCurveTo(x2,yR2+altoR,x2,yR2+altoR-r2);
+          ctx.lineTo(x2,yR2+r2); ctx.quadraticCurveTo(x2,yR2,x2+r2,yR2); ctx.closePath();
+          ctx.fillStyle='rgba(180,140,255,.14)'; ctx.fill();
+          ctx.strokeStyle='rgba(180,140,255,.75)'; ctx.lineWidth=1; ctx.stroke();
+          ctx.fillStyle=COLOR_MORADO; ctx.fillText(tx2, cx2, yR2+altoR/2+.5);
+        }
         ctx.globalAlpha=1;
         ctx.restore();
       }
@@ -4167,6 +4185,25 @@
     });
     if (r.ayerHastaAhora > 0) r.variacion = (r.hoy - r.ayerHastaAhora) / r.ayerHastaAhora * 100;
     return r;
+  }
+  // Conversión de los correos de cada día (pedido del dueño, 15-dic-2026: «el % de conversión de
+  // cada correo diario en morado abajo de los dorados»): de los correos NUEVOS de ese día (la
+  // primera vez de cada correo, como correosPorDia), cuántos compraron con su código de la ruleta
+  // (cualquier código de ese correo usado, hasta hoy). Días sin correos van en null. Los últimos
+  // días suben solos con el tiempo: muchos compran uno o dos días después.
+  function compraCorreosPorDia(personas, dia){
+    var dc = compraCorreosPorDia.dc || (compraCorreosPorDia.dc = { f: new Intl.DateTimeFormat('en-CA', { timeZone:'America/Santiago' }), m: Object.create(null), n: 0 });
+    var diaChile = function(v){ var r = dc.m[v]; if (r) return r; var d = new Date(v); if (isNaN(d)) return 'Invalid Date'; if (++dc.n > 50000) { dc.m = Object.create(null); dc.n = 1; } return (dc.m[v] = dc.f.format(d)); };
+    var primera = {}, compro = {};
+    (personas||[]).forEach(function(p){
+      if(!p || p.manual || !p.fecha) return;
+      var k = String(p.email||'').toLowerCase(); if(!k) return;
+      if(!primera[k] || p.fecha < primera[k]) primera[k] = p.fecha;
+      if(p.estado === 'usado') compro[k] = 1;
+    });
+    var tot = {}, com = {};
+    Object.keys(primera).forEach(function(k){ var d = diaChile(primera[k]); tot[d] = (tot[d]||0) + 1; if (compro[k]) com[d] = (com[d]||0) + 1; });
+    return (dia||[]).map(function(x){ return tot[x.fecha] ? (com[x.fecha]||0) / tot[x.fecha] * 100 : null; });
   }
   // Para cada día de `dia` ([{fecha, valor}]): correos ÷ visitas × 100.
   // `visitasDias` = [{fecha, visitas}]. Días con menos de MIN_VIS visitas van
@@ -4319,7 +4356,8 @@
     var txtHoy = 'hoy ' + hoyN + (pc.hoy != null ? ' (' + pct1(pc.hoy) + ')' : '');
     document.getElementById('ru-dia-total').textContent = txtHoy + ' · ' + en30 + ' en 30 días' +
       (pc.total != null ? ' · ' + pct1(pc.total) + ' de ' + num0(pc.visitas) + ' visitas' : '');
-    dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea, pctArriba: true, todasCifras: true } : { todasCifras: true });
+    var compra = compraCorreosPorDia(pers, dia);
+    dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea, pctArriba: true, linea2: compra, todasCifras: true } : { todasCifras: true });
     pintarCorreosMomento();
     pintarVisitasSinRuleta();
     pintarCorreosRuleta();

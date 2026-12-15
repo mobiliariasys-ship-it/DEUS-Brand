@@ -57,7 +57,8 @@ test('el panel lo dibuja en la sección de la ruleta con el total de hoy y de 30
   assert.ok(sec.includes('<canvas id="chartCorreos"'), 'el gráfico va en la sección de la ruleta');
   assert.ok(sec.includes('id="ru-dia-total"'));
   const pintar = extraer('pintarRuleta');
-  assert.ok(pintar.includes("dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea, pctArriba: true, todasCifras: true } : { todasCifras: true })"), 'barras de correos con la línea de %, el % de cada día arriba y la cifra de todos los días');
+  assert.ok(pintar.includes("dibujarBarras('chartCorreos', dia, COLOR_BARRAS, pc.hay ? { linea: pc.linea, pctArriba: true, linea2: compra, todasCifras: true } : { todasCifras: true })"), 'barras de correos con el % de cada día arriba, la fila morada de compra y la cifra de todos los días');
+  assert.ok(pintar.includes('var compra = compraCorreosPorDia(pers, dia);'));
   assert.ok(pintar.includes('pctCorreosVisitas(dia, CONV_DIAS)'), 'el % usa las visitas del gráfico de conversión');
   assert.ok(pintar.includes('correosPorDia(pers, 30)'), 'usa la lista sin los códigos generados a mano');
 });
@@ -89,10 +90,10 @@ test('sin visitas cargadas todavía no hay línea ni total', () => {
 
 test('cada día del gráfico de correos lleva su cifra y su % en un rectángulo arriba (2-dic-2026)', () => {
   // Antes las cifras salían día por medio: si dos chocaban, una no se pintaba.
-  assert.match(HTML, /#chartCorreos\{min-width:1200px;height:240px;\}/, 'ancho para los 30 días');
+  assert.match(HTML, /#chartCorreos\{min-width:1200px;height:262px;\}/, 'ancho para los 30 días');
   assert.match(HTML, /var choca=!st\.opts\.todasCifras && puestas\.some/, 'con todasCifras no se salta ninguna');
   assert.match(HTML, /if\(st\.opts\.pctArriba\)\{/, 'la fila de % arriba');
-  assert.match(HTML, /padT=st\.opts\.pctArriba\?50:22/, 'espacio arriba para los rectángulos');
+  assert.match(HTML, /padT=st\.opts\.pctArriba\?\(st\.opts\.linea2\?72:50\):22/, 'espacio arriba para los rectángulos (dos filas con la morada)');
   // "En vez de ese gráfico amarillo": con los rectángulos no va la línea.
   assert.match(HTML, /if\(maxL>0 && !st\.opts\.pctArriba\)\{/, 'sin la línea amarilla');
   assert.match(HTML, /— arriba: % de las visitas que dejó su correo/);
@@ -123,3 +124,30 @@ test('la tarjeta "Correos hoy" compara contra ayer a esta misma hora', () => {
   assert.match(HTML, /<div class="stat hero"[^>]*><div class="k">Correos hoy<\/div><div class="v" id="s-correos-hoy">/);
   assert.match(HTML, /var ch = correosHoyVsAyer\(pers\)/);
 });
+
+// Conversión de los correos de cada día, en morado bajo los dorados (pedido del dueño, 15-dic-2026).
+vm.runInContext(extraer('compraCorreosPorDia'), ctx);
+const compraCD = (pers, dia) => JSON.parse(JSON.stringify(vm.runInContext('compraCorreosPorDia', ctx)(pers, dia)));
+
+test('morado: de los correos NUEVOS de cada día, cuántos compraron con su código (cada correo una vez)', () => {
+  const dia = [{ fecha: '2026-12-13', valor: 0 }, { fecha: '2026-12-14', valor: 0 }, { fecha: '2026-12-15', valor: 0 }];
+  const pers = [
+    { email: 'a@x.cl', fecha: '2026-12-14T15:00:00Z', estado: 'usado' },
+    { email: 'b@x.cl', fecha: '2026-12-14T16:00:00Z', estado: 'vigente' },
+    { email: 'c@x.cl', fecha: '2026-12-14T17:00:00Z', estado: 'vencido' },
+    { email: 'd@x.cl', fecha: '2026-12-14T18:00:00Z', estado: 'vencido' },
+    // d volvió a girar al otro día y compró con el código nuevo: cuenta en su primer día.
+    { email: 'D@x.cl', fecha: '2026-12-15T13:00:00Z', estado: 'usado' },
+    // A las 00:30 del 15 en Chile: cuenta en el 15 (día de Chile).
+    { email: 'e@x.cl', fecha: '2026-12-15T03:30:00Z', estado: 'vigente' },
+    { email: 'manual@x.cl', fecha: '2026-12-15T12:00:00Z', estado: 'usado', manual: true },
+  ];
+  assert.deepStrictEqual(compraCD(pers, dia), [null, 50, 0]);
+});
+
+test('el gráfico dibuja la fila morada debajo de la dorada', () => {
+  assert.match(HTML, /var COLOR_MORADO='#b48cff';/);
+  assert.match(HTML, /var l2=st\.opts\.linea2, yR2=yR\+altoR\+4, r2=4;/);
+  assert.ok(HTML.includes('morado: % de esos correos que compró'), 'la leyenda explica el morado');
+});
+

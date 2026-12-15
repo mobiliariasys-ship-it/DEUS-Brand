@@ -49,7 +49,7 @@ const fechas = Array.from({ length: 30 }, (_, i) => '2026-11-' + String(i + 1).p
 test('los tres gráficos de 30 días tienen el ancho del de correos', () => {
   assert.match(HTML, /#chartDias,#chartVentas,#chartConv\{min-width:1200px;\}/);
   assert.match(HTML, /#chartConv\{height:240px;\}/, 'alto extra para los rectángulos');
-  assert.match(HTML, /#chartCorreos\{min-width:1200px;height:240px;\}/);
+  assert.match(HTML, /#chartCorreos\{min-width:1200px;height:262px;\}/);
 });
 
 test('vistas: la cifra de todos los días, aunque sean de cuatro dígitos', () => {
