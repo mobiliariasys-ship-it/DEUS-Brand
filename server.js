@@ -558,8 +558,9 @@ app.post('/ruleta/girar', async (req, res) => {
     const origen = req.body && typeof req.body.origen === 'string' ? req.body.origen.slice(0, 20) : '';
     const r = await ruleta_.servicio().girar(correo_.normalizar(email), { huella: huellaConexion(ip), origen });
     if (!r.yaGiro) { giroNuevoIp.anotar(ip); giroNuevoTodos.anotar('todos'); }
-    // El código viaja SIEMPRE al correo del dueño; si ya había girado, en la
-    // pantalla no se muestra (r.publico no lo trae). Excepción: con el freno por
+    // El código viaja SIEMPRE al correo del dueño; si ya había girado, también
+    // sale en la pantalla (15-dic-2026: solo sirve comprando con ese correo, y
+    // así no hay que esperar el correo). Con el freno por
     // Gmail puesto, el premio de un giro nuevo a Gmail no se manda (Gmail lo
     // retiene y le baja la reputación al dominio): el código ya sale en la
     // pantalla, que le pide guardarlo (correoEnPausa).

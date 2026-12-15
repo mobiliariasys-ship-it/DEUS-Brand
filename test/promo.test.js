@@ -132,7 +132,8 @@ test('ruleta.generar acepta otra vigencia y marca la campaña', async () => {
   assert.strictEqual(m.datos['ruleta.json'].codigos[c.codigo].campana, '11.11');
   // Sin opciones sigue durando 48 h.
   const d = await s.generar('p10');
-  assert.strictEqual(Date.parse(d.vence) - t0, ruleta.VIGENCIA_MS);
+  assert.strictEqual(Date.parse(d.vence) - t0, ruleta.VIGENCIA_MANUAL_MS);
+  assert.strictEqual(ruleta.VIGENCIA_MANUAL_MS, 48 * 60 * 60 * 1000);
 });
 
 test('el envío manda un código propio a cada uno, de 10%, 24 h y solo con su correo', async () => {

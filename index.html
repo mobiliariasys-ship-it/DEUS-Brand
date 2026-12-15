@@ -511,6 +511,13 @@ html,body{overflow-x:hidden;overflow-x:clip;}
 .announce-bar .ab-sorteo{color:#ff9cc8;}
 .announce-bar:has(.ab-sorteo){cursor:pointer;}
 html:not(.rl-participa) .ab-rl-ya,html.rl-participa .ab-rl-si{display:none;}
+/* Con un código vivo (html.rl-cod-vivo, 15-dic-2026) en vez de «ya estás
+   participando» va cuánto le queda al código, para apurar la compra. */
+html:not(.rl-cod-vivo) .ab-rl-cod,html.rl-cod-vivo .ab-rl-si,html.rl-cod-vivo .ab-rl-ya{display:none;}
+.announce-bar .ab-rl-cod{color:#e2b766;font-weight:600;}
+.announce-bar .ab-rl-hora{font-variant-numeric:tabular-nums;letter-spacing:1px;}
+/* En el celular, en su propia línea (al lado no cabe y se partía en dos). */
+@media (max-width:699px){html.rl-cod-vivo .announce-bar .ab-rl-cod{display:block;margin-top:3px;}.announce-bar .ab-rl-sep{display:none;}}
 /* Cajitas del contador de la oferta en la barra superior. Cada dígito tiene
    su recuadro con su etiqueta abajo. Las del bloque de precio usan .cdb, que
    es el mismo lenguaje visual en chico. */
@@ -2146,7 +2153,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
 
 <!-- Mismo marcado que arma htmlTopBar() en aplicarReserva(): si se toca uno, tocar el otro. -->
-<div class="announce-bar" id="offer-bar"><div class="ab-in"><b class="ab-titulo">🇨🇱 ENVÍO GRATIS<span class="solo-promo"> + TAPONES DE OÍDO GRATIS</span><span class="ab-sorteo sin-promo"> · 🎁 SORTEO DEUS BAND</span></b><span class="ab-plazo">1-2 días de envío<span class="ab-rl-si"> · participa gratis en la ruleta ›</span><span class="ab-rl-ya"> · ya estás participando ✓</span></span></div></div>
+<div class="announce-bar" id="offer-bar"><div class="ab-in"><b class="ab-titulo">🇨🇱 ENVÍO GRATIS<span class="solo-promo"> + TAPONES DE OÍDO GRATIS</span><span class="ab-sorteo sin-promo"> · 🎁 SORTEO DEUS BAND</span></b><span class="ab-plazo">1-2 días de envío<span class="ab-rl-si"> · participa gratis en la ruleta ›</span><span class="ab-rl-ya"> · ya estás participando ✓</span><span class="ab-rl-cod"><span class="ab-rl-sep"> · </span>⏳ tu código vence en <b class="ab-rl-hora">--:--:--</b></span></span></div></div>
 <div class="topbar" id="topbar">
 <header>
   <img src="img/logo-deus-brand.svg" alt="DEUS Brand — Recovery &amp; Wellness" class="logo-img" onclick="deusIrArriba()" style="cursor:pointer">
@@ -2618,10 +2625,6 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // del giro y con el correo al servidor: 'inicio' (sola a los 3 s), 'pestana',
   // 'cupon' (desde el checkout) o el motivo de la segunda oportunidad.
   var origenRuleta = '';
-  // Premio vencido sin usar: a las 24 h de vencer, el mismo correo puede
-  // girar otra vez. Mismo número que REGIRO_MS de services/ruleta.js. La
-  // página no lo anuncia: el dueño lo avisará por correo más adelante.
-  var REGIRO_MS = 24 * 60 * 60 * 1000;
   var GIRO_MAX_MS = 3000;
   var quieto = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var base = (window.DEUS_API_BASE || '').replace(/\/$/, '');
@@ -2914,24 +2917,35 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // Ruleta del costado (12-dic-2026): antes de girar dice «$10.000» (el premio
   // mayor); con un premio vivo, cuál es, en corto (abre la pantalla del
   // premio). Antes se escondía con el premio usado o vencido, y el dueño la
-  // echó de menos en su PC (15-dic-2026): ahora queda siempre. Vencido vuelve
-  // a «Gana hasta $10.000» (la pantalla ofrece girar de nuevo); usado invita
-  // al sorteo del mes.
+  // echó de menos en su PC (15-dic-2026): ahora queda siempre. Vencido invita
+  // a girar de nuevo (otro código por 24 h); usado, al sorteo del mes.
   function pintarFlota() {
     var b = document.getElementById('ruleta-tab'); if (!b) return;
     var e = leer(), giro = e.estado === 'giro' && !!e.premio, dos = !!(e.otro && e.otro.premio);
     var vivo = giro && !e.usado && Date.now() < Date.parse(e.vence);
     var corto = function (p) { return p.tipo === 'correa' ? 'Correa' : p.tipo === 'tapones' ? 'Tapones' : p.etiqueta; };
-    var usado = giro && !!e.usado;
+    var usado = giro && !!e.usado, vencido = giro && !vivo && !usado;
     b.hidden = false;
     b.querySelector('.rl-flota-pre').textContent = vivo ? (dos ? 'Tienes' : 'Tu premio ·') : usado ? 'Sorteo' : 'Gana hasta';
     b.querySelector('.rl-flota-monto').textContent = vivo ? (dos ? '2 premios' : corto(e.premio)) : usado ? 'DEUS Band' : MAYOR;
     b.setAttribute('aria-label', vivo
       ? (dos ? 'Tus premios de la ruleta: elige uno' : 'Tu premio de la ruleta: ' + nombrePremio(e.premio))
-      : usado ? 'Sorteo mensual de una DEUS Band' : 'Gira la ruleta gratis: gana hasta ' + MAYOR);
+      : usado ? 'Sorteo mensual de una DEUS Band' : vencido ? 'Tu premio venció: gira de nuevo y gana hasta ' + MAYOR : 'Gira la ruleta gratis: gana hasta ' + MAYOR);
     // La barra de arriba dice «ya estás participando» si se anotó este mes.
     document.documentElement.classList.toggle('rl-participa', e.sorteo === mesActual());
   }
+  // La barra de arriba: con un código vivo, cuánto le queda (24 h desde que
+  // giró, ver VIGENCIA_MS en services/ruleta.js). Sin código, no hay contador.
+  function relojBarra() {
+    var e = leer(), v = Date.parse(e.vence), resta = v - Date.now();
+    var vivo = e.estado === 'giro' && !!e.codigo && !e.usado && resta > 0;
+    document.documentElement.classList.toggle('rl-cod-vivo', vivo);
+    if (!vivo) return;
+    var s = Math.floor(resta / 1000), txt = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(function (n) { return String(n).padStart(2, '0'); }).join(':');
+    Array.prototype.forEach.call(document.querySelectorAll('.ab-rl-hora'), function (b) { if (b.textContent !== txt) b.textContent = txt; });
+  }
+  relojBarra();
+  setInterval(relojBarra, 1000);
   // Al cerrar el popup, la ruleta del costado da su vuelta con chispas de una:
   // así se ve adónde se fue la ruleta (reinicia la animación de la clase «gira»).
   function girarFlota() {
@@ -3063,6 +3077,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.premio) { var e = new Error(d.error || 'error'); e.campo = d.campo; throw e; } return d; }); });
     girar(pedido, function (d) {
       var e = leer(); e.estado = 'giro'; e.email = correo; e.codigo = d.codigo; e.premio = d.premio; e.color = d.color; e.vence = d.vence; e.yaGiro = !!d.yaGiro; e.usado = !!d.usado; e.giroEn = Date.now(); delete e.otro; e.sorteo = d.sorteo ? d.sorteo.mes : null;
+      if (d.otro && d.otro.codigo) e.otro = { codigo: d.otro.codigo, premio: d.otro.premio, color: d.otro.color };
       // Gmail retiene los correos (freno): el premio no se mandó y el código
       // queda solo en la pantalla, que le pide guardarlo.
       e.sinCorreo = !!d.correoEnPausa; guardar(e);
@@ -3107,27 +3122,31 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     var giroFinal = rotFinal != null ? rotFinal : destino(ultimo.id);
     var titulo = nombrePremio(pr);
     var tag = e.yaGiro ? 'Ya giraste con este correo' : '¡Ganaste!';
+    // Llegó desde el botón del correo en otro equipo: no se sabe el correo, se dice «tu correo».
+    var aCorreo = e.email ? esc(e.email) : 'tu correo';
     var enviado = e.sinCorreo
       ? '<div class="rl-ok"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7fc9a0" stroke-width="2.4" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>Guárdalo ahora: cópialo o sácale una captura</div>' +
-        '<div class="rl-fino" style="margin:-6px 0 10px">Úsalo comprando con ' + esc(e.email) + '. Un código por compra.</div>'
-      : '<div class="rl-ok"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7fc9a0" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Te lo enviamos a ' + esc(e.email) + '</div>' +
+        '<div class="rl-fino" style="margin:-6px 0 10px">Úsalo comprando con ' + aCorreo + '. Un código por compra.</div>'
+      : '<div class="rl-ok"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7fc9a0" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Te lo enviamos a ' + aCorreo + '</div>' +
         '<div class="rl-fino" style="margin:-6px 0 10px">Úsalo comprando con ese mismo correo. Un código por compra.</div>';
     var cod = '<div class="rl-cod"><div><div class="k">Tu código</div><div class="v">' + esc(e.codigo) + '</div></div><button type="button" class="rl-copiar" id="rl-copiar">Copiar</button></div>';
     var medio = '';
     var vencido = venceMs && Date.now() > venceMs;
-    // Vencido sin usar: a las 24 h de vencer ese correo puede girar otra vez,
-    // pero la pantalla NO lo anuncia (pedido del dueño, 10-nov-2026: se le
-    // avisará por correo más adelante). Usado: no hay otro giro.
+    // Vencido sin usar: el código dura 24 h desde que gira y después gira de
+    // nuevo al tiro por otro (15-dic-2026, ver VIGENCIA_MS en services/ruleta.js).
+    // Antes había que esperar 24 h más y «Girar de nuevo» volvía a esta pantalla.
     var vencidoSinUsar = vencido && !e.usado;
-    var yaPuedeGirar = vencidoSinUsar && Date.now() >= venceMs + REGIRO_MS;
     if (e.usado) {
       medio = '<p class="rl-texto">Con este correo ya ganaste y usaste tu premio. ¡Gracias por tu compra!</p>';
+    } else if (vencidoSinUsar && !dos) {
+      medio = '<p class="rl-texto">Tu código' + (e.codigo ? ' <b>' + esc(e.codigo) + '</b>' : '') + ' venció. <b>Gira de nuevo</b> y gana otro: dura 24 horas desde que giras.</p>';
     } else if (!e.codigo) {
-      // Ya había girado con este correo: por seguridad el código solo llega a
-      // ese correo (si no, cualquiera vería el premio de otro escribiendo su correo).
-      medio = '<p class="rl-texto">Ya giraste con este correo. Por seguridad, tu código <b>solo llega a ese correo</b>: búscalo en tu bandeja de entrada (o en spam). Ahí está el botón para usarlo.</p>';
+      // Estado de antes del 15-dic-2026: giró con un correo que ya tenía premio
+      // y la pantalla no mostraba el código. Ahora el servidor lo devuelve: se
+      // pide con un toque (sirve solo comprando con ese correo).
+      medio = '<p class="rl-texto">Ya giraste con este correo. Toca el botón y te mostramos <b>tu código aquí mismo</b>.</p>';
     } else if (dos) {
-      medio = '<p class="rl-texto">' + (e.sinCorreo ? '<b>Guárdalos:</b> cópialos o sácales una captura.' : 'Te mandamos los dos a <b>' + esc(e.email) + '</b>.') + ' <b>Elige uno:</b> al usarlo, el otro se anula.</p>' +
+      medio = '<p class="rl-texto">' + (e.sinCorreo ? '<b>Guárdalos:</b> cópialos o sácales una captura.' : 'Te mandamos los dos a <b>' + aCorreo + '</b>.') + ' <b>Elige uno:</b> al usarlo, el otro se anula.</p>' +
         '<div class="rl-ops">' + opcion({ codigo: e.codigo, premio: pr }, '1er lanzamiento', 0, vencido) +
         opcion({ codigo: e.otro.codigo, premio: e.otro.premio }, '2º lanzamiento', 1, vencido) + '</div>';
     } else if (pr.tipo === 'descuento') {
@@ -3150,7 +3169,10 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         : '<div class="rl-premio">' + esc(titulo) + '</div><div class="rl-envio">' + (pr.tipo === 'tapones' ? 'de regalo + envío gratis' : '+ envío gratis') + '</div>') +
       medio +
       bloqueSorteo(e) +
-      (vencidoSinUsar ? '<button type="button" class="rl-btn" id="rl-otra">Girar de nuevo</button>'
+      (vencidoSinUsar ? '<button type="button" class="rl-btn" id="rl-otra">Girar de nuevo</button>' +
+          '<div class="rl-reloj">Gratis: un código nuevo por 24 horas</div>'
+        : (!e.usado && !e.codigo && e.email) ? '<button type="button" class="rl-btn" id="rl-ver">Ver mi código</button>' +
+          '<div class="rl-reloj" id="rl-ver-nota">Solo sirve comprando con ' + aCorreo + '</div>'
         : (e.usado || !e.codigo) ? '<button type="button" class="rl-btn" id="rl-listo">Entendido</button>'
         : dos ? '<div class="rl-reloj">Tus premios vencen en <b id="rl-reloj">--:--:--</b></div>'
         : '<button type="button" class="rl-btn" id="rl-usar">' + (pr.tipo === 'descuento' ? 'Usar mi descuento' : 'Usar mi premio') + '</button>' +
@@ -3182,12 +3204,26 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     });
     var listo = card.querySelector('#rl-listo');
     if (listo) listo.addEventListener('click', cerrarRuleta);
+    // Vencido: gira de nuevo con el mismo correo ya escrito (el servidor lo deja al tiro).
     var otra = card.querySelector('#rl-otra');
     if (otra) otra.addEventListener('click', function () {
       var correoAntes = e.email;
-      guardar({ estado: 'visto' }); pantallaInicio();
-      // Si ya pasaron las 24 h, deja escrito el correo de antes (ya le sirve).
-      var inp = document.getElementById('rl-email'); if (inp && correoAntes && yaPuedeGirar) inp.value = correoAntes;
+      evento('ruleta-regiro');
+      try { localStorage.removeItem(CLAVE_2DA); } catch (x) {}
+      guardar({ estado: 'visto' }); pintarFlota(); pantallaInicio();
+      var inp = document.getElementById('rl-email'); if (inp && correoAntes) inp.value = correoAntes;
+    });
+    var ver = card.querySelector('#rl-ver');
+    if (ver) ver.addEventListener('click', function () {
+      if (ver.disabled) return;
+      ver.disabled = true; ver.textContent = 'Buscando…';
+      evento('ruleta-ver-codigo');
+      verMiCodigo().then(function (ok) {
+        if (ok) { rotFinal = null; pantallaPremio(); return; }
+        ver.disabled = false; ver.textContent = 'Ver mi código';
+        var nota = document.getElementById('rl-ver-nota');
+        if (nota) nota.textContent = 'No pudimos traerlo. Revisa tu conexión e intenta de nuevo.';
+      });
     });
     clearInterval(relojTimer);
     var reloj = card.querySelector('#rl-reloj');
@@ -3212,8 +3248,8 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       '<small>Sorteo de ' + nombreMes(mes) + ' · toca para anotarte con ' + esc(e.email) + '</small></div></button>';
   }
   // Usa el mismo /ruleta/girar (con sus límites contra el abuso): con un
-  // correo que ya giró solo lo anota en el sorteo del mes. Si su premio había
-  // vencido hace más de 24 h, el servidor le da además un premio nuevo.
+  // correo que ya giró lo anota en el sorteo del mes y le devuelve su mismo
+  // premio (o uno nuevo si el suyo venció sin usarse).
   function participarSorteo(btn) {
     var e = leer();
     if (!e.email || btn.disabled) return;
@@ -3232,6 +3268,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           if (d.codigo && typeof ponerPremioGanado === 'function') ponerPremioGanado(d);
         } else {
           n.usado = !!d.usado;
+          if (d.codigo) { n.codigo = d.codigo; n.premio = d.premio; n.color = d.color; n.vence = d.vence; }
         }
         n.sorteo = d.sorteo ? d.sorteo.mes : null;
         guardar(n);
@@ -3316,7 +3353,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // otroLanzamiento en services/ruleta.js).
   function armarOtroLanzamiento(codigo) { codigoVivo = codigo; desde = Date.now(); }
   function puedeOtroLanzamiento(e) {
-    if (!e.codigo || e.codigo !== codigoVivo || e.usado || e.otro) return false;
+    if (!e.codigo || !e.email || e.codigo !== codigoVivo || e.usado || e.otro) return false;
     if (!(Date.now() < Date.parse(e.vence))) return false;
     // Con OTRO código aplicado en el checkout (p. ej. uno que regaló el dueño), no.
     var ap = JSON.parse(localStorage.getItem('deus-ruleta-aplicado') || 'null');
@@ -3367,7 +3404,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // y, si es otra visita (30 min o más después de girar), a los 3 s de
   // pestaña visible.
   function revisarOtroLanzamiento(e) {
-    if (!e.codigo || e.usado || e.otro || !(Date.now() < Date.parse(e.vence))) return;
+    if (!e.codigo || !e.email || e.usado || e.otro || !(Date.now() < Date.parse(e.vence))) return;
     try { if (localStorage.getItem(CLAVE_2DA)) return; } catch (x) { return; }
     fetch(base + '/ruleta/codigo/' + encodeURIComponent(e.codigo), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
@@ -3510,7 +3547,12 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         // Acá ya existe el anotador de eventos (se define más abajo en la página).
         if (correoUrl) evento('correo-' + correoUrl);
         var c = (/^(negra|gris)$/.test(colorUrl || '') ? colorUrl : null);
-        Promise.resolve(typeof aplicarCodigoRuleta === 'function' ? aplicarCodigoRuleta(codigoUrl, { color: c }) : false)
+        // El código del correo de la ruleta queda guardado como su premio (15-dic-2026):
+        // la pestaña dice «Tu premio · …» y la ruleta muestra el código. Los de
+        // campañas (rescate, correo 11:11) solo se aplican al precio.
+        var deRuleta = /^(premio|premio2|rec1|rec2)$/.test(correoUrl), e0 = leer();
+        var alAplicar = deRuleta ? function (d) { tomarPremio(d, { forzar: true, email: e0.codigo === d.codigo || (e0.otro && e0.otro.codigo === d.codigo) ? e0.email : null }); } : null;
+        Promise.resolve(typeof aplicarCodigoRuleta === 'function' ? aplicarCodigoRuleta(codigoUrl, { color: c, alAplicar: alAplicar }) : false)
           .then(function () { if (typeof abrirCheckout === 'function') abrirCheckout(); });
       }, 700);
     };
@@ -3544,21 +3586,63 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       window.abrirRuleta('inicio');
     }, PASO_MS);
   });
-  // Premio vencido hace más de 24 h: ese correo ya puede girar de nuevo, así
-  // que para este visitante la ruleta parte de cero (vuelve a aparecer sola y
-  // recupera su segunda oportunidad). Antes se le pregunta al servidor qué
-  // pasó con el código: si lo USÓ en una compra, no se le ofrece otro giro.
+  // ── El código queda guardado (pedido del dueño, 15-dic-2026) ──
+  // Lo que dice el servidor de un código (/ruleta/codigo o un giro) queda en
+  // el estado de la ruleta: la pestaña y la pantalla del premio muestran el
+  // código y su vence al día. opciones.forzar: llegó tocando el botón del
+  // correo del premio (eso prueba que el correo es suyo), así que ese código
+  // pasa a ser su premio aunque este navegador no lo conociera; opciones.email:
+  // el correo con que giró, si se sabe.
+  function tomarPremio(d, opciones) {
+    opciones = opciones || {};
+    if (!d || !d.codigo || !d.premio) return false;
+    var e = leer(), esOtro = !!(e.otro && e.otro.codigo === d.codigo);
+    var mio = e.estado === 'giro' && (e.codigo === d.codigo || esOtro);
+    if (!mio && !opciones.forzar) return false;
+    if (!mio) {
+      var sorteo = opciones.email && e.email === opciones.email ? e.sorteo || null : null;
+      e = { estado: 'giro', codigo: d.codigo, premio: d.premio, color: d.color, yaGiro: true, giroEn: Date.now(), sorteo: sorteo };
+      if (opciones.email) e.email = opciones.email;
+    } else if (esOtro) {
+      e.otro.premio = d.premio; e.otro.color = d.color;
+    } else {
+      e.premio = d.premio; e.color = d.color;
+    }
+    e.vence = d.vence; e.usado = false;
+    if (!esOtro && d.otro && d.otro.codigo) e.otro = { codigo: d.otro.codigo, premio: d.otro.premio, color: d.otro.color };
+    guardar(e); pintarFlota();
+    return true;
+  }
+  // «Ver mi código»: un estado de antes (giró con un correo que ya tenía premio
+  // y la pantalla no mostraba el código) solo tiene el correo: se le pide su
+  // premio al giro, que ahora lo devuelve con el código.
+  function verMiCodigo() {
+    var e = leer();
+    if (!e.email) return Promise.resolve(false);
+    return fetch(base + '/ruleta/girar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e.email }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.premio) return false;
+        if (d.usado) { var n = leer(); n.usado = true; guardar(n); pintarFlota(); return true; }
+        if (!tomarPremio(d, { forzar: true, email: e.email })) return false;
+        if (typeof ponerPremioGanado === 'function') ponerPremioGanado(d);
+        return true;
+      })
+      .catch(function () { return false; });
+  }
+  // Vuelve con el premio vencido (24 h, ver VIGENCIA_MS): ese correo ya puede
+  // girar de nuevo, así que para este visitante la ruleta parte de cero (vuelve
+  // a aparecer sola y recupera su segunda oportunidad). Antes se le pregunta al
+  // servidor qué pasó con el código: si lo USÓ en una compra, no hay otro giro.
   function reiniciarSiVencio(seguir) {
     var e = leer(), v = Date.parse(e.vence);
-    if (e.estado !== 'giro' || e.usado || !v || Date.now() < v + REGIRO_MS) return seguir();
-    var limpiar = function () { try { localStorage.removeItem(CLAVE); localStorage.removeItem(CLAVE_2DA); } catch (x) {} seguir(); };
-    // Giró con un correo que ya tenía premio (acá no hay código que consultar):
-    // se limpia y, al girar, decide el servidor.
+    if (e.estado !== 'giro' || e.usado || !v || Date.now() < v) return seguir();
+    var limpiar = function () { try { localStorage.removeItem(CLAVE); localStorage.removeItem(CLAVE_2DA); } catch (x) {} pintarFlota(); seguir(); };
     if (!e.codigo) return limpiar();
     fetch(base + '/ruleta/codigo/' + encodeURIComponent(e.codigo), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (d && (d.error === 'usado' || d.error === 'par-usado')) { e.usado = true; guardar(e); seguir(); }
+        if (d && (d.error === 'usado' || d.error === 'par-usado')) { e.usado = true; guardar(e); pintarFlota(); seguir(); }
         else if (d && d.error === 'vencido') limpiar();
         else seguir();
       })
@@ -5420,6 +5504,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             }
             premioRuleta = { codigo: d.codigo, premio: d.premio, color: d.premio.tipo === 'correa' ? (opciones.color || d.color || 'negra') : null };
             guardarPremioAplicado();
+            if (opciones.alAplicar) { try { opciones.alAplicar(d); } catch (x) {} }
             if (opciones.color && d.premio.tipo === 'correa') elegirColorPremio(opciones.color);
             pintarCodigoRuleta();
             actualizarTotalCheckout();
@@ -7994,7 +8079,7 @@ function htmlTopBar() {
   return '<div class="ab-in">' +
     (ofertaActiva()
       ? '<b class="ab-titulo">🇨🇱 ENVÍO GRATIS<span class="solo-promo"> + TAPONES DE OÍDO GRATIS</span><span class="ab-sorteo sin-promo"> · 🎁 SORTEO DEUS BAND</span></b>' +
-        '<span class="ab-plazo">1-2 días de envío<span class="ab-rl-si"> · participa gratis en la ruleta ›</span><span class="ab-rl-ya"> · ya estás participando ✓</span></span>'
+        '<span class="ab-plazo">1-2 días de envío<span class="ab-rl-si"> · participa gratis en la ruleta ›</span><span class="ab-rl-ya"> · ya estás participando ✓</span><span class="ab-rl-cod"><span class="ab-rl-sep"> · </span>⏳ tu código vence en <b class="ab-rl-hora">--:--:--</b></span></span>'
       : '<b class="ab-titulo">🔥 Última unidad disponible</b><span class="ab-plazo">1-2 días de envío a todo Chile</span>') +
     '</div>';
 }

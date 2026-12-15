@@ -130,10 +130,10 @@ test('quién está pendiente: hora cumplida, sin usar, sin vencer y una vez cada
   await x.s.prepararRecordatorio(g.paraCorreo.codigo, 1);
   await x.s.marcarRecordatorio(g.paraCorreo.codigo, 'enviado', 1);
   assert.deepStrictEqual(await x.s.pendientesRecordatorio(), [], 'el 1º no se repite');
-  // Vence 48 h después del giro (21/11 10:00 → 23/11 10:00): el 2º, la noche anterior a las 21:00.
-  x.en('2026-11-22 20:59');
+  // Vence 24 h después del giro (21/11 10:00 → 22/11 10:00): el 2º, la noche anterior a las 21:00.
+  x.en('2026-11-21 20:59');
   assert.deepStrictEqual(await x.s.pendientesRecordatorio(), []);
-  x.en('2026-11-22 21:00');
+  x.en('2026-11-21 21:00');
   assert.deepStrictEqual((await x.s.pendientesRecordatorio()).map(p => p.vez), [2]);
   await x.s.marcarRecordatorio(g.paraCorreo.codigo, 'enviado', 2);
   assert.deepStrictEqual(await x.s.pendientesRecordatorio(), [], 'no hay un tercero');
@@ -194,7 +194,7 @@ test('el proceso manda el recordatorio mejorado una vez, y el último aviso desp
   assert.strictEqual(enviados[0].codigos[0].codigo, g.paraCorreo.codigo);
   assert.strictEqual(enviados[0].codigos[0].premio.id, 'p10');
   assert.strictEqual((await r.revisar()).enviados, 0, 'no se repite');
-  x.en('2026-11-22 21:00');
+  x.en('2026-11-21 21:00');
   assert.strictEqual((await r.revisar()).enviados, 1);
   assert.strictEqual(enviados[1].vez, 2);
   assert.ok(enviados[1].horasQuedan >= 12 && enviados[1].horasQuedan <= 13);
@@ -249,7 +249,7 @@ test('hay un tope de recordatorios por día, y primero salen los que vencen ante
   assert.strictEqual(v.enviados, 2);
   assert.deepStrictEqual(enviados, ['uno@gmail.com', 'dos@gmail.com'], 'el que vence antes, primero');
   assert.match((await r.revisar()).motivo, /tope de 2/);
-  x.en('2026-11-22 10:00'); // otro día: hay cupo de nuevo
+  x.en('2026-11-22 10:30'); // otro día: hay cupo de nuevo (los dos primeros ya vencieron: duran 24 h)
   assert.strictEqual((await r.revisar()).enviados, 1);
   assert.deepStrictEqual(enviados.slice(2), ['tres@gmail.com']);
 });

@@ -123,7 +123,9 @@ test('la pantalla del premio pide guardarlo cuando no se mandó por correo', () 
   assert.match(HTML, /giroEn: Date\.now\(\), sinCorreo: !!d\.correoEnPausa \}/, 'giro desde el sorteo');
   assert.match(HTML, /est\.sinCorreo = !!d\.correoEnPausa; guardar\(est\);/, 'segundo lanzamiento');
   assert.match(HTML, /var enviado = e\.sinCorreo\s*\? '[^\n]*Guárdalo ahora: cópialo o sácale una captura/);
-  assert.match(HTML, /Úsalo comprando con ' \+ esc\(e\.email\) \+ '\. Un código por compra\./);
+  // Sin el correo (entró por el botón del correo en otro equipo) dice «tu correo».
+  assert.match(HTML, /var aCorreo = e\.email \? esc\(e\.email\) : 'tu correo';/);
+  assert.match(HTML, /Úsalo comprando con ' \+ aCorreo \+ '\. Un código por compra\./);
   assert.match(HTML, /e\.sinCorreo \? '<b>Guárdalos:<\/b> cópialos o sácales una captura\.' : 'Te mandamos los dos a/);
   assert.match(HTML, /e\.sinCorreo \? 'eliges cuál de los dos usar' : 'te mandamos los dos para que elijas'/);
 });

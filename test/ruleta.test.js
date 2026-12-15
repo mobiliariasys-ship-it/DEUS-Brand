@@ -175,17 +175,21 @@ test('un giro por persona: el mismo correo (con puntos o +etiqueta en Gmail) rec
   assert.ok(!('email' in a.publico), 'el navegador no necesita ver el correo guardado');
 });
 
-test('si alguien escribe un correo que ya giró, NO ve el código: se le reenvía al dueño', async () => {
+test('si alguien escribe un correo que ya giró, ve su mismo código en pantalla: solo sirve con ese correo', async () => {
+  // 15-dic-2026: antes no se mostraba («búscalo en tu bandeja») y el premio
+  // no se usaba. Mostrarlo es seguro: solo se cobra comprando con ese correo.
   const { s, avanzar } = servicio();
-  await s.girar('camila@gmail.com');
+  const a = (await s.girar('camila@gmail.com')).publico;
   const otro = await s.girar('camila@gmail.com');
   assert.strictEqual(otro.publico.yaGiro, true);
-  assert.ok(!('codigo' in otro.publico), 'mostró el código de otra persona');
-  assert.ok(!('color' in otro.publico));
-  assert.ok(otro.publico.premio && otro.publico.premio.id, 'igual se puede mostrar qué ganó');
+  assert.strictEqual(otro.publico.codigo, a.codigo, 'muestra su mismo código, sin tener que buscar el correo');
+  assert.strictEqual(otro.publico.premio.id, a.premio.id, 'el mismo premio');
+  assert.strictEqual(otro.publico.usado, false);
+  assert.ok(!('email' in otro.publico), 'el correo guardado no viaja al navegador');
   assert.strictEqual(otro.reenviar, false, 'no se reenvía en ráfaga (máx. 1 cada 10 min)');
   avanzar(11 * 60 * 1000);
   assert.strictEqual((await s.girar('camila@gmail.com')).reenviar, true);
+  await assert.rejects(() => s.premioParaCobro(a.codigo, '', { cliente: 'intruso@gmail.com' }), e => e.codigoError === 'otro-correo');
 });
 
 test('los correos temporales y los mal escritos no pueden girar', async () => {
@@ -209,50 +213,57 @@ test('los códigos no se pueden adivinar ni romper con textos raros', async () =
   }
 });
 
-test('el código dura 48 horas y sirve una sola vez', async () => {
+test('el código de la ruleta dura 24 horas y sirve una sola vez', async () => {
   const { s, avanzar } = servicio();
   const { codigo } = (await s.girar('a@gmail.com')).publico;
   assert.strictEqual((await s.validar(codigo.toLowerCase())).ok, true, 'se acepta en minúscula');
   assert.strictEqual((await s.validar('DEUS5-XXXX')).error, 'no-existe');
-  avanzar(48 * 3600 * 1000 - 1000);
+  assert.strictEqual(ruleta.VIGENCIA_MS, 24 * 3600 * 1000, 'pedido del dueño, 15-dic-2026');
+  avanzar(24 * 3600 * 1000 - 1000);
   assert.strictEqual((await s.validar(codigo)).ok, true, 'a 1 segundo de vencer todavía sirve');
   assert.strictEqual(await s.marcarUsado(codigo, 'orden-1'), true);
   assert.strictEqual(await s.marcarUsado(codigo, 'orden-2'), false, 'un reaviso no pisa la primera orden');
   assert.strictEqual((await s.validar(codigo)).error, 'usado');
   const { s: s2, avanzar: av2 } = servicio();
   const otro = (await s2.girar('b@gmail.com')).publico;
-  av2(48 * 3600 * 1000 + 1000);
+  av2(24 * 3600 * 1000 + 1000);
   assert.strictEqual((await s2.validar(otro.codigo)).error, 'vencido');
+  assert.match((await s2.validar(otro.codigo)).mensaje, /Gira la ruleta de nuevo/);
 });
 
-test('premio vencido sin usar: a las 24 h de vencer, el mismo correo gira de nuevo', async () => {
+test('premio vencido sin usar: a las 24 h el mismo correo gira de nuevo al tiro por otro código', async () => {
   const H = 3600 * 1000;
-  assert.strictEqual(ruleta.REGIRO_MS, 24 * H);
+  assert.strictEqual(ruleta.REGIRO_MS, undefined, 'ya no hay que esperar 24 h más después de vencer');
   const { s, avanzar } = servicio();
   const a = (await s.girar('vuelve@gmail.com')).publico;
-  // Vigente: no gira de nuevo ni se habla de volver a girar.
-  avanzar(47 * H);
+  // Vigente: el mismo premio y código, a la vista.
+  avanzar(23 * H);
   let r = (await s.girar('vuelve@gmail.com')).publico;
-  assert.strictEqual(r.yaGiro, true);
-  assert.strictEqual(r.giraDesde, undefined);
-  // Vencido hace poco (48 h + 23 h): todavía no, pero se le dice desde cuándo.
-  avanzar(24 * H);
-  r = (await s.girar('v.uelve+otra@gmail.com')).publico;
-  assert.strictEqual(r.yaGiro, true, 'antes de las 24 h no gira (ni con la variante de Gmail)');
-  assert.strictEqual(r.usado, false);
-  assert.strictEqual(Date.parse(r.giraDesde), Date.parse(a.vence) + 24 * H);
-  // 48 h + 24 h cumplidas: premio y código nuevos, con sus propias 48 h.
-  avanzar(1 * H);
-  const b = (await s.girar('vuelve@gmail.com')).publico;
+  assert.deepStrictEqual([r.yaGiro, r.codigo, r.vence], [true, a.codigo, a.vence]);
+  // Vencido (24 h): gira de nuevo, también con la variante de Gmail.
+  avanzar(1 * H + 1000);
+  const b = (await s.girar('v.uelve+otra@gmail.com')).publico;
   assert.strictEqual(b.yaGiro, false);
   assert.ok(b.codigo && b.codigo !== a.codigo, 'sale un código nuevo');
+  assert.strictEqual(Date.parse(b.vence) - Date.parse(a.vence), 1000 + 24 * H, '24 h desde que vuelve a girar');
   assert.strictEqual((await s.validar(b.codigo)).ok, true);
   assert.strictEqual((await s.validar(a.codigo)).error, 'vencido', 'el código viejo sigue vencido');
-  assert.strictEqual((await s.girar('vuelve@gmail.com')).publico.yaGiro, true, 'con el nuevo vigente no gira otra vez');
-  // El panel ve los dos giros de la misma persona.
+  assert.strictEqual((await s.girar('vuelve@gmail.com')).publico.codigo, b.codigo, 'con el nuevo vigente no gira otra vez');
+  // El panel ve los dos giros; el segundo marcado como «regiro».
   const l = await s.lista();
-  assert.deepStrictEqual(l.map(x => x.estado), ['vigente', 'vencido']);
-  assert.ok(l.every(x => x.email === 'vuelve@gmail.com'));
+  assert.deepStrictEqual(l.map(x => [x.estado, x.regiro]), [['vigente', true], ['vencido', false]]);
+  assert.deepStrictEqual(await s.resumen().then(x => [x.giros, x.regiros, x.usadosRegiro]), [2, 1, 0]);
+  await s.marcarUsado(b.codigo, 'orden-1');
+  assert.deepStrictEqual(await s.resumen().then(x => [x.regiros, x.usadosRegiro]), [1, 1]);
+});
+
+test('los códigos que genera el dueño siguen durando 48 horas', async () => {
+  const { s, avanzar } = servicio();
+  const [c] = await s.generarUnoDeCada();
+  avanzar(47 * 3600 * 1000);
+  assert.strictEqual((await s.validar(c.codigo)).ok, true);
+  avanzar(2 * 3600 * 1000);
+  assert.strictEqual((await s.validar(c.codigo)).error, 'vencido');
 });
 
 test('un premio USADO no da otro giro, pase el tiempo que pase', async () => {
@@ -267,18 +278,28 @@ test('un premio USADO no da otro giro, pase el tiempo que pase', async () => {
   assert.strictEqual(r.codigo, undefined, 'el código sigue sin mostrarse en pantalla');
 });
 
-test('la página permite el nuevo giro a las 24 h (igual que el servidor) pero NO lo anuncia', () => {
-  assert.match(HTML, /var REGIRO_MS = 24 \* 60 \* 60 \* 1000;/);
-  assert.ok(leer('services', 'ruleta.js').includes('const REGIRO_MS = 24 * 60 * 60 * 1000;'));
-  // El dueño lo avisará por correo más adelante: en pantalla no se dice nada.
-  assert.ok(!/volver a girar/i.test(HTML), 'la pantalla no debe anunciar el nuevo giro');
-  // Al volver con el premio vencido hace más de 24 h la ruleta parte de cero,
-  // salvo que el código se haya usado en una compra.
-  const i = HTML.indexOf('function reiniciarSiVencio');
-  const fn = HTML.slice(i, HTML.indexOf('})();', i));
-  assert.match(fn, /Date\.now\(\) < v \+ REGIRO_MS\) return seguir\(\);/);
-  assert.match(fn, /d\.error === 'usado' \|\| d\.error === 'par-usado'\)\) \{ e\.usado = true; guardar\(e\); seguir\(\); \}/);
-  assert.match(fn, /d\.error === 'vencido'\) limpiar\(\);/);
+test('la página: al vencer gira de nuevo, y la barra cuenta lo que le queda al código', () => {
+  assert.ok(!HTML.includes('REGIRO_MS') && !leer('services', 'ruleta.js').includes('REGIRO_MS'), 'quedó la espera de 24 h');
+  assert.ok(!/renovar|renueva/i.test(HTML.slice(HTML.indexOf('function pintarFlota'), HTML.indexOf('function cerrarRuleta'))), 'quedó lo de renovar');
+  assert.ok(!/búscalo en tu bandeja/i.test(HTML), 'quedó la pantalla vieja sin código');
+  // Vencido: «Girar de nuevo» lleva a girar con el mismo correo escrito.
+  assert.ok(HTML.includes('<button type="button" class="rl-btn" id="rl-otra">Girar de nuevo</button>'));
+  assert.ok(HTML.includes("guardar({ estado: 'visto' }); pintarFlota(); pantallaInicio();"));
+  // Al volver con el premio vencido y sin usar, la ruleta parte de cero (salvo que lo haya usado).
+  const f = HTML.slice(HTML.indexOf('function reiniciarSiVencio'), HTML.indexOf('})();', HTML.indexOf('function reiniciarSiVencio')));
+  assert.match(f, /e\.estado !== 'giro' \|\| e\.usado \|\| !v \|\| Date\.now\(\) < v\) return seguir\(\);/);
+  assert.match(f, /d\.error === 'usado' \|\| d\.error === 'par-usado'/);
+  assert.match(f, /d\.error === 'vencido'\) limpiar\(\);/);
+  assert.ok(HTML.includes('} else reiniciarSiVencio(function () {'));
+  // Contador en la barra, solo con un código vivo.
+  assert.equal(HTML.split('<span class="ab-rl-cod"><span class="ab-rl-sep"> · </span>⏳ tu código vence en <b class="ab-rl-hora">--:--:--</b></span>').length, 3, 'en las dos copias de la barra');
+  const r = HTML.slice(HTML.indexOf('function relojBarra'), HTML.indexOf('setInterval(relojBarra, 1000);'));
+  assert.match(r, /var vivo = e\.estado === 'giro' && !!e\.codigo && !e\.usado && resta > 0;/);
+  assert.ok(HTML.includes('html:not(.rl-cod-vivo) .ab-rl-cod,html.rl-cod-vivo .ab-rl-si,html.rl-cod-vivo .ab-rl-ya{display:none;}'));
+  // El botón del correo del premio deja el código guardado como su premio.
+  assert.ok(HTML.includes("var deRuleta = /^(premio|premio2|rec1|rec2)$/.test(correoUrl)"));
+  assert.ok(HTML.includes('if (opciones.alAplicar) { try { opciones.alAplicar(d); } catch (x) {} }'));
+  assert.ok(HTML.includes("var aCorreo = e.email ? esc(e.email) : 'tu correo';"));
 });
 
 test('un solo código por correo: solo lo usa el correo que lo ganó, una vez', async () => {
@@ -680,7 +701,7 @@ test('otro lanzamiento: solo quien giró (con su código), una vez, y sale un pr
   const g = await s.girar('lanza@gmail.com');
   assert.strictEqual(g.yaGiro, true);
   assert.strictEqual(g.paraCorreo.otro.codigo, r.publico.codigo);
-  assert.ok(!('codigo' in g.publico), 'en pantalla sigue sin verse el código');
+  assert.deepStrictEqual([g.publico.codigo, g.publico.otro.codigo], [a.codigo, r.publico.codigo], 'en pantalla ve sus dos códigos (15-dic-2026)');
 });
 
 test('otro lanzamiento: es uno u otro (usar uno anula el otro)', async () => {
@@ -717,17 +738,17 @@ test('otro lanzamiento: no con el premio usado ni vencido; los dos vencen juntos
   await assert.rejects(() => s.otroLanzamiento('usado@gmail.com', a.codigo), e => e.codigoError === 'usado');
   const { s: s2, avanzar: av2 } = servicio({ azar: () => 0.5 });
   const c = (await s2.girar('tarde@gmail.com')).publico;
-  av2(48 * 3600 * 1000 + 1000);
+  av2(24 * 3600 * 1000 + 1000);
   await assert.rejects(() => s2.otroLanzamiento('tarde@gmail.com', c.codigo), e => e.codigoError === 'vencido');
-  // Con los dos sin usar: vencen juntos y, a las 24 h de vencer, gira de nuevo (como siempre).
+  // Con los dos sin usar: vencen juntos y gira de nuevo al tiro.
   const { s: s3, avanzar: av3 } = servicio({ azar: () => 0.5 });
   const x = (await s3.girar('par@gmail.com')).publico;
   const y = (await s3.otroLanzamiento('par@gmail.com', x.codigo)).publico;
-  av3(48 * 3600 * 1000 + 1000);
+  assert.strictEqual((await s3.validar(y.codigo)).otro.codigo, x.codigo, 'el código consultado trae también el otro');
+  av3(24 * 3600 * 1000 + 1000);
   assert.strictEqual((await s3.validar(x.codigo)).error, 'vencido');
   assert.strictEqual((await s3.validar(y.codigo)).error, 'vencido');
   assert.strictEqual((await s3.lista()).filter(p => p.estado === 'vencido').length, 2);
-  av3(24 * 3600 * 1000);
   const z = (await s3.girar('par@gmail.com')).publico;
   assert.strictEqual(z.yaGiro, false, 'premio y código nuevos');
 });

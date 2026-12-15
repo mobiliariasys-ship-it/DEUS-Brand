@@ -62,12 +62,12 @@ test('una participación por persona: puntos, +etiqueta y mayúsculas no suman',
 });
 
 test('quien giró el mes pasado vuelve a participar dejando su correo este mes (sin premio nuevo)', async () => {
-  const { s, datos, ir } = servicio({ desde: '2026-12-30T15:00:00Z' });
+  const { s, datos, ir } = servicio({ desde: '2026-12-31T12:00:00Z' });
   const r1 = await s.girar('pedro@gmail.com');
-  ir('2027-01-01T15:00:00Z'); // su premio sigue vigente (48 h)
+  ir('2027-01-01T06:00:00Z'); // 03:00 del 1 de enero en Chile: su premio sigue vigente (24 h)
   const r2 = await s.girar('pedro@gmail.com');
   assert.strictEqual(r2.yaGiro, true);
-  assert.ok(!r2.publico.codigo, 'no muestra el código en pantalla');
+  assert.strictEqual(r2.publico.codigo, r1.publico.codigo, 'su mismo código en pantalla (15-dic-2026)');
   assert.strictEqual(r2.publico.sorteo.mes, '2027-01');
   const g = datos['ruleta.json'];
   assert.ok(g.sorteo['2026-12'].p['pedro@gmail.com'] && g.sorteo['2027-01'].p['pedro@gmail.com']);

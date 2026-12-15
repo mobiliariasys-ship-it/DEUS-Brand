@@ -13,12 +13,12 @@ const { precioBanda, descuentoPremio } = require('./precio');
 //    todo lo que va después de un "+"), así que camila+1@gmail.com y
 //    c.amila@gmail.com cuentan como el mismo correo. Los correos temporales
 //    (mailinator, yopmail…) no pueden girar.
-//  - Si alguien escribe un correo que ya giró, NO se le muestra el código:
-//    se le reenvía al dueño del correo. Si no, cualquiera podría ver el
-//    premio de otra persona escribiendo su correo.
+//  - Si alguien escribe un correo que ya giró, ve su mismo código en la
+//    pantalla (15-dic-2026; antes solo se le reenviaba al correo): solo sirve
+//    comprando con ese correo, así que verlo no le sirve a nadie más.
 //  - Códigos de 6 caracteres al azar (887 millones de combinaciones por
 //    premio) y el servidor limita los intentos: adivinar uno no es viable.
-//  - Un código sirve UNA vez, por 48 horas, y SOLO con el correo que lo
+//  - Un código sirve UNA vez, por 24 horas, y SOLO con el correo que lo
 //    ganó (pedido del dueño: "un solo código por correo"). Así no sirve
 //    juntar códigos girando con otros correos: cada correo tiene un código y
 //    solo ese correo lo puede usar. Una compra lleva un solo código.
@@ -79,12 +79,17 @@ const PREMIOS = [
   // Fuera de la ruleta del 20-nov al 5-dic-2026; desde ahí, el que más sale (ver arriba).
   { id: 'p10',     etiqueta: '10% OFF',        tipo: 'descuento', pct: 10,     prob: 0.40,  prefijo: 'DEUS10' },
 ];
-const VIGENCIA_MS = 48 * 60 * 60 * 1000;   // el premio dura 48 horas
-// Premio vencido SIN usar: a las 24 h de vencer, ese mismo correo puede girar
-// de nuevo (pedido del dueño, 10-nov-2026). Un premio usado no da otro giro.
-// index.html lleva el mismo número (REGIRO_MS). La página no lo anuncia: el
-// dueño lo avisará por correo más adelante (giraDesde ya viaja en la respuesta).
-const REGIRO_MS = 24 * 60 * 60 * 1000;
+// El premio de la ruleta dura 24 horas desde que gira (pedido del dueño,
+// 15-dic-2026: «termina en 24 horas desde que lo activa… a las 24 horas tiene
+// que tirar de nuevo si quiere otro código»; antes 48 h). La página muestra la
+// cuenta regresiva para apurar la compra. Vencido SIN usar, ese mismo correo
+// gira de nuevo al tiro: premio y código nuevos (antes había que esperar 24 h
+// más, y «Girar de nuevo» volvía a «Tu premio venció»). Un premio usado no da
+// otro giro.
+const VIGENCIA_MS = 24 * 60 * 60 * 1000;
+// Los que genera el dueño desde el panel o el rescate siguen durando 48 h
+// (los del correo 11:11 pasan su propia vigencia).
+const VIGENCIA_MANUAL_MS = 48 * 60 * 60 * 1000;
 const RESERVA_MS = 30 * 60 * 1000;         // al empezar a pagar, el código se aparta 30 min
 const REENVIO_MS = 10 * 60 * 1000;         // a un mismo correo, máximo un reenvío cada 10 min
 const COLORES_CORREA = ['negra', 'gris'];  // correas de tela que hay en stock
@@ -206,7 +211,7 @@ const DESECHABLES = new Set([
 
 const MENSAJES = {
   'no-existe': 'Ese código no existe. Revisa que esté bien escrito.',
-  'vencido': 'Este código venció (duraba 48 horas).',
+  'vencido': 'Este código venció. Gira la ruleta de nuevo para ganar otro.',
   'usado': 'Este código ya se usó en otra compra.',
   'reservado': 'Este código se está usando en otra compra en este momento. Si fuiste tú, espera 30 minutos e intenta de nuevo.',
   'formato': 'Revisa tu correo: así no te podemos mandar el premio.',
@@ -362,7 +367,10 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
   }
 
   // Un giro por persona. Devuelve:
-  //  publico    → lo que se responde al navegador (sin código si ya había girado)
+  //  publico    → lo que se responde al navegador. Si ya había girado, su mismo
+  //               premio con el código (15-dic-2026, antes no se mostraba y había
+  //               que buscarlo en el correo): solo sirve comprando con ese correo.
+  //               Usado: sin código. Vencido sin usar: gira de nuevo (regiro).
   //  paraCorreo → lo que va en el correo del premio (con código y correo)
   //  reenviar   → si corresponde mandar (o reenviar) el correo ahora
   //  publico.sorteo → el sorteo del mes en el que quedó participando
@@ -379,30 +387,31 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
     // tanto en un giro nuevo como si ya había girado antes (así quien giró
     // el mes pasado puede volver a participar este mes).
     const sorteo = anotarEnSorteo(v, t, opciones.huella);
+    let regiro = false;
     if (tiene(estado.porCorreo, v.clave) && tiene(estado.codigos, estado.porCorreo[v.clave])) {
+      // Ya giró: un correo, un premio mientras dure (ver VIGENCIA_MS). Vigente
+      // o usado, el mismo de antes; vencido sin usar, sigue de largo y gira de
+      // nuevo (el viejo queda en el registro como vencido).
       const reg = estado.codigos[estado.porCorreo[v.clave]];
-      // ¿Ya puede girar de nuevo? Solo si el premio venció sin usarse y pasaron
-      // 24 h desde que venció. Si no, se responde lo de siempre (y se le dice
-      // desde cuándo puede). Cuando sí puede, sigue de largo: sale un premio y
-      // un código nuevos, y el viejo queda en el registro como vencido.
-      const giraDesde = reg.vence + REGIRO_MS;
       const usado = usadoPar(reg);
-      if (usado || t < giraDesde) {
-        const reenviar = !usado && t <= reg.vence && (!reg.ultimoEnvio || t - reg.ultimoEnvio > REENVIO_MS);
+      if (usado || t <= reg.vence) {
+        const reenviar = !usado && (!reg.ultimoEnvio || t - reg.ultimoEnvio > REENVIO_MS);
         if (reenviar) reg.ultimoEnvio = t;
         if (reenviar || sorteo.nuevo) await guardar();
         const pub = datos(reg);
-        delete pub.codigo;
-        delete pub.color;
+        if (usado) { delete pub.codigo; delete pub.color; }
         pub.usado = !!usado;
-        if (!usado && t > reg.vence) pub.giraDesde = new Date(giraDesde).toISOString();
+        const par = parDe(reg);
+        if (par && !usado) pub.otro = datos(par);
         return { yaGiro: true, reenviar, publico: { yaGiro: true, ...pub, sorteo: sorteo.publico }, paraCorreo: paraElCorreo(reg) };
       }
+      regiro = true;
     }
     const premio = sortear(aleatorio());
     const codigo = nuevoCodigo(premio.prefijo);
     const reg = { codigo, premio: premio.id, email: v.clave, emailEnvio: v.envio, creado: t, vence: t + VIGENCIA_MS, color: null, usado: null, reserva: null, ultimoEnvio: t };
     if (ORIGENES.includes(opciones.origen)) reg.origen = opciones.origen;
+    if (regiro) reg.regiro = true;
     estado.codigos[codigo] = reg;
     estado.porCorreo[v.clave] = codigo;
     await guardar();
@@ -508,7 +517,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
   // ya giró y todavía no usa su premio lanza UNA vez más. Sale un premio
   // distinto al primero (sortearOtro) y le llegan los DOS códigos al correo
   // para que elija: usar uno anula el otro (validar → 'par-usado'). Los dos
-  // vencen juntos, 48 h desde este segundo lanzamiento.
+  // vencen juntos, 24 h desde este segundo lanzamiento (ver VIGENCIA_MS).
   // Se pide con el correo Y el código del primer giro: lo tiene solo quien
   // giró (en su navegador o en su correo), no cualquiera que escriba un
   // correo ajeno. Si ya lanzó dos veces, devuelve lo mismo (no sale otro).
@@ -536,6 +545,8 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
   }
 
   // ¿Sirve este código para pagar ahora? { ok, error, mensaje, ...datos }
+  // Con dos lanzamientos trae también el otro código (otro), para que la
+  // página muestre los dos (p. ej. al entrar desde el botón del correo).
   async function validar(codigo) {
     await cargar();
     const reg = buscar(codigo);
@@ -544,7 +555,9 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
     const par = parDe(reg);
     if (par && par.usado) return { ok: false, error: 'par-usado', mensaje: MENSAJES['par-usado'] };
     if (ahora() > reg.vence) return { ok: false, error: 'vencido', mensaje: MENSAJES.vencido };
-    return { ok: true, ...datos(reg) };
+    const r = { ok: true, ...datos(reg) };
+    if (par) r.otro = datos(par);
+    return r;
   }
 
   // La correa del premio: el color que elige en la ruleta o en el correo.
@@ -655,7 +668,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
   }
 
   // Códigos que genera el DUEÑO desde el panel, para probar el cobro o para
-  // regalar: el premio lo elige él, no la ruleta. Duran lo mismo (48 horas) y
+  // regalar: el premio lo elige él, no la ruleta. Duran 48 horas y
   // sirven UNA vez. Con correo, solo ese correo los puede usar (igual que los
   // de la ruleta); sin correo, sirven con cualquier correo. No son giros: no
   // cuentan en las estadísticas de la ruleta ni le quitan el giro a ese correo.
@@ -671,9 +684,9 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
     }
     const t = ahora();
     const codigo = nuevoCodigo(p.prefijo);
-    // vigenciaMs: los del correo 11:11 duran 24 h desde que se mandan, no 48.
+    // vigenciaMs: los del correo 11:11 duran 24 h desde que se mandan.
     // campana: de qué envío salió el código (los del panel no llevan).
-    const vigencia = Number(opciones.vigenciaMs) > 0 ? Number(opciones.vigenciaMs) : VIGENCIA_MS;
+    const vigencia = Number(opciones.vigenciaMs) > 0 ? Number(opciones.vigenciaMs) : VIGENCIA_MANUAL_MS;
     estado.codigos[codigo] = { codigo, premio: p.id, email, emailEnvio, creado: t, vence: t + vigencia, color: null, usado: null, reserva: null, manual: true };
     if (opciones.campana) estado.codigos[codigo].campana = String(opciones.campana).slice(0, 30);
     await guardar();
@@ -693,10 +706,11 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
     await cargar();
     const por = {};
     for (const p of PREMIOS) por[p.id] = { etiqueta: p.etiqueta, giros: 0, usados: 0 };
-    let manuales = 0, segundos = 0;
+    let manuales = 0, segundos = 0, regiros = 0, usadosRegiro = 0;
     for (const reg of Object.values(estado.codigos)) {
       if (reg.manual) { manuales++; continue; }
       if (reg.segundo) segundos++;
+      if (reg.regiro) { regiros++; if (reg.usado) usadosRegiro++; }
       if (!por[reg.premio]) continue;
       por[reg.premio].giros++;
       if (reg.usado) por[reg.premio].usados++;
@@ -704,7 +718,9 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
     const giros = Object.values(por).reduce((s, x) => s + x.giros, 0);
     const usados = Object.values(por).reduce((s, x) => s + x.usados, 0);
     // Bajas: solo las fechas (para contarlas en el panel), sin los correos.
-    return { giros, usados, porPremio: por, manuales, segundos, bajasFechas: Object.values(estado.bajas) };
+    // regiros: giros de quien ya tenía un premio vencido sin usar (desde el
+    // 15-dic-2026 gira de nuevo al tiro); usadosRegiro: de esos, cuántos compraron.
+    return { giros, usados, porPremio: por, manuales, segundos, regiros, usadosRegiro, bajasFechas: Object.values(estado.bajas) };
   }
 
   // Para el panel (con clave): cada persona que dejó su correo, del más
@@ -738,6 +754,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
           orden: reg.usado ? reg.usado.orden : null,
           usadoEn: reg.usado ? reg.usado.fecha || null : null,
           vence: new Date(reg.vence).toISOString(),
+          regiro: !!reg.regiro,
           origen: reg.origen || null,
           campana: reg.campana || null,
         };
@@ -865,7 +882,7 @@ function servicio() {
 }
 
 module.exports = {
-  PREMIOS, VIGENCIA_MS, REGIRO_MS, RESERVA_MS, COLORES_CORREA, MENSAJES, DESECHABLES, LARGO_CODIGO,
+  PREMIOS, VIGENCIA_MS, VIGENCIA_MANUAL_MS, RESERVA_MS, COLORES_CORREA, MENSAJES, DESECHABLES, LARGO_CODIGO,
   SORTEO_PLAZO_MS, SORTEO_UNA_CADA_MS, mesChile, nombreMes,
   sortear, sortearOtro, premioPorId, normalizarCodigo, validarCorreo, enmascarar, crearServicio, servicio,
   RECORDATORIO_MS, MEJORA_PCT, partesChile, instanteChile, enHorarioCorreos, momentoRecordatorio, momentoUltimoRecordatorio,

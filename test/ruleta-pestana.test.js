@@ -161,7 +161,7 @@ test('dice lo que corresponde: antes de girar, con premio vivo, usado o vencido 
   r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, usado: true });
   assert.deepStrictEqual([r.hidden, r.texto, r.aria], [false, 'Sorteo DEUS Band', 'Sorteo mensual de una DEUS Band'], 'usado: invita al sorteo');
   r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: antes });
-  assert.deepStrictEqual([r.hidden, r.texto], [false, 'Gana hasta $10.000'], 'vencido: la pantalla ofrece girar de nuevo');
+  assert.deepStrictEqual([r.hidden, r.texto, r.aria], [false, 'Gana hasta $10.000', 'Tu premio venció: gira de nuevo y gana hasta $10.000'], 'vencido: gira de nuevo (15-dic-2026)');
   // Anotado en el sorteo de un mes pasado: la barra lo invita a participar de nuevo.
   assert.strictEqual(pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, sorteo: '2026-11' }).participa, false);
 });
