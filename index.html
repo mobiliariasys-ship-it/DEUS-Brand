@@ -2048,6 +2048,84 @@ body.sb-on .wa-float{bottom:82px;}
   .shipping-input,.chat-input,.resena-input,.rifa-input,.qty-dialog-input{font-size:16px;}
 }
 </style>
+<script>
+/* ── Navidad 2026 «Nieve de vidrio dorada» (opción 3, elegida por el dueño el 15-dic-2026).
+   Se prende con estas clases desde el <head> (sin parpadeo) y se apaga sola al terminar el 25-dic
+   (hora de Chile). «nav-llega» muestra «Llega antes de Navidad si compras hasta el …» solo hasta
+   el día límite: Starken tarda ~4 días hábiles (lunes a sábado) y el pedido espera hasta ~63 h
+   antes de salir; Aysén y Magallanes (10 a 12 días hábiles) no alcanzan. El resto del tema está al
+   final del <body> (window.NAVIDAD lo usa). ── */
+window.NAVIDAD = { fin: '2026-12-26T03:00:00Z', llegaHasta: '2026-12-17T03:00:00Z', fecha: '16-dic' };
+(function () {
+  var N = window.NAVIDAD, t = Date.now(), h = document.documentElement;
+  if (t >= Date.parse(N.fin)) return;
+  h.classList.add('nav', 'nvp-vidrio', 'nvr-oro');
+  if (t < Date.parse(N.llegaHasta)) h.classList.add('nav-llega');
+})();
+</script>
+<style>
+/* ── Navidad 2026 «Nieve de vidrio dorada»: todo cuelga de html.nav (ver el script de arriba). ── */
+.nv-deco{position:absolute;left:0;right:0;pointer-events:none;z-index:3;line-height:0;}
+.nv-abajo{top:100%;margin-top:-1px;}
+.nv-arriba{top:0;}
+.nv-nieve{z-index:4;}
+.nv-goteo,.nv-nieve-svg{display:block;overflow:visible;}
+.nv-goteo.oro{filter:drop-shadow(0 2px 2px rgba(0,0,0,.45));}
+.nv-gota{transform-box:fill-box;transform-origin:50% 0;animation:nvGota var(--d,4s) cubic-bezier(.5,0,.9,.6) var(--dl,0s) infinite;}
+@keyframes nvGota{0%{transform:translateY(0) scale(0);opacity:0}38%{transform:translateY(0) scale(1);opacity:1}52%{transform:translateY(1px) scale(.95,1.12);opacity:1}100%{transform:translateY(34px) scale(.85);opacity:0}}
+.nv-agua{transform-box:fill-box;transform-origin:50% 0;animation:nvAgua var(--d,4.5s) cubic-bezier(.55,0,.9,.5) var(--dl,0s) infinite;}
+@keyframes nvAgua{0%{transform:translateY(0) scale(0);opacity:0}48%{transform:translateY(0) scale(1);opacity:1}58%{transform:translateY(1px) scale(.9,1.18);opacity:1}100%{transform:translateY(30px) scale(.75);opacity:0}}
+.nv-chispa{transform-box:fill-box;transform-origin:center;animation:nvChispa var(--d,2.8s) ease-in-out var(--dl,0s) infinite;}
+@keyframes nvChispa{0%,100%{opacity:0;transform:scale(.2) rotate(0deg)}40%{opacity:1;transform:scale(1) rotate(25deg)}70%{opacity:0;transform:scale(.4) rotate(45deg)}}
+.nv-destello{transform-box:fill-box;animation:nvDestello var(--d,5s) ease-in var(--dl,0s) infinite;}
+@keyframes nvDestello{0%,55%{opacity:0;transform:translateY(0)}64%{opacity:.95}100%{opacity:0;transform:translateY(calc(var(--l) * 1px))}}
+.nv-nevada{position:fixed;inset:0;pointer-events:none;z-index:899;overflow:hidden;contain:strict;}
+.nv-nevada span{position:absolute;top:-24px;left:var(--x);width:var(--s);height:var(--s);opacity:var(--o);animation:nvCae var(--d) linear var(--dl) infinite;will-change:transform;}
+.nv-nevada i{display:block;width:100%;height:100%;animation:nvVaiven var(--v) ease-in-out var(--dl) infinite alternate;}
+@keyframes nvCae{from{transform:translate3d(0,-4vh,0)}to{transform:translate3d(0,108vh,0)}}
+@keyframes nvVaiven{from{transform:translateX(calc(var(--a) * -1))}to{transform:translateX(var(--a))}}
+.nv-c-lejos i{border-radius:50%;background:radial-gradient(circle,#fff 0 38%,rgba(255,255,255,0) 72%);}
+.nv-c-medio i{border-radius:50%;background:radial-gradient(circle,#fff 0 44%,rgba(232,244,255,.75) 58%,rgba(255,255,255,0) 74%);}
+.nv-c-cerca i{border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95) 0 22%,rgba(255,255,255,.55) 42%,rgba(240,248,255,.18) 60%,rgba(255,255,255,0) 72%);}
+.nv-c-cristal svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 1.5px rgba(200,230,255,.8));animation:nvGira var(--g,9s) linear infinite;}
+@keyframes nvGira{to{transform:rotate(360deg)}}
+.nv-llega{display:flex;align-items:center;gap:8px;margin:9px 0 0;padding:8px 11px;border-radius:11px;font-size:.72rem;line-height:1.3;font-weight:600;letter-spacing:.2px;background:linear-gradient(90deg,rgba(226,183,102,.16),rgba(226,183,102,.05));border:1px solid rgba(226,183,102,.38);color:#f6e2a8;}
+.nv-llega b{font-weight:800;}
+.nv-llega small{display:block;font-size:.62rem;font-weight:500;color:#c9b98f;margin-top:2px;}
+.nv-mono{position:absolute;z-index:6;width:86px;height:86px;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35));}
+.nv-mono svg{width:100%;height:100%;display:block;}
+html.nav .btn-p{box-shadow:0 12px 28px -12px rgba(255,214,130,.55),0 0 0 1.5px rgba(226,183,102,.75),inset 0 -2px 0 rgba(0,0,0,.08);}
+@media (max-width:699px){html.nav-llega .ab-rl-si{display:none;}}
+/* Página de vidrio con toques dorados */
+html.nvp-vidrio body{background:radial-gradient(1200px 700px at 50% -10%,#2f3d52 0%,#262a33 55%) fixed;}
+html.nvp-vidrio .announce-bar{background:linear-gradient(180deg,rgba(150,195,235,.24),rgba(60,86,120,.4));box-shadow:inset 0 1px 0 rgba(255,255,255,.18);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);border-bottom:1px solid rgba(190,225,255,.18);}
+html.nvp-vidrio .announce-bar .ab-titulo,html.nvp-vidrio .announce-bar b{color:#eef8ff;}
+html.nvp-vidrio .announce-bar .ab-sorteo{color:#ffd77a;}
+html.nvp-vidrio .announce-bar .ab-plazo{color:#c3d3e0;}
+html.nvp-vidrio header{background:rgba(44,52,66,.62);border-color:rgba(190,225,255,.22);}
+html.nvp-vidrio .buybox{background:linear-gradient(180deg,rgba(190,225,255,.07),rgba(255,255,255,.015));border-color:rgba(190,225,255,.2);}
+html.nvp-vidrio .sticky-buy{background:rgba(34,40,52,.62);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);border-top:1px solid rgba(190,225,255,.22);}
+html.nvp-vidrio .chat-fab{background:rgba(93,98,107,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);}
+/* Ruleta de la Noche dorada: vidrio ahumado y oro que gotea */
+.rl-card .nv-arriba,.rl-card .nv-brillo-card{z-index:-1;}
+.nv-brillo-card{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.13),rgba(255,255,255,0) 32%,rgba(255,255,255,0) 70%,rgba(255,236,190,.07));}
+html.nav .rl-capa{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(8,8,12,.46);}
+html.nvr-oro .rl-card{padding-top:34px;background:linear-gradient(165deg,rgba(46,40,30,.58),rgba(18,17,20,.72) 60%);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);border:1px solid rgba(240,208,138,.42);box-shadow:inset 0 1px 0 rgba(255,240,200,.28),0 26px 60px rgba(0,0,0,.6),0 0 46px rgba(226,183,102,.14);}
+html.nvr-oro .rl-card::before{background:radial-gradient(closest-side,rgba(240,208,138,.18),transparent);}
+html.nvr-oro .rl-tag{color:#f6e2a8;border-color:rgba(240,208,138,.5);background:rgba(226,183,102,.12);}
+html.nvr-oro .rl-tit2 b{color:#f6e2a8;}
+html.nvr-oro .rl-kick{color:#f1cf7c;}
+html.nvr-oro .rl-btn{background:linear-gradient(180deg,#fbe7b0,#e2b766 55%,#c88e3a);color:#24180a;box-shadow:0 10px 24px rgba(226,183,102,.3),inset 0 1px 0 rgba(255,255,255,.6);}
+html.nvr-oro .rl-in{background:rgba(10,10,12,.55);border-color:rgba(240,208,138,.3);}
+html.nvr-oro #rlG2 stop:first-child{stop-color:#9b2335}html.nvr-oro #rlG2 stop:last-child{stop-color:#5e0f1c}
+html.nvr-oro #rlG1 stop:first-child{stop-color:#23694f}html.nvr-oro #rlG1 stop:last-child{stop-color:#103b2b}
+html.nvr-oro #rl-giro text[fill="#141416"]{fill:#f7efe2}
+html.nvr-oro .rl-luces i{background:#ffd77a;box-shadow:0 0 8px 2px rgba(255,200,90,.85);}
+html.nvr-oro .rl-luces i.off{background:#6b5a35;box-shadow:none;}
+html.nvr-oro .rl-hub{border-color:#e9c77e;box-shadow:0 0 0 3px rgba(226,183,102,.25),0 0 18px rgba(226,183,102,.35);}
+html.nvr-oro .rl-flota-giro path[fill="#f0c3ca"]{fill:#9b2335}html.nvr-oro .rl-flota-giro path[fill="#a3a3a3"]{fill:#23694f}
+@media (prefers-reduced-motion: reduce){.nv-nevada{display:none}.nv-gota,.nv-agua,.nv-chispa,.nv-destello{animation:none!important}.nv-agua,.nv-destello{opacity:0}}
+</style>
 </head>
 <body>
 <!-- Google Tag Manager (noscript) -->
@@ -8908,6 +8986,307 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     pendiente = true;
     requestAnimationFrame(function () { pendiente = false; revisar(); });
   }).observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'open'], childList: true, subtree: true });
+})();
+</script>
+<script>
+/* ── Navidad 2026 «Nieve de vidrio dorada» (opción 3, elegida por el dueño el 15-dic-2026).
+   Nieve esponjosa con carámbanos de vidrio sobre la foto, el precio, la barra de compra y la
+   pestaña de la ruleta; alero de nieve con carámbanos bajo la barra de arriba; nevada con
+   profundidad; moño dorado; ruleta de vidrio ahumado con oro que gotea. Es solo decoración: no
+   toca precios, premios, códigos ni pasos de compra. Se prende con las clases del <head>
+   (window.NAVIDAD) y se apaga sola el 26-dic. La barra de arriba y la ruleta se rearman solas
+   (aplicarReserva, montar): por eso se vigilan y se les vuelve a poner lo suyo. ── */
+(function () {
+  var html = document.documentElement;
+  if (!html.classList.contains('nav')) return;
+  var N = window.NAVIDAD || {}, FECHA = N.fecha || '';
+  var movil = innerWidth < 700;
+  function azar(semilla) { var s = semilla >>> 0 || 1; return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
+  var uid = 0;
+  function f(v) { return v.toFixed(1); }
+
+  // ── Oro que gotea (el de la Noche dorada).
+  function goteo(W, o) {
+    var R = azar(o.semilla || 11), id = 'nvg' + (++uid);
+    var B = o.base, d = 'M0 0 H' + W + ' V' + B;
+    var gotas = [], cx = W - 8 - R() * 20;
+    while (cx > 8) {
+      var r = o.r[0] + R() * (o.r[1] - o.r[0]);
+      var L = R() < o.largas ? o.largo[0] + R() * (o.largo[1] - o.largo[0]) : r * (2 + R() * 1.4);
+      L = Math.max(L, r * 2);
+      var n = r * 0.72, fi = r * 0.85;
+      if (cx + n + fi < W - 2 && cx - n - fi > 2) gotas.push({ cx: cx, r: r, L: L, n: n, f: fi });
+      cx -= 2 * r + o.hueco[0] + R() * (o.hueco[1] - o.hueco[0]);
+    }
+    var brillos = '';
+    gotas.forEach(function (g) {
+      var c = g.cx, r = g.r, n = g.n, fi = g.f, L = g.L, k = (L - r - fi) * 0.45, k2 = (L - r - fi) * 0.35;
+      d += ' L' + f(c + n + fi) + ' ' + B + ' Q' + f(c + n) + ' ' + B + ' ' + f(c + n) + ' ' + f(B + fi) +
+        ' C' + f(c + n) + ' ' + f(B + fi + k) + ' ' + f(c + r) + ' ' + f(B + L - r - k2) + ' ' + f(c + r) + ' ' + f(B + L - r) +
+        ' A' + f(r) + ' ' + f(r) + ' 0 0 1 ' + f(c - r) + ' ' + f(B + L - r) +
+        ' C' + f(c - r) + ' ' + f(B + L - r - k2) + ' ' + f(c - n) + ' ' + f(B + fi + k) + ' ' + f(c - n) + ' ' + f(B + fi) +
+        ' Q' + f(c - n) + ' ' + B + ' ' + f(c - n - fi) + ' ' + B;
+      brillos += '<ellipse cx="' + f(c - r * 0.38) + '" cy="' + f(B + L - r * 1.05) + '" rx="' + f(r * 0.2) + '" ry="' + f(r * 0.42) + '" fill="#fff" opacity="' + o.brillo + '"/>';
+    });
+    d += ' L0 ' + B + ' Z';
+    var caen = '';
+    gotas.slice().sort(function (a, b) { return b.L - a.L; }).slice(0, o.caen || 0).forEach(function (g, i) {
+      caen += '<ellipse class="nv-gota" cx="' + f(g.cx) + '" cy="' + f(B + g.L + g.r * 0.15) + '" rx="' + f(g.r * 0.62) + '" ry="' + f(g.r * 0.8) + '" fill="url(#' + id + ')" style="--d:' + (3.6 + i * 0.9).toFixed(1) + 's;--dl:-' + (i * 1.7).toFixed(1) + 's"/>';
+    });
+    var maxL = gotas.reduce(function (m, g) { return Math.max(m, g.L); }, 0);
+    var H = Math.ceil(B + maxL + (o.caen ? 40 : 4));
+    return '<svg class="nv-goteo oro" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true" focusable="false">' +
+      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe7b0"/><stop offset=".45" stop-color="#e2b766"/><stop offset="1" stop-color="#b07a2a"/></linearGradient></defs>' +
+      '<path d="' + d + '" fill="url(#' + id + ')"/><path d="M0 ' + f(B * 0.38) + ' H' + W + '" stroke="#fff" stroke-opacity=".3" stroke-width="1"/>' + brillos + caen + '</svg>';
+  }
+  function ponerGoteo(el, o) {
+    if (!el) return null;
+    var izq = o.izq || 0, der = o.der || 0, W = el.offsetWidth - izq - der;
+    if (W < 20) return null;
+    var c = document.createElement('div');
+    c.className = 'nv-deco ' + (o.donde === 'arriba' ? 'nv-arriba' : 'nv-abajo');
+    c.innerHTML = goteo(W, o);
+    c.style.left = izq + 'px'; c.style.right = 'auto'; c.style.width = W + 'px';
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    el.appendChild(c);
+    return c;
+  }
+
+  // ── Nieve acumulada: montón esponjoso sobre un borde (o alero que cuelga de él), con labio
+  //    redondeado, sombra azulada abajo para dar volumen, destellos que titilan y carámbanos de
+  //    vidrio; de los más largos cae una gota de agua de vez en cuando.
+  //    o.alto: alto del montón sobre el borde (0 = alero) · o.labio: cuánto baja por delante
+  //    o.grumo: hondo de los grumos · o.carambanos: prob. por grumo · o.largoC / o.anchoC: [min,max]
+  //    o.gotean: cuántos carámbanos gotean · o.chispas: destellos · o.oro: reflejos dorados
+  function nieve(W, o) {
+    var R = azar(o.semilla || 7), id = 'nvn' + (++uid);
+    var A = o.alto || 0, lab = o.labio == null ? 2.5 : o.labio, G = o.grumo || 3.5;
+    var T = A ? A + 2 : 0;
+    var borde = Math.min(26, W * 0.2);
+    var k1 = 1 + Math.floor(R() * 3), f1 = R() * 6.28, f2 = R() * 6.28;
+    function env(x) {
+      var e = Math.min(x, W - x) / borde; e = e >= 1 ? 1 : (e <= 0 ? 0 : e * e * (3 - 2 * e));
+      var m = 0.74 + 0.2 * Math.sin(x / W * 6.283 * k1 + f1) + 0.08 * Math.sin(x / 23 + f2);
+      return e * m;
+    }
+    var d, arriba = '';
+    if (A) {
+      var p0 = o.paso || [8, 25], xs = [0], x = 0;
+      for (;;) { x += p0[0] + R() * (p0[1] - p0[0]); if (x >= W - 5) break; xs.push(x); }
+      xs.push(W);
+      var ys = xs.map(function (px, i) { return (i === 0 || i === xs.length - 1) ? T : T - A * env(px) * (0.2 + R() * 0.4); });
+      d = 'M0 ' + f(T + lab * 0.55) + ' L0 ' + f(T);
+      arriba = 'M0 ' + f(T);
+      for (var i = 1; i < xs.length; i++) {
+        var x1 = xs[i - 1], x2 = xs[i], y1 = ys[i - 1], y2 = ys[i];
+        var P = Math.max(A * env((x1 + x2) / 2) * (0.62 + R() * 0.42), Math.max(T - y1, T - y2) + 1.3);
+        var yt = (8 * (T - P) - y1 - y2) / 6, k = (x2 - x1) * 0.07;
+        var seg = ' C' + f(x1 + k) + ' ' + f(yt) + ' ' + f(x2 - k) + ' ' + f(yt) + ' ' + f(x2) + ' ' + f(y2);
+        d += seg; arriba += seg;
+      }
+      d += ' L' + W + ' ' + f(T + lab * 0.55);
+    } else d = 'M0 0 H' + W + ' V' + f(lab * 0.55);
+    // Labio de abajo, de derecha a izquierda: grumos redondos y tramos lisos.
+    var Y = T + lab, grumos = [], xr = W - 3;
+    d += ' Q' + W + ' ' + f(Y) + ' ' + f(W - 3) + ' ' + f(Y);
+    while (xr > 7) {
+      var s = (o.pasoG ? o.pasoG[0] + R() * (o.pasoG[1] - o.pasoG[0]) : 7 + R() * 12), xl = Math.max(3, xr - s);
+      if (xr - xl < 4) break;
+      if (R() < (o.pGrumo || 0.62)) {
+        var dep = G * (0.35 + R() * 0.65) * Math.max(0.4, env((xl + xr) / 2)), yc = Y + dep * 1.333, kk = (xr - xl) * 0.06;
+        d += ' C' + f(xr - kk) + ' ' + f(yc) + ' ' + f(xl + kk) + ' ' + f(yc) + ' ' + f(xl) + ' ' + f(Y);
+        grumos.push({ cx: (xl + xr) / 2, y: Y + dep, w: xr - xl });
+      } else {
+        d += ' L' + f(xl) + ' ' + f(Y + (R() - 0.5) * 0.5);
+        grumos.push({ cx: (xl + xr) / 2, y: Y, w: xr - xl, plano: true });
+      }
+      xr = xl;
+    }
+    d += ' L3 ' + f(Y) + ' Q0 ' + f(Y) + ' 0 ' + f(T + lab * 0.55) + ' Z';
+
+    // Carámbanos de vidrio.
+    var lista = [], LC = o.largoC || [5, 14], AC = o.anchoC || [3.2, 5.8];
+    grumos.forEach(function (g) {
+      if (g.cx < 11 || g.cx > W - 11 || R() >= (o.carambanos || 0)) return;
+      var largo = R() < 0.32 ? LC[0] + (LC[1] - LC[0]) * (0.6 + R() * 0.4) : LC[0] + (LC[1] - LC[0]) * R() * 0.45;
+      lista.push({ x: g.cx + (R() - 0.5) * g.w * 0.3, y0: g.y - (g.plano ? 0.8 : 1.4), w: AC[0] + R() * (AC[1] - AC[0]), L: largo });
+    });
+    var car = '';
+    lista.forEach(function (c) {
+      var x = c.x, y = c.y0, w = c.w, L = c.L;
+      car += '<path d="M' + f(x - w / 2) + ' ' + f(y) + ' C' + f(x - w / 2) + ' ' + f(y + L * 0.32) + ' ' + f(x - w * 0.14) + ' ' + f(y + L * 0.74) + ' ' + f(x) + ' ' + f(y + L) +
+        ' C' + f(x + w * 0.14) + ' ' + f(y + L * 0.74) + ' ' + f(x + w / 2) + ' ' + f(y + L * 0.32) + ' ' + f(x + w / 2) + ' ' + f(y) + 'Z" fill="url(#' + id + 'c)" stroke="#fff" stroke-opacity=".7" stroke-width=".45"/>' +
+        '<path d="M' + f(x - w * 0.24) + ' ' + f(y + 1) + ' Q' + f(x - w * 0.22) + ' ' + f(y + L * 0.45) + ' ' + f(x - w * 0.05) + ' ' + f(y + L * 0.8) + '" stroke="#fff" stroke-opacity=".95" stroke-width=".7" fill="none" stroke-linecap="round"/>';
+      if (L > 7) car += '<ellipse class="nv-destello" cx="' + f(x - w * 0.08) + '" cy="' + f(y + 2.2) + '" rx="' + f(Math.max(0.6, w * 0.17)) + '" ry="1.5" fill="#fff" style="--l:' + f(L * 0.6) + ';--d:' + f(3.8 + R() * 3) + 's;--dl:-' + f(R() * 5) + 's"/>';
+    });
+    var agua = '';
+    lista.slice().sort(function (a, b) { return b.L - a.L; }).slice(0, o.gotean || 0).forEach(function (c, i) {
+      agua += '<ellipse class="nv-agua" cx="' + f(c.x) + '" cy="' + f(c.y0 + c.L + 0.6) + '" rx="1.3" ry="1.7" fill="#e6f4ff" fill-opacity=".92" stroke="#fff" stroke-width=".4" style="--d:' + f(4.4 + i * 1.3) + 's;--dl:-' + f(i * 1.9 + 0.6) + 's"/>';
+    });
+
+    // Destellos sobre la nieve.
+    var chis = '', nCh = o.chispas == null ? Math.max(2, Math.round(W / 40)) : o.chispas;
+    for (var j = 0; j < nCh; j++) {
+      var sx = 8 + R() * (W - 16), sy = A ? T - A * env(sx) * (0.08 + R() * 0.3) + 0.6 : lab * 0.45;
+      var sz = 1.4 + R() * 1.5, q = sz * 0.26, col = o.oro && R() < 0.55 ? '#ffe2a0' : '#ffffff';
+      chis += '<path class="nv-chispa" d="M' + f(sx) + ' ' + f(sy - sz) + ' L' + f(sx + q) + ' ' + f(sy - q) + ' L' + f(sx + sz) + ' ' + f(sy) + ' L' + f(sx + q) + ' ' + f(sy + q) + ' L' + f(sx) + ' ' + f(sy + sz) + ' L' + f(sx - q) + ' ' + f(sy + q) + ' L' + f(sx - sz) + ' ' + f(sy) + ' L' + f(sx - q) + ' ' + f(sy - q) + 'Z" fill="' + col + '" style="--d:' + f(2.2 + R() * 2.6) + 's;--dl:-' + f(R() * 4.5) + 's"/>';
+    }
+
+    var fondo = lista.reduce(function (m, c) { return Math.max(m, c.y0 + c.L); }, Y + G + 3);
+    var H = Math.ceil(fondo + ((o.gotean || 0) ? 34 : 3));
+    var defs = '<linearGradient id="' + id + 'n" gradientUnits="userSpaceOnUse" x1="0" y1="' + f(T - A) + '" x2="0" y2="' + f(Y + G) + '"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#f8fbff"/><stop offset="1" stop-color="#d9e7f4"/></linearGradient>' +
+      '<linearGradient id="' + id + 'c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".3" stop-color="#d8eeff" stop-opacity=".55"/>' +
+      '<stop offset=".62" stop-color="' + (o.oro ? '#ffd27a' : '#a9d3f3') + '" stop-opacity="' + (o.oro ? '.5' : '.4') + '"/><stop offset=".86" stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity=".92"/></linearGradient>';
+    var svg = '<svg class="nv-nieve-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true" focusable="false"><defs>' + defs + '</defs>' + car + agua +
+      '<path d="' + d + '" fill="#0a1a30" fill-opacity=".2" transform="translate(0 2.6)"/>' +
+      '<path d="' + d + '" fill="#97b3cd" transform="translate(0 1.5)"/>' +
+      '<path d="' + d + '" fill="url(#' + id + 'n)"/>' +
+      (A ? '<path d="' + arriba + '" fill="none" stroke="#fff" stroke-width=".9" stroke-opacity=".9"/>' : '') + chis + '</svg>';
+    return { svg: svg, T: T };
+  }
+  // Pone nieve sobre el borde de arriba de "el" (o colgando de su borde de abajo si o.alero).
+  // "host" es dónde se cuelga (cuando "el" recorta lo que sobresale, como la galería).
+  function ponerNieve(el, o, host) {
+    if (!el) return null;
+    host = host || el;
+    var izq = o.izq || 0, der = o.der || 0, r = el.getBoundingClientRect(), hr = host.getBoundingClientRect();
+    var W = el.offsetWidth - izq - der;
+    if (W < 20) return null;
+    var res = nieve(W, o), c = document.createElement('div');
+    c.className = 'nv-deco nv-nieve';
+    c.innerHTML = res.svg;
+    var left = (host === el ? -el.clientLeft : r.left - hr.left - host.clientLeft) + izq;
+    var top = host === el ? -el.clientTop : r.top - hr.top - host.clientTop;
+    c.style.left = left + 'px'; c.style.right = 'auto'; c.style.width = W + 'px';
+    c.style.top = o.alero ? 'calc(100% - 1px)' : (top - res.T) + 'px';
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    host.appendChild(c);
+    return c;
+  }
+
+  // ── Nevada con profundidad: copos lejanos chicos y lentos, medianos, cercanos grandes y
+  //    desenfocados, y cristales de seis puntas que giran. Solo transform y opacity.
+  function simboloCopo() {
+    if (document.getElementById('nv-copo')) return;
+    var brazo = '<path d="M0 0V-10.5M0-5.4L-3.2-7.9M0-5.4L3.2-7.9M0-8.3L-1.9-9.8M0-8.3L1.9-9.8"/>', g = '';
+    for (var k = 0; k < 6; k++) g += '<g transform="rotate(' + k * 60 + ')">' + brazo + '</g>';
+    var s = document.createElement('div');
+    s.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    s.innerHTML = '<svg width="0" height="0" aria-hidden="true"><symbol id="nv-copo" viewBox="-12 -12 24 24"><g fill="none" stroke="#fff" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">' + g + '</g><circle r="1.7" fill="#fff"/></symbol></svg>';
+    document.body.appendChild(s);
+  }
+  function nevada(n) {
+    simboloCopo();
+    var capa = document.createElement('div');
+    capa.className = 'nv-nevada'; capa.setAttribute('aria-hidden', 'true');
+    var R = azar(91), h = '';
+    for (var i = 0; i < n; i++) {
+      var p = R(), t, s, dur, a, o, dentro = '';
+      if (p < 0.42) { t = 'lejos'; s = 1.8 + R() * 1.6; dur = 15 + R() * 8; a = 5 + R() * 8; o = 0.35 + R() * 0.3; }
+      else if (p < 0.78) { t = 'medio'; s = 3.6 + R() * 2.6; dur = 9.5 + R() * 4.5; a = 10 + R() * 14; o = 0.72 + R() * 0.24; }
+      else if (p < 0.86) { t = 'cerca'; s = 9 + R() * 6; dur = 6 + R() * 2.5; a = 18 + R() * 20; o = 0.55 + R() * 0.25; }
+      else { t = 'cristal'; s = 10 + R() * 6; dur = 11 + R() * 5; a = 12 + R() * 14; o = 0.78 + R() * 0.2; dentro = '<svg viewBox="-12 -12 24 24" style="--g:' + (7 + R() * 7).toFixed(1) + 's' + (R() < 0.5 ? ';animation-direction:reverse' : '') + '"><use href="#nv-copo"/></svg>'; }
+      h += '<span class="nv-c-' + t + '" style="--x:' + (R() * 100).toFixed(2) + '%;--s:' + s.toFixed(1) + 'px;--d:' + dur.toFixed(1) + 's;--dl:-' + (R() * dur).toFixed(1) + 's;--a:' + a.toFixed(0) + 'px;--v:' + (2.6 + R() * 2.6).toFixed(1) + 's;--o:' + o.toFixed(2) + '"><i>' + dentro + '</i></span>';
+    }
+    capa.innerHTML = h;
+    document.body.appendChild(capa);
+  }
+  function mono() {
+    return '<svg viewBox="0 0 120 120" aria-hidden="true"><defs>' +
+      '<linearGradient id="nvC1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c7"/><stop offset=".55" stop-color="#e2b766"/><stop offset="1" stop-color="#9a6a1f"/></linearGradient>' +
+      '<linearGradient id="nvC2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1c7"/><stop offset="1" stop-color="#9a6a1f"/></linearGradient></defs>' +
+      '<path d="M60 58 L44 112 L52 104 L58 116 L62 60Z" fill="url(#nvC2)"/>' +
+      '<path d="M62 58 L84 108 L74 102 L70 114 L60 60Z" fill="url(#nvC2)" opacity=".92"/>' +
+      '<path d="M60 56 C42 30 14 30 16 46 C18 62 44 62 60 58Z" fill="url(#nvC1)"/>' +
+      '<path d="M60 56 C78 28 106 30 104 46 C102 62 76 62 60 58Z" fill="url(#nvC1)"/>' +
+      '<path d="M58 54 C46 40 28 38 26 46" stroke="#fff" stroke-opacity=".45" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M64 54 C74 40 92 38 95 45" stroke="#fff" stroke-opacity=".35" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="60" cy="57" rx="9" ry="8" fill="url(#nvC1)" stroke="rgba(0,0,0,.25)" stroke-width="1"/>' +
+      '<ellipse cx="57.5" cy="54.5" rx="3" ry="2.2" fill="#fff" opacity=".5"/></svg>';
+  }
+
+  // Cada pieza se guarda por nombre para poder rehacerla si cambia el ancho o se mueve la foto.
+  var piezas = {};
+  function quitar(n) { var p = piezas[n]; if (p && p.parentNode) p.parentNode.removeChild(p); piezas[n] = null; }
+  function nieveSobre(n, el, o, host) { quitar(n); if (el && el.offsetWidth) piezas[n] = ponerNieve(el, o, host); }
+
+  function foto() {
+    var gal = document.getElementById('galSlider'), det = document.querySelector('.detail');
+    if (!gal || !det) return;
+    nieveSobre('foto', gal, { alto: 10, labio: 3, grumo: 4, carambanos: 0.5, largoC: [6, 19], gotean: 2, semilla: 23, izq: 3, der: 3 }, det);
+    quitar('mono');
+    var g = gal.getBoundingClientRect(), d = det.getBoundingClientRect();
+    var m = document.createElement('div'); m.className = 'nv-mono'; m.setAttribute('aria-hidden', 'true'); m.innerHTML = mono();
+    m.style.left = (g.right - d.left - det.clientLeft - 80) + 'px'; m.style.top = (g.top - d.top - det.clientTop - 6) + 'px';
+    det.appendChild(m); piezas.mono = m;
+  }
+  function alero() {
+    var bar = document.getElementById('offer-bar');
+    if (!bar) return;
+    nieveSobre('alero', bar, { alero: true, labio: 4.6, grumo: 4.8, carambanos: movil ? 0.55 : 0.32, largoC: [6, 22], anchoC: [3.2, 5.6], gotean: movil ? 3 : 5, chispas: movil ? 6 : 14, semilla: 7 });
+  }
+  function plazo() {
+    if (!html.classList.contains('nav-llega')) return;
+    var pl = document.querySelector('#offer-bar .ab-plazo'), t = pl && pl.firstChild;
+    var txt = '🎄 Llega para Navidad: compra hasta el ' + FECHA;
+    if (t && t.nodeType === 3 && t.nodeValue !== txt) t.nodeValue = txt;
+  }
+  function llega() {
+    if (!html.classList.contains('nav-llega') || document.querySelector('.nv-llega')) return;
+    var ben = document.querySelector('.buybox .beneficios');
+    if (!ben) return;
+    var d = document.createElement('div');
+    d.className = 'nv-llega';
+    d.innerHTML = '<span aria-hidden="true">🎄</span><span><b>Llega antes de Navidad</b> si compras hasta el <b>' + FECHA + '</b><small>A todo Chile menos Aysén y Magallanes, por Starken</small></span>';
+    ben.parentNode.insertBefore(d, ben.nextSibling);
+  }
+  function resto() {
+    nieveSobre('precio', document.querySelector('.buybox'), { alto: 9, labio: 3, grumo: 3.6, carambanos: 0.34, largoC: [4, 10], gotean: 1, semilla: 31, izq: 9, der: 9 });
+    nieveSobre('compra', document.getElementById('stickyBuy'), { alto: 7, labio: 2.4, grumo: 2.6, carambanos: 0, semilla: 41 });
+    var tab = document.getElementById('ruleta-tab');
+    nieveSobre('pestana', tab && !tab.hidden ? tab : null, { alto: 6, labio: 2, grumo: 2.4, carambanos: 0.3, largoC: [3, 8], anchoC: [2.2, 3.4], semilla: 3, der: 9, chispas: 1 });
+  }
+
+  // La ruleta: vidrio ahumado (CSS) y oro que gotea arriba de la tarjeta.
+  var ORO = { base: 3.5, r: [2.7, 5.6], largo: [12, 24], largas: 0.42, hueco: [10, 34], brillo: 0.55, caen: 4, semilla: 9, donde: 'arriba' };
+  function decorarRuleta(card) {
+    if (!card || card.querySelector('.nv-deco')) return;
+    var br = document.createElement('div'); br.className = 'nv-brillo-card'; card.insertBefore(br, card.firstChild);
+    ponerGoteo(card, ORO);
+    var tag = card.querySelector('.rl-tag');
+    if (tag && tag.firstChild && tag.firstChild.nodeType === 3) tag.firstChild.nodeValue = tag.firstChild.nodeValue.replace('🎁', '🎄');
+  }
+  function vigilarCapa(capa) {
+    if (capa.nvVigilada) return;
+    capa.nvVigilada = true;
+    decorarRuleta(capa.querySelector('.rl-card'));
+    new MutationObserver(function () { decorarRuleta(capa.querySelector('.rl-card')); }).observe(capa, { childList: true });
+  }
+
+  function iniciar() {
+    llega(); plazo(); alero(); foto(); resto();
+    nevada(movil ? 44 : 76);
+    var bar = document.getElementById('offer-bar');
+    if (bar) new MutationObserver(function () { plazo(); if (!bar.querySelector('.nv-nieve')) alero(); }).observe(bar, { childList: true });
+    document.querySelectorAll('.rl-capa').forEach(vigilarCapa);
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.classList && n.classList.contains('rl-capa')) vigilarCapa(n); }); });
+    }).observe(document.body, { childList: true });
+    // Si la foto se mueve (cambia el alto de la columna del precio) o cambia el ancho, se rehace.
+    var det = document.querySelector('.detail'), cola = 0;
+    if (det && window.ResizeObserver) new ResizeObserver(function () {
+      cancelAnimationFrame(cola); cola = requestAnimationFrame(foto);
+    }).observe(det);
+    var ancho = innerWidth, espera = 0;
+    addEventListener('resize', function () {
+      clearTimeout(espera);
+      espera = setTimeout(function () { if (innerWidth === ancho) return; ancho = innerWidth; movil = ancho < 700; alero(); foto(); resto(); }, 200);
+    });
+    // La pestaña de la ruleta se esconde o aparece según el premio: se le pone o saca la nieve.
+    var tab = document.getElementById('ruleta-tab');
+    if (tab) new MutationObserver(function () { resto(); }).observe(tab, { attributes: true, attributeFilter: ['hidden'] });
+  }
+  if (document.readyState === 'complete') iniciar(); else addEventListener('load', function () { setTimeout(iniciar, 60); });
 })();
 </script>
 </body>

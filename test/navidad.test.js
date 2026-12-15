@@ -1,0 +1,55 @@
+'use strict';
+// Tema de Navidad 2026 «Nieve de vidrio dorada» (opción 3, elegida por el dueño el 15-dic-2026).
+// Se prende con clases desde el <head> y se apaga solo: estas pruebas cuidan las fechas y que
+// todo el tema cuelgue de esas clases (sin ellas la tienda queda igual que antes).
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const ini = SRC.indexOf('window.NAVIDAD = {');
+const fin = SRC.indexOf('</script>', ini);
+
+function clasesEl(fechaIso) {
+  const lista = new Set();
+  const ctx = vm.createContext({
+    window: {},
+    document: { documentElement: { classList: { add: (...c) => c.forEach(x => lista.add(x)) } } },
+    Date: { now: () => Date.parse(fechaIso), parse: Date.parse },
+  });
+  vm.runInContext(SRC.slice(ini, fin), ctx);
+  return [...lista].sort().join(' ');
+}
+
+test('el tema se prende ya y se apaga solo al terminar el 25-dic (hora de Chile)', () => {
+  assert.ok(ini > 0 && ini < SRC.indexOf('</head>'), 'las clases se ponen desde el <head>, sin parpadeo');
+  assert.strictEqual(clasesEl('2026-12-15T15:00:00Z'), 'nav nav-llega nvp-vidrio nvr-oro');
+  assert.strictEqual(clasesEl('2026-12-20T15:00:00Z'), 'nav nvp-vidrio nvr-oro', 'pasado el día límite ya no promete llegar antes de Navidad');
+  assert.strictEqual(clasesEl('2026-12-25T23:59:00-03:00'), 'nav nvp-vidrio nvr-oro');
+  assert.strictEqual(clasesEl('2026-12-26T00:00:00-03:00'), '', 'el 26-dic la tienda vuelve a la normalidad');
+});
+
+test('la línea «Llega antes de Navidad» usa la misma fecha que corta la promesa', () => {
+  const m = SRC.match(/window\.NAVIDAD = \{ fin: '([^']+)', llegaHasta: '([^']+)', fecha: '([^']+)' \}/);
+  assert.ok(m, 'falta window.NAVIDAD');
+  assert.ok(Date.parse(m[2]) < Date.parse(m[1]));
+  const [d, mes] = m[3].split('-');
+  assert.strictEqual(mes, 'dic');
+  // llegaHasta es el fin de ese día en Chile (UTC-3 en diciembre).
+  assert.strictEqual(new Date(Date.parse(m[2]) - 3 * 3600e3 - 1).getUTCDate(), Number(d));
+});
+
+test('todo el CSS del tema depende de sus clases o de sus propias piezas (.nv-…)', () => {
+  const i = SRC.indexOf('/* ── Navidad 2026 «Nieve de vidrio dorada»: todo cuelga de html.nav');
+  assert.ok(i > 0);
+  const css = SRC.slice(i, SRC.indexOf('</style>', i)).replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, '');
+  const reglas = css.replace(/@media[^{]*\{/g, '').split('}').map(r => r.trim()).filter(r => r.includes('{'));
+  assert.ok(reglas.length > 40);
+  for (const r of reglas) {
+    for (const s of r.slice(0, r.indexOf('{')).split(',').map(x => x.trim())) {
+      assert.ok(/^html\.(nav|nav-llega|nvp-vidrio|nvr-oro)\b/.test(s) || /^\.(nv-|rl-card \.nv-)/.test(s), 'regla fuera del tema: ' + s);
+    }
+  }
+});
