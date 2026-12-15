@@ -291,6 +291,8 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
         if (entrega) f.entrega = entrega;
         const comuna = corto(r.comuna, 40);
         if (comuna) f.comuna = comuna;
+        // Contado o por pagar (services/etiquetas-starken.js, tipoPago).
+        if (r.pago === 'contado' || r.pago === 'por-pagar') f.pago = r.pago;
         f.etiqueta = true;
         if (!antes) nuevos++;
         porOf.set(of, f);
@@ -364,4 +366,4 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
   };
 }
 
-module.exports = { servicio, normalizarFilas, estadoCanon, fechaISO, dias, hoyChile, cruzarPedidos, mismoCliente, mismoEnvio, ErrorEnvios, CLAVE, PLAZO_HABILES, MAX };
+module.exports = { servicio, normalizarFilas, estadoCanon, fechaISO, dias, hoyChile, cruzarPedidos, mismoCliente, mismoEnvio, ErrorEnvios, CLAVE, PLAZO_HABILES, MAX, DIAS_PARA_DESPACHAR };

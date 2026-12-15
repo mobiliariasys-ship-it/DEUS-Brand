@@ -183,7 +183,7 @@ test('el servidor recibe los PDF con la clave del panel y el script de Gmail no 
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const ruta = server.slice(server.indexOf("app.post('/admin/starken/etiquetas'"));
   assert.match(ruta.slice(0, 200), /clavePanelOk\(req, res\)/);
-  assert.match(server, /agregarFilas: filas => enviosStarken\.agregarEtiquetas\(filas\)/);
+  assert.match(server, /agregarFilas: async filas => \{\n    const r = await enviosStarken\.agregarEtiquetas\(filas\);/);
   assert.match(server, /etiquetasStarken_\.iniciar\(etiquetasStarken\)/);
   const gs = fs.readFileSync(path.join(__dirname, '..', 'automatizacion', 'gmail-etiquetas-starken.gs'), 'utf8');
   assert.match(gs, /CLAVE: 'PON_AQUI_TU_STOCK_KEY'/, 'la clave la pone el dueño en su Gmail, nunca en el repositorio');

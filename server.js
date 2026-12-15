@@ -36,6 +36,7 @@ const recomendaciones_ = require('./services/recomendaciones');
 const asistente_ = require('./services/asistente');
 const chatLog = require('./services/chat-log');
 const pedidosPanel = require('./services/pedidos-panel');
+const avisoSeguimiento_ = require('./services/aviso-seguimiento');
 const buscarPedido_ = require('./services/buscar-pedido');
 const enviosStarken_ = require('./services/envios-starken');
 const envioCliente_ = require('./services/envio-cliente');
@@ -1641,8 +1642,31 @@ const etiquetasStarken = etiquetasStarken_.crearLector({
   load: persist.load, save: persist.save,
   crear: params => asistente_.crearMensaje(params),
   modelo: process.env.ETIQUETAS_MODELO || asistente_.MODELO,
-  agregarFilas: filas => enviosStarken.agregarEtiquetas(filas),
+  agregarFilas: async filas => {
+    const r = await enviosStarken.agregarEtiquetas(filas);
+    // Envío nuevo de contado → su correo con el N° de seguimiento (services/aviso-seguimiento.js).
+    if (avisoSeguimiento) avisoSeguimiento.revisar().catch(e => console.error('[aviso-seguimiento]', e.message));
+    return r;
+  },
   novedad: n => asistente.novedad(n)
+});
+
+// El correo al comprador con su N° de seguimiento de Starken, solo (pedido del
+// dueño, 15-dic-2026): envíos nuevos de contado que calzan con UN pedido pagado.
+// Queda como si se hubiera tocado «Avisar al cliente».
+const avisoSeguimiento = avisoSeguimiento_.crear({
+  load: persist.load, save: persist.save,
+  filas: () => enviosStarken.filasEnMemoria(),
+  pedidos: () => pedidos,
+  ventas: () => metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos, 60)),
+  enviar: (p, f) => enviarEnvioDespachado({ email: p.customer.email, name: p.customer.name, tracking: f.of, carrier: 'Starken', color: p.color }),
+  marcar: (p, f) => {
+    p.envio = { numero: f.of, empresa: 'Starken', fecha: new Date().toISOString(), solo: true };
+    p.status = 'enviado';
+    guardarPedidos();
+  },
+  novedad: n => asistente.novedad(n),
+  enHorario: t => ruleta_.enHorarioCorreos(t)
 });
 app.post('/admin/starken/etiquetas', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
@@ -2039,6 +2063,8 @@ app.get('/admin/metricas/envios', async (req, res) => {
     const pagados = recientes.filter(p => p.pagado);
     res.json({
       lecturaDeEtiquetas: await etiquetasStarken.estado(),
+      // Correos con el N° de seguimiento que salieron solos (solo cuentas).
+      avisoSeguimiento: await avisoSeguimiento.estado().catch(() => null),
       envios: { guardados: filas.length, deEtiquetas: filas.filter(f => f.etiqueta).length, conEstadoDelDashboard: filas.filter(f => f.visto).length },
       ultimos60Pedidos: { pagados: pagados.length, conNumeroStarken: pagados.filter(p => p.enStarken).length, sinEnviarNiNumero: pagados.filter(p => !p.enviado).length }
     });
@@ -2494,5 +2520,6 @@ async function arrancar() {
   if (IS_PROD) iniciarCorreos();
   if (IS_PROD) vigiaCorreos_.iniciar(vigiaCorreos);
   if (IS_PROD) etiquetasStarken_.iniciar(etiquetasStarken); // lee las etiquetas que quedaron esperando
+  if (IS_PROD) avisoSeguimiento_.iniciar(avisoSeguimiento); // correo con el N° de seguimiento, solo
 }
 arrancar();

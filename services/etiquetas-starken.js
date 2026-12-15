@@ -63,9 +63,10 @@ const ESQUEMA = {
           destinatario: { type: 'string', description: 'El nombre después de «DESTINATARIO:» (no el REMITENTE).' },
           comuna: { type: 'string', description: 'La comuna de destino: el final de «DIRECCIÓN:» (p. ej. «CHILLAN»), sin región ni «DOMICILIO».' },
           emision: { type: 'string', description: '«Fecha emisión», como DD/MM/AAAA.' },
-          entrega: { type: 'string', description: '«FECHA NORMAL ENTREGA», como DD/MM/AAAA.' }
+          entrega: { type: 'string', description: '«FECHA NORMAL ENTREGA», como DD/MM/AAAA.' },
+          pago: { type: 'string', description: 'Cómo se paga el flete, tal como lo dice la etiqueta: «CONTADO» o «POR PAGAR» (vacío si no se lee).' }
         },
-        required: ['of', 'destinatario', 'comuna', 'emision', 'entrega'],
+        required: ['of', 'destinatario', 'comuna', 'emision', 'entrega', 'pago'],
         additionalProperties: false
       }
     }
@@ -76,10 +77,21 @@ const ESQUEMA = {
 
 function instrucciones(ofs, soloTexto) {
   return 'Este PDF trae etiquetas de envío de Starken (puede haber varias por página). Por cada etiqueta anota: ' +
-    'su N° de orden de flete (of: el número grande junto a «O.F.»), el destinatario (después de «DESTINATARIO:», nunca el remitente), la comuna de destino, la fecha de emisión y la fecha normal de entrega (DD/MM/AAAA; vacío si no se lee). ' +
+    'su N° de orden de flete (of: el número grande junto a «O.F.»), el destinatario (después de «DESTINATARIO:», nunca el remitente), la comuna de destino, la fecha de emisión y la fecha normal de entrega (DD/MM/AAAA; vacío si no se lee) y cómo se paga el flete (pago: «CONTADO» o «POR PAGAR», como dice la etiqueta; vacío si no se lee). ' +
     'Copia los números exactos, dígito por dígito. No anotes RUT, teléfonos, correos ni direcciones.' +
     (ofs.length ? ' El correo de Starken dice que son estos ' + ofs.length + ' N° de orden de flete: ' + ofs.join(', ') + '. Cada etiqueta debería tener uno de ellos.' : '') +
-    (soloTexto ? ' Responde SOLO con un JSON así, sin nada más: {"etiquetas":[{"of":"","destinatario":"","comuna":"","emision":"","entrega":""}]}' : '');
+    (soloTexto ? ' Responde SOLO con un JSON así, sin nada más: {"etiquetas":[{"of":"","destinatario":"","comuna":"","emision":"","entrega":"","pago":""}]}' : '');
+}
+
+// «CONTADO» → 'contado' (lo pagó el dueño); «POR PAGAR» → 'por-pagar' (lo paga
+// quien lo recibe). Solo los de contado llevan el correo con el N° de
+// seguimiento al comprador (services/aviso-seguimiento.js, pedido del dueño
+// del 15-dic-2026). Lo que no se lee queda vacío.
+function tipoPago(s) {
+  const t = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/por\s*pagar/.test(t)) return 'por-pagar';
+  if (/contado/.test(t)) return 'contado';
+  return '';
 }
 
 // El JSON de la respuesta (el texto, sin el razonamiento).
@@ -166,7 +178,7 @@ function crearLector({ load, save, crear, modelo, agregarFilas, novedad = () => 
       // Con los N° del correo a mano, solo se anota un número que esté ahí.
       if (!OF.test(of) || (delCorreo.size && !delCorreo.has(of)) || !/[a-zñáéíóú]/i.test(cliente) || vistos.has(of)) { descartadas++; continue; }
       vistos.add(of);
-      filas.push({ of, cliente, comuna: nombrePropio(e.comuna).slice(0, 40), emision: corto(e.emision, 12) || p.fecha.slice(0, 10), entrega: corto(e.entrega, 12) });
+      filas.push({ of, cliente, comuna: nombrePropio(e.comuna).slice(0, 40), emision: corto(e.emision, 12) || p.fecha.slice(0, 10), entrega: corto(e.entrega, 12), pago: tipoPago(e.pago) });
     }
     return { filas, descartadas, faltan: [...delCorreo].filter(x => !vistos.has(x)) };
   }
@@ -241,4 +253,4 @@ function iniciar(lector, cadaMs = 10 * 60 * 1000) {
   setInterval(vuelta, cadaMs).unref();
 }
 
-module.exports = { crearLector, iniciar, ofsDelCorreo, nombrePropio, jsonDe, ErrorEtiquetas, ESQUEMA, ESTADO, MAX_INTENTOS };
+module.exports = { crearLector, iniciar, ofsDelCorreo, nombrePropio, tipoPago, jsonDe, ErrorEtiquetas, ESQUEMA, ESTADO, MAX_INTENTOS };
