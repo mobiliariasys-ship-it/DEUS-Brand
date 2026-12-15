@@ -50,7 +50,20 @@ test('todo el CSS del tema depende de sus clases o de sus propias piezas (.nv-�
   assert.ok(reglas.length > 40);
   for (const r of reglas) {
     for (const s of r.slice(0, r.indexOf('{')).split(',').map(x => x.trim())) {
-      assert.ok(/^html\.(nav|nav-llega|nvp-vidrio|nvr-oro)\b/.test(s) || /^\.(nv-|rl-card \.nv-)/.test(s), 'regla fuera del tema: ' + s);
+      assert.ok(/^html\.(nav|nav-llega|nvp-vidrio|nvr-oro|nv-ruleta)\b/.test(s) || /^\.(nv-|rl-card \.nv-)/.test(s), 'regla fuera del tema: ' + s);
     }
   }
+});
+
+test('la nieve sale con la página: no espera al «load» y lo animado no está dentro de los SVG', () => {
+  const i = SRC.indexOf('/* ── Navidad 2026 «Nieve de vidrio dorada» (opción 3, elegida por el dueño el 15-dic-2026).\n   Nieve esponjosa');
+  assert.ok(i > 0, 'falta el script del tema');
+  assert.ok(i > SRC.indexOf('class="buybox"') && i < SRC.indexOf('id="stickyBuy"'), 'va justo después de la caja del precio');
+  const js = SRC.slice(i, SRC.indexOf('</script>', i));
+  assert.doesNotMatch(js, /addEventListener\('load'/, 'esperar al load la atrasaba segundos en el celular');
+  assert.match(js, /\n  iniciar\(\);\n/);
+  assert.doesNotMatch(js, /<ellipse class="nv-(agua|destello)"|<path class="nv-chispa"/, 'lo que se mueve va en <i>, no dentro del SVG');
+  // La nevada pasa por encima de las barras de vidrio (z 900 a 950) y se esconde con la ruleta abierta.
+  assert.match(SRC, /\.nv-nevada\{position:fixed;inset:0;pointer-events:none;z-index:955;/);
+  assert.ok(SRC.includes('html.nv-ruleta .nv-nevada{display:none;}'));
 });
