@@ -37,6 +37,7 @@ const asistente_ = require('./services/asistente');
 const chatLog = require('./services/chat-log');
 const pedidosPanel = require('./services/pedidos-panel');
 const avisoSeguimiento_ = require('./services/aviso-seguimiento');
+const starkenPagados_ = require('./services/starken-pagados');
 const buscarPedido_ = require('./services/buscar-pedido');
 const enviosStarken_ = require('./services/envios-starken');
 const envioCliente_ = require('./services/envio-cliente');
@@ -1668,6 +1669,27 @@ const avisoSeguimiento = avisoSeguimiento_.crear({
   novedad: n => asistente.novedad(n),
   enHorario: t => ruleta_.enHorarioCorreos(t)
 });
+// Los envíos que el dueño acaba de pagar en starken.cl (services/starken-pagados.js):
+// los manda el script de Tampermonkey de su navegador (deus-starken.user.js)
+// al terminar el pago. Quedan de contado y cada comprador recibe su N° solo.
+const starkenPagados = starkenPagados_.servicio({ load: persist.load, save: persist.save });
+app.post('/admin/starken/pagados', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try {
+    const filas = starkenPagados_.filasDePagados(req.body && req.body.envios, enviosStarken_.hoyChile(Date.now()));
+    if (!filas.length) return res.status(400).json({ error: 'No venían envíos pagados con su N° y su destinatario.' });
+    const r = await enviosStarken.agregarEtiquetas(filas);
+    const a = await avisoSeguimiento.revisar();
+    const mios = new Set(filas.map(f => f.of));
+    const enviados = (a.ofs || []).filter(of => mios.has(of));
+    const dudosos = (a.ofsDudosos || []).filter(of => mios.has(of));
+    await starkenPagados.anotar({ recibidos: filas.length, enviados: enviados.length, dudosos: dudosos.length, motivo: a.motivo });
+    res.json({ ok: true, recibidos: filas.length, nuevos: r.nuevos, enviados, dudosos, motivo: a.motivo || null });
+  } catch (e) {
+    console.error('[starken-pagados]', e.message);
+    res.status(500).json({ error: 'No se pudieron anotar los envíos pagados.' });
+  }
+});
 app.post('/admin/starken/etiquetas', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
   try { res.json(await etiquetasStarken.recibir(req.body)); }
@@ -2065,6 +2087,7 @@ app.get('/admin/metricas/envios', async (req, res) => {
       lecturaDeEtiquetas: await etiquetasStarken.estado(),
       // Correos con el N° de seguimiento que salieron solos (solo cuentas).
       avisoSeguimiento: await avisoSeguimiento.estado().catch(() => null),
+    pagadosEnStarken: await starkenPagados.estado().catch(() => null),
       envios: { guardados: filas.length, deEtiquetas: filas.filter(f => f.etiqueta).length, conEstadoDelDashboard: filas.filter(f => f.visto).length },
       ultimos60Pedidos: { pagados: pagados.length, conNumeroStarken: pagados.filter(p => p.enStarken).length, sinEnviarNiNumero: pagados.filter(p => !p.enviado).length }
     });

@@ -112,12 +112,14 @@ function crear({ load, save, ahora = () => Date.now(), filas, pedidos, ventas, e
       if (!enHorario(ahora())) return { ok: true, enviados: 0, motivo: 'fuera de horario' };
       const r = elegir({ pedidos: pedidos(), ventas: ventas(), filas: filas(), base: new Set(s.base), fallidos: s.fallidos, ahora: ahora() });
       let enviados = 0, cambio = false;
+      const ofs = [];
       for (const { pedido, fila } of r.enviar.slice(0, MAX_POR_VUELTA)) {
         let ok = false;
         try { ok = await enviar(pedido, fila); } catch (e) { ok = false; }
         if (ok) {
           marcar(pedido, fila);
           enviados++; s.enviados++; s.ultimo = new Date(ahora()).toISOString();
+          ofs.push(fila.of);
           delete s.fallidos[fila.of];
         } else s.fallidos[fila.of] = (s.fallidos[fila.of] || 0) + 1;
         cambio = true;
@@ -132,7 +134,7 @@ function crear({ load, save, ahora = () => Date.now(), filas, pedidos, ventas, e
         } catch (e) { /* sin IA */ }
       }
       if (cambio) await save(CLAVE, s);
-      return { ok: true, enviados, dudosos: r.dudosos.length };
+      return { ok: true, enviados, ofs, dudosos: r.dudosos.length, ofsDudosos: r.dudosos.map(d => d.fila.of) };
     })().finally(() => { corriendo = null; });
     return corriendo;
   }

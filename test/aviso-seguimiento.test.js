@@ -38,7 +38,7 @@ test('los envíos que ya estaban (ya pagados) no se avisan: solo los nuevos desd
   const pedidos = [pedido('ana', 'Ana Rojas', 'Temuco', '2026-12-13T12:00:00Z'), pedido('beto', 'Beto Soto', 'Chillan', '2026-12-14T12:00:00Z')];
   const filas = [fila('100000001', 'Ana Rojas', 'Temuco', '2026-12-14')];
   const h = armar({ pedidos, filas });
-  assert.deepStrictEqual(await h.s.revisar(), { ok: true, enviados: 0, dudosos: 0 });
+  assert.deepStrictEqual(await h.s.revisar(), { ok: true, enviados: 0, ofs: [], dudosos: 0, ofsDudosos: [] });
   assert.deepStrictEqual(h.datos[aviso.CLAVE].base, ['100000001'], 'la primera vez guarda los que ya estaban');
   assert.deepStrictEqual(h.enviados, []);
   // Llega una etiqueta nueva de Beto: a él sí.
@@ -69,7 +69,7 @@ test('si el envío calza con dos pedidos (o el pedido con dos envíos) no se man
   const h = armar({ pedidos, filas });
   await h.s.revisar();
   filas.push(fila('300000001', 'Fran Lagos', 'Lota', '2026-12-15'));
-  assert.deepStrictEqual(await h.s.revisar(), { ok: true, enviados: 0, dudosos: 1 });
+  assert.deepStrictEqual(await h.s.revisar(), { ok: true, enviados: 0, ofs: [], dudosos: 1, ofsDudosos: ['300000001'] });
   assert.deepStrictEqual(h.enviados, []);
   assert.strictEqual(h.novedades.length, 1);
   assert.match(h.novedades[0].texto, /Fran \(N° 300000001\)/);
