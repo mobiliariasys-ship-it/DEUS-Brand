@@ -3896,6 +3896,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   var html = document.documentElement;
   if (!html.classList.contains('nav')) return;
   var N = window.NAVIDAD || {}, FECHA = N.fecha || '';
+  var FECHA_LARGA = FECHA.replace(/-dic$/, ' de diciembre');
   var movil = innerWidth < 700;
   function azar(semilla) { var s = semilla >>> 0 || 1; return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
   var uid = 0;
@@ -4048,7 +4049,8 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   function plazo() {
     if (!html.classList.contains('nav-llega')) return;
     var pl = document.querySelector('#offer-bar .ab-plazo'), t = pl && pl.firstChild;
-    var txt = '🎄 Llega para Navidad: compra hasta el ' + FECHA;
+    // Texto del dueño (15-dic-2026): «llega antes de Navidad, compra antes del 21 de diciembre».
+    var txt = '🎄 Llega antes de Navidad · compra antes del ' + FECHA_LARGA;
     if (t && t.nodeType === 3 && t.nodeValue !== txt) t.nodeValue = txt;
   }
   function llega() {
@@ -4057,7 +4059,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
     if (!ben) return;
     var d = document.createElement('div');
     d.className = 'nv-llega';
-    d.innerHTML = '<span aria-hidden="true">🎄</span><span><b>Llega antes de Navidad</b> si compras hasta el <b>' + FECHA + '</b><small>A todo Chile menos Aysén y Magallanes, por Starken</small></span>';
+    d.innerHTML = '<span aria-hidden="true">🎄</span><span><b>Llega antes de Navidad</b> si compras antes del <b>' + FECHA_LARGA + '</b><small>A todo Chile menos Aysén y Magallanes, por Starken</small></span>';
     ben.parentNode.insertBefore(d, ben.nextSibling);
   }
   function resto() {

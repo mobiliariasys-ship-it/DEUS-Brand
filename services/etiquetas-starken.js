@@ -64,7 +64,7 @@ const ESQUEMA = {
           comuna: { type: 'string', description: 'La comuna de destino: el final de «DIRECCIÓN:» (p. ej. «CHILLAN»), sin región ni «DOMICILIO».' },
           emision: { type: 'string', description: '«Fecha emisión», como DD/MM/AAAA.' },
           entrega: { type: 'string', description: '«FECHA NORMAL ENTREGA», como DD/MM/AAAA.' },
-          pago: { type: 'string', description: 'Cómo se paga el flete, tal como lo dice la etiqueta: «CONTADO» o «POR PAGAR» (vacío si no se lee).' }
+          pago: { type: 'string', description: 'Cómo se paga el flete: la palabra en negrita a la derecha del N° de O.F., justo encima de «Total Monto O.F.»: «CONTADO» o «POR PAGAR» (vacío si no se lee).' }
         },
         required: ['of', 'destinatario', 'comuna', 'emision', 'entrega', 'pago'],
         additionalProperties: false
@@ -77,7 +77,7 @@ const ESQUEMA = {
 
 function instrucciones(ofs, soloTexto) {
   return 'Este PDF trae etiquetas de envío de Starken (puede haber varias por página). Por cada etiqueta anota: ' +
-    'su N° de orden de flete (of: el número grande junto a «O.F.»), el destinatario (después de «DESTINATARIO:», nunca el remitente), la comuna de destino, la fecha de emisión y la fecha normal de entrega (DD/MM/AAAA; vacío si no se lee) y cómo se paga el flete (pago: «CONTADO» o «POR PAGAR», como dice la etiqueta; vacío si no se lee). ' +
+    'su N° de orden de flete (of: el número grande junto a «O.F.»), el destinatario (después de «DESTINATARIO:», nunca el remitente), la comuna de destino, la fecha de emisión y la fecha normal de entrega (DD/MM/AAAA; vacío si no se lee) y cómo se paga el flete (pago: la palabra en negrita a la derecha del N° de O.F., justo encima de «Total Monto O.F.», que dice «CONTADO» o «POR PAGAR»; vacío si no se lee). ' +
     'Copia los números exactos, dígito por dígito. No anotes RUT, teléfonos, correos ni direcciones.' +
     (ofs.length ? ' El correo de Starken dice que son estos ' + ofs.length + ' N° de orden de flete: ' + ofs.join(', ') + '. Cada etiqueta debería tener uno de ellos.' : '') +
     (soloTexto ? ' Responde SOLO con un JSON así, sin nada más: {"etiquetas":[{"of":"","destinatario":"","comuna":"","emision":"","entrega":"","pago":""}]}' : '');
