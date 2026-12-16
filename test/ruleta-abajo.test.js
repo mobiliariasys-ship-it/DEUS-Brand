@@ -30,3 +30,10 @@ test('el botón de IA DEUS sube para no quedar tapado por la barra', () => {
   assert.ok(HTML.includes('html.rl-abajo-on .chat-fab{bottom:calc('));
   assert.ok(HTML.includes('html.rl-abajo-on body.sb-on .chat-fab{bottom:calc('));
 });
+
+test('la barra se va al deslizar y vuelve al quedarse quieto (16-dic-2026)', () => {
+  assert.ok(HTML.includes('QUIETO_MS = 1100'));
+  assert.ok(HTML.includes("ver = puede && Date.now() - ultimoMov >= QUIETO_MS"));
+  assert.ok(HTML.includes("raiz.classList.toggle('rl-abajo-on', puede);"), 'IA DEUS no salta mientras se desliza');
+  assert.ok(HTML.includes('{ passive: true, capture: true }'), 'cuenta también los carruseles, sin trabar el scroll');
+});
