@@ -150,7 +150,7 @@ test('segunda oportunidad: al cerrar el checkout sin pagar, una sola vez', () =>
   assert.match(fn, /if \(!otro && localStorage\.getItem\('deus-ruleta-aplicado'\)\) return false;/);
   assert.match(fn, /localStorage\.setItem\(CLAVE_2DA, '1'\);/);
   // El checkout la llama recién cuando se cierra de verdad, y no en "solo tapones".
-  assert.ok(HTML.includes('if (!checkoutTapones && window.ruletaSegundaOportunidad) window.ruletaSegundaOportunidad();'));
+  assert.ok(HTML.includes('if (!checkoutTapones && !checkoutSoloCorreas && window.ruletaSegundaOportunidad) window.ruletaSegundaOportunidad();'));
 });
 
 test('la pestaña del sorteo ahora abre la ruleta', () => {
@@ -331,7 +331,7 @@ test('una compra lleva UN solo código: dos juntos no pasan', async () => {
   }
   assert.ok(HTML.includes("msg.textContent = 'Solo se puede usar un código por compra.';"), 'el checkout tampoco deja pegar dos');
   // El checkout manda un solo código (un string), nunca una lista.
-  assert.ok(HTML.includes("codigoPremio: (!checkoutTapones && premioRuleta) ? premioRuleta.codigo : ''"));
+  assert.ok(HTML.includes("codigoPremio: (!checkoutTapones && !checkoutSoloCorreas && premioRuleta) ? premioRuleta.codigo : ''"));
   assert.ok(HTML.includes("k.textContent = 'Código · uno por compra';"));
 });
 
@@ -413,14 +413,14 @@ test('las tres pasarelas validan el código antes de cobrar y lo marcan usado al
   for (const archivo of [['server.js'], ['routes', 'flow.js'], ['routes', 'transbank.js']]) {
     const src = leer(...archivo);
     const n = archivo.join('/');
-    assert.ok(src.includes('premioParaCobro(codigoPremio, colorPremio, { cliente: customerEmail })'), n + ': no valida (ni reserva) el código');
+    assert.ok(src.includes('if (!soloCorreas) premio = await ruleta_.servicio().premioParaCobro(codigoPremio, colorPremio, { cliente: customerEmail })'), n + ': no valida (ni reserva) el código');
     assert.ok(src.includes("return res.status(400).json({ error: e.message, campo: e.campo || 'codigo' })"), n + ': un código malo no se le avisa al cliente');
     assert.ok(src.includes('.marcarUsado('), n + ': el código quedaría reutilizable');
   }
   // Mercado Pago no acepta ítems negativos: con descuento, una sola línea al monto rebajado.
   assert.ok(leer('server.js').includes('unit_price: m.productos - m.descuento'));
   // El checkout manda el código y el color con el pedido.
-  assert.ok(HTML.includes("codigoPremio: (!checkoutTapones && premioRuleta) ? premioRuleta.codigo : ''"));
+  assert.ok(HTML.includes("codigoPremio: (!checkoutTapones && !checkoutSoloCorreas && premioRuleta) ? premioRuleta.codigo : ''"));
 });
 
 test('el servidor limita los intentos (girar, consultar códigos y elegir color)', () => {

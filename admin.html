@@ -5089,7 +5089,7 @@
     var titulo, cuerpo;
     if (r.n === 1 && r.nuevas[0]) {
       var v = r.nuevas[0];
-      var que = v.soloTapones ? 'Tapones' : ((v.unidades > 1 ? v.unidades + ' bandas' : '1 banda') + (v.tapones ? ' + tapones' : '') + (v.correas ? ' + correas' : ''));
+      var que = v.soloTapones ? 'Tapones' : v.soloCorreas ? 'Correas solas' : ((v.unidades > 1 ? v.unidades + ' bandas' : '1 banda') + (v.tapones ? ' + tapones' : '') + (v.correas ? ' + correas' : ''));
       var nombre = String(v.nombre || '').trim().split(/\s+/)[0];
       titulo = '💰 Nueva venta · ' + money(v.monto);
       cuerpo = [que, v.metodo, nombre].filter(Boolean).join(' · ') + '\n' + resumenHoy;
@@ -6134,7 +6134,7 @@
     var el = document.getElementById('qv-lista');
     if (!lista.length) { el.innerHTML = '<div class="empty">Este día no quedan ventas cargadas a mano.</div>'; return; }
     el.innerHTML = lista.map(function(v, i){
-      var det = esc(v.metodo) + (v.soloTapones ? ' · solo tapones' : ' · ' + (v.unidades || 1) + ' u.') +
+      var det = esc(v.metodo) + (v.soloTapones ? ' · solo tapones' : v.soloCorreas ? ' · correas solas' : ' · ' + (v.unidades || 1) + ' u.') +
                 (v.nombre ? ' · ' + esc(v.nombre) : '');
       return '<div class="qv-item"><div><b>' + money0(v.monto) + '</b><small>' + det + '</small></div>' +
         '<button class="qv-btn" onclick="quitarVenta(' + i + ')">Quitar</button></div>';

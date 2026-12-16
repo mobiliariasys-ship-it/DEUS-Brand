@@ -1033,7 +1033,7 @@ html.mn-quieto,html.mn-quieto body{overflow:hidden;}
 .mn-ic{width:24px;text-align:center;flex:none;}
 .mn-correas{color:#e2b766;}
 .mn-new{margin-left:auto;background:#e2b766;color:#111;font-size:.62rem;font-weight:800;letter-spacing:.08em;padding:3px 7px;border-radius:6px;text-transform:uppercase;}
-.crr-pag{position:fixed;inset:0;z-index:1290;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:linear-gradient(180deg,#15171d,#0d0e12);color:#eee;font-family:'DM Sans',sans-serif;padding-bottom:calc(110px + env(safe-area-inset-bottom));}
+.crr-pag{position:fixed;inset:0;z-index:1290;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:linear-gradient(180deg,#15171d,#0d0e12);color:#eee;font-family:'DM Sans',sans-serif;padding-bottom:calc(150px + env(safe-area-inset-bottom));}
 .crr-in{max-width:620px;margin:0 auto;}
 .crr-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:rgba(18,19,24,.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid #22252d;}
 .crr-volver{background:none;border:0;color:#cfd0d6;font:600 .95rem 'DM Sans',sans-serif;padding:6px 4px;cursor:pointer;}
@@ -1052,10 +1052,13 @@ html.mn-quieto,html.mn-quieto body{overflow:hidden;}
 .crr-btn{margin-top:auto;width:100%;border:0;border-radius:10px;padding:11px;font:700 .86rem 'DM Sans',sans-serif;background:#f2f2f2;color:#111;cursor:pointer;}
 .crr-card.on .crr-btn{background:#2f7d4f;color:#fff;}
 .crr-nota{margin:10px 16px;color:#8c8f99;font-size:.8rem;text-align:center;line-height:1.45;}
-.crr-ir{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:3;width:calc(100% - 24px);max-width:596px;display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-radius:14px;padding:14px 18px;background:#e2b766;color:#111;font:800 .95rem 'DM Sans',sans-serif;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.45);}
+.crr-pie{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;width:calc(100% - 24px);max-width:596px;display:flex;flex-direction:column;gap:8px;}
+.crr-pie[hidden]{display:none;}
+.crr-con{border:1px solid #3a3d47;border-radius:12px;padding:11px 14px;background:rgba(18,19,24,.96);color:#d6d7dc;font:600 .84rem 'DM Sans',sans-serif;cursor:pointer;}
+.crr-con b{color:#fff;}
+.crr-ir{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-radius:14px;padding:14px 18px;background:#e2b766;color:#111;font:800 .95rem 'DM Sans',sans-serif;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.45);}
 .crr-ir span:first-child{text-align:left;}
 .crr-ir small{display:block;font-weight:600;font-size:.72rem;opacity:.75;text-align:left;}
-.crr-ir[hidden]{display:none;}
 /* Correas agregadas desde la pestaña, en el checkout (con «Quitar»). */
 .co-correas{margin-top:14px;display:flex;flex-direction:column;gap:8px;}
 .co-correas[hidden]{display:none;}
@@ -2292,8 +2295,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           '<div><b>' + x.nombre + '</b><small>' + x.det + '</small><span class="crr-pr">' + pesos(precioPar()) + '</span>' +
           '<button type="button" class="crr-btn" onclick="tocarCorrea(\'' + x.k + '\')">Agregar a mi compra</button></div></div>';
       }).join('') +
-      '<div class="crr-nota">Se agregan a tu compra de la DEUS Band y llegan en el mismo envío.</div>' +
-      '<button type="button" class="crr-ir" id="crr-ir" onclick="irAPagarCorreas()" hidden><span>Ir a pagar<small id="crr-ir-det"></small></span><span id="crr-ir-tot"></span></button>' +
+      '<div class="crr-nota">Cómpralas solas o junto con tu DEUS Band. Envío gratis a todo Chile.</div>' +
+      '<div class="crr-pie" id="crr-ir" hidden>' +
+        '<button type="button" class="crr-ir" onclick="irAPagarCorreas(true)"><span>Comprar correas<small id="crr-ir-det"></small></span><span id="crr-ir-tot"></span></button>' +
+        '<button type="button" class="crr-con" onclick="irAPagarCorreas(false)">o llévalas con una DEUS Band · <b id="crr-con-tot"></b></button>' +
+      '</div>' +
       '</div>';
   }
   window.pintarPaginaCorreas = function(){
@@ -2309,8 +2315,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     var ir = $('crr-ir');
     if (ir) {
       ir.hidden = !l.length;
-      $('crr-ir-det').textContent = 'DEUS Band + ' + (l.length === 1 ? '1 par' : l.length + ' pares') + ' de correas';
-      $('crr-ir-tot').textContent = pesos(banda() + precioPar() * l.length) + ' →';
+      $('crr-ir-det').textContent = (l.length === 1 ? '1 par' : l.length + ' pares') + ' · envío gratis';
+      $('crr-ir-tot').textContent = pesos(precioPar() * l.length) + ' →';
+      $('crr-con-tot').textContent = pesos(banda() + precioPar() * l.length);
     }
   };
   window.tocarCorrea = function(k){
@@ -2348,9 +2355,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     esconder();
     if (location.hash === '#correas') { try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {} }
   };
-  window.irAPagarCorreas = function(){
-    ev('accion:correas-pagar');
-    var abrir = function(){ if (typeof abrirCheckout === 'function') abrirCheckout(); };
+  // solas = true: compra de solo correas (16-dic-2026); false: con una banda.
+  window.irAPagarCorreas = function(solas){
+    ev(solas ? 'accion:correas-solas' : 'accion:correas-pagar');
+    var abrir = function(){ if (typeof abrirCheckout === 'function') { if (solas) abrirCheckout(null, 1, false, true); else abrirCheckout(); } };
     if (history.state && history.state.deusCorreas) {
       esconder();
       window.addEventListener('popstate', function una(){ window.removeEventListener('popstate', una); setTimeout(abrir, 0); });
@@ -4466,7 +4474,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             </div>
             <div class="co-stock" id="co-stock" style="display:none;"></div>
             <!-- Caja de tapones de regalo — retirada: la oferta era solo para reserva. -->
-            <div style="display:flex;align-items:center;gap:12px;margin-top:14px;">
+            <div id="co-qty-fila" style="display:flex;align-items:center;gap:12px;margin-top:14px;">
               <span style="font-size:.9rem;color:#a6a8ae;">Cantidad:</span>
               <button class="cart-qty-btn" id="co-qty-minus" onclick="cambiarCantidadCheckout(-1)">−</button>
               <span style="width:32px;text-align:center;font-size:.95rem;font-weight:600;" id="co-qty-display">1</span>
@@ -5059,7 +5067,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           // el color no manda: pisarla acá dejaba al que compra tapones mirando
           // una banda negra.
           const coImg = document.getElementById('co-prod-img');
-          if (coImg && !checkoutTapones && bandThumbs[color]) coImg.src = bandThumbs[color];
+          if (coImg && !checkoutTapones && !checkoutSoloCorreas && bandThumbs[color]) coImg.src = bandThumbs[color];
           actualizarResumenColor();
           pintarColoresCheckout();
         }
@@ -5096,7 +5104,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             ? 'Color ' + (COLOR_LABEL[claves[0]] || claves[0])
             : claves.map(c => cuenta[c] + ' ' + (cuenta[c] > 1 ? (COLOR_PLURAL[c] || c) : c)).join(' + ');
           const img = document.getElementById('co-prod-img');
-          if (img && bandThumbs[checkoutColores[0]]) img.src = bandThumbs[checkoutColores[0]];
+          if (img && !checkoutSoloCorreas && bandThumbs[checkoutColores[0]]) img.src = bandThumbs[checkoutColores[0]];
         }
 
         function pintarColoresCheckout() {
@@ -5152,9 +5160,10 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             contents: [{ id: id, quantity: cantidad, item_price: precio }]
           });
         }
-        function abrirCheckout(colorForzado, qtyForzada, soloTapones) {
+        function abrirCheckout(colorForzado, qtyForzada, soloTapones, soloCorreas) {
           checkoutTapones = !!soloTapones;
-          if (!checkoutTapones) {
+          checkoutSoloCorreas = !checkoutTapones && !!soloCorreas && listaCorreas().length > 0;
+          if (!checkoutTapones && !checkoutSoloCorreas) {
             // selectedColor, NO la posición del carrusel: deslizar fotos ya no
             // decide qué color se cobra.
             const colorActual = colorForzado || (typeof selectedColor !== 'undefined' ? selectedColor : 'negra');
@@ -5185,10 +5194,12 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           // Modo "solo tapones": el mismo modal pero como producto Tapones $18.990
           const overlay = document.getElementById('checkout-overlay');
           overlay.classList.toggle('tapones', checkoutTapones);
+          overlay.classList.toggle('solo-correas', checkoutSoloCorreas);
           const nameEl = document.querySelector('#checkout-overlay .co-prod-name');
           const imgEl = document.getElementById('co-prod-img');
-          if (nameEl) nameEl.textContent = checkoutTapones ? 'Tapones de oído DEUS' : 'DEUS Band';
-          if (imgEl) imgEl.src = checkoutTapones ? 'img/img-tapones-mini.webp' : bandThumbs[checkoutColor] || bandThumbs.negra;
+          if (nameEl) nameEl.textContent = checkoutTapones ? 'Tapones de oído DEUS' : (checkoutSoloCorreas ? 'Correas DEUS' : 'DEUS Band');
+          if (imgEl) imgEl.src = checkoutTapones ? 'img/img-tapones-mini.webp'
+            : (checkoutSoloCorreas ? 'img/correas-' + listaCorreas()[0] + '.webp' : bandThumbs[checkoutColor] || bandThumbs.negra);
           document.getElementById('co-qty-display').textContent = String(checkoutQty);
           // Recién acá se conoce la cantidad (puede venir forzada del carrito),
           // así que el arreglo de colores se arma con el largo definitivo.
@@ -5219,7 +5230,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           overlay.classList.remove('cerrando');
           overlay.scrollTop = 0;
           overlay.classList.add('show');
-          if (!checkoutTapones && typeof prepararRaspe === 'function') prepararRaspe();
+          if (!checkoutTapones && !checkoutSoloCorreas && typeof prepararRaspe === 'function') prepararRaspe();
           actualizarTotalCheckout();
           document.body.style.overflow = 'hidden';
           if (typeof updateStockUI === 'function') updateStockUI();
@@ -5235,19 +5246,18 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           // AddToCart antes del InitiateCheckout: en este sitio abrir el
           // checkout ES el momento en que el cliente elige el producto (ver
           // reportarAddToCart).
-          reportarAddToCart(
-            checkoutTapones ? 'tapones' : checkoutColor,
-            checkoutTapones ? 'Tapones de oído DEUS' : 'DEUS Band',
-            checkoutQty,
-            checkoutTapones ? TAPONES_PRICE : precioBanda()
-          );
+          // Qué se está comprando, para los píxeles (con correas solas, las correas).
+          const pxId = checkoutTapones ? 'tapones' : (checkoutSoloCorreas ? 'correas' : checkoutColor);
+          const pxNombre = checkoutTapones ? 'Tapones de oído DEUS' : (checkoutSoloCorreas ? 'Correas DEUS' : 'DEUS Band');
+          const pxValor = checkoutTapones ? TAPONES_PRICE : (checkoutSoloCorreas ? CORREAS_PRICE * listaCorreas().length : precioBanda());
+          reportarAddToCart(pxId, pxNombre, checkoutSoloCorreas ? 1 : checkoutQty, pxValor);
           // Un id de AddPaymentInfo por CHECKOUT, no por clic. Si el cliente
           // se equivoca, corrige un dato y vuelve a apretar pagar, los dos
           // intentos comparten id y Meta los deduplica: cuenta una persona
           // que ingreso datos de pago, no dos. Se renueva al reabrir.
           nuevoApiEventId();
-          if (window.fbq) fbq('track', 'InitiateCheckout', { value: checkoutTapones ? TAPONES_PRICE : precioBanda(), currency: 'CLP', content_name: checkoutTapones ? 'Tapones de oído DEUS' : 'DEUS Band' });
-          if (window.ttq) ttq.track('InitiateCheckout', { value: checkoutTapones ? TAPONES_PRICE : precioBanda(), currency: 'CLP', content_type: 'product', content_id: checkoutTapones ? 'tapones' : 'deus-band', content_name: checkoutTapones ? 'Tapones de oído DEUS' : 'DEUS Band' });
+          if (window.fbq) fbq('track', 'InitiateCheckout', { value: pxValor, currency: 'CLP', content_name: pxNombre });
+          if (window.ttq) ttq.track('InitiateCheckout', { value: pxValor, currency: 'CLP', content_type: 'product', content_id: checkoutTapones ? 'tapones' : (checkoutSoloCorreas ? 'correas' : 'deus-band'), content_name: pxNombre });
           if (window.deusTrackCheckout) window.deusTrackCheckout();
           // Embudo del checkout — paso 1: abrió el checkout.
           if (window.deusEvento) window.deusEvento('co:1abrio');
@@ -5313,7 +5323,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           // Cerró el checkout sin pagar: segunda oportunidad de la ruleta (una
           // sola vez, y solo si antes la cerró sin girar). No en "solo
           // tapones": los premios son para la compra de la banda.
-          if (!checkoutTapones && window.ruletaSegundaOportunidad) window.ruletaSegundaOportunidad();
+          if (!checkoutTapones && !checkoutSoloCorreas && window.ruletaSegundaOportunidad) window.ruletaSegundaOportunidad();
         }
         function ocultarRescate() {
           document.getElementById('rescue-bar').classList.remove('show');
@@ -5326,6 +5336,9 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         let correaColor = 'negras';
         let correaAgregada = false;
         let checkoutTapones = false; // true = comprando SOLO tapones (sin banda)
+        // true = comprando SOLO correas, sin banda (16-dic-2026, pedido del
+        // dueño). Se abre desde la pestaña de correas del menú ☰.
+        let checkoutSoloCorreas = false;
 
         // ── Raspe de la promo: descubre los tapones DEUS de regalo ──
         // Capa de canvas sobre el premio. Se borra con el dedo o el mouse y, al
@@ -5463,6 +5476,14 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           if (on) l.push(k);
           correasMenu = ['negras', 'grises'].filter(x => l.indexOf(x) >= 0);
           try { sessionStorage.setItem(CORREAS_MENU, JSON.stringify(correasMenu)); } catch (e) {}
+          // Compra de solo correas y quitó la última: no queda nada que pagar,
+          // así que vuelve a la pestaña de correas para elegir.
+          if (checkoutSoloCorreas && !listaCorreas().length && checkoutAbierto()) {
+            // Sin el aviso de «¿dudas?» de cerrarCheckout: aquí no se va, cambia de idea.
+            document.getElementById('checkout-overlay').classList.remove('show', 'cerrando');
+            document.body.style.overflow = '';
+            if (window.abrirCorreas) setTimeout(window.abrirCorreas, 350);
+          }
           actualizarTotalCheckout();
           if (window.pintarPaginaCorreas) window.pintarPaginaCorreas();
         }
@@ -5623,6 +5644,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         })();
         function subtotalCheckout() {
           if (checkoutTapones) return TAPONES_PRICE * checkoutQty;
+          if (checkoutSoloCorreas) return CORREAS_PRICE * listaCorreas().length;
           return precioBanda() * checkoutQty + CORREAS_PRICE * listaCorreas().length - descuentoRuleta();
         }
 
@@ -5802,7 +5824,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         function pintarCodigoRuleta() {
           const caja = document.getElementById('rl-codigo');
           if (!caja) return;
-          caja.style.display = checkoutTapones ? 'none' : '';
+          caja.style.display = (checkoutTapones || checkoutSoloCorreas) ? 'none' : '';
           const inp = document.getElementById('rlc-in');
           const btn = document.getElementById('rlc-btn');
           const msg = document.getElementById('rlc-msg');
@@ -5919,6 +5941,12 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           if (checkoutTapones) {
             document.getElementById('co-prod-price').innerHTML =
               `<span class="co-price-now">$${(TAPONES_PRICE * checkoutQty).toLocaleString('es-CL')}</span>`;
+            return;
+          }
+          if (checkoutSoloCorreas) {
+            const n = listaCorreas().length;
+            document.getElementById('co-prod-price').innerHTML =
+              `<span class="co-price-now">${clp(CORREAS_PRICE * n)}</span> <small style="color:#a6a8ae;">${n === 1 ? '1 par' : n + ' pares'}</small>`;
             return;
           }
           // El precio de la banda completo ($68.990), como en la página; las
@@ -6257,16 +6285,18 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             // Un color por unidad. El backend arma con esto el texto que va al
             // correo de despacho ('2 negra + 1 gris'); selectedColor queda como
             // respaldo por si llegara un pedido sin el arreglo.
-            colores: checkoutTapones ? [] : checkoutColores.slice(0, checkoutQty),
+            colores: (checkoutTapones || checkoutSoloCorreas) ? [] : checkoutColores.slice(0, checkoutQty),
             cantidad: checkoutQty,
             // Pares de correas extra ('negras', 'grises'). El backend cobra
             // $18.990 por cada uno y los anota en el correo de despacho.
             correas: checkoutTapones ? [] : listaCorreas(),
             // Código de la ruleta: el backend lo vuelve a validar y calcula el
             // premio (descuento, correa de tela del color elegido o tapones).
-            codigoPremio: (!checkoutTapones && premioRuleta) ? premioRuleta.codigo : '',
-            colorPremio: (!checkoutTapones && premioRuleta && premioRuleta.color) || '',
+            // Sin código en una compra de solo correas: el premio es sobre la banda.
+            codigoPremio: (!checkoutTapones && !checkoutSoloCorreas && premioRuleta) ? premioRuleta.codigo : '',
+            colorPremio: (!checkoutTapones && !checkoutSoloCorreas && premioRuleta && premioRuleta.color) || '',
             soloTapones: checkoutTapones,
+            soloCorreas: checkoutSoloCorreas,
             shippingCarrier: selectedShipping?.carrier || null,
             shippingCost: selectedShipping?.price || 0,
             // La dirección se arma SIEMPRE con lo que hay escrito en pantalla,
@@ -6668,7 +6698,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             const d = datosPedido();
             sessionStorage.setItem(SALIDA_PAGO, JSON.stringify({
               m: medio, o: orden || '', t: Date.now(),
-              p: { cantidad: d.cantidad, colores: d.colores, selectedColor: d.selectedColor, correas: d.correas, soloTapones: d.soloTapones }
+              p: { cantidad: d.cantidad, colores: d.colores, selectedColor: d.selectedColor, correas: d.correas, soloTapones: d.soloTapones, soloCorreas: d.soloCorreas }
             }));
           } catch (e) {}
         }
@@ -6691,17 +6721,18 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           const qty = Math.min(10, Math.max(1, parseInt(p.cantidad, 10) || 1));
           const colores = (Array.isArray(p.colores) ? p.colores : []).filter(valido);
           const principal = colores[0] || (valido(p.selectedColor) ? p.selectedColor : undefined);
-          if (!checkoutAbierto()) abrirCheckout(principal, qty, solo);
-          if (!solo && colores.length) {
+          // Las correas de la pestaña del menú vuelven como estaban (antes de
+          // abrir: una compra de solo correas las necesita para abrirse).
+          if (!solo && Array.isArray(p.correas)) {
+            correasMenu = ['negras', 'grises'].filter(k => p.correas.indexOf(k) >= 0);
+            try { sessionStorage.setItem(CORREAS_MENU, JSON.stringify(correasMenu)); } catch (e) {}
+          }
+          if (!checkoutAbierto()) abrirCheckout(principal, qty, solo, p.soloCorreas === true);
+          if (!solo && !checkoutSoloCorreas && colores.length) {
             while (colores.length < qty) colores.push(colores[colores.length - 1]);
             checkoutColores = colores.slice(0, qty);
             pintarColoresCheckout();
             actualizarResumenColor();
-          }
-          // Las correas de la pestaña del menú vuelven como estaban.
-          if (!solo && Array.isArray(p.correas)) {
-            correasMenu = ['negras', 'grises'].filter(k => p.correas.indexOf(k) >= 0);
-            try { sessionStorage.setItem(CORREAS_MENU, JSON.stringify(correasMenu)); } catch (e) {}
           }
           actualizarTotalCheckout();
         }
@@ -6797,7 +6828,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             const datos = {
               customerName: d.customerName, customerRut: d.customerRut, customerEmail: d.customerEmail, customerPhone: d.customerPhone,
               shippingAddress: d.shippingAddress, cantidad: d.cantidad, colores: d.colores, selectedColor: d.selectedColor,
-              correas: d.correas, soloTapones: d.soloTapones, codigoPremio: d.codigoPremio, colorPremio: d.colorPremio,
+              correas: d.correas, soloTapones: d.soloTapones, soloCorreas: d.soloCorreas, codigoPremio: d.codigoPremio, colorPremio: d.colorPremio,
               rescate: rescatePago || {},
               // El clic del anuncio viaja al otro navegador (ahí no está la cookie).
               fbc: cookieDeus('_fbc') || (window.deusFbcGuardado ? window.deusFbcGuardado() : '')
@@ -8063,7 +8094,7 @@ function updateStockUI() {
   const cc = (typeof checkoutColor !== 'undefined' && checkoutColor) ? checkoutColor : pageColor;
   // Mismo cuidado que en setCheckoutColor: si el checkout es de solo tapones,
   // la foto del producto no es una banda y no hay que tocarla.
-  const soloTap = (typeof checkoutTapones !== 'undefined') && checkoutTapones;
+  const soloTap = ((typeof checkoutTapones !== 'undefined') && checkoutTapones) || ((typeof checkoutSoloCorreas !== 'undefined') && checkoutSoloCorreas);
   const coImg = document.getElementById('co-prod-img');
   if (coImg && !soloTap && bandThumbs[cc]) coImg.src = bandThumbs[cc];
   // El texto lo pinta actualizarResumenColor(): pisarlo con un solo color
@@ -8969,6 +9000,15 @@ document.addEventListener('keydown',function(e){
 #checkout-overlay.tapones .pago-elegido,
 #checkout-overlay.tapones #co-stock,
 #checkout-overlay.tapones .reserva-regalo{display:none !important;}
+/* Solo correas (16-dic-2026): sin color, cantidad, código de la ruleta ni raspe. */
+#checkout-overlay.solo-correas #co-prod-color,
+#checkout-overlay.solo-correas .co-cuotas,
+#checkout-overlay.solo-correas #co-stock,
+#checkout-overlay.solo-correas #co-qty-fila,
+#checkout-overlay.solo-correas #co-colores,
+#checkout-overlay.solo-correas #rl-codigo,
+#checkout-overlay.solo-correas .raspe,
+#checkout-overlay.solo-correas .reserva-regalo{display:none !important;}
 </style>
 <div class="tapones-menu" id="tapones-menu" onclick="if(event.target===this)cerrarTaponesMenu()">
   <div class="tapones-card">

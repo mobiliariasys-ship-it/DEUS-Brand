@@ -68,20 +68,27 @@ function normalizarCorreas(correas) {
 // transbank.js, mas TAPONES_PRICE declarado tres veces y el 12990 del upsell
 // escrito a mano en seis. Copias asi son las que terminan cobrando distinto
 // segun la pasarela por la que entro el cliente. Las tres llaman a esta.
-function calcularMonto({ cantidad, tapones, correas, soloTapones, shippingCost, premio } = {}) {
+//
+// soloCorreas (16-dic-2026, pedido del dueño): las correas se compran sin
+// banda, desde su pestaña. Se cobra solo cada par elegido, sin premio de la
+// ruleta (que es sobre la banda) y sin tocar el stock de bandas.
+function calcularMonto({ cantidad, tapones, correas, soloTapones, soloCorreas, shippingCost, premio } = {}) {
   // Tope por pedido: el mismo de services/colores.js (15 desde el 3-dic-2026).
   const qty = Math.max(1, Math.min(require('./colores').MAX_UNIDADES, parseInt(cantidad) || 1));
   const envio = Math.max(0, Number(shippingCost) || 0);
   // Las correas son extras de la banda: en una compra de solo tapones no van.
   const pares = soloTapones ? [] : normalizarCorreas(correas);
+  const sinBandaCorreas = !soloTapones && !!soloCorreas;
   const productos = soloTapones
     ? TAPONES_PRICE * qty
-    : precioBanda() * qty + (tapones ? UPSELL_TAPONES : 0) + CORREAS_PRICE * pares.length;
+    : (sinBandaCorreas ? CORREAS_PRICE * pares.length
+      : precioBanda() * qty + (tapones ? UPSELL_TAPONES : 0) + CORREAS_PRICE * pares.length);
   // Premio de la ruleta (ya validado por services/ruleta.js): solo con banda.
-  const p = soloTapones ? null : (premio || null);
+  const p = (soloTapones || sinBandaCorreas) ? null : (premio || null);
   const descuento = Math.min(descuentoPremio(p, qty), precioBanda() * qty);
   return {
     qty,
+    soloCorreas: sinBandaCorreas,              // compra de correas sin banda
     correas: pares,                            // pares de correas extra que se cobran
     productos,                                 // subtotal de productos, sin envío
     envio,
@@ -126,9 +133,10 @@ const PROMO_TAPONES = false;
 
 // Lo que dice el pedido ('DEUS Band x2 + Correas extra negras'), igual en las
 // tres pasarelas. Va al correo, al panel y al asunto de Flow.
-function nombreProducto({ qty, tapones, correas, soloTapones, correaPremio, regaloPremio } = {}) {
+function nombreProducto({ qty, tapones, correas, soloTapones, soloCorreas, correaPremio, regaloPremio } = {}) {
   const x = qty > 1 ? ` x${qty}` : '';
   if (soloTapones) return 'Tapones de oído DEUS' + x;
+  if (soloCorreas) return normalizarCorreas(correas).map(k => CORREAS[k].nombre).join(' + ') || 'Correas extra';
   return 'DEUS Band' + x + (tapones ? ' + Tapones de oído' : '')
     + normalizarCorreas(correas).map(k => ' + ' + CORREAS[k].nombre).join('')
     + (CORREA_PREMIO[correaPremio] ? ' + ' + CORREA_PREMIO[correaPremio].nombre : '')
@@ -136,8 +144,8 @@ function nombreProducto({ qty, tapones, correas, soloTapones, correaPremio, rega
 }
 
 // Tapones de regalo: por la promo (apagada) o porque los ganó en la ruleta.
-function llevaRegaloTapones({ soloTapones, premio } = {}) {
-  if (soloTapones) return false;
+function llevaRegaloTapones({ soloTapones, soloCorreas, premio } = {}) {
+  if (soloTapones || soloCorreas) return false;
   return PROMO_TAPONES || !!(premio && premio.tipo === 'tapones');
 }
 

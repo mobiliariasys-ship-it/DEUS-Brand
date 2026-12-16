@@ -35,6 +35,7 @@ function limpiar(d = {}) {
     selectedColor: txt(d.selectedColor, 20),
     correas: lista(d.correas, 3, 20),
     soloTapones: d.soloTapones === true,
+    soloCorreas: d.soloCorreas === true,
     codigoPremio: txt(d.codigoPremio, 40),
     colorPremio: txt(d.colorPremio, 20),
     // El clic del anuncio de Meta (cookie _fbc) para el otro navegador, solo si

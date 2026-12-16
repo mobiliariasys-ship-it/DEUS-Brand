@@ -50,7 +50,7 @@ test('las tres pasarelas cobran con las correas que mandó el checkout', () => {
     assert.match(src, /cantidad, tapones, correas, soloTapones, [^}]*\} = req\.body/, nombre + ': no lee las correas del pedido');
     // El cobro y el aviso de pago fallido: los dos con las correas y con el
     // premio de la ruleta (si no, el aviso de venta rescatable sale con otro monto).
-    assert.strictEqual((src.match(/calcularMonto\(\{ cantidad, tapones, correas, soloTapones, shippingCost, premio \}\)/g) || []).length, 2, nombre + ': algún calcularMonto quedó sin correas o sin el premio');
+    assert.strictEqual((src.match(/calcularMonto\(\{ cantidad, tapones, correas, soloTapones, soloCorreas, shippingCost, premio \}\)/g) || []).length, 2, nombre + ': algún calcularMonto quedó sin correas o sin el premio');
     assert.match(src, /correas: m\.correas/, nombre + ': el pedido guardado no anota las correas');
   }
   // Mercado Pago confirma por webhook: las correas tienen que viajar en la metadata.
@@ -96,7 +96,7 @@ test('menú ☰ con solo Correas, Sigue tu envío y Escríbenos', () => {
   // Los eventos calzan con lo que acepta el servidor.
   const { readFileSync } = fs;
   const EV = /^(hito|accion|disp|fuente|co):[a-z0-9_-]{1,24}$/;
-  for (const e of ['accion:menu', 'accion:menu-wa', 'accion:menu-envio', 'accion:correas', 'accion:correas-agregar', 'accion:correas-pagar']) {
+  for (const e of ['accion:menu', 'accion:menu-wa', 'accion:menu-envio', 'accion:correas', 'accion:correas-agregar', 'accion:correas-pagar', 'accion:correas-solas']) {
     assert.ok(EV.test(e), e); assert.ok(HTML.includes("'" + e + "'"), e);
   }
   assert.ok(readFileSync(path.join(__dirname, '..', 'services', 'metrics.js'), 'utf8').includes(String(EV)));
@@ -164,4 +164,32 @@ test('el correo de despacho avisa qué correas incluir y el del cliente las list
   assert.match(cliente.html, /<b>Correas extra grises<\/b>/);
   assert.doesNotMatch(cliente.html, /Correas extra negras/);
   assert.doesNotMatch(sinCorreas.html + sinCorreas.subject, /CORREAS/i);
+});
+
+test('las correas se compran solas (16-dic-2026): solo los pares, sin premio ni stock de banda', () => {
+  const m = calcularMonto({ cantidad: 3, soloCorreas: true, correas: ['grises', 'negras', 'rosadas'], tapones: true, premio: { tipo: 'descuento', monto: 10000, codigo: 'X' } });
+  assert.strictEqual(m.total, 2 * 18990, 'se cobran solo los dos pares');
+  assert.strictEqual(m.descuento, 0, 'el premio de la ruleta es sobre la banda');
+  assert.strictEqual(m.soloCorreas, true);
+  assert.strictEqual(calcularMonto({ soloCorreas: true, correas: [] }).total, 0);
+  // Solo tapones manda sobre solo correas.
+  assert.strictEqual(calcularMonto({ soloTapones: true, soloCorreas: true, correas: ['negras'] }).soloCorreas, false);
+  assert.strictEqual(nombreProducto({ soloCorreas: true, correas: ['grises', 'negras'] }), 'Correas extra negras + Correas extra grises');
+  for (const archivo of [['server.js'], ['routes', 'flow.js'], ['routes', 'transbank.js']]) {
+    const src = leer(...archivo); const n = archivo.join('/');
+    assert.ok(src.includes("if (!(m.productos > 0)) return res.status(400).json({ error: 'Elige al menos un par de correas.', campo: 'correas' });"), n + ': cobraría $0');
+    assert.ok(/soloCorreas: !!m\.soloCorreas/.test(src), n + ': el pedido no anota que va sin banda');
+    assert.ok(/soloCorreas: pedido(\.| && pedido\.)soloCorreas/.test(src), n + ': la venta contaría una banda');
+  }
+  assert.ok(leer('server.js').includes('if (!soloTaponesPago && !soloCorreasPago) decrementStock(info.id, true);'));
+  for (const f of [['routes', 'flow.js'], ['routes', 'transbank.js']]) assert.ok(leer(...f).includes('if (!(pedido && (pedido.soloTapones || pedido.soloCorreas))) decrementStock('));
+  assert.ok(leer('server.js').includes(': m.soloCorreas ? [] : ['), 'Mercado Pago no puede llevar una banda en una compra de solo correas');
+  // El checkout: modo solo correas, que manda soloCorreas y sin código.
+  assert.ok(HTML.includes('checkoutSoloCorreas = !checkoutTapones && !!soloCorreas && listaCorreas().length > 0;'));
+  assert.ok(HTML.includes('soloCorreas: checkoutSoloCorreas,'));
+  assert.ok(HTML.includes('if (checkoutSoloCorreas) return CORREAS_PRICE * listaCorreas().length;'));
+  assert.ok(HTML.includes("if (solas) abrirCheckout(null, 1, false, true); else abrirCheckout();"));
+  assert.ok(HTML.includes('#checkout-overlay.solo-correas #rl-codigo,'));
+  // Las métricas no le suman costo de banda.
+  assert.ok(leer('services', 'metrics.js').includes('if (v.soloTapones || v.soloCorreas) {'));
 });

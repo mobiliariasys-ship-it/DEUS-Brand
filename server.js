@@ -220,7 +220,7 @@ const pedidos = [];
 function guardarPedidos() { persist.save('pedidos.json', pedidos).catch(e => console.error('[pedidos] Error guardando:', e.message)); }
 
 app.post('/crear-preferencia', async (req, res) => {
-  const { customerName, customerRut, customerEmail, customerPhone, selectedColor, shippingCarrier, shippingCost, shippingAddress, cantidad, tapones, correas, soloTapones, acciones, colores, codigoPremio, colorPremio } = req.body;
+  const { customerName, customerRut, customerEmail, customerPhone, selectedColor, shippingCarrier, shippingCost, shippingAddress, cantidad, tapones, correas, soloTapones, soloCorreas, acciones, colores, codigoPremio, colorPremio } = req.body;
   // Un color por unidad. El resumen legible se arma acá, nunca en el navegador.
   // MercadoPago tambien recibe el correo. Mismo corte que en Flow: si la
   // pasarela lo va a rechazar, mejor decirselo al cliente ahora y que lo
@@ -228,12 +228,12 @@ app.post('/crear-preferencia', async (req, res) => {
   if (!correo_.esUsable(customerEmail)) {
     return res.status(400).json({ error: correo_.MENSAJE, campo: 'email' });
   }
-  const coloresPedido = soloTapones ? [] : colores_.normalizar(colores, cantidad, selectedColor);
-  const colorPedido = soloTapones ? null : colores_.resumen(coloresPedido);
+  const coloresPedido = (soloTapones || soloCorreas) ? [] : colores_.normalizar(colores, cantidad, selectedColor);
+  const colorPedido = (soloTapones || soloCorreas) ? null : colores_.resumen(coloresPedido);
   // Premio de la ruleta: lo valida el servidor (vencido, usado o inventado →
   // se le dice al cliente antes de mandarlo a pagar otro monto).
   let premio = null;
-  try { premio = await ruleta_.servicio().premioParaCobro(codigoPremio, colorPremio, { cliente: customerEmail }); }
+  try { if (!soloCorreas) premio = await ruleta_.servicio().premioParaCobro(codigoPremio, colorPremio, { cliente: customerEmail }); }
   catch (e) { return res.status(400).json({ error: e.message, campo: e.campo || 'codigo' }); }
 
   try {
@@ -241,8 +241,10 @@ app.post('/crear-preferencia', async (req, res) => {
 
     // Una sola fuente para lo que se cobra: misma función que usan Flow y
     // Transbank, así las tres pasarelas no pueden cobrar distinto.
-    const m = calcularMonto({ cantidad, tapones, correas, soloTapones, shippingCost, premio });
+    const m = calcularMonto({ cantidad, tapones, correas, soloTapones, soloCorreas, shippingCost, premio });
     const qty = m.qty;
+    // Correas solas sin ningún par elegido: no hay nada que cobrar.
+    if (!(m.productos > 0)) return res.status(400).json({ error: 'Elige al menos un par de correas.', campo: 'correas' });
 
     // Compra de SOLO tapones (sin banda): el único ítem es el estuche de tapones.
     const items = soloTapones
@@ -255,7 +257,7 @@ app.post('/crear-preferencia', async (req, res) => {
             currency_id: 'CLP'
           }
         ]
-      : [
+      : m.soloCorreas ? [] : [   // correas solas: solo los pares de abajo
           {
             title: 'DEUS Band',
             description: 'Smart Band — Monitor de salud y bienestar',
@@ -293,7 +295,7 @@ app.post('/crear-preferencia', async (req, res) => {
     if (m.descuento > 0) {
       items.length = 0;
       items.push({
-        title: nombreProducto({ qty, tapones, correas: m.correas, soloTapones, correaPremio: m.correaPremio, regaloPremio: m.regaloPremio }),
+        title: nombreProducto({ qty, tapones, correas: m.correas, soloTapones, soloCorreas: m.soloCorreas, correaPremio: m.correaPremio, regaloPremio: m.regaloPremio }),
         description: `Premio de la ruleta ${premio.codigo}: -$${m.descuento.toLocaleString('es-CL')}`,
         unit_price: m.productos - m.descuento,
         quantity: 1,
@@ -339,9 +341,11 @@ app.post('/crear-preferencia', async (req, res) => {
         // el correo de despacho, así que viaja con el pago y no solo en memoria.
         correas: m.correas.join(','),
         soloTapones: !!soloTapones,
+        // Correas compradas sin banda (16-dic-2026): no descuentan stock de bandas.
+        solo_correas: !!m.soloCorreas,
         // Regalo de la promo (tapones DEUS gratis). En snake_case porque así lo
         // devuelve MercadoPago en el webhook.
-        regalo_tapones: llevaRegaloTapones({ soloTapones, premio }),
+        regalo_tapones: llevaRegaloTapones({ soloTapones, soloCorreas, premio }),
         // Premio de la ruleta: el webhook marca el código como usado y arma el
         // correo de despacho con la correa del premio.
         codigo_premio: premio ? premio.codigo : '',
@@ -384,13 +388,14 @@ app.post('/crear-preferencia', async (req, res) => {
     const pedido = {
       preference_id: result.id,
       created_at: new Date().toISOString(),
-      product: nombreProducto({ qty, tapones, correas: m.correas, soloTapones, correaPremio: m.correaPremio, regaloPremio: m.regaloPremio }),
+      product: nombreProducto({ qty, tapones, correas: m.correas, soloTapones, soloCorreas: m.soloCorreas, correaPremio: m.correaPremio, regaloPremio: m.regaloPremio }),
       product_price: m.productos,
       cantidad: qty,
       tapones: !!tapones,
       correas: m.correas,
       soloTapones: !!soloTapones,
-      regaloTapones: llevaRegaloTapones({ soloTapones, premio }),
+      soloCorreas: !!m.soloCorreas,
+      regaloTapones: llevaRegaloTapones({ soloTapones, soloCorreas, premio }),
       codigoPremio: premio ? premio.codigo : null,
       correaPremio: m.correaPremio,
       descuento: m.descuento,
@@ -443,10 +448,10 @@ app.post('/crear-preferencia', async (req, res) => {
       metodo: 'Mercado Pago',
       error: error.message || String(error),
       cliente: { name: customerName, rut: customerRut, email: customerEmail, phone: customerPhone },
-      producto: nombreProducto({ qty: 1, tapones, correas, soloTapones }),
+      producto: nombreProducto({ qty: 1, tapones, correas, soloTapones, soloCorreas }),
       // Los extras (tapones, correas) tambien van en el aviso: si no, el monto
       // de la venta rescatable sale menor al que el cliente iba a pagar.
-      monto: calcularMonto({ cantidad, tapones, correas, soloTapones, shippingCost, premio }).total,
+      monto: calcularMonto({ cantidad, tapones, correas, soloTapones, soloCorreas, shippingCost, premio }).total,
       color: colorPedido,
       direccion: shippingAddress
     }).catch(err => console.error('[email] aviso pago fallido:', err.message));
@@ -834,6 +839,9 @@ app.post('/notificaciones', async (req, res) => {
         const enMemoria = [...pedidos].reverse().find(p => (p.customer?.email || '').toLowerCase() === (emailCliente || '').toLowerCase()) || {};
         const taponesPago = meta.tapones !== undefined ? (meta.tapones === true || meta.tapones === 'true') : !!enMemoria.tapones;
         const soloTaponesPago = meta.soloTapones !== undefined ? (meta.soloTapones === true || meta.soloTapones === 'true') : !!enMemoria.soloTapones;
+        // Mercado Pago devuelve la metadata en snake_case.
+        const metaSoloCorreas = meta.solo_correas !== undefined ? meta.solo_correas : meta.soloCorreas;
+        const soloCorreasPago = metaSoloCorreas !== undefined ? (metaSoloCorreas === true || metaSoloCorreas === 'true') : !!enMemoria.soloCorreas;
         const correasPago = meta.correas !== undefined ? normalizarCorreas(String(meta.correas)) : normalizarCorreas(enMemoria.correas);
         const regaloPago = meta.regalo_tapones !== undefined ? (meta.regalo_tapones === true || meta.regalo_tapones === 'true') : !!enMemoria.regaloTapones;
         const costoPago = (meta.shipping_cost !== undefined && meta.shipping_cost !== null && meta.shipping_cost !== '') ? Number(meta.shipping_cost) : enMemoria.shipping?.cost;
@@ -841,7 +849,9 @@ app.post('/notificaciones', async (req, res) => {
         const correaPremioPago = meta.correa_premio || enMemoria.correaPremio || null;
         const descuentoPago = Number(meta.descuento) || enMemoria.descuento || 0;
         const pedido = {
-          product: enMemoria.product || 'DEUS Band',
+          product: enMemoria.product || (soloCorreasPago ? nombreProducto({ soloCorreas: true, correas: correasPago }) : 'DEUS Band'),
+          soloTapones: soloTaponesPago,
+          soloCorreas: soloCorreasPago,
           color: meta.selected_color || enMemoria.color,
           colores: (meta.colores ? String(meta.colores).split(',').filter(Boolean) : null) || enMemoria.colores,
           cantidad: Number(meta.cantidad) || enMemoria.cantidad,
@@ -894,9 +904,9 @@ app.post('/notificaciones', async (req, res) => {
         // la sesión (viajaron en la metadata). Idempotente por n° de pago, así
         // que no se duplica si además el cliente cae en success.html.
         metrics.registrarConversion((meta.acciones_sesion || '').split(',').filter(Boolean), info.id, false);
-        if (!soloTaponesPago) decrementStock(info.id, true); // esMP: la sincronización con MP ya cuenta este pago; solo tapones no descuenta stock de banda
+        if (!soloTaponesPago && !soloCorreasPago) decrementStock(info.id, true); // esMP: la sincronización con MP ya cuenta este pago; solo tapones no descuenta stock de banda
         // Registra la venta y asigna automáticamente el ticket del sorteo (1 por compra)
-        const ticketMP = metrics.registrarVenta({ monto: info.transaction_amount, metodo: 'MercadoPago', nombre: pedido.customer.name, orden: info.id, email: emailCliente, unidades: pedido.cantidad, soloTapones: pedido.soloTapones, tapones: pedido.tapones, correas: pedido.correas.length });
+        const ticketMP = metrics.registrarVenta({ monto: info.transaction_amount, metodo: 'MercadoPago', nombre: pedido.customer.name, orden: info.id, email: emailCliente, unidades: pedido.cantidad, soloTapones: pedido.soloTapones, soloCorreas: pedido.soloCorreas, tapones: pedido.tapones, correas: pedido.correas.length });
 
         // Correo de confirmación al cliente (mismos datos autoritativos del pago).
         marcarPagadoPorEmail(emailCliente); // cancela el correo de recuperación
@@ -910,6 +920,7 @@ app.post('/notificaciones', async (req, res) => {
           address: pedido.shipping.address,
           ticket: ticketMP && ticketMP.numero,
           correas: pedido.correas,
+          soloCorreas: !!pedido.soloCorreas,
           regaloTapones: pedido.regaloTapones,
           correaPremio: pedido.correaPremio,
           descuento: pedido.descuento,
@@ -1587,6 +1598,7 @@ const plataNov = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
 metrics.alVender((v, resumen) => {
   actividad.ventaConfirmada();
   const que = v.soloTapones ? 'tapones'
+    : v.soloCorreas ? 'correas solas'
     : (v.unidades > 1 ? v.unidades + ' bandas' : '1 banda') + (v.tapones ? ' + tapones' : '') + (v.correas ? ' + correas' : '');
   const hoy = (resumen && resumen.hoy) || { count: 0, monto: 0 };
   return asistente.novedad({ tipo: 'venta', texto: 'Venta de ' + plataNov(v.monto) + ': ' + que + (v.metodo ? ' por ' + v.metodo : '') + '. Hoy van ' + hoy.count + ' (' + plataNov(hoy.monto) + ').' });

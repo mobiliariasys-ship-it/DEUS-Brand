@@ -113,6 +113,7 @@ function textoVenta(v, resumen) {
   const total = resumen && resumen.total ? resumen.total.count : 0;
   const hoy = (resumen && resumen.hoy) || { count: 0, monto: 0 };
   const que = v.soloTapones ? 'Tapones'
+    : v.soloCorreas ? 'Correas solas'
     : ((v.unidades > 1 ? v.unidades + ' bandas' : '1 banda') + (v.tapones ? ' + tapones' : '') + (v.correas ? ' + correas' : ''));
   const nombre = String(v.nombre || '').trim().split(/\s+/)[0];
   return {

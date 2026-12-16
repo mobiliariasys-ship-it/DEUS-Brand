@@ -37,20 +37,22 @@ function getBaseUrl(req) {
 
 // Inicia el pago con Webpay
 router.post('/webpay/crear', async (req, res) => {
-  const { customerName, customerRut, customerEmail, customerPhone, selectedColor, shippingCarrier, shippingCost, shippingAddress, cantidad, tapones, correas, soloTapones, colores, codigoPremio, colorPremio } = req.body;
+  const { customerName, customerRut, customerEmail, customerPhone, selectedColor, shippingCarrier, shippingCost, shippingAddress, cantidad, tapones, correas, soloTapones, soloCorreas, colores, codigoPremio, colorPremio } = req.body;
   // Un color por unidad. El resumen legible se arma acá, nunca en el navegador.
-  const coloresPedido = soloTapones ? [] : colores_.normalizar(colores, cantidad, selectedColor);
-  const colorPedido = soloTapones ? null : colores_.resumen(coloresPedido);
+  const coloresPedido = (soloTapones || soloCorreas) ? [] : colores_.normalizar(colores, cantidad, selectedColor);
+  const colorPedido = (soloTapones || soloCorreas) ? null : colores_.resumen(coloresPedido);
   // Premio de la ruleta: lo valida el servidor (vencido, usado o inventado →
   // se le dice al cliente antes de mandarlo a pagar otro monto).
   let premio = null;
-  try { premio = await ruleta_.servicio().premioParaCobro(codigoPremio, colorPremio, { cliente: customerEmail }); }
+  try { if (!soloCorreas) premio = await ruleta_.servicio().premioParaCobro(codigoPremio, colorPremio, { cliente: customerEmail }); }
   catch (e) { return res.status(400).json({ error: e.message, campo: e.campo || 'codigo' }); }
   try {
     // Una sola fuente para lo que se cobra: misma función que usan Flow y
     // Mercado Pago, así las tres pasarelas no pueden cobrar distinto.
-    const m = calcularMonto({ cantidad, tapones, correas, soloTapones, shippingCost, premio });
+    const m = calcularMonto({ cantidad, tapones, correas, soloTapones, soloCorreas, shippingCost, premio });
     const qty = m.qty;
+    // Correas solas sin ningún par elegido: no hay nada que cobrar.
+    if (!(m.productos > 0)) return res.status(400).json({ error: 'Elige al menos un par de correas.', campo: 'correas' });
     const amount = m.total;
     const buyOrder = 'deus-' + Date.now();
     const sessionId = 'sess-' + Date.now();
@@ -62,13 +64,13 @@ router.post('/webpay/crear', async (req, res) => {
     const pedido = {
       preference_id: buyOrder,
       created_at: new Date().toISOString(),
-      product: nombreProducto({ qty, tapones, correas: m.correas, soloTapones, correaPremio: m.correaPremio, regaloPremio: m.regaloPremio }),
+      product: nombreProducto({ qty, tapones, correas: m.correas, soloTapones, soloCorreas: m.soloCorreas, correaPremio: m.correaPremio, regaloPremio: m.regaloPremio }),
       product_price: m.productos,
       cantidad: qty,
       tapones: !!tapones,
       correas: m.correas,
-      soloTapones: !!soloTapones,
-      regaloTapones: llevaRegaloTapones({ soloTapones, premio }), // promo o premio de la ruleta
+      soloTapones: !!soloTapones, soloCorreas: !!m.soloCorreas,
+      regaloTapones: llevaRegaloTapones({ soloTapones, soloCorreas, premio }), // promo o premio de la ruleta
       codigoPremio: premio ? premio.codigo : null, correaPremio: m.correaPremio, descuento: m.descuento,
       color: colorPedido,
       colores: coloresPedido,
@@ -116,10 +118,10 @@ router.post('/webpay/crear', async (req, res) => {
       metodo: 'Webpay (Transbank)',
       error: e.message,
       cliente: { name: customerName, rut: customerRut, email: customerEmail, phone: customerPhone },
-      producto: nombreProducto({ qty: 1, tapones, correas, soloTapones }),
+      producto: nombreProducto({ qty: 1, tapones, correas, soloTapones, soloCorreas }),
       // Los extras (tapones, correas) tambien van en el aviso: si no, el monto
       // de la venta rescatable sale menor al que el cliente iba a pagar.
-      monto: calcularMonto({ cantidad, tapones, correas, soloTapones, shippingCost, premio }).total,
+      monto: calcularMonto({ cantidad, tapones, correas, soloTapones, soloCorreas, shippingCost, premio }).total,
       color: colorPedido,
       direccion: shippingAddress
     }).catch(err => console.error('[email] aviso pago fallido:', err.message));
@@ -162,9 +164,9 @@ async function handleRetorno(req, res) {
       if (reaviso) console.log('[webpay/retorno] ya procesado — no se reenvían correos');
 
       marcarPagado(result.buy_order); // cancela el correo de recuperación
-      if (!(pedido && pedido.soloTapones)) decrementStock(result.buy_order); // solo tapones no descuenta stock de banda
+      if (!(pedido && (pedido.soloTapones || pedido.soloCorreas))) decrementStock(result.buy_order); // solo tapones no descuenta stock de banda
       // Registra la venta y asigna automáticamente el ticket del sorteo (1 por compra)
-      const ticketWP = metrics.registrarVenta({ monto: result.amount, metodo: 'Webpay', nombre: pedido && pedido.customer && pedido.customer.name, orden: result.buy_order, email: pedido && pedido.customer && pedido.customer.email, unidades: pedido && pedido.cantidad, soloTapones: pedido && pedido.soloTapones, tapones: pedido && pedido.tapones, correas: (pedido && pedido.correas || []).length });
+      const ticketWP = metrics.registrarVenta({ monto: result.amount, metodo: 'Webpay', nombre: pedido && pedido.customer && pedido.customer.name, orden: result.buy_order, email: pedido && pedido.customer && pedido.customer.email, unidades: pedido && pedido.cantidad, soloTapones: pedido && pedido.soloTapones, soloCorreas: pedido && pedido.soloCorreas, tapones: pedido && pedido.tapones, correas: (pedido && pedido.correas || []).length });
       // Respaldo server-side del píxel (mismo event_id 'purchase-<orden>' que
       // success.html) por si el cliente no llega a disparar el píxel en el navegador.
       metaCapi.enviarPurchase({
@@ -197,6 +199,7 @@ async function handleRetorno(req, res) {
         address: pedido && pedido.shipping && pedido.shipping.address,
         ticket: ticketWP && ticketWP.numero,
         correas: (pedido && pedido.correas) || [],
+        soloCorreas: !!(pedido && pedido.soloCorreas),
         regaloTapones: !!(pedido && pedido.regaloTapones),
         correaPremio: pedido && pedido.correaPremio,
         descuento: pedido && pedido.descuento,

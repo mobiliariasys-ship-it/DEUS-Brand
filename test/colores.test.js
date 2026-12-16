@@ -93,7 +93,7 @@ test('el texto del checkout coincide con el que va al correo', () => {
 // ── el front manda lo que el back espera ─────────────────────────────────
 test('index.html manda el arreglo de colores en el pedido', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.ok(/colores: checkoutTapones \? \[\] : checkoutColores\.slice\(0, checkoutQty\)/.test(html),
+  assert.ok(/colores: \(checkoutTapones \|\| checkoutSoloCorreas\) \? \[\] : checkoutColores\.slice\(0, checkoutQty\)/.test(html),
     'datosPedido() debe mandar un color por unidad, recortado a la cantidad cobrada');
   assert.ok(/function setColorUnidad/.test(html), 'falta el selector por unidad');
 });
@@ -108,13 +108,13 @@ test('el pedido real del navegador se guarda con el desglose', () => {
   assert.deepStrictEqual(C.contar(arr), { negra: 1, gris: 1 }, 'y lo que suma la reposición');
 });
 
-test('comprar solo tapones no arrastra un color de banda', () => {
+test('comprar solo tapones o solo correas no arrastra un color de banda', () => {
   // Antes el pedido de tapones guardaba color 'negra' porque copiaba
   // selectedColor tal cual, y ensuciaba el conteo de qué reponer.
   for (const f of ['../server.js', '../routes/flow.js', '../routes/transbank.js']) {
     const src = fs.readFileSync(path.join(__dirname, f), 'utf8');
-    assert.ok(/soloTapones \? \[\] : colores_\.normalizar/.test(src), f + ': falta el guarda de tapones');
-    assert.ok(/soloTapones \? null : colores_\.resumen/.test(src), f + ': tapones debe quedar sin color');
+    assert.ok(/\(soloTapones \|\| soloCorreas\) \? \[\] : colores_\.normalizar/.test(src), f + ': falta el guarda de tapones');
+    assert.ok(/\(soloTapones \|\| soloCorreas\) \? null : colores_\.resumen/.test(src), f + ': tapones debe quedar sin color');
   }
 });
 

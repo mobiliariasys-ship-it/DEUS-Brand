@@ -640,7 +640,7 @@ async function diagnostico() {
 // encabezado y el color quedaba a mitad del correo.
 function filaColor(pedido) {
   const color = (pedido?.color || '').toString().trim();
-  const texto = color ? 'Color: ' + color.toUpperCase() : (pedido?.soloTapones ? 'Solo tapones · sin banda' : '');
+  const texto = color ? 'Color: ' + color.toUpperCase() : (pedido?.soloTapones ? 'Solo tapones · sin banda' : (pedido?.soloCorreas ? 'Solo correas · sin banda' : ''));
   return texto
     ? `<div style="background:#f4f4f4;border-bottom:1px solid #e2e2e2;color:#111;padding:10px 24px;font-size:16px;font-weight:bold">${texto}</div>`
     : '';
@@ -754,7 +754,7 @@ async function enviarPedidoNuevo(pedido) {
     </div>`;
   // Asunto único por pedido: si se repite el asunto, Gmail agrupa los correos en un solo hilo
   const refPedido = String(pedido.preference_id || Date.now()).slice(-6);
-  await enviarCorreo(`🛒 Nuevo pedido DEUS Band${(normalizarCorreas(pedido.correas).length || pedido.correaPremio) ? ' + correas' : ''}${pedido.regaloTapones ? ' + 🎁 tapones' : ''} — ${pedido.customer?.name || dir.commune || 'sin nombre'} (${money(pedido.total)}) #${refPedido}`, html);
+  await enviarCorreo(`🛒 Nuevo pedido ${pedido.soloCorreas ? 'de correas solas (sin banda)' : 'DEUS Band'}${(!pedido.soloCorreas && (normalizarCorreas(pedido.correas).length || pedido.correaPremio)) ? ' + correas' : ''}${pedido.regaloTapones ? ' + 🎁 tapones' : ''} — ${pedido.customer?.name || dir.commune || 'sin nombre'} (${money(pedido.total)}) #${refPedido}`, html);
 }
 
 // ── Correo: pago confirmado ──
@@ -806,7 +806,7 @@ async function enviarPagoConfirmado(payment, pedido) {
         <table style="width:100%;border-collapse:collapse">
           ${fila('Detalle', pedido?.product || 'DEUS Band')}
           ${fila('Color', (pedido?.color || '').toString().toUpperCase())}
-          ${pedido?.cantidad ? fila('Cantidad', pedido.cantidad) : ''}
+          ${pedido?.cantidad && !pedido?.soloCorreas ? fila('Cantidad', pedido.cantidad) : ''}
           ${pedido?.tapones ? fila('Extra', 'Tapones de oído DEUS') : ''}
           ${correas.map(k => fila('Extra', CORREAS[k].nombre + ' (' + CORREAS[k].detalle.toLowerCase() + ')')).join('')}
           ${correaPremio ? fila('🎡 Premio', correaPremio.nombre + ' (' + correaPremio.detalle + ')') : ''}
@@ -861,7 +861,7 @@ async function enviarConfirmacionCliente(datos) {
         <div style="text-align:center;font-size:40px;margin-bottom:8px">✅</div>
         <h2 style="text-align:center;margin:0 0 20px;font-size:20px;color:#0a7d2c">¡Tu compra fue recibida!</h2>
         <p>Hola <b>${nombre}</b>,</p>
-        <p>Recibimos tu compra correctamente y ya estamos preparando tu <b>DEUS Band</b>${correas.length ? ' con tus <b>correas extra</b>' : ''}${datos.regaloTapones ? ' y tus <b>tapones de oído de regalo</b>' : ''}. <b>Pronto haremos tu envío</b>.</p>
+        <p>Recibimos tu compra correctamente y ya estamos preparando ${datos.soloCorreas ? 'tus <b>correas DEUS</b>' : 'tu <b>DEUS Band</b>' + (correas.length ? ' con tus <b>correas extra</b>' : '')}${datos.regaloTapones ? ' y tus <b>tapones de oído de regalo</b>' : ''}. <b>Pronto haremos tu envío</b>.</p>
         ${datos.faltanDatos ? `<div style="margin:18px 0 0;background:#fff8e6;border:1px solid #f0d48a;border-radius:10px;padding:14px 16px;color:#5c4400">
           <b>Para despacharte necesitamos confirmar tus datos.</b><br>Responde este correo con tu dirección (calle, número, comuna y región), tu teléfono y el color de tu DEUS Band. Apenas los tengamos, sale tu envío.
         </div>` : ''}
@@ -872,8 +872,8 @@ async function enviarConfirmacionCliente(datos) {
         </div>` : ''}
         <div style="background:#f7f7f7;border-radius:10px;padding:18px 20px;margin:22px 0">
           <table style="width:100%;border-collapse:collapse;font-size:14px">
-            <tr><td style="padding:5px 0;color:#888">Producto</td><td style="text-align:right"><b>DEUS Band${datos.color ? ' — ' + String(datos.color).toUpperCase() : ''}</b></td></tr>
-            ${correas.map(k => `<tr><td style="padding:5px 0;color:#888">Extra</td><td style="text-align:right"><b>${CORREAS[k].nombre}</b></td></tr>`).join('')}
+            ${datos.soloCorreas ? '' : `<tr><td style="padding:5px 0;color:#888">Producto</td><td style="text-align:right"><b>DEUS Band${datos.color ? ' — ' + String(datos.color).toUpperCase() : ''}</b></td></tr>`}
+            ${correas.map(k => `<tr><td style="padding:5px 0;color:#888">${datos.soloCorreas ? 'Producto' : 'Extra'}</td><td style="text-align:right"><b>${CORREAS[k].nombre}</b></td></tr>`).join('')}
             ${correaPremio ? `<tr><td style="padding:5px 0;color:#888">🎡 Premio</td><td style="text-align:right"><b>${correaPremio.nombre.replace(' (premio ruleta)', '')}</b> <span style="display:inline-block;background:#0a7d2c;color:#ffffff;font-size:11px;font-weight:bold;border-radius:4px;padding:2px 6px">GRATIS</span></td></tr>` : ''}
             ${datos.descuento ? `<tr><td style="padding:5px 0;color:#888">🎡 Premio ruleta</td><td style="text-align:right;color:#0a7d2c"><b>−${money(datos.descuento)}</b></td></tr>` : ''}
             ${datos.regaloTapones ? `<tr><td style="padding:5px 0;color:#888">🎁 Regalo</td><td style="text-align:right"><b>+ Tapones de oído DEUS</b> <span style="display:inline-block;background:#0a7d2c;color:#ffffff;font-size:11px;font-weight:bold;letter-spacing:1px;border-radius:10px;padding:2px 8px;margin-left:4px">GRATIS</span></td></tr>` : ''}

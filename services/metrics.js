@@ -398,6 +398,8 @@ function registrarVenta(v) {
     // viejas no lo traen — ventasPorDia() las estima desde el monto.
     unidades: Number(v.unidades) > 0 ? Number(v.unidades) : null,
     soloTapones: !!v.soloTapones,
+    // Correas compradas sin banda (16-dic-2026): tampoco suman costo de banda.
+    soloCorreas: !!v.soloCorreas,
     // Upsell de tapones sobre una compra de banda. Distinto de soloTapones,
     // que marca un pedido SIN banda. Sin este dato no se puede saber qué
     // proporción de los pedidos lo lleva, que es lo único que dice si vale la
@@ -745,8 +747,8 @@ function ventasPorDia(dias = 14, { hastaMinuto } = {}) {
     }
     if (v.tapones) mapa[d].conTapones += 1;
     if (v.correas) mapa[d].conCorreas += 1;
-    if (v.soloTapones) {
-      // Pedido de tapones: no lleva banda, así que no suma costo de banda.
+    if (v.soloTapones || v.soloCorreas) {
+      // Pedido de tapones o de correas solas: no lleva banda, así que no suma costo de banda.
     } else if (v.unidades) {
       mapa[d].unidades += v.unidades;
     } else {
