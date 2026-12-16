@@ -141,3 +141,47 @@ test('con varios por enviar, cada botón a Starken lleva todos: el suyo primero'
   const solo = pp.armar([pedido({ preference_id: 'x' })], []);
   assert.strictEqual(decodificar(solo[0].starken).cola, undefined);
 });
+
+// Dos intentos y un solo pago (16-dic-2026, casos reales del 15-dic a las
+// 17:40/17:45 y 21:55/21:56): cada venta paga UN pedido. Datos inventados.
+test('cada venta paga un solo pedido: dos intentos y un pago → uno pagado', () => {
+  const intento = (id, hora, extra = {}) => pedido({ preference_id: id, status: 'pending', created_at: '2026-12-15T' + hora + ':00Z', ...extra });
+  const a = intento('a', '20:40'), b = intento('b', '20:45');
+  const venta = { nombre: 'Cliente Inventado Uno', fecha: '2026-12-15T20:47:00Z', monto: 68990, metodo: 'MercadoPago' };
+  const s = pp.pagados([a, b], [venta]);
+  assert.deepStrictEqual([s.has(a), s.has(b)], [false, true], 'la hora más cercana');
+  assert.strictEqual(pp.estaPagado(a, [venta], [a, b]), false);
+  assert.strictEqual(pp.estaPagado(b, [venta], [a, b]), true);
+  // El de monto igual gana aunque esté más lejos en la hora.
+  const c = intento('c', '00:55', { total: 68990 }), d = intento('d', '00:56', { total: 137980 });
+  const v2 = { nombre: 'Cliente Inventado Uno', fecha: '2026-12-15T00:58:00Z', monto: 68990 };
+  assert.deepStrictEqual([...pp.pagados([c, d], [v2])].map(p => p.preference_id), ['c']);
+  // Dos ventas, dos pedidos: los dos pagados.
+  assert.strictEqual(pp.pagados([a, b], [venta, { ...venta, fecha: '2026-12-15T20:42:00Z' }]).size, 2);
+  // En el panel: «por enviar» cuenta uno, no dos.
+  const lista = pp.armar([a, b], [venta]);
+  assert.strictEqual(lista.filter(f => f.pagado && !f.enviado).length, 1);
+  assert.strictEqual(lista.find(f => f.id === 'b').pagado, true);
+});
+
+test('un pedido ya pagado (Flow o Webpay) se queda con su venta y no se la deja a otro intento', () => {
+  const pagadoFlow = pedido({ preference_id: 'flow', status: 'paid', created_at: '2026-12-15T20:45:00Z' });
+  const intento = pedido({ preference_id: 'mp', status: 'pending', created_at: '2026-12-15T20:46:00Z' });
+  const ventaFlow = { nombre: 'Cliente Inventado Uno', fecha: '2026-12-15T20:46:30Z', monto: 68990, metodo: 'Flow' };
+  const s = pp.pagados([pagadoFlow, intento], [ventaFlow]);
+  assert.deepStrictEqual([s.has(pagadoFlow), s.has(intento)], [true, false]);
+});
+
+test('«📧 Avisar al cliente» en Pedidos: el panel sabe el correo y si ya se avisó', () => {
+  const [enviado, conNumero, sinAvisar] = pp.armar([
+    pedido({ preference_id: 'x', status: 'paid' }),
+    pedido({ preference_id: 'y', status: 'paid', envio: { numero: '123456789' } }),
+    pedido({ preference_id: 'z', status: 'enviado' })
+  ], []).reverse();
+  assert.deepStrictEqual([enviado.avisado, conNumero.avisado, sinAvisar.avisado], [false, true, true]);
+  assert.strictEqual(enviado.email, 'cliente.uno@ejemplo.cl');
+  const ADMIN = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  assert.match(ADMIN, /p\.pagado && !p\.avisado && !link && p\.email/, 'solo pagados sin avisar y sin el botón a Starken');
+  assert.match(ADMIN, /href="\/aviso-envio\.html#d=' \+ d \+ '"[^>]*>📧 Avisar al cliente<\/a>/);
+  assert.match(ADMIN, /tracking: \(p\.enStarken && p\.enStarken\.of\) \|\| ''/, 'con el N° de Starken ya puesto');
+});

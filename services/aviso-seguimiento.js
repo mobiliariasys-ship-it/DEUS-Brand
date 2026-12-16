@@ -25,7 +25,7 @@
 //    de Chile y con el envío emitido hace 5 días o menos.
 
 const { cruzarPedidos, mismoEnvio, hoyChile, DIAS_PARA_DESPACHAR } = require('./envios-starken');
-const { estaPagado } = require('./pedidos-panel');
+const { pagados } = require('./pedidos-panel');
 
 const CLAVE = 'aviso-seguimiento.json';
 const RECIENTE_DIAS = 5;          // envíos emitidos hace más días no se avisan
@@ -58,8 +58,10 @@ function calza(dp, f) {
  * @returns {{ enviar: Array<{pedido, fila}>, dudosos: Array<{pedido, fila}> }}
  */
 function elegir({ pedidos, ventas, filas, base, fallidos = {}, ahora }) {
-  const pendientes = (pedidos || []).slice(-PEDIDOS).filter(p => {
-    if (!p || !estaPagado(p, ventas)) return false;
+  const ultimos = (pedidos || []).slice(-PEDIDOS);
+  const pagos = pagados(ultimos, ventas); // cada venta paga un solo pedido
+  const pendientes = ultimos.filter(p => {
+    if (!p || !pagos.has(p)) return false;
     if (String(p.status || '').toLowerCase() === 'enviado' || p.envio) return false;
     const carrier = String((p.shipping && p.shipping.carrier) || '');
     return !carrier || /starken/i.test(carrier);

@@ -112,3 +112,18 @@ test('el servidor lo conecta: al llegar una etiqueta, cada 15 min y en la métri
   assert.ok(server.includes('if (IS_PROD) avisoSeguimiento_.iniciar(avisoSeguimiento);'));
   assert.ok(server.includes('avisoSeguimiento: await avisoSeguimiento.estado().catch(() => null),'));
 });
+
+// Dos intentos de MercadoPago y un pago (16-dic-2026): antes los dos salían
+// pagados, el envío calzaba con dos pedidos y el correo quedaba en duda.
+test('dos intentos y un pago: el envío calza con un solo pedido y el correo sale', async () => {
+  const intento = (id, fecha) => pedido(id, 'Fran Vega', 'Rancagua', fecha, { status: 'pending', customer: { name: 'Fran Vega', email: 'fran@prueba.cl' } });
+  const pedidos = [intento('f1', '2026-12-14T20:40:00Z'), intento('f2', '2026-12-14T20:45:00Z')];
+  const filas = [fila('900000000', 'Otra Persona', 'Lota', '2026-12-10')];
+  const r0 = aviso.elegir({ pedidos, ventas: [], filas, base: new Set(), ahora: T });
+  assert.strictEqual(r0.enviar.length + r0.dudosos.length, 0, 'sin venta, ninguno está pagado');
+  filas.push(fila('300000001', 'Fran Vega', 'Rancagua', '2026-12-15'));
+  const ventas = [{ nombre: 'Fran Vega', fecha: '2026-12-14T20:47:00Z', monto: 0, metodo: 'MercadoPago' }];
+  const r = aviso.elegir({ pedidos, ventas, filas, base: new Set(['900000000']), ahora: T });
+  assert.strictEqual(r.dudosos.length, 0);
+  assert.deepStrictEqual(r.enviar.map(e => [e.pedido.preference_id, e.fila.of]), [['f2', '300000001']]);
+});

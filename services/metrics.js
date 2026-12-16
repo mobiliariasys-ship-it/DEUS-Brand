@@ -877,7 +877,7 @@ function ventasDesde(desdeMs) {
   const corte = Number(desdeMs) || 0;
   return ventas
     .filter(v => { const t = Date.parse(v.fecha); return !isNaN(t) && t >= corte; })
-    .map(v => ({ nombre: v.nombre || '', fecha: v.fecha, metodo: v.metodo || '' }));
+    .map(v => ({ nombre: v.nombre || '', fecha: v.fecha, metodo: v.metodo || '', monto: Number(v.monto) || 0 }));
 }
 
 // Ventas de los últimos N días, compactas: f=fecha, m=monto, me=método.

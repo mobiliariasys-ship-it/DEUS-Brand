@@ -12,7 +12,7 @@
 // El N° de seguimiento lo anota /envio/despachado en el pedido (pedido.envio)
 // cuando el dueño toca «Avisar al cliente» con el marcador DEUS → Starken.
 
-const { estaPagado } = require('./pedidos-panel');
+const { pagados } = require('./pedidos-panel');
 const { cruzarPedidos } = require('./envios-starken');
 
 const MAX = 5;
@@ -52,7 +52,10 @@ function buscar(pedidos, texto, { ventasDesde = () => [], ahora = Date.now(), ma
   const elegidos = todos.slice(0, max);
   const ts = elegidos.map(p => Date.parse(p.created_at)).filter(t => !isNaN(t));
   const ventas = elegidos.length ? (ventasDesde(ts.length ? Math.min(...ts) - ANTES_MS : 0) || []) : [];
-  const filas = elegidos.map(p => fila(p, ventas, ahora));
+  // Las ventas se reparten entre todos sus pedidos: si intentó dos veces y
+  // pagó una, solo una sale pagada.
+  const pagos = pagados(Array.isArray(pedidos) ? pedidos : [], ventas);
+  const filas = elegidos.map(p => fila(p, pagos, ahora));
   // Los que salen despachados en su Dashboard de envíos de Starken (aunque no
   // se haya tocado «Avisar al cliente»): enviados, con el N° OF y el estado.
   const pendientes = filas.filter(f => f.estado === 'pagado, falta enviarlo');
@@ -68,11 +71,11 @@ function buscar(pedidos, texto, { ventasDesde = () => [], ahora = Date.now(), ma
   return { total: todos.length, pedidos: filas };
 }
 
-function fila(p, ventas, ahora) {
+function fila(p, pagos, ahora) {
   const dir = (p.shipping && p.shipping.address) || {};
   const envio = p.envio && p.envio.numero ? p.envio : null;
   const enviado = enviadoPorEstado(p) || !!envio;
-  const pagado = enviado || estaPagado(p, ventas);
+  const pagado = enviado || pagos.has(p);
   const t = Date.parse(p.created_at);
   const o = {
     nombre: corto(p.customer && p.customer.name, 60),
@@ -100,7 +103,8 @@ function pedidoParaEnvio(pedidos, email, ventas = []) {
   if (!e) return null;
   const suyos = (Array.isArray(pedidos) ? pedidos : []).filter(p => p && String((p.customer && p.customer.email) || '').trim().toLowerCase() === e);
   const sinEnviar = suyos.filter(p => !enviadoPorEstado(p));
-  for (let i = sinEnviar.length - 1; i >= 0; i--) if (estaPagado(sinEnviar[i], ventas)) return sinEnviar[i];
+  const pagos = pagados(suyos, ventas);
+  for (let i = sinEnviar.length - 1; i >= 0; i--) if (pagos.has(sinEnviar[i])) return sinEnviar[i];
   return sinEnviar[sinEnviar.length - 1] || suyos[suyos.length - 1] || null;
 }
 

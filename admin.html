@@ -566,6 +566,8 @@
   /* Pedidos recientes: botón a Starken en cada pedido pagado sin enviar. */
   .ped-starken{display:inline-block;background:#00843d;color:#fff;padding:6px 10px;border-radius:8px;font-weight:700;font-size:.76rem;text-decoration:none;white-space:nowrap;}
   .ped-starken:hover{filter:brightness(1.1);}
+  .ped-avisar{display:inline-block;margin-left:6px;background:#fff;color:#0a7d2c;border:1px solid #0a7d2c;padding:5px 9px;border-radius:8px;font-weight:700;font-size:.76rem;text-decoration:none;white-space:nowrap;}
+  .ped-avisar:hover{background:#eaf6ee;}
   #t-pedidos td{white-space:nowrap;}
   #sec-pedidos .hint a{color:#3fd9dc;}
   /* IA DEUS: chat flotante, con el mismo diseño del chat de la tienda (pedido
@@ -3084,6 +3086,16 @@
       var est = link ? '<a class="ped-starken" href="' + link + '" target="_blank" rel="noopener">📦 Starken</a>'
         : p.enStarken ? '<span class="ped-of" title="N° de seguimiento de Starken (orden de flete)' + (p.enStarken.entrega ? ', entrega estimada ' + esc(p.enStarken.entrega) : '') + '">🚚 ' + esc(p.enStarken.estado || 'Starken') + ' · <b>' + esc(p.enStarken.of || '') + '</b></span>'
         : p.enviado ? '🚚 Enviado' : p.pagado ? '✅ Pagado' : (p.estado === 'rejected' ? '✖ Rechazado' : '⏳ Sin pagar');
+      // «📧 Avisar al cliente» (16-dic-2026): la IA DEUS y el marcador de
+      // Starken mandan a tocarlo en Pedidos. Va en los pagados que ya salieron
+      // en Starken y todavía no se avisan, y en los pagados de otro courier;
+      // abre aviso-envio.html (pide confirmar) con el N° de Starken ya puesto.
+      if (p.pagado && !p.avisado && !link && p.email) {
+        var nom = String(p.nombre || '').trim();
+        var d = btoa(unescape(encodeURIComponent(JSON.stringify({ email: p.email, nombre: nom, tracking: (p.enStarken && p.enStarken.of) || '' }))))
+          .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        est += ' <a class="ped-avisar" href="/aviso-envio.html#d=' + d + '" target="_blank" rel="noopener" title="Mandarle el correo con su N° de seguimiento">📧 Avisar al cliente</a>';
+      }
       return '<td>' + esc(p.nombre || '—') + '</td><td>' + est + '</td><td>' + fecha(p.fecha) + '</td><td>' + esc(p.comuna || '—') +
         '</td><td>' + esc(p.color || '—') + '</td><td>' + money(p.total) + '</td>';
     }, 'pedidos-empty');

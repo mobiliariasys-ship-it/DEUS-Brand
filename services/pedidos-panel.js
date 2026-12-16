@@ -15,16 +15,63 @@ const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 // de MercadoPago se registra como venta con su propio número y el pedido sigue
 // en 'pending': cuenta como pagado si hay una venta con el mismo nombre entre
 // 10 minutos antes y 3 días después de creado el pedido.
-function estaPagado(p, ventas) {
-  const st = String((p && p.status) || '').toLowerCase();
-  if (st === 'paid' || st === 'approved' || st === 'enviado') return true;
-  if (st !== 'pending') return false;
-  const t = Date.parse(p.created_at), n = norm(p.customer && p.customer.name);
-  if (!n || isNaN(t)) return false;
-  return (ventas || []).some(v => {
-    const tv = Date.parse(v.fecha);
-    return norm(v.nombre) === n && tv >= t - ANTES_MS && tv <= t + DESPUES_MS;
+//
+// Cada venta paga UN solo pedido (16-dic-2026). Antes, si el cliente intentó
+// dos veces y pagó una, los dos 'pending' con su nombre salían pagados: «por
+// enviar» salía inflado y el aviso del N° de Starken quedaba en duda (casos
+// reales del 15-dic, 17:40/17:45 y 21:55/21:56). Ahora las ventas se reparten:
+//  1. primero los pedidos ya pagados ('paid', 'enviado') toman la suya (Flow y
+//     Webpay también anotan venta), así no le dejan una de sobra a otro intento;
+//  2. después los 'pending': cada venta va al de monto igual y, entre esos, al
+//     de hora más cercana.
+const YA_PAGADO = new Set(['paid', 'approved', 'enviado']);
+const estado = p => String((p && p.status) || '').toLowerCase();
+
+/**
+ * Los pedidos que están pagados, con las ventas repartidas una por pedido.
+ * @param {Array} pedidos  los pedidos a mirar juntos (todos los intentos del cliente)
+ * @param {Array} ventas   { nombre, fecha, monto?, metodo? }
+ * @returns {Set} los objetos de `pedidos` que están pagados
+ */
+function pagados(pedidos, ventas) {
+  const out = new Set();
+  const porNombre = new Map();
+  (ventas || []).forEach((v, i) => {
+    const n = norm(v && v.nombre), t = Date.parse(v && v.fecha);
+    if (!n || isNaN(t)) return;
+    if (!porNombre.has(n)) porNombre.set(n, []);
+    porNombre.get(n).push({ i, t, monto: Number(v.monto) || 0, mp: /mercado ?pago/i.test(String(v.metodo || '')) });
   });
+  const pares = [];
+  (pedidos || []).forEach(p => {
+    if (!p) return;
+    const st = estado(p), ya = YA_PAGADO.has(st);
+    if (ya) out.add(p);
+    else if (st !== 'pending') return;
+    const t = Date.parse(p.created_at), cands = porNombre.get(norm(p.customer && p.customer.name));
+    if (!cands || isNaN(t)) return;
+    const total = Number(p.total) || 0;
+    cands.forEach(v => {
+      if (v.t < t - ANTES_MS || v.t > t + DESPUES_MS) return;
+      // Orden: pagados primero (y con venta que no sea de MercadoPago, que
+      // deja el pedido en 'pending'), monto igual, hora más cercana.
+      pares.push({ p, v: v.i, k: [ya ? 0 : 1, ya && v.mp ? 1 : 0, total && v.monto === total ? 0 : 1, Math.abs(v.t - t)] });
+    });
+  });
+  pares.sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2] || a.k[3] - b.k[3]);
+  const usadas = new Set(), conVenta = new Set();
+  pares.forEach(({ p, v }) => {
+    if (usadas.has(v) || conVenta.has(p)) return;
+    usadas.add(v); conVenta.add(p); out.add(p);
+  });
+  return out;
+}
+
+// Un pedido suelto. `todos`: los demás pedidos que compiten por las mismas
+// ventas (sin ellos, cualquier venta con su nombre lo da por pagado).
+function estaPagado(p, ventas, todos) {
+  const lista = Array.isArray(todos) && todos.includes(p) ? todos : [p];
+  return pagados(lista, ventas).has(p);
 }
 
 // Los últimos `n` pedidos, del más nuevo al más viejo. El botón a Starken va
@@ -36,8 +83,10 @@ function estaPagado(p, ventas) {
 // estado, y ya no el botón para llenar Starken.
 function armar(pedidos, ventas, n = 15, envios = []) {
   const crudo = new Map();
-  const lista = (pedidos || []).slice(-n).reverse().map(p => {
-    const pagado = estaPagado(p, ventas);
+  const ultimos = (pedidos || []).slice(-n);
+  const pagos = pagados(ultimos, ventas);
+  const lista = ultimos.slice().reverse().map(p => {
+    const pagado = pagos.has(p);
     const enviado = String(p.status || '').toLowerCase() === 'enviado';
     const carrier = String((p.shipping && p.shipping.carrier) || '');
     const porStarken = !carrier || /starken/i.test(carrier);
@@ -51,6 +100,10 @@ function armar(pedidos, ventas, n = 15, envios = []) {
       id: p.preference_id,
       pagado,
       enviado,
+      // Para «📧 Avisar al cliente» en Pedidos (abre aviso-envio.html): ya
+      // avisado = quedó 'enviado' o tiene su N° anotado.
+      email: (p.customer && p.customer.email) || null,
+      avisado: enviado || !!(p.envio && p.envio.numero),
       starken: pagado && !enviado && porStarken ? (linkStarken(p) || null) : null
     };
     crudo.set(f, p);
@@ -83,4 +136,4 @@ function ventasDesdeParaCruzar(pedidos, n = 15) {
   return ts.length ? Math.min(...ts) - ANTES_MS : Date.now();
 }
 
-module.exports = { estaPagado, armar, ventasDesdeParaCruzar };
+module.exports = { estaPagado, pagados, armar, ventasDesdeParaCruzar };
