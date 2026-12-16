@@ -80,12 +80,12 @@ test('el checkout no tiene el recuadro de correas: se agregan en la pestaña del
   assert.ok(!/toggleUpsell|upsellTapones|UPSELL_PRICE/.test(HTML), 'quedó código del upsell de tapones');
 });
 
-test('menú ☰ con solo Correas, Sigue tu envío y Escríbenos', () => {
+test('menú ☰ con solo Correas y Sigue tu envío', () => {
   const nav = HTML.slice(HTML.indexOf('<nav class="mn-cajon"'), HTML.indexOf('</nav>', HTML.indexOf('<nav class="mn-cajon"')));
   const items = nav.split(/class="mn-l[ "]/).slice(1).map(x => x.replace(/<[^>]+>/g, ' '));
-  assert.strictEqual(items.length, 3, 'el dueño pidió solo 3 accesos');
-  assert.ok(/Correas/.test(items[0]) && /Sigue tu envío/.test(items[1]) && /Escríbenos/.test(items[2]), items.join(' | '));
-  assert.ok(nav.includes('href="https://wa.me/56979777870'), 'Escríbenos va a WhatsApp');
+  assert.strictEqual(items.length, 2, 'el dueño pidió solo 2 accesos (sacó «Escríbenos»)');
+  assert.ok(/Correas/.test(items[0]) && /Sigue tu envío/.test(items[1]), items.join(' | '));
+  assert.ok(!nav.includes('Escríbenos'), 'el dueño sacó «Escríbenos» del menú');
   assert.ok(HTML.includes('onclick="abrirMenuDeus()" aria-label="Abrir menú"'), 'falta el botón ☰ del encabezado');
   // La pestaña se arma al abrirla (no baja fotos de más) y #correas la abre.
   assert.ok(HTML.includes('<section class="crr-pag" id="crr-pag" role="dialog" aria-modal="true" aria-label="Correas DEUS" hidden></section>'));
@@ -96,7 +96,7 @@ test('menú ☰ con solo Correas, Sigue tu envío y Escríbenos', () => {
   // Los eventos calzan con lo que acepta el servidor.
   const { readFileSync } = fs;
   const EV = /^(hito|accion|disp|fuente|co):[a-z0-9_-]{1,24}$/;
-  for (const e of ['accion:menu', 'accion:menu-wa', 'accion:menu-envio', 'accion:correas', 'accion:correas-agregar', 'accion:correas-pagar', 'accion:correas-solas']) {
+  for (const e of ['accion:menu', 'accion:menu-envio', 'accion:correas', 'accion:correas-agregar', 'accion:correas-pagar', 'accion:correas-solas']) {
     assert.ok(EV.test(e), e); assert.ok(HTML.includes("'" + e + "'"), e);
   }
   assert.ok(readFileSync(path.join(__dirname, '..', 'services', 'metrics.js'), 'utf8').includes(String(EV)));
