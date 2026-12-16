@@ -1011,6 +1011,60 @@ main{max-width:1280px;margin:0 auto;padding:48px 24px 100px;}
 
 .logo-img{height:58px !important;width:auto !important;object-fit:contain !important;display:block !important;}
 @media(max-width:860px){.logo-img{height:46px !important;}}
+/* Menú ☰ y pestaña de correas (16-dic-2026). */
+.hdr-left{display:flex;align-items:center;gap:12px;min-width:0;}
+.hdr-menu{position:relative;flex:none;width:42px;height:42px;border-radius:12px;border:1px solid #383e4b;background:#22262e;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;}
+.hdr-menu i{display:block;width:18px;height:2px;border-radius:2px;background:#f1f2f3;}
+.hdr-menu:active{transform:scale(.94);}
+.hdr-menu-punto{position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:#e2b766;border:2px solid #282c35;}
+.hdr-menu.visto .hdr-menu-punto{display:none;}
+@media(max-width:860px){.hdr-left{gap:8px;}.hdr-menu{width:38px;height:38px;}}
+@media(max-width:380px){.logo-img{height:38px !important;}.hdr-left{gap:6px;}.hdr-menu{width:34px;height:34px;border-radius:10px;}}
+html.mn-quieto,html.mn-quieto body{overflow:hidden;}
+.mn-velo{position:fixed;inset:0;z-index:1300;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .25s;}
+.mn-velo.on{opacity:1;}
+.mn-cajon{position:fixed;top:0;bottom:0;left:0;z-index:1310;width:82%;max-width:330px;background:#121318;border-right:1px solid #2a2d36;color:#eee;font-family:'DM Sans',sans-serif;padding:22px 18px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;transform:translateX(-102%);transition:transform .28s cubic-bezier(.2,.8,.2,1);box-shadow:12px 0 40px rgba(0,0,0,.45);}
+.mn-cajon.on{transform:none;}
+.mn-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+.mn-logo{height:30px;width:auto;}
+.mn-x{background:none;border:0;color:#aaa;font-size:30px;line-height:1;padding:4px 8px;cursor:pointer;}
+.mn-l{display:flex;align-items:center;gap:12px;width:100%;padding:16px 4px;border:0;border-bottom:1px solid #22252d;background:none;color:#eee;font:600 1.02rem 'DM Sans',sans-serif;text-align:left;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.mn-l:active{background:rgba(255,255,255,.04);}
+.mn-ic{width:24px;text-align:center;flex:none;}
+.mn-correas{color:#e2b766;}
+.mn-new{margin-left:auto;background:#e2b766;color:#111;font-size:.62rem;font-weight:800;letter-spacing:.08em;padding:3px 7px;border-radius:6px;text-transform:uppercase;}
+.crr-pag{position:fixed;inset:0;z-index:1290;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:linear-gradient(180deg,#15171d,#0d0e12);color:#eee;font-family:'DM Sans',sans-serif;padding-bottom:calc(110px + env(safe-area-inset-bottom));}
+.crr-in{max-width:620px;margin:0 auto;}
+.crr-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:rgba(18,19,24,.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid #22252d;}
+.crr-volver{background:none;border:0;color:#cfd0d6;font:600 .95rem 'DM Sans',sans-serif;padding:6px 4px;cursor:pointer;}
+.crr-bar img{height:26px;width:auto;}
+.crr-cab{padding:20px 16px 6px;}
+.crr-k{font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:#e2b766;font-weight:700;}
+.crr-cab h2{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:2.5rem;letter-spacing:1px;margin:2px 0;color:#fff;}
+.crr-cab p{color:#a9a9b3;font-size:.9rem;margin:0;line-height:1.45;}
+.crr-card{display:flex;gap:14px;margin:12px 16px;padding:12px;border-radius:16px;background:#1b1d24;border:1px solid #2a2d36;}
+.crr-card.on{border-color:#3d8a5c;}
+.crr-card img{width:104px;height:140px;object-fit:cover;border-radius:12px;flex:none;background:#9a9a9a;cursor:zoom-in;}
+.crr-card>div{flex:1;min-width:0;display:flex;flex-direction:column;}
+.crr-card b{font-size:1.02rem;}
+.crr-card small{display:block;color:#a9a9b3;font-size:.78rem;margin:4px 0 8px;line-height:1.35;}
+.crr-pr{font-weight:800;font-size:1.05rem;}
+.crr-btn{margin-top:auto;width:100%;border:0;border-radius:10px;padding:11px;font:700 .86rem 'DM Sans',sans-serif;background:#f2f2f2;color:#111;cursor:pointer;}
+.crr-card.on .crr-btn{background:#2f7d4f;color:#fff;}
+.crr-nota{margin:10px 16px;color:#8c8f99;font-size:.8rem;text-align:center;line-height:1.45;}
+.crr-ir{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:3;width:calc(100% - 24px);max-width:596px;display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-radius:14px;padding:14px 18px;background:#e2b766;color:#111;font:800 .95rem 'DM Sans',sans-serif;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.45);}
+.crr-ir span:first-child{text-align:left;}
+.crr-ir small{display:block;font-weight:600;font-size:.72rem;opacity:.75;text-align:left;}
+.crr-ir[hidden]{display:none;}
+/* Correas agregadas desde la pestaña, en el checkout (con «Quitar»). */
+.co-correas{margin-top:14px;display:flex;flex-direction:column;gap:8px;}
+.co-correas[hidden]{display:none;}
+.cocr{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid rgba(226,183,102,.35);background:rgba(226,183,102,.06);font-size:.84rem;}
+.cocr img{width:30px;height:42px;object-fit:cover;border-radius:6px;flex:none;}
+.cocr span{flex:1;min-width:0;}
+.cocr b{white-space:nowrap;}
+.cocr button{background:none;border:0;color:#a9a9b3;text-decoration:underline;font:500 .78rem 'DM Sans',sans-serif;cursor:pointer;padding:4px;}
+@media(prefers-reduced-motion:reduce){.mn-cajon,.mn-velo{transition:none;}}
 
 /* Barra superior fija (logo siempre visible) */
 .topbar{position:static;background:transparent;padding:10px 12px 4px;}
@@ -2145,12 +2199,176 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <div class="announce-bar" id="offer-bar"><div class="ab-in"><b class="ab-titulo">🇨🇱 ENVÍO GRATIS<span class="solo-promo"> + TAPONES DE OÍDO GRATIS</span><span class="ab-sorteo sin-promo"> · 🎁 SORTEO DEUS BAND</span></b><span class="ab-plazo">1-2 días de envío<span class="ab-rl-si"> · participa gratis en la ruleta ›</span><span class="ab-rl-ya"> · ya estás participando ✓</span><span class="ab-rl-cod"><span class="ab-rl-sep"> · </span>⏳ tu código vence en <b class="ab-rl-hora">--:--:--</b></span></span></div></div>
 <div class="topbar" id="topbar">
 <header>
+  <div class="hdr-left">
+  <!-- Menú ☰ (pedido del dueño, 16-dic-2026: opción 1 con solo Correas,
+       Sigue tu envío y Escríbenos). El punto dorado sale hasta que lo abre. -->
+  <button class="hdr-menu" id="hdr-menu" type="button" onclick="abrirMenuDeus()" aria-label="Abrir menú" aria-expanded="false" aria-controls="mn-cajon"><i></i><i></i><i></i><b class="hdr-menu-punto" aria-hidden="true"></b></button>
   <img src="img/logo-deus-brand.svg" alt="DEUS Brand — Recovery &amp; Wellness" class="logo-img" onclick="deusIrArriba()" style="cursor:pointer">
+  </div>
   <div class="hdr-right">
     <div class="hdr-pulse" title="Ritmo cardíaco en vivo"><span class="mon" aria-hidden="true"><svg class="hdr-pulse-heart" viewBox="0 0 138 18"><path d="M0 10H14L17 7L20 14L24 2L28 12L30 10H46M46 10H60L63 7L66 14L70 2L74 12L76 10H92M92 10H106L109 7L112 14L116 2L120 12L122 10H138"/></svg></span><b id="hdr-bpm">--</b><small>BPM</small></div>
   </div>
 </header>
 </div><!-- /topbar -->
+<!-- Menú lateral y pestaña de correas. El contenido de la pestaña se arma al
+     abrirla (las fotos no se bajan si nadie entra). deusbrand.cl/#correas la
+     abre directo. -->
+<div class="mn-velo" id="mn-velo" onclick="cerrarMenuDeus()" hidden></div>
+<nav class="mn-cajon" id="mn-cajon" aria-label="Menú" hidden>
+  <div class="mn-top"><img src="img/logo-deus-brand.svg" alt="DEUS Brand" class="mn-logo"><button type="button" class="mn-x" onclick="cerrarMenuDeus()" aria-label="Cerrar menú">&times;</button></div>
+  <button type="button" class="mn-l mn-correas" onclick="cerrarMenuDeus();abrirCorreas()"><span class="mn-ic" aria-hidden="true">⧉</span>Correas<span class="mn-new">Nuevo</span></button>
+  <button type="button" class="mn-l" onclick="cerrarMenuDeus();seguirMiEnvio()"><span class="mn-ic" aria-hidden="true">📦</span>Sigue tu envío</button>
+  <a class="mn-l" href="https://wa.me/56979777870?text=Hola%2C%20tengo%20una%20consulta%20%F0%9F%91%8B" target="_blank" rel="noopener" onclick="cerrarMenuDeus();window.deusEvento&&deusEvento('accion:menu-wa')"><span class="mn-ic" aria-hidden="true">💬</span>Escríbenos</a>
+</nav>
+<section class="crr-pag" id="crr-pag" role="dialog" aria-modal="true" aria-label="Correas DEUS" hidden></section>
+<script>
+// Menú ☰ y pestaña de correas (pedido del dueño, 16-dic-2026). La pestaña
+// usa el hash #correas: «atrás» del celular la cierra y el link
+// deusbrand.cl/#correas la abre directo (sirve para un anuncio de correas).
+(function(){
+  var VISTO = 'deus-menu-visto';
+  var PARES = [
+    { k: 'negras', nombre: 'Par negro', det: 'Correa de silicona negra + correa de nylon negra' },
+    { k: 'grises', nombre: 'Par gris', det: 'Correa de silicona negra + correa de nylon gris' }
+  ];
+  function $(id){ return document.getElementById(id); }
+  function ev(n){ try { if (window.deusEvento) window.deusEvento(n); } catch (e) {} }
+  function quieto(on){ document.documentElement.classList.toggle('mn-quieto', !!on); }
+  function precioPar(){ return (typeof CORREAS_PRICE !== 'undefined') ? CORREAS_PRICE : 18990; }
+  function banda(){ try { return precioBanda(); } catch (e) { return 68990; } }
+  function pesos(n){ return '$' + Math.round(n).toLocaleString('es-CL'); }
+  function elegidas(){ return (typeof correasMenu !== 'undefined') ? correasMenu : []; }
+
+  try { if (localStorage.getItem(VISTO)) { var b0 = $('hdr-menu'); if (b0) b0.classList.add('visto'); } } catch (e) {}
+
+  window.abrirMenuDeus = function(){
+    var c = $('mn-cajon'), v = $('mn-velo'), b = $('hdr-menu');
+    if (!c || !v) return;
+    c.hidden = false; v.hidden = false;
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ c.classList.add('on'); v.classList.add('on'); }); });
+    quieto(true);
+    if (b) { b.setAttribute('aria-expanded', 'true'); b.classList.add('visto'); }
+    try { localStorage.setItem(VISTO, '1'); } catch (e) {}
+    ev('accion:menu');
+    setTimeout(function(){ var x = c.querySelector('.mn-correas'); if (x) x.focus({ preventScroll: true }); }, 60);
+  };
+  window.cerrarMenuDeus = function(){
+    var c = $('mn-cajon'), v = $('mn-velo'), b = $('hdr-menu');
+    if (!c || c.hidden) return;
+    c.classList.remove('on'); v.classList.remove('on');
+    if (b) b.setAttribute('aria-expanded', 'false');
+    if (!paginaAbierta()) quieto(false);
+    setTimeout(function(){ if (!c.classList.contains('on')) { c.hidden = true; v.hidden = true; } }, 300);
+  };
+
+  // «Sigue tu envío»: abre el chat de la IA DEUS, que ya sabe buscar el envío
+  // por N° de seguimiento o por N° de pedido y correo.
+  window.seguirMiEnvio = function(){
+    ev('accion:menu-envio');
+    if (typeof abrirChat !== 'function') return;
+    abrirChat();
+    var body = $('chat-body');
+    if (body) {
+      var d = document.createElement('div');
+      d.className = 'chat-msg bot';
+      d.textContent = '📦 Para ver dónde va tu pedido, escríbeme tu N° de seguimiento de Starken, o tu N° de pedido y el correo con que compraste.';
+      body.appendChild(d);
+      body.scrollTop = body.scrollHeight;
+    }
+    var inp = $('chat-input');
+    if (inp) inp.placeholder = 'N° de seguimiento o de pedido';
+  };
+
+  function paginaAbierta(){ var p = $('crr-pag'); return !!(p && !p.hidden); }
+  function armar(){
+    var p = $('crr-pag');
+    if (!p || p.dataset.listo) return;
+    p.dataset.listo = '1';
+    p.innerHTML = '<div class="crr-in">' +
+      '<div class="crr-bar"><button type="button" class="crr-volver" onclick="cerrarCorreas()">← Volver</button><img src="img/logo-deus-brand.svg" alt="DEUS Brand"><span style="width:62px"></span></div>' +
+      '<div class="crr-cab"><div class="crr-k">Accesorios</div><h2>Correas DEUS</h2><p>Silicona para entrenar, nylon para el día. Se cambian en segundos.</p></div>' +
+      PARES.map(function(x){
+        return '<div class="crr-card" data-k="' + x.k + '"><img src="img/correas-' + x.k + '.webp" alt="Correas DEUS ' + x.nombre.toLowerCase() + '" loading="lazy" onclick="verFotoCorrea(\'' + x.k + '\')">' +
+          '<div><b>' + x.nombre + '</b><small>' + x.det + '</small><span class="crr-pr">' + pesos(precioPar()) + '</span>' +
+          '<button type="button" class="crr-btn" onclick="tocarCorrea(\'' + x.k + '\')">Agregar a mi compra</button></div></div>';
+      }).join('') +
+      '<div class="crr-nota">Se agregan a tu compra de la DEUS Band y llegan en el mismo envío.</div>' +
+      '<button type="button" class="crr-ir" id="crr-ir" onclick="irAPagarCorreas()" hidden><span>Ir a pagar<small id="crr-ir-det"></small></span><span id="crr-ir-tot"></span></button>' +
+      '</div>';
+  }
+  window.pintarPaginaCorreas = function(){
+    var p = $('crr-pag');
+    if (!p || !p.dataset.listo) return;
+    var l = elegidas();
+    p.querySelectorAll('.crr-card').forEach(function(c){
+      var on = l.indexOf(c.getAttribute('data-k')) >= 0;
+      c.classList.toggle('on', on);
+      var b = c.querySelector('.crr-btn');
+      if (b) { b.textContent = on ? '✓ Agregado' : 'Agregar a mi compra'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    });
+    var ir = $('crr-ir');
+    if (ir) {
+      ir.hidden = !l.length;
+      $('crr-ir-det').textContent = 'DEUS Band + ' + (l.length === 1 ? '1 par' : l.length + ' pares') + ' de correas';
+      $('crr-ir-tot').textContent = pesos(banda() + precioPar() * l.length) + ' →';
+    }
+  };
+  window.tocarCorrea = function(k){
+    var on = elegidas().indexOf(k) < 0;
+    if (typeof ponerCorreaMenu === 'function') ponerCorreaMenu(k, on);
+    if (on) ev('accion:correas-agregar');
+  };
+  window.verFotoCorrea = function(k){
+    if (typeof abrirVisorFotos === 'function') abrirVisorFotos(['img/correas-negras.webp', 'img/correas-grises.webp'], k === 'grises' ? 1 : 0);
+  };
+  function mostrar(){
+    armar();
+    var p = $('crr-pag');
+    if (!p) return;
+    p.hidden = false; p.scrollTop = 0;
+    quieto(true);
+    pintarPaginaCorreas();
+    ev('accion:correas');
+  }
+  function esconder(){
+    var p = $('crr-pag');
+    if (!p || p.hidden) return;
+    p.hidden = true;
+    var c = $('mn-cajon');
+    if (!c || c.hidden) quieto(false);
+  }
+  window.abrirCorreas = function(){
+    if (location.hash !== '#correas') {
+      try { history.pushState({ deusCorreas: 1 }, '', '#correas'); } catch (e) {}
+    }
+    mostrar();
+  };
+  window.cerrarCorreas = function(){
+    if (history.state && history.state.deusCorreas) { history.back(); return; }
+    esconder();
+    if (location.hash === '#correas') { try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {} }
+  };
+  window.irAPagarCorreas = function(){
+    ev('accion:correas-pagar');
+    var abrir = function(){ if (typeof abrirCheckout === 'function') abrirCheckout(); };
+    if (history.state && history.state.deusCorreas) {
+      esconder();
+      window.addEventListener('popstate', function una(){ window.removeEventListener('popstate', una); setTimeout(abrir, 0); });
+      history.back();
+    } else { cerrarCorreas(); abrir(); }
+  };
+  window.addEventListener('popstate', function(){
+    if (location.hash === '#correas') mostrar(); else esconder();
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    var c = $('mn-cajon');
+    if (c && !c.hidden) cerrarMenuDeus(); else if (paginaAbierta()) cerrarCorreas();
+  });
+  function alCargar(){ if (location.hash === '#correas') mostrar(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', alCargar); else alCargar();
+})();
+</script>
 <!-- Header en flujo normal: desaparece al hacer scroll -->
 
 <a class="wa-float" href="https://wa.me/56979777870?text=Hola%2C%20me%20interesa%20la%20DEUS%20Band%20%F0%9F%91%8B" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
@@ -4373,6 +4591,10 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
                  25-oct-2026): primero la cuota, después el total. La pinta
                  actualizarTotalCheckout(). Solo informa: las cuotas se eligen
                  en Webpay o Mercado Pago al pagar, y lo que se cobra es el total. -->
+            <!-- Correas que agregó en la pestaña del menú ☰ (16-dic-2026): se ven
+                 aquí con su precio y se pueden quitar, para que nadie pague algo
+                 que no ve. -->
+            <div class="co-correas" id="co-correas" hidden></div>
             <div class="pago-elegido" id="pago-elegido" style="display:none;margin-top:16px;"></div>
             <div class="total-row" id="total-row">
               <span class="total-label">Total a pagar</span>
@@ -5226,8 +5448,41 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         const CORREAS_PRICE = 18990;
         const TAPONES_PRICE = 18990;
         // Lo que viaja al pago: la clave del color, si están agregadas.
+        // Correas agregadas en la pestaña del menú ☰ (16-dic-2026): uno o los
+        // dos pares. Quedan en la sesión, así siguen si abre el checkout más
+        // tarde o vuelve de la pasarela.
+        const CORREAS_MENU = 'deus-correas';
+        let correasMenu = [];
+        try {
+          const g = JSON.parse(sessionStorage.getItem(CORREAS_MENU) || '[]');
+          if (Array.isArray(g)) correasMenu = ['negras', 'grises'].filter(k => g.indexOf(k) >= 0);
+        } catch (e) {}
+        function ponerCorreaMenu(k, on) {
+          if (k !== 'negras' && k !== 'grises') return;
+          const l = correasMenu.filter(x => x !== k);
+          if (on) l.push(k);
+          correasMenu = ['negras', 'grises'].filter(x => l.indexOf(x) >= 0);
+          try { sessionStorage.setItem(CORREAS_MENU, JSON.stringify(correasMenu)); } catch (e) {}
+          actualizarTotalCheckout();
+          if (window.pintarPaginaCorreas) window.pintarPaginaCorreas();
+        }
+        // Lo que viaja al pago: los pares de la pestaña (y el del recuadro
+        // viejo, que ya no se muestra), sin repetir.
         function listaCorreas() {
-          return correaAgregada ? [correaColor] : [];
+          const l = correasMenu.slice();
+          if (correaAgregada && l.indexOf(correaColor) < 0) l.push(correaColor);
+          return ['negras', 'grises'].filter(k => l.indexOf(k) >= 0);
+        }
+        // En el checkout, una fila por par agregado, con su precio y «Quitar».
+        function pintarCorreasCheckout() {
+          const caja = document.getElementById('co-correas');
+          if (!caja) return;
+          const l = checkoutTapones ? [] : listaCorreas();
+          caja.hidden = !l.length;
+          caja.innerHTML = l.map(k =>
+            '<div class="cocr"><img src="img/correas-' + k + '.webp" alt="" loading="lazy">' +
+            '<span>Correas extra · par ' + (k === 'grises' ? 'gris' : 'negro') + '</span><b>+' + '$' + CORREAS_PRICE.toLocaleString('es-CL') + '</b>' +
+            '<button type="button" onclick="ponerCorreaMenu(\'' + k + '\', false)">Quitar</button></div>').join('');
         }
         function pintarCorreas() {
           const card = document.getElementById('upsell-correas');
@@ -5608,6 +5863,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           actualizarTotalCheckout();
         }
         function actualizarTotalCheckout() {
+          pintarCorreasCheckout();
           const bandTotal = precioBanda() * checkoutQty;
           const total = subtotalCheckout() + (selectedShipping?.price || 0);
           if (document.getElementById('total-display')) {
@@ -6442,7 +6698,11 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
             pintarColoresCheckout();
             actualizarResumenColor();
           }
-          // Las correas extra ya no se ofrecen (test/correas.test.js): no se reponen.
+          // Las correas de la pestaña del menú vuelven como estaban.
+          if (!solo && Array.isArray(p.correas)) {
+            correasMenu = ['negras', 'grises'].filter(k => p.correas.indexOf(k) >= 0);
+            try { sessionStorage.setItem(CORREAS_MENU, JSON.stringify(correasMenu)); } catch (e) {}
+          }
           actualizarTotalCheckout();
         }
         function checkoutAbierto() {

@@ -7,8 +7,8 @@
 // tiene que decir qué par incluir en el paquete.
 //
 // 3-nov-2026: el recuadro de correas extra se sacó del checkout (pedido del
-// dueño: confundía). El backend las sigue sabiendo cobrar, y el JS del
-// checkout queda inerte: sin recuadro, el pago siempre va sin correas.
+// dueño: confundía). 16-dic-2026: vuelven en su propia pestaña, desde el menú
+// ☰ del encabezado; el checkout solo las muestra con «Quitar».
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -57,26 +57,49 @@ test('las tres pasarelas cobran con las correas que mandó el checkout', () => {
   assert.match(leer('server.js'), /correas: m\.correas\.join\(','\)/);
 });
 
-test('el checkout ya no ofrece correas extra y el pago va sin ellas', () => {
-  // Sin recuadro: ni la tarjeta, ni el selector de color, ni algo que llame a
-  // toggleCorreas / elegirColorCorreas desde el HTML.
+test('el checkout no tiene el recuadro de correas: se agregan en la pestaña del menú ☰', () => {
+  // 3-nov-2026: el recuadro del checkout se sacó (confundía) y sigue fuera.
   assert.ok(!HTML.includes('id="upsell-correas"'), 'volvió el recuadro de correas extra al checkout');
   assert.strictEqual((HTML.match(/class="upsell-card\b/g) || []).length, 0, 'quedó un recuadro de upsell en el checkout');
-  assert.ok(!/onclick="(toggleCorreas|elegirColorCorreas|abrirCuadroCorreas|verFotosCorreas)\(/.test(HTML), 'quedó un botón que agrega o muestra correas extra');
-  assert.ok(!HTML.includes('<div class="upsell-price">+ $18.990</div>'), 'quedó el precio de las correas extra a la vista');
-  // Lo que sigue garantiza que se cobre $0 en correas: arrancan sin agregar al
-  // abrir el checkout, solo toggleCorreas (que ya nadie llama) las agrega, y al
-  // pago va la lista vacía.
-  assert.match(HTML, /correaColor = 'negras';\s*correaAgregada = false;/, 'al abrir el checkout las correas tienen que partir sin agregar');
-  assert.strictEqual((HTML.match(/correaAgregada = (?!false)/g) || []).length, 1, 'solo toggleCorreas puede agregar correas');
-  assert.match(HTML, /return correaAgregada \? \[correaColor\] : \[\];/);
+  assert.ok(!/onclick="(toggleCorreas|elegirColorCorreas|abrirCuadroCorreas|verFotosCorreas)\(/.test(HTML), 'quedó un botón del recuadro viejo');
+  assert.match(HTML, /correaColor = 'negras';\s*correaAgregada = false;/, 'al abrir el checkout el recuadro viejo parte sin agregar');
+  assert.strictEqual((HTML.match(/correaAgregada = (?!false)/g) || []).length, 1, 'solo toggleCorreas puede tocar el recuadro viejo');
+  // 16-dic-2026: la pestaña «Correas» del menú ☰ las agrega. Lo que va al pago
+  // son esos pares (sin repetir), y el checkout los muestra con «Quitar».
+  assert.match(HTML, /function listaCorreas\(\) \{\s*const l = correasMenu\.slice\(\);/);
+  assert.match(HTML, /return \['negras', 'grises'\]\.filter\(k => l\.indexOf\(k\) >= 0\);/);
   assert.match(HTML, /correas: checkoutTapones \? \[\] : listaCorreas\(\),/);
-  // El subtotal del sitio sigue sumando lo mismo que el backend si algún día
-  // vuelven: el precio tiene que calzar.
+  assert.ok(HTML.includes('<div class="co-correas" id="co-correas" hidden></div>'), 'el checkout tiene que mostrar las correas que se cobran');
+  assert.match(HTML, /function actualizarTotalCheckout\(\) \{\s*pintarCorreasCheckout\(\);/, 'la fila de correas se repinta con el total');
+  assert.ok(HTML.includes(`onclick="ponerCorreaMenu(\\'' + k + '\\', false)">Quitar</button>`), 'cada par del checkout se puede quitar');
+  assert.match(HTML, /const l = checkoutTapones \? \[\] : listaCorreas\(\);/, 'en solo tapones no se muestran correas');
+  // Al volver de la pasarela o abrir el link en Safari/Chrome, vuelven.
+  assert.match(HTML, /if \(!solo && Array\.isArray\(p\.correas\)\) \{\s*correasMenu = /);
   assert.match(HTML, new RegExp('const CORREAS_PRICE = ' + CORREAS_PRICE + ';'), 'el checkout tiene que sumar lo mismo que cobra el backend');
-  // El upsell de tapones tampoco está en el checkout de la banda.
   assert.ok(!HTML.includes('id="upsell-card"'), 'quedó la tarjeta de tapones en el checkout');
   assert.ok(!/toggleUpsell|upsellTapones|UPSELL_PRICE/.test(HTML), 'quedó código del upsell de tapones');
+});
+
+test('menú ☰ con solo Correas, Sigue tu envío y Escríbenos', () => {
+  const nav = HTML.slice(HTML.indexOf('<nav class="mn-cajon"'), HTML.indexOf('</nav>', HTML.indexOf('<nav class="mn-cajon"')));
+  const items = nav.split(/class="mn-l[ "]/).slice(1).map(x => x.replace(/<[^>]+>/g, ' '));
+  assert.strictEqual(items.length, 3, 'el dueño pidió solo 3 accesos');
+  assert.ok(/Correas/.test(items[0]) && /Sigue tu envío/.test(items[1]) && /Escríbenos/.test(items[2]), items.join(' | '));
+  assert.ok(nav.includes('href="https://wa.me/56979777870'), 'Escríbenos va a WhatsApp');
+  assert.ok(HTML.includes('onclick="abrirMenuDeus()" aria-label="Abrir menú"'), 'falta el botón ☰ del encabezado');
+  // La pestaña se arma al abrirla (no baja fotos de más) y #correas la abre.
+  assert.ok(HTML.includes('<section class="crr-pag" id="crr-pag" role="dialog" aria-modal="true" aria-label="Correas DEUS" hidden></section>'));
+  assert.match(HTML, /history\.pushState\(\{ deusCorreas: 1 \}, '', '#correas'\)/);
+  assert.match(HTML, /if \(location\.hash === '#correas'\) mostrar\(\);/);
+  // Sigue tu envío abre el chat de la IA DEUS, que busca el envío.
+  assert.match(HTML, /window\.seguirMiEnvio = function\(\)\{[\s\S]*?abrirChat\(\);/);
+  // Los eventos calzan con lo que acepta el servidor.
+  const { readFileSync } = fs;
+  const EV = /^(hito|accion|disp|fuente|co):[a-z0-9_-]{1,24}$/;
+  for (const e of ['accion:menu', 'accion:menu-wa', 'accion:menu-envio', 'accion:correas', 'accion:correas-agregar', 'accion:correas-pagar']) {
+    assert.ok(EV.test(e), e); assert.ok(HTML.includes("'" + e + "'"), e);
+  }
+  assert.ok(readFileSync(path.join(__dirname, '..', 'services', 'metrics.js'), 'utf8').includes(String(EV)));
 });
 
 test('el checkout muestra el precio completo, no "$22.990 x 3 cuotas"', () => {
