@@ -377,7 +377,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
   // opciones.huella: la huella de la conexión (la arma server.js; nunca la IP).
   // Desde dónde se abrió la ruleta en el giro (3-dic-2026): se guarda con el
   // correo nuevo para medir en el panel qué momento trae más correos.
-  const ORIGENES = ['inicio', 'pestana', 'barra', 'cupon', 'checkout', 'vuelta', 'interes', 'salida'];
+  const ORIGENES = ['inicio', 'pestana', 'barra', 'abajo', 'cupon', 'checkout', 'vuelta', 'interes', 'salida'];
   async function girar(email, opciones = {}) {
     await cargar();
     const v = validarCorreo(email);

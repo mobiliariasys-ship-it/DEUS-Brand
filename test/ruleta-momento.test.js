@@ -17,12 +17,13 @@ const TIENDA = leer('index.html');
 const PANEL = leer('admin.html');
 const SERVER = leer('server.js');
 const EVENTO_OK = /^(hito|accion|disp|fuente|co):[a-z0-9_-]{1,24}$/;
-const MOMENTOS = ['inicio', 'pestana', 'barra', 'cupon', 'checkout', 'vuelta', 'interes', 'salida'];
+const MOMENTOS = ['inicio', 'pestana', 'barra', 'abajo', 'cupon', 'checkout', 'vuelta', 'interes', 'salida'];
 
 test('la tienda anota el momento en la vista y en el giro, y lo manda con el correo', () => {
   assert.ok(TIENDA.includes("window.abrirRuleta('inicio');"), 'la de los 3 segundos');
   assert.ok(TIENDA.includes("abrirRuleta('cupon');"), 'desde el cupón del checkout');
   assert.ok(TIENDA.includes("window.abrirRuleta('barra');"), 'desde la barra de arriba (opción B, 12-dic-2026)');
+  assert.ok(TIENDA.includes("window.abrirRuleta('abajo');"), 'desde la barra de abajo, a quien la cerró sin girar (16-dic-2026)');
   assert.ok(TIENDA.includes("origenRuleta = typeof origen === 'string' && origen ? origen : 'pestana';"), 'sin origen = la pestaña');
   assert.ok(TIENDA.includes("origenRuleta = motivo || 'checkout';"), 'la segunda oportunidad lleva su motivo');
   assert.ok(TIENDA.includes("evento('ruleta-vista-' + origenRuleta);"));
