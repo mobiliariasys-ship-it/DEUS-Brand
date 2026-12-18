@@ -35,6 +35,7 @@ PALETA = [
 ]
 GRABADO = 0.52      # las letras: el oro rosa de abajo, oscurecido
 FILO = 0.42         # el borde de afuera del marco, contra la correa
+PARED = 0.36        # la pared de adentro del marco: oro rosa en sombra
 
 
 def lum(a):
@@ -80,6 +81,48 @@ def marco(L, rg, A):
     return y0, y1, xs.min(), xs.max() + 1, osc
 
 
+def ventana(L, rg, y0, y1, x0, x1):
+    """La abertura del marco: desde el centro hacia cada lado hasta dar con el
+    marco (oscuro y poco rosado, o gris). Las sombras de los agujeros y de la
+    correa son oscuras pero rosadas: no cortan."""
+    es_marco = ((L < 80) & (rg < 25)) | ((rg < 15) & (L < 200))
+    cy, cx = (y0 + y1) // 2, (x0 + x1) // 2
+    fil = np.zeros(L.shape, bool)
+    col = np.zeros(L.shape, bool)
+    izq, der = {}, {}
+    for y in range(y0, y1):
+        if es_marco[y, cx]:
+            continue
+        l = cx
+        while l > x0 and not es_marco[y, l - 1]:
+            l -= 1
+        r = cx
+        while r < x1 - 1 and not es_marco[y, r + 1]:
+            r += 1
+        izq[y], der[y] = l, r
+    arr, aba = {}, {}
+    for x in range(x0, x1):
+        if es_marco[cy, x]:
+            continue
+        t = cy
+        while t > y0 and not es_marco[t - 1, x]:
+            t -= 1
+        b = cy
+        while b < y1 - 1 and not es_marco[b + 1, x]:
+            b += 1
+        arr[x], aba[x] = t, b
+    # Mediana de 7 vecinos: un píxel suelto no muerde el borde.
+    def parejo(d):
+        k = sorted(d)
+        return {i: int(np.median([d[j] for j in k[max(0, n - 3):n + 4]])) for n, i in enumerate(k)}
+    izq, der, arr, aba = parejo(izq), parejo(der), parejo(arr), parejo(aba)
+    for y in izq:
+        fil[y, izq[y]:der[y] + 1] = True
+    for x in arr:
+        col[arr[x]:aba[x] + 1, x] = True
+    return fil & col
+
+
 def pintar(C):
     """Devuelve el cambio (nuevo - viejo) del RGB del recorte, mismo tamaño."""
     rgb, A = C[..., :3], C[..., 3]
@@ -100,8 +143,17 @@ def pintar(C):
         if len(xs) and M[y].sum() >= 0.5 * ancho:
             barras[y, xs.min():xs.max() + 1] = True
     M = morfo(morfo(M | barras, ImageFilter.MaxFilter, 3), ImageFilter.MinFilter, 3)
-    nucleo = morfo(M, ImageFilter.MinFilter, 3) | (M & (rg < 6))
-    anillo = morfo(M, ImageFilter.MaxFilter, 3) & ~nucleo & caja
+    # La ventana del marco (donde se ve la correa): de ahí para afuera todo es
+    # metal y para adentro todo es correa. Pegada al borde de arriba la correa
+    # va en sombra (gris rosado) y se confundía con el marco: el filo de adentro
+    # quedaba disparejo y con rayas negras (lo vio el dueño el 18-dic).
+    adentro = ventana(L, rg, y0, y1, x0, x1)
+    # Lo que rodea la ventana es marco aunque traiga algo de rosado (el filo
+    # oscuro donde la correa entra por debajo).
+    M = (M | (morfo(adentro, ImageFilter.MaxFilter, 7) & caja & (A > 128))) & ~adentro
+    forma = morfo(M | adentro, ImageFilter.MinFilter, 3)
+    nucleo = (forma & ~adentro & (A > 128)) | (M & (rg < 6))
+    anillo = morfo(M, ImageFilter.MaxFilter, 3) & ~nucleo & caja & ~adentro
     negro = np.median(L[nucleo & ~barras]) if (nucleo & ~barras).any() else 35.0
     alrededor = caja & ~morfo(M, ImageFilter.MaxFilter, 9) & (A > 250)
     banda = np.median(L[alrededor]) if alrededor.any() else 218.0
@@ -124,6 +176,8 @@ def pintar(C):
     u = ((xx - x0) / ancho) * 0.45 + ((yy - y0) / (y1 - y0)) * 0.55
     reflejo = 0.13 * np.cos((u - 0.18) * 2 * np.pi) - 0.04 * u
     s = np.minimum(0.50 + 0.45 * v + reflejo, 0.93)
+    pared = morfo(adentro, ImageFilter.MaxFilter, 7) & ~adentro
+    s = np.where(pared, np.minimum(s, PARED + 0.5 * reflejo + 0.12), s)
     oro = paleta(s)
     oro = oro * (1 - t[..., None]) + paleta(s * 0.9) * GRABADO * t[..., None]
     nuevo = rgb.copy()
