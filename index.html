@@ -4561,7 +4561,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           <div class="checkout-head">
             <div class="checkout-title">Finalizar compra</div>
             <div class="co-prod">
-              <img id="co-prod-img" src="img/thumb-negra.webp" alt="DEUS Band" width="64" height="64" decoding="async">
+              <img id="co-prod-img" src="img/thumb-negra.webp?v=4" alt="DEUS Band" width="64" height="64" decoding="async">
               <div>
                 <div class="co-prod-name">DEUS Band</div>
                 <!-- Se quitó el selector "Confirma tu color" (los 3 círculos).
@@ -8102,9 +8102,12 @@ const bandImages = {
 // imagen grande (1200x1306, 95 KB) encogida por CSS: se descargaba entera en
 // CADA visita para mostrarse del tamaño de una uña. 95 KB → 4 KB.
 const bandThumbs = {
-  negra: "img/thumb-negra.webp",
-  gris: "img/thumb-gris.webp",
-  rosada: "img/thumb-rosada.webp?v=3",   // ?v=3: dispositivo oro rosa, bordes de adentro sin negro
+  // ?v=4 (18-dic-2026): rehechas desde las fotos de portada de hoy (fondo
+  // acero en la negra y la gris, rosado y oro rosa en la rosada); antes
+  // seguían con el fondo gris viejo.
+  negra: "img/thumb-negra.webp?v=4",
+  gris: "img/thumb-gris.webp?v=4",
+  rosada: "img/thumb-rosada.webp?v=4",
 };
 const colorOrder = ['negra','gris','rosada'];
 let currentSlide = 0;
