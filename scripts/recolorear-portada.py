@@ -38,6 +38,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 FOTOS = {'negra': 'img/img-afadcb86.webp', 'gris': 'img/img-80cd4240.webp', 'rosada': 'img/img-rosada.webp'}
+# La rosada lleva el dispositivo oro rosa (18-dic-2026): después de este
+# script, correr scripts/dispositivo-oro-rosa.py. Este necesita el marco negro
+# de la foto original para encontrarlo, por eso va primero.
 HIELO = (213, 235, 237)      # el celeste hielo de la referencia
 GRIS_MATE = (74, 79, 84)     # texto sobre los fondos claros
 # Por color: fondo nuevo (lado oscuro, lado claro) y color del texto, en sRGB.
