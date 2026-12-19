@@ -483,3 +483,15 @@ test('la IA no repite el recordatorio de los pedidos sin enviar el mismo día', 
   assert.match(fuente, /no se los recuerdes en cada revisión ni al final de otras respuestas\. Como mucho una vez al día/);
   assert.match(fuente, /sin pedirle que toque «Avisar al cliente» en cada uno/);
 });
+
+test('el marcador lee todas las páginas del historial (Starken muestra de a 10)', () => {
+  // 19-dic-2026, el dueño: «cuando actualizo solo me salen 11 envíos». La tabla
+  // de Starken es de antd, 10 por página: el marcador vuelve a la 1 y toca
+  // «siguiente» hasta la última, leyendo cada una, antes de mandarlos.
+  const m = leer('starken.html');
+  assert.match(m, /function paginar\(listo\)/);
+  assert.match(m, /buscar\('\.ant-pagination-next', habilitado\)/);
+  assert.match(m, /\.ant-pagination-item-1/, 'parte en la página 1');
+  assert.match(m, /tocar\(sig, function \(\) \{ leer\(\); paso\(\); \}\)/, 'lee cada página');
+  assert.match(m, /paginar\(function \(paginas\) \{[\s\S]*?enviarHistorial\(lista, paginas\)/, 'manda después de la última');
+});
