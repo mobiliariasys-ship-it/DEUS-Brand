@@ -495,3 +495,37 @@ test('el marcador lee todas las páginas del historial (Starken muestra de a 10)
   assert.match(m, /tocar\(sig, function \(\) \{ leer\(\); paso\(\); \}\)/, 'lee cada página');
   assert.match(m, /paginar\(function \(paginas\) \{[\s\S]*?enviarHistorial\(lista, paginas\)/, 'manda después de la última');
 });
+
+test('la sección «Envíos» del panel trae todos los guardados, no solo el último marcador', async () => {
+  // 19-dic-2026, el dueño: su Dashboard de envíos de Starken, al actualizar,
+  // se queda con el último mes. El panel muestra todo lo guardado: los del
+  // marcador con su estado y los que solo vienen de la etiqueta, sin estado.
+  const st = almacen();
+  let t = AHORA - 2 * 86400000;
+  const s = e.servicio({ load: st.load, save: st.save, ahora: () => t });
+  await s.guardar(DASHBOARD);
+  t = AHORA;
+  await s.guardar([DASHBOARD[0]]);
+  await s.agregarEtiquetas([{ of: '900000200', cliente: 'Solo Etiqueta', comuna: 'Temuco', emision: '03-12-2026', entrega: '07-12-2026' }]);
+  const l = await s.listado();
+  assert.strictEqual(l.total, 6);
+  assert.deepStrictEqual(l.filas.map(f => f.of), ['900000104', '900000200', '900000102', '900000101', '900000103', '900000105'], 'del más nuevo al más viejo');
+  const por = Object.fromEntries(l.filas.map(f => [f.of, f]));
+  assert.deepStrictEqual(por['900000200'], { of: '900000200', emision: '2026-12-03', cliente: 'Solo Etiqueta', comuna: 'Temuco', entrega: '2026-12-07', dias: 1 }, 'sin estado: solo la etiqueta');
+  assert.strictEqual(por['900000101'].ultimo, true, 'salió en el último marcador');
+  assert.strictEqual(por['900000102'].ultimo, undefined, 'su estado es del marcador anterior');
+  assert.strictEqual(por['900000102'].estadoAl, '2026-12-02');
+  assert.strictEqual(por['900000103'].estado, 'Destino');
+  assert.ok(por['900000103'].atraso > 0 && /Atrasado/.test(por['900000103'].alerta));
+  assert.strictEqual(por['900000105'].alerta, undefined, 'entregado no tiene alerta');
+  assert.strictEqual(por['900000105'].monto, 4160);
+  // En el servidor, con la clave del panel; en el panel, al abrir la sección.
+  const srv = leer('server.js');
+  assert.match(srv, /app\.get\('\/admin\/envios-starken', async \(req, res\) => \{\n  if \(!clavePanelOk\(req, res\)\) return;[\s\S]*?enviosStarken\.listado\(\)/);
+  const panel = leer('admin.html');
+  assert.match(panel, /<section id="sec-envios" class="plegable cerrada">/);
+  assert.match(panel, /onclick="irA\('sec-envios',this\)"><span class="ico">🚛<\/span> Envíos<\/button>/);
+  assert.match(panel, /if\(!cerrar && id==='sec-envios'\) envAlDia\(\);/, 'se piden al abrir la sección');
+  assert.match(panel, /fetch\(BASE\+'\/admin\/envios-starken\?clave='\+encodeURIComponent\(clave\)/);
+  assert.match(panel, /placeholder="Buscar OF o cliente…"/);
+});

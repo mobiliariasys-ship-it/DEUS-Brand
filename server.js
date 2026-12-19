@@ -1649,6 +1649,13 @@ app.post('/admin/envios-starken', async (req, res) => {
     res.status(e instanceof enviosStarken_.ErrorEnvios ? 400 : 500).json({ error: e instanceof enviosStarken_.ErrorEnvios ? e.message : 'No se pudieron guardar los envíos.' });
   }
 });
+// La sección «🚛 Envíos» del panel: todos los guardados (los del dashboard y
+// los de las etiquetas), no solo el último mes que muestra Starken (19-dic-2026).
+app.get('/admin/envios-starken', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try { res.set('Cache-Control', 'no-store'); res.json(await enviosStarken.listado()); }
+  catch (e) { console.error('[envios-starken]', e.message); res.status(500).json({ error: 'No se pudieron leer los envíos.' }); }
+});
 
 // Los N° de seguimiento de TODOS los envíos de Starken (services/etiquetas-starken.js):
 // el script de su Gmail (automatizacion/gmail-etiquetas-starken.gs) manda cada

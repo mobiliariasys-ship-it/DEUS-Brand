@@ -362,6 +362,38 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
         // Lo que de verdad demoran los envíos por región (días hábiles desde la emisión), con las entregas medidas.
         plazosRealesPorRegion: reales.porRegion
       };
+    },
+
+    /**
+     * Todos los guardados, para la sección «Envíos» del panel (pedido del dueño,
+     * 19-dic-2026: el Dashboard de envíos de Starken al actualizar se queda
+     * solo con el último mes). Del más nuevo al más viejo, con los días a hoy.
+     * Los que solo se conocen por su etiqueta van sin estado (no se sabe).
+     */
+    async listado() {
+      const e = await cargar();
+      const t = ahora();
+      const filas = e.filas.slice().sort(masNuevo).map(f => {
+        const o = { of: f.of };
+        for (const k of ['emision', 'cliente', 'comuna', 'entrega', 'monto', 'entregado', 'pago']) if (f[k]) o[k] = f[k];
+        const d = dias(f, t);
+        if (d.diasDesdeEmision !== undefined) o.dias = d.diasDesdeEmision;
+        if (f.visto && f.estado) {
+          o.estado = f.estado;
+          o.estadoAl = hoyChile(Date.parse(f.estadoAl || f.visto));
+          if (!terminado(f.estado)) { if (d.diasAtraso) o.atraso = d.diasAtraso; if (f.alerta) o.alerta = f.alerta; }
+          if (f.visto === e.actualizado) o.ultimo = true; // salió en el último marcador
+        }
+        return o;
+      });
+      return {
+        actualizado: e.actualizado,
+        estadosDelDashboard: e.estadosAl ? fechaHora(Date.parse(e.estadosAl)) : null,
+        etiquetas: e.etiquetas || null,
+        guardarDias: GUARDAR_DIAS,
+        total: filas.length,
+        filas
+      };
     }
   };
 }

@@ -570,6 +570,32 @@
   .ped-avisar:hover{background:#eaf6ee;}
   #t-pedidos td{white-space:nowrap;}
   #sec-pedidos .hint a{color:#3fd9dc;}
+  /* Envíos Starken (19-dic-2026): filtros como las tarjetas de su Dashboard de envíos. */
+  .env-sub{font-size:.72rem;color:var(--muted);margin:-6px 0 12px;line-height:1.5;}
+  .env-chips,.env-meses{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 10px;}
+  .env-chip{background:rgba(180,244,244,.04);border:1px solid var(--border);color:#c0d6d7;border-radius:12px;padding:7px 11px;font-size:.72rem;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:44px;justify-content:center;}
+  .env-chip b{font-size:.95rem;color:var(--ink);font-variant-numeric:tabular-nums;}
+  .env-chip small{font-size:.6rem;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);}
+  .env-chip.on{background:rgba(15,124,128,.32);border-color:rgba(63,217,220,.6);}
+  .env-chip.on b,.env-chip.on small{color:var(--aqua-2);}
+  .env-chip:focus-visible{outline:2px solid var(--aqua);outline-offset:2px;}
+  .env-chip.mes{flex-direction:row;align-items:center;gap:6px;}
+  /* En el celular cada fila de filtros va en una sola línea que se desliza: la tabla queda a la vista. */
+  @media(max-width:820px){.env-chips,.env-meses{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-left:-2px;padding:0 2px 2px;}.env-chips::-webkit-scrollbar,.env-meses::-webkit-scrollbar{display:none;}.env-chip{flex:none;}}
+  .env-busca{margin:4px 0 10px;}
+  .env-busca input{width:100%;max-width:360px;background:var(--card2);border:1px solid var(--border);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit;}
+  .env-busca input:focus{outline:none;border-color:var(--cyan);}
+  #t-envios td{white-space:nowrap;}
+  #t-envios td.env-cli{white-space:normal;min-width:130px;}
+  #t-envios a{color:#3fd9dc;text-decoration:none;}
+  .env-e{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.66rem;font-weight:700;background:rgba(255,255,255,.07);color:#d6e6e7;}
+  .env-e.ok{background:rgba(63,217,220,.14);color:#3fd9dc;}
+  .env-e.sin{background:#1c1c1c;color:var(--muted);font-weight:600;}
+  .env-e.ojo{background:rgba(224,136,90,.15);color:var(--red);}
+  .env-al{color:var(--red);font-size:.72rem;white-space:normal;}
+  .env-viejo{display:block;font-size:.6rem;color:var(--faint);margin-top:2px;}
+  .env-mas{margin:10px 0 0;}
+  #sec-envios .hint{margin-top:12px;}
   /* IA DEUS: chat flotante, con el mismo diseño del chat de la tienda (pedido
      del dueño, 4-dic-2026: "en vez que esté abajo, un chat como el de la web
      que me converse a lo largo del día"). Reemplaza la sección de
@@ -1080,6 +1106,7 @@
       <button class="nav-i" onclick="irA('sec-convierte',this)"><span class="ico">🎯</span> Convierte</button>
       <button class="nav-i" onclick="irA('sec-negocio',this)"><span class="ico">📦</span> Negocio</button>
       <button class="nav-i" onclick="irA('sec-pedidos',this)"><span class="ico">🚚</span> Pedidos</button>
+      <button class="nav-i" onclick="irA('sec-envios',this)"><span class="ico">🚛</span> Envíos</button>
       <button class="nav-i" onclick="irA('sec-resenas',this)"><span class="ico">⭐</span> Reseñas</button>
       <button class="nav-i" onclick="irA('sec-chat',this)"><span class="ico">💬</span> Chat</button>
       <button class="nav-i" onclick="irA('sec-ventas',this)"><span class="ico">💳</span> Ventas</button>
@@ -1612,6 +1639,23 @@
       <p class="hint">«📦 Starken» abre Starken con los datos del pedido: ahí toca el marcador «DEUS → Starken» en cada paso, igual que desde el correo. Con varios por enviar, el botón los lleva todos: después de «Agregar al carro» toca «Crear otro envío» → «Nuevo destinatario» y el marcador sigue con el siguiente, todos en el mismo carro. ¿Primera vez, o tu marcador es de antes del 11-dic? Instálalo en <a href="/starken.html" target="_blank" rel="noopener">deusbrand.cl/starken.html</a>.</p>
     </section>
 
+    <!-- Todos los envíos de Starken (pedido del dueño, 19-dic-2026: «cuando
+         actualizo solo me salen 11 envíos»). Su «Dashboard de envíos» de
+         Starken, al actualizar, se queda con el último mes; acá van todos los
+         que DEUS guardó: los que leyó el marcador (con su estado) y los de las
+         etiquetas de su Gmail. Se piden recién al abrir la sección. -->
+    <section id="sec-envios" class="plegable cerrada">
+      <div class="sec-h"><h2>🚛 Envíos Starken</h2><div class="sec-h-acc"><span class="pill" id="env-pill"></span><button class="btn ghost solo-abierta" onclick="cargarEnvios()">↻ Actualizar</button><button class="btn ghost plegar-btn" onclick="plegar('sec-envios')">Mostrar ▾</button></div></div>
+      <div class="env-sub" id="env-sub"></div>
+      <div class="env-chips" id="env-chips" role="group" aria-label="Filtrar por estado"></div>
+      <div class="env-meses" id="env-meses" role="group" aria-label="Filtrar por mes"></div>
+      <div class="env-busca"><input id="env-q" type="search" placeholder="Buscar OF o cliente…" autocomplete="off" oninput="envFiltrar()" aria-label="Buscar por N° OF o cliente"></div>
+      <div class="scroll"><table id="t-envios"><thead><tr><th>N° OF</th><th>Emisión</th><th>Días</th><th>Cliente</th><th>Estado</th><th>Destino</th><th>Monto</th><th>Alerta</th></tr></thead><tbody></tbody></table></div>
+      <div class="empty" id="envios-empty">Cargando envíos…</div>
+      <div class="env-mas" id="env-mas"></div>
+      <p class="hint">Con estado: los que leyó el marcador «DEUS → Starken» en Starken → Historial (toca «↻ Actualizar» en tu Dashboard de envíos y después el marcador). «Sin estado»: los que solo vienen de la etiqueta de tu Gmail; su estado aparece cuando salgan en el marcador. El N° OF abre el seguimiento. Se guardan los últimos 150 días.</p>
+    </section>
+
     <section id="sec-resenas" class="plegable cerrada">
       <div class="sec-h"><h2>⭐ Reseñas · subir a la web</h2><div class="sec-h-acc"><span class="pill" id="rp-total"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-resenas')">Mostrar ▾</button></div></div>
       <div class="rp-form">
@@ -1772,6 +1816,99 @@
     // Los gráficos que se dibujaron escondidos quedaron de ancho 0: al abrir se redibujan
     // y, si se deslizan de lado, parten mostrando lo más nuevo.
     if(!cerrar){ try{ window.dispatchEvent(new Event('resize')); }catch(e){} setTimeout(graficosAlFinal, 60); }
+    if(!cerrar && id==='sec-envios') envAlDia();
+  }
+
+  // ── 🚛 Envíos Starken (pedido del dueño, 19-dic-2026) ──
+  // Todos los que DEUS guardó (GET /admin/envios-starken), no solo el último
+  // mes que deja el Dashboard de envíos de Starken al actualizar. Se piden al
+  // abrir la sección; se filtran por estado, mes y lo que se busque, y se
+  // pintan de a 60 (son cientos y el celular se pondría lento).
+  var ENV = { d: null, leido: 0, pidiendo: false, filtro: 'todos', mes: '', ver: 60 };
+  var ENV_ESTADOS = ['Origen', 'Tránsito', 'Destino', 'Reparto', 'Entregado', 'Contacto/Término', 'Anulado'];
+  function envAlDia(){ if (!ENV.pidiendo && Date.now() - ENV.leido > 60000) cargarEnvios(); }
+  function cargarEnvios(){
+    if (ENV.pidiendo) return;
+    ENV.pidiendo = true;
+    var vacio = document.getElementById('envios-empty');
+    if (!ENV.d && vacio) { vacio.style.display = 'block'; vacio.textContent = 'Cargando envíos…'; }
+    fetch(BASE+'/admin/envios-starken?clave='+encodeURIComponent(clave), { cache:'no-store' })
+      .then(function(r){ return r.json().then(function(d){ if (!r.ok) throw new Error(d.error || 'Error ' + r.status); return d; }); })
+      .then(function(d){ ENV.d = d; ENV.leido = Date.now(); envPintar(); })
+      .catch(function(e){ if (!ENV.d && vacio) { vacio.style.display = 'block'; vacio.textContent = 'No se pudieron cargar los envíos (' + e.message + '). Toca «↻ Actualizar».'; } })
+      .then(function(){ ENV.pidiendo = false; });
+  }
+  var envNorm = function(s){ return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+  var envTerminado = function(f){ return f.estado === 'Entregado' || f.estado === 'Anulado'; };
+  function envCumple(f, filtro){
+    if (filtro === 'todos') return true;
+    if (filtro === 'sin-entregar') return !!f.estado && !envTerminado(f);
+    if (filtro === 'alerta') return !!(f.alerta || f.atraso);
+    if (filtro === 'sin-estado') return !f.estado;
+    return f.estado === filtro;
+  }
+  function envElegir(tipo, valor){
+    if (tipo === 'mes') ENV.mes = ENV.mes === valor ? '' : valor;
+    else ENV.filtro = valor;
+    ENV.ver = 60; envPintar();
+  }
+  function envFiltrar(){ ENV.ver = 60; envPintar(true); }
+  function envMasFilas(){ ENV.ver += 60; envPintar(true); }
+  var envDia = function(iso){ return iso ? iso.slice(8, 10) + '-' + iso.slice(5, 7) : '—'; };
+  var ENV_MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  // soloTabla: al escribir en el buscador no se rearman los filtros de arriba.
+  function envPintar(soloTabla){
+    var d = ENV.d; if (!d) return;
+    var filas = d.filas || [], hoy = (envPintar.f || (envPintar.f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }))).format(new Date());
+    var pill = document.getElementById('env-pill'); if (pill) pill.textContent = filas.length + ' envíos';
+    if (!soloTabla) {
+      var conEstado = filas.filter(function(f){ return f.estado; }).length;
+      var sub = filas.length + ' envíos guardados · ' + conEstado + ' con estado' +
+        (d.estadosDelDashboard ? ' (marcador del ' + d.estadosDelDashboard + ')' : ' (el marcador todavía no los manda)') +
+        (d.etiquetas && d.etiquetas.ultima ? ' · etiquetas leídas al ' + new Date(d.etiquetas.ultima).toLocaleString('es-CL', { timeZone: 'America/Santiago', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+      document.getElementById('env-sub').textContent = sub;
+      // Las cuentas de cada filtro van con el mes elegido (como el dashboard).
+      var delMes = filas.filter(function(f){ return !ENV.mes || String(f.emision || '').slice(0, 7) === ENV.mes; });
+      var chips = [['todos', 'Todos'], ['sin-entregar', 'Sin entregar']].concat(ENV_ESTADOS.map(function(e){ return [e, e]; }), [['alerta', 'Con atraso'], ['sin-estado', 'Sin estado']]);
+      document.getElementById('env-chips').innerHTML = chips.map(function(c){
+        var n = delMes.filter(function(f){ return envCumple(f, c[0]); }).length;
+        if (!n && c[0] !== 'todos' && c[0] !== ENV.filtro) return '';
+        var on = ENV.filtro === c[0];
+        return '<button type="button" class="env-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="envElegir(\'estado\',\'' + c[0] + '\')"><b>' + n + '</b><small>' + esc(c[1]) + '</small></button>';
+      }).join('');
+      var meses = {};
+      filas.forEach(function(f){ var m = String(f.emision || '').slice(0, 7); if (!m) return; var x = meses[m] || (meses[m] = { n: 0, monto: 0 }); x.n++; x.monto += f.monto || 0; });
+      document.getElementById('env-meses').innerHTML = Object.keys(meses).sort().reverse().map(function(m){
+        var x = meses[m], on = ENV.mes === m;
+        return '<button type="button" class="env-chip mes' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="envElegir(\'mes\',\'' + m + '\')"><b>' + ENV_MESES[+m.slice(5, 7) - 1] + ' ' + m.slice(2, 4) + '</b><small>' + x.n + ' envíos' + (x.monto ? ' · ' + money(x.monto) : '') + '</small></button>';
+      }).join('');
+    }
+    var q = envNorm(document.getElementById('env-q').value), num = String(document.getElementById('env-q').value || '').replace(/\D/g, '');
+    var palabras = q ? q.split(' ') : [];
+    var lista = filas.filter(function(f){
+      if (ENV.mes && String(f.emision || '').slice(0, 7) !== ENV.mes) return false;
+      if (!envCumple(f, ENV.filtro)) return false;
+      if (!palabras.length) return true;
+      if (num.length >= 3 && f.of.indexOf(num) >= 0) return true;
+      var nom = envNorm(f.cliente).split(' ');
+      return palabras.every(function(w){ return nom.some(function(x){ return x.indexOf(w) === 0; }); });
+    });
+    var tb = document.querySelector('#t-envios tbody'), vacio = document.getElementById('envios-empty');
+    tb.innerHTML = lista.slice(0, ENV.ver).map(function(f){
+      var est = !f.estado ? '<span class="env-e sin" title="Solo se conoce por su etiqueta">Sin estado</span>'
+        : '<span class="env-e' + (envTerminado(f) ? ' ok' : (f.alerta || f.atraso) ? ' ojo' : '') + '">' + esc(f.estado) + '</span>' +
+          (f.estadoAl && f.estadoAl < hoy && !envTerminado(f) ? '<span class="env-viejo">al ' + envDia(f.estadoAl) + '</span>' : '');
+      var alerta = f.alerta || (f.atraso ? f.atraso + (f.atraso === 1 ? ' día hábil' : ' días hábiles') + ' de atraso' : '');
+      return '<tr><td><a href="https://starken.cl/seguimiento?codigo=' + encodeURIComponent(f.of) + '" target="_blank" rel="noopener" title="Ver el seguimiento en Starken">' + esc(f.of) + '</a></td>' +
+        '<td>' + envDia(f.emision) + '</td><td>' + (f.dias != null ? f.dias : '—') + '</td>' +
+        '<td class="env-cli">' + (f.cliente ? esc(f.cliente) : '—') + '</td><td>' + est + '</td>' +
+        '<td>' + (f.comuna ? esc(f.comuna) : '—') + '</td><td>' + (f.monto ? money(f.monto) : '—') + '</td><td class="env-al">' + (alerta ? '⚠ ' + esc(alerta) : '') + '</td></tr>';
+    }).join('');
+    document.getElementById('t-envios').style.display = lista.length ? '' : 'none';
+    vacio.style.display = lista.length ? 'none' : 'block';
+    if (!lista.length) vacio.textContent = filas.length ? 'Ningún envío con ese filtro.' : 'Todavía no hay envíos guardados: toca el marcador «DEUS → Starken» en Starken → Historial.';
+    var quedan = lista.length - Math.min(lista.length, ENV.ver);
+    document.getElementById('env-mas').innerHTML = quedan > 0 ? '<button type="button" class="btn ghost" onclick="envMasFilas()">Ver ' + Math.min(60, quedan) + ' más (quedan ' + quedan + ')</button>' : '';
   }
   // Ir desde la barra lateral a una sección plegada la abre. Con las
   // pestañas (13-dic-2026) primero pasa a la pestaña de esa sección, así
@@ -7496,7 +7633,7 @@
     var ventas = cargar(true); // true: repinta aunque no haya cambios
     // Si una sección falla, las demás se actualizan igual.
     [function(){ cargarAds(); }, function(){ cargarGastoHora(true); }, cargarRuleta, cargarUtilMensual,
-     cargarIdeasAnuncios, cargarResenasPanel, cargarAsistente].forEach(function(f){
+     cargarIdeasAnuncios, cargarResenasPanel, cargarAsistente, function(){ var en = document.getElementById('sec-envios'); if (en && !en.classList.contains('cerrada')) cargarEnvios(); }].forEach(function(f){
       try { f(); } catch(e){ console.warn('[actualizar]', e); }
     });
     return Promise.resolve(ventas).then(function(){ return statsLeidoEn >= desde; });

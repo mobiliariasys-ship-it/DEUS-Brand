@@ -240,7 +240,7 @@ test('el menú del PC queda corto: Hoy, Ruleta, Utilidad (con Por mes), IA DEUS 
   assert.match(lado, /onclick="irA\('sec-utilidad',this\)"><span class="ico">💰<\/span> Utilidad<\/button>\s*<div class="nav-grupo nav-sub"><button class="nav-i" onclick="irA\('sec-utilmes',this\)"><span class="ico">📅<\/span> Por mes<\/button><\/div>/);
   const grupo = lado.match(/<div class="nav-grupo" id="nav-grupo">([\s\S]*?)<\/div>/)[1];
   assert.deepStrictEqual(botones(grupo), ['Gráficos', 'Checkout', 'Gasto por hora', 'Ads', 'Ideas de anuncios', 'Canales', 'Conducta', 'Convierte',
-    'Negocio', 'Pedidos', 'Reseñas', 'Chat', 'Ventas', 'Sorteo']);
+    'Negocio', 'Pedidos', 'Envíos', 'Reseñas', 'Chat', 'Ventas', 'Sorteo']);
   assert.match(lado, /<button class="nav-i nav-mas" id="nav-mas" onclick="pestana\('mas'\)"><span class="ico">☰<\/span> Más<\/button>/);
 });
 
