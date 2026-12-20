@@ -6160,15 +6160,21 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         function agregarAlCarrito() {
           confirmarCantidad();
         }
-        // Comprar desde el carrito: usa el color y la cantidad DEL CARRITO, no del
-        // carrusel. Si hay varios colores, toma el del primer ítem (el checkout
-        // cobra un color por orden) y su cantidad — el modal lo muestra claro.
+        // Comprar desde el carrito: usa los colores y cantidades DEL CARRITO, no
+        // del carrusel. Con colores mezclados (2 negras + 1 rosada) pasa TODAS
+        // las bandas y el color de cada una: antes tomaba solo el primer color y
+        // el resto se perdía al pagar (reclamo de una clienta, 21-dic-2026).
+        // abrirCheckout fija un solo color, así que los colores van después.
         function comprarDesdeCarrito() {
           cerrarCarrito();
           if (!cart.length) { abrirCheckout(); return; }
-          const color = cart[0].color;
-          const qty = cart.reduce((s, i) => s + (i.color === color ? (i.cantidad || 1) : 0), 0);
-          abrirCheckout(color, qty);
+          const colores = [];
+          cart.forEach(i => { for (let k = 0; k < (i.cantidad || 1); k++) colores.push(i.color); });
+          abrirCheckout(colores[0], colores.length);
+          checkoutColores = colores.slice();
+          pintarColoresCheckout();
+          actualizarResumenColor();
+          actualizarTotalCheckout();
         }
         function abrirCarrito() {
           document.getElementById('cart-drawer').classList.add('open');
