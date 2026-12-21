@@ -25,17 +25,20 @@ function clasesEl(fechaIso) {
 
 test('el tema se prende ya y se apaga solo al terminar el 25-dic (hora de Chile)', () => {
   assert.ok(ini > 0 && ini < SRC.indexOf('</head>'), 'las clases se ponen desde el <head>, sin parpadeo');
-  assert.strictEqual(clasesEl('2026-12-15T15:00:00Z'), 'nav nav-llega nvp-vidrio nvr-oro');
-  assert.strictEqual(clasesEl('2026-12-20T23:59:00-03:00'), 'nav nav-llega nvp-vidrio nvr-oro', 'el 20-dic todavía se promete');
+  assert.strictEqual(clasesEl('2026-12-15T15:00:00Z'), 'nav nav-caja nav-llega nvp-vidrio nvr-oro');
+  assert.strictEqual(clasesEl('2026-12-20T23:59:00-03:00'), 'nav nav-caja nav-llega nvp-vidrio nvr-oro', 'el 20-dic todavía se promete');
   // El 21-dic el dueño pidió sacar «compra antes del 21»: ese día ya se leía como plazo vencido.
-  assert.strictEqual(clasesEl('2026-12-21T00:00:00-03:00'), 'nav nvp-vidrio nvr-oro', 'desde el 21-dic ya no promete llegar antes de Navidad');
-  assert.strictEqual(clasesEl('2026-12-21T09:00:00-03:00'), 'nav nvp-vidrio nvr-oro');
-  assert.strictEqual(clasesEl('2026-12-25T23:59:00-03:00'), 'nav nvp-vidrio nvr-oro');
-  assert.strictEqual(clasesEl('2026-12-26T00:00:00-03:00'), '', 'el 26-dic la tienda vuelve a la normalidad');
+  assert.strictEqual(clasesEl('2026-12-21T00:00:00-03:00'), 'nav nav-caja nvp-vidrio nvr-oro', 'desde el 21-dic ya no promete llegar antes de Navidad');
+  assert.strictEqual(clasesEl('2026-12-21T09:00:00-03:00'), 'nav nav-caja nvp-vidrio nvr-oro');
+  assert.strictEqual(clasesEl('2026-12-25T23:59:00-03:00'), 'nav nav-caja nvp-vidrio nvr-oro');
+  // La cajita «Empieza el 2027…» (elegida el 21-dic-2026) sigue sola después del tema, hasta el 7-ene.
+  assert.strictEqual(clasesEl('2026-12-26T00:00:00-03:00'), 'nav-caja', 'el 26-dic se apaga el tema y queda la cajita');
+  assert.strictEqual(clasesEl('2027-01-07T23:59:00-03:00'), 'nav-caja');
+  assert.strictEqual(clasesEl('2027-01-08T00:00:00-03:00'), '', 'el 8-ene la tienda vuelve a la normalidad');
 });
 
 test('la línea «Llega antes de Navidad» usa la misma fecha que corta la promesa', () => {
-  const m = SRC.match(/window\.NAVIDAD = \{ fin: '([^']+)', llegaHasta: '([^']+)', fecha: '([^']+)' \}/);
+  const m = SRC.match(/window\.NAVIDAD = \{ fin: '([^']+)', llegaHasta: '([^']+)', fecha: '([^']+)', cajaHasta: '([^']+)' \}/);
   assert.ok(m, 'falta window.NAVIDAD');
   assert.ok(Date.parse(m[2]) < Date.parse(m[1]));
   const [d, mes] = m[3].split('-');
@@ -70,10 +73,17 @@ test('la nieve sale con la página: no espera al «load» y lo animado no está 
   assert.match(js, /function ponerNieve\(/, 'la nieve de los bordes se queda');
 });
 
-test('el recuadro «Llega antes de Navidad» lleva la caja DEUS que se abre en vez del 🎄', () => {
+// La cajita DEUS bajo el precio va en su propio script: no depende del tema de Navidad.
+function scriptCajita(h) {
+  const i = h.indexOf('/* ── Cajita DEUS bajo el precio');
+  assert.ok(i > 0, 'falta el script de la cajita');
+  return h.slice(i, h.indexOf('</script>', i));
+}
+
+test('la cajita lleva la caja DEUS que se abre en vez del 🎄', () => {
   const fs = require('fs'), path = require('path');
   const h = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  const f = h.slice(h.indexOf('function llega()'), h.indexOf('function resto()'));
+  const f = scriptCajita(h);
   assert.ok(f.includes('img/sorteo-caja.webm') && f.includes('img/sorteo-caja.mp4') && f.includes('img/sorteo-caja-final.webp'));
   assert.ok(!f.includes('🎄</span>'), 'volvió el árbol en el recuadro');
   assert.match(f, /IntersectionObserver/);
@@ -83,6 +93,19 @@ test('el recuadro «Llega antes de Navidad» lleva la caja DEUS que se abre en v
 test('el recuadro de Navidad ya no nombra Aysén ni Magallanes (pedido del dueño, 15-dic-2026)', () => {
   const fs = require('fs'), path = require('path');
   const h = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  const f = h.slice(h.indexOf('function llega()'), h.indexOf('function resto()'));
-  assert.ok(!/<small>[^<]*Ays/.test(f));
+  assert.ok(!/<small>[^<]*Ays/.test(scriptCajita(h)));
+});
+
+test('la cajita dice el texto que eligió el dueño (21-dic-2026) y no promete fechas de llegada', () => {
+  const fs = require('fs'), path = require('path');
+  const h = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const f = scriptCajita(h);
+  assert.ok(f.includes('<b>Empieza el 2027 en tu mejor versión</b><small>Mide tu sueño, tu pulso y tu recuperación</small>'));
+  assert.doesNotMatch(f.slice(f.indexOf('(function')), /antes de Navidad|compras antes|FECHA_LARGA/);
+  assert.match(f, /classList\.contains\('nav-caja'\)/);
+  const i = h.indexOf('/* ── Cajita DEUS bajo el precio');
+  assert.ok(i > h.indexOf('class="buybox"') && i < h.indexOf('id="stickyBuy"'), 'va justo después de la caja del precio');
+  // Se apaga al terminar el 7-ene en Chile (UTC-3 en enero).
+  const m = h.match(/cajaHasta: '([^']+)'/);
+  assert.strictEqual(m[1], '2027-01-08T03:00:00Z');
 });
