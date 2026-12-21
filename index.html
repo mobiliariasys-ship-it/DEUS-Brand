@@ -2142,11 +2142,12 @@ body.sb-on .wa-float{bottom:82px;}
 /* ── Navidad 2026 «Nieve de vidrio dorada» (opción 3, elegida por el dueño el 15-dic-2026).
    Se prende con estas clases desde el <head> (sin parpadeo) y se apaga sola al terminar el 25-dic
    (hora de Chile). «nav-llega» muestra «Llega antes de Navidad si compras hasta el …» solo hasta
-   el día límite, que fijó el dueño el 15-dic-2026: hasta el 21-dic (para llegar a tiempo, esa semana
-   hay que despachar el mismo día: Starken tarda 1 a 4 días hábiles de lunes a sábado). Aysén y
-   Magallanes (10 a 12 días hábiles) no alcanzan. El resto del tema está al
-   final del <body> (window.NAVIDAD lo usa). ── */
-window.NAVIDAD = { fin: '2026-12-26T03:00:00Z', llegaHasta: '2026-12-22T03:00:00Z', fecha: '21-dic' };
+   el día límite. El dueño lo fijó el 15-dic-2026 en el 21-dic (para llegar a tiempo, esa semana
+   hay que despachar el mismo día: Starken tarda 1 a 4 días hábiles de lunes a sábado). El 21-dic
+   pidió sacarlo ya: «compra antes del 21» se leía como plazo vencido y frenaba las compras, así que
+   la línea corre solo hasta el fin del 20-dic. Aysén y Magallanes (10 a 12 días hábiles) no
+   alcanzan. El resto del tema está al final del <body> (window.NAVIDAD lo usa). ── */
+window.NAVIDAD = { fin: '2026-12-26T03:00:00Z', llegaHasta: '2026-12-21T03:00:00Z', fecha: '20-dic' };
 (function () {
   var N = window.NAVIDAD, t = Date.now(), h = document.documentElement;
   if (t >= Date.parse(N.fin)) return;
