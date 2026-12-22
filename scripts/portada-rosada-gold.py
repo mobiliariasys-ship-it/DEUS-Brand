@@ -37,15 +37,18 @@ ORIGINAL = 'img/img-rosada.webp'   # 1178×1280: de acá salen los textos
 # Por variante: degradé (izquierda, derecha), brillo detrás de las bandas,
 # color del texto, sombra de las bandas y luces difuminadas (bokeh).
 VARIANTES = {
-    # 1. Rosa profundo: liso, oscuro a la izquierda y un halo más claro detrás de las bandas.
-    'profundo': dict(izq=(74, 34, 46), der=(128, 66, 82), halo=(176, 104, 122), halo_k=0.55,
-                     texto=(250, 236, 238), sombra=(36, 8, 18), sombra_a=0.34, luces=0),
-    # 2. Rosa difuminado con luces: el mismo rosado con luces cálidas desenfocadas, como una vitrina.
-    'luces': dict(izq=(92, 44, 58), der=(146, 80, 98), halo=(190, 120, 136), halo_k=0.40,
-                  texto=(252, 240, 241), sombra=(40, 10, 22), sombra_a=0.32, luces=12),
-    # 3. Ciruela y oro rosa: más frío y profundo, con un brillo oro rosa en diagonal y textos champaña.
-    'ciruela': dict(izq=(46, 26, 40), der=(96, 54, 76), halo=(196, 130, 116), halo_k=0.42,
-                    texto=(246, 222, 210), sombra=(20, 6, 14), sombra_a=0.38, luces=0),
+    # El dueño descartó los fondos burdeo (22-dic-2026: «no me gusta el burdeo»).
+    # 1. Rosa empolvado: rosado de tono medio, más oscuro que el pastel para que
+    #    las bandas resalten, con los textos claros.
+    'empolvado': dict(izq=(170, 112, 126), der=(178, 122, 136), halo=(198, 148, 160), halo_k=0.12,
+                      texto=(250, 241, 243), sombra=(64, 24, 38), sombra_a=0.30, luces=0),
+    # 2. Malva: un rosado más frío y grisáceo, con los textos claros.
+    'malva': dict(izq=(118, 94, 112), der=(140, 114, 132), halo=(164, 140, 156), halo_k=0.18,
+                  texto=(248, 240, 244), sombra=(36, 20, 32), sombra_a=0.32, luces=0),
+    # 3. Grafito rosado: oscuro como el resto de la tienda (#262a33), con un
+    #    toque rosado y un brillo suave detrás de las bandas; textos claros.
+    'grafito': dict(izq=(44, 40, 48), der=(78, 64, 74), halo=(122, 96, 108), halo_k=0.45,
+                    texto=(246, 234, 237), sombra=(14, 10, 16), sombra_a=0.36, luces=0),
 }
 # Dónde iban las bandas (BANDAS_HERO.rosada de antes): se mantiene el centro y el alto.
 CENTRO = {'silicona': 0.5798 + 0.16553 / 2, 'nylon': 0.76655 + 0.15365 / 2}
@@ -198,6 +201,6 @@ def procesar(generada, variante, salida):
 
 if __name__ == '__main__':
     generada = sys.argv[1]
-    variante = sys.argv[2] if len(sys.argv) > 2 else 'profundo'
+    variante = sys.argv[2] if len(sys.argv) > 2 else 'empolvado'
     salida = sys.argv[3] if len(sys.argv) > 3 else 'img'
     procesar(generada, variante, salida)
