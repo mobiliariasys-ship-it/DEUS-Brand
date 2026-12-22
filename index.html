@@ -37,7 +37,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
      en 4G no espere a que baje todo el HTML. Mismos srcset/sizes que la <img>.
      sizes 68vw en celular: con pantallas de 3x elige la de 800 px (77 KB) y no
      la de 1200 (136 KB); a ~340 px de ancho se ve igual de nítida (10-nov-2026). -->
-<link rel="preload" as="image" fetchpriority="high" imagesrcset="img/portada/negra-800.webp?v=14 800w, img/portada/negra-1200.webp?v=14 1200w" imagesizes="(max-width:900px) 68vw, 600px">
+<link rel="preload" as="image" fetchpriority="high" imagesrcset="img/portada/negra-800.webp?v=15 800w, img/portada/negra-1200.webp?v=15 1200w" imagesizes="(max-width:900px) 68vw, 600px">
 <title>DEUS Band Chile — Smartband y Pulsera Inteligente | Sueño, Ritmo Cardíaco y Fitness</title>
 <meta name="description" content="DEUS Band: smartband chilena con monitor de sueño, ritmo cardíaco, HRV y hasta 20 días de batería. Pulsera inteligente sin pantalla para entrenar, dormir y recuperarte mejor. $68.990 con envío a todo Chile en 1-3 días. 3 cuotas sin interés.">
 <meta name="keywords" content="deus band, deusband, smartband chile, smartband sin pantalla, smartwatch sin pantalla, pulsera inteligente, banda inteligente, pulsera de actividad, fitness tracker chile, monitor de sueño, ritmo cardíaco, HRV, banda de recuperación, alternativa whoop, alternativa oura, banda sin suscripción, wearable chile, DEUS Band Chile">
@@ -1694,8 +1694,8 @@ body.sb-on .wa-float{bottom:82px;}
 /* Mientras baja cada foto se ve su mismo fondo (acero en la negra y la gris
    desde el 22-nov-2026). La rosada es un color del producto: siempre rosado
    (la conversión de paleta del 22-nov la había dejado celeste por error). */
-.slide[data-color="negra"]{background:linear-gradient(90deg,#8496a3,#9badb9 50%,#b2c4d0);}
-.slide[data-color="gris"]{background:linear-gradient(90deg,#8c9da9,#a2b2be 50%,#b8c8d3);}
+.slide[data-color="negra"]{background:linear-gradient(90deg,#1a1c21,#30333b 50%,#3f444e);}
+.slide[data-color="gris"]{background:linear-gradient(90deg,#363a3f,#474b53 50%,#565a62);}
 .slide[data-color="rosada"]{background:linear-gradient(90deg,#2c2830,#3c333d 50%,#4e404a);}
 .sl-arte{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;}
 .sl-arte.lista{opacity:1;}
@@ -1710,12 +1710,13 @@ body.sb-on .wa-float{bottom:82px;}
    presionada una banda la "levanta" como foto suelta (Guardar en Fotos,
    Copiar sujeto). Tocarla para mecerla sigue igual (bandasHero.tocar busca
    .sl-banda). */
-.sl-banda img{position:static;width:100%;height:auto;pointer-events:none;filter:drop-shadow(6px 5px 7px rgba(12,49,68,.16));}
-/* La rosada va sobre grafito rosado (22-dic-2026): su sombra es la misma que
-   trae la foto (scripts/portada-rosada-gold.py), así no salta al mecerse. */
+/* Las tres fotos van sobre grafito (22-dic-2026): la sombra es la misma que
+   trae cada foto (scripts/portada-oscura.py y portada-rosada-gold.py), así no
+   salta al mecerse. */
+.sl-banda img{position:static;width:100%;height:auto;pointer-events:none;filter:drop-shadow(6px 5px 7px rgba(4,5,8,.45));}
 .sl-arte[data-color="rosada"] .sl-banda img{filter:drop-shadow(6px 5px 7px rgba(14,10,16,.36));}
-/* Desde el 22-dic-2026 la rosada tiene fondo oscuro (grafito rosado): los
-   puntitos van sobre una pastilla clara para verse en las tres fotos. */
+/* Desde el 22-dic-2026 las tres fotos tienen fondo oscuro (grafito de su
+   color): los puntitos van sobre una pastilla clara para verse. */
 .slider-dots{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;justify-content:center;align-items:center;gap:8px;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
 /* Oscuros sobre las tres fotos: desde el 22-nov-2026 la negra también tiene
    fondo claro (acero) y los claros de antes no se veían (~1,8:1). */
@@ -4167,9 +4168,9 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
              igual que la foto; las bandas se mecen como péndulos al cambiar
              de color o al tocarlas (ver bandasHero). Se arma al terminar la
              página: no compite con la foto principal. -->
-        <div class="slide-w"><img class="slide" loading="eager" fetchpriority="high" width="600" height="600" sizes="(max-width:900px) 68vw, 600px" srcset="img/portada/negra-800.webp?v=14 800w, img/portada/negra-1200.webp?v=14 1200w" src="img/portada/negra-800.webp?v=14" data-color="negra" alt="DEUS Band negra — smartband de salud color negro"><div class="sl-arte" data-color="negra" aria-hidden="true"></div></div>
-        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/gris-800.webp?v=14 800w, img/portada/gris-1200.webp?v=14 1200w" data-src="img/portada/gris-800.webp?v=14" data-color="gris" alt="DEUS Band gris"><div class="sl-arte" data-color="gris" aria-hidden="true"></div></div>
-        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/rosada-800.webp?v=14 800w, img/portada/rosada-1200.webp?v=14 1178w" data-src="img/portada/rosada-800.webp?v=14" data-color="rosada" alt="DEUS Band rosada con el dispositivo oro rosa (Gold Rose)"><div class="sl-arte" data-color="rosada" aria-hidden="true"></div></div>
+        <div class="slide-w"><img class="slide" loading="eager" fetchpriority="high" width="600" height="600" sizes="(max-width:900px) 68vw, 600px" srcset="img/portada/negra-800.webp?v=15 800w, img/portada/negra-1200.webp?v=15 1200w" src="img/portada/negra-800.webp?v=15" data-color="negra" alt="DEUS Band negra — smartband de salud color negro"><div class="sl-arte" data-color="negra" aria-hidden="true"></div></div>
+        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/gris-800.webp?v=15 800w, img/portada/gris-1200.webp?v=15 1200w" data-src="img/portada/gris-800.webp?v=15" data-color="gris" alt="DEUS Band gris"><div class="sl-arte" data-color="gris" aria-hidden="true"></div></div>
+        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/rosada-800.webp?v=15 800w, img/portada/rosada-1200.webp?v=15 1178w" data-src="img/portada/rosada-800.webp?v=15" data-color="rosada" alt="DEUS Band rosada con el dispositivo oro rosa (Gold Rose)"><div class="sl-arte" data-color="rosada" aria-hidden="true"></div></div>
       </div>
       <div class="slider-dots">
         <span class="sdot active" onclick="goSlide(0,true)"></span>
@@ -4598,7 +4599,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           <div class="checkout-head">
             <div class="checkout-title">Finalizar compra</div>
             <div class="co-prod">
-              <img id="co-prod-img" src="img/thumb-negra.webp?v=4" alt="DEUS Band" width="64" height="64" decoding="async">
+              <img id="co-prod-img" src="img/thumb-negra.webp?v=5" alt="DEUS Band" width="64" height="64" decoding="async">
               <div>
                 <div class="co-prod-name">DEUS Band</div>
                 <!-- Se quitó el selector "Confirma tu color" (los 3 círculos).
@@ -8181,9 +8182,9 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 // el dispositivo oro rosa «Gold Rose» en vez del negro (pedido del dueño:
 // scripts/dispositivo-oro-rosa.py, que se corre después de recolorear-portada).
 const bandImages = {
-  negra: "img/portada/negra-1200.webp?v=14",
-  gris: "img/portada/gris-1200.webp?v=14",
-  rosada: "img/portada/rosada-1200.webp?v=14",
+  negra: "img/portada/negra-1200.webp?v=15",
+  gris: "img/portada/gris-1200.webp?v=15",
+  rosada: "img/portada/rosada-1200.webp?v=15",
 };
 // Miniaturas para el recuadro de 64x64 del checkout. Antes ahí se usaba la
 // imagen grande (1200x1306, 95 KB) encogida por CSS: se descargaba entera en
@@ -8192,8 +8193,9 @@ const bandThumbs = {
   // ?v=4 (18-dic-2026): rehechas desde las fotos de portada de hoy (fondo
   // acero en la negra y la gris, rosado y oro rosa en la rosada); antes
   // seguían con el fondo gris viejo.
-  negra: "img/thumb-negra.webp?v=4",
-  gris: "img/thumb-gris.webp?v=4",
+  // ?v=5 (22-dic-2026): la negra y la gris, rehechas desde su portada oscura.
+  negra: "img/thumb-negra.webp?v=5",
+  gris: "img/thumb-gris.webp?v=5",
   // ?v=5 (22-dic-2026): la rosada, rehecha desde su portada nueva (grafito rosado).
   rosada: "img/thumb-rosada.webp?v=5",
 };
@@ -8720,8 +8722,9 @@ var bandasHero = (function () {
   // ?v=12 (18-dic-2026): la rosada con el dispositivo oro rosa (todas suben juntas, ver test/bandas-hero).
   // ?v=13 (18-dic-2026): los bordes de adentro del marco oro rosa, sin la raya negra.
   // ?v=14 (22-dic-2026): la rosada con las bandas rose gold nuevas sobre grafito rosado (scripts/portada-rosada-gold.py).
+  // ?v=15 (22-dic-2026): la negra y la gris sobre grafito de su propio color (scripts/portada-oscura.py).
   // Las imágenes se cachean 7 días: al cambiarlas se sube el número.
-  function srcset(c, pieza) { var b = 'img/hero-bandas2/' + c + '-' + pieza + '-'; return b + '800.webp?v=14 800w, ' + b + '1200.webp?v=14 1200w'; }
+  function srcset(c, pieza) { var b = 'img/hero-bandas2/' + c + '-' + pieza + '-'; return b + '800.webp?v=15 800w, ' + b + '1200.webp?v=15 1200w'; }
   function pct(n) { return (n * 100).toFixed(3) + '%'; }
   function armar(c) {
     if (quieto || armadas[c] || !BANDAS_HERO[c]) return armadas[c];

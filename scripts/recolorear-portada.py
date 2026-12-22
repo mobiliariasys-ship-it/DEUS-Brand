@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Cambia el fondo de las 3 fotos principales y pasa sus textos a celeste hielo.
 
-OJO (22-dic-2026): la rosada ya no sale de acá sino de
-scripts/portada-rosada-gold.py (bandas rose gold sobre grafito rosado). Si se
-corre este script, después hay que correr ese para no volver al rosado pastel.
+OJO (22-dic-2026): las fotos de la web ya no salen de acá. La rosada sale de
+scripts/portada-rosada-gold.py (bandas rose gold sobre grafito rosado) y la negra
+y la gris de scripts/portada-oscura.py (grafito de su color). Si se corre este
+script, después hay que correr esos dos para no volver al fondo acero/pastel.
 
 Uso (desde la raíz del repo):
     python3 scripts/recortar-bandas.py /tmp/bandas      # dónde va cada banda (<color>.json)

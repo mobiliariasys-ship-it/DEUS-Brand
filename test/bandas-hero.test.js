@@ -196,11 +196,11 @@ test('mantener presionada una banda no la saca como foto (menú de imagen del iP
   assert.match(HTML, /\.sl-arte img\{[^}]*-webkit-touch-callout:none/);
 });
 
-test('fotos principales: fondo acero con textos oscuros, y la versión de caché al día', () => {
-  // Desde el 22-nov-2026 la negra y la gris van en acero glaciar con los
-  // textos oscuros (scripts/recolorear-portada.py, variante 'acero', que es
-  // la que corre por defecto); la rosada, desde el 22-dic-2026, con las bandas rose
-  // gold sobre grafito rosado (scripts/portada-rosada-gold.py). Se cachean una
+test('fotos principales: grafito de su color con textos claros, y la versión de caché al día', () => {
+  // Desde el 22-dic-2026 las tres van sobre grafito de su propio color con los
+  // textos claros: la negra y la gris con scripts/portada-oscura.py (que parte
+  // de la variante 'acero' de scripts/recolorear-portada.py) y la rosada, con las
+  // bandas rose gold, con scripts/portada-rosada-gold.py. Se cachean una
   // semana: al cambiarlas se sube ?v=N, el mismo en las fotos y en la capa de
   // las bandas que se mecen (si no, se mezclaría una foto vieja con el fondo
   // nuevo de las bandas).
@@ -217,13 +217,15 @@ test('fotos principales: fondo acero con textos oscuros, y la versión de caché
   assert.ok(capa && capa[1] === capa[2] && versiones.has(capa[1]), 'la capa de las bandas usa la misma versión que las fotos');
   const script = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'recolorear-portada.py'), 'utf8');
   assert.match(script, /variante = sys\.argv\[2\] if len\(sys\.argv\) > 2 else 'acero'/, 'el script rehace la variante que se usa');
-  // Los puntitos del carrusel van oscuros siempre, sobre una pastilla clara (la rosada es oscura).
+  // Los puntitos del carrusel van oscuros siempre, sobre una pastilla clara (las fotos son oscuras).
   assert.match(HTML, /\.sdot\{[^}]*background:rgba\(37,41,50,\.25\)/);
   assert.match(HTML, /\.sdot\.active\{background:#414756;/);
   assert.ok(!HTML.includes("toggle('foto-clara'"), 'ya no cambian según la foto');
-  // Mientras baja, cada foto muestra su fondo; el de la rosada es rosado (color del producto).
-  assert.match(HTML, /\.slide\[data-color="negra"\]\{background:linear-gradient\(90deg,#8496a3,/);
+  // Mientras baja, cada foto muestra su fondo: grafito del color de su banda.
+  assert.match(HTML, /\.slide\[data-color="negra"\]\{background:linear-gradient\(90deg,#1a1c21,#30333b 50%,#3f444e\);\}/);
+  assert.match(HTML, /\.slide\[data-color="gris"\]\{background:linear-gradient\(90deg,#363a3f,#474b53 50%,#565a62\);\}/);
+  for (const c of ['negra', 'gris']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'scripts', 'portada-oscura.py')) && new RegExp(`${c}: "img/thumb-${c}\\.webp\\?v=5"`).test(HTML), `miniatura de la ${c} al día`);
   assert.match(HTML, /\.slide\[data-color="rosada"\]\{background:linear-gradient\(90deg,#2c2830,#3c333d 50%,#4e404a\);\}/);
-  // La rosada es oscura: los puntitos van sobre una pastilla clara para verse en las tres.
+  // Las tres son oscuras: los puntitos van sobre una pastilla clara para verse.
   assert.match(HTML, /\.slider-dots\{[^}]*background:rgba\(255,255,255,\.62\)/);
 });
