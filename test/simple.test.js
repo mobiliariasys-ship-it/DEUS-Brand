@@ -16,11 +16,12 @@ test('La app y Diseño sin distracciones van dentro de #simple, antes de la tabl
   const pos = s => html.indexOf(s, ini);
   const orden = [
     ['los pasos', pos('Cómo usar la DEUS Band')],
-    // Las funciones van debajo del 360° (pedido del dueño, 22-nov-2026; antes iban arriba).
+    // La app va arriba de las funciones (pedido del dueño, 22-dic-2026); las
+    // funciones, debajo del 360° desde el 22-nov (antes iban arriba de todo).
     ['el 360°', pos('id="tecnologia"')],
-    ['las funciones (bloque propio, debajo del 360°)', pos('<div class="soft-block" id="funciones">')],
     ['La app', pos('<div class="soft-block" id="app">')],
     ['"se conecta con" de la app', pos('class="app-tri"')],
+    ['las funciones (bloque propio, debajo de La app)', pos('<div class="soft-block" id="funciones">')],
     ['Diseño sin distracciones', pos('<div class="soft-block" id="diseno">')],
     ['la tabla', pos('Por qué DEUS Band')],
   ];
