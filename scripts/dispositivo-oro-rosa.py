@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Dispositivo oro rosa («Gold Rose») en la banda rosada (pedido del dueño, 18-dic-2026).
 
+Ya no se usa (22-dic-2026): la rosada se rehace con scripts/portada-rosada-gold.py,
+cuyas bandas ya traen el dispositivo oro rosa. No correrlo sobre la rosada nueva.
+
 La rosada se vende con el dispositivo oro rosa, pero la foto trae el marco
 negro. Este paso lo pinta DESPUÉS de recolorear-portada.py, que necesita el
 marco negro para encontrarlo (barra_del_marco, bordes_rectos...): si se vuelve
