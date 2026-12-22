@@ -661,6 +661,7 @@ html.promo #upsell-card{display:none!important;}
 .caja-toca{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:7px;padding:8px 15px;border-radius:999px;background:rgba(15,17,22,.74);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-size:.74rem;font-weight:600;letter-spacing:.3px;white-space:nowrap;pointer-events:none;transition:opacity .35s;}
 .caja-toca svg{width:13px;height:13px;fill:currentColor;}
 .caja-vid.abriendo .caja-toca{opacity:0;}
+.caja-vid.abriendo.cargando .caja-toca{opacity:1;}
 @media(max-width:860px){
   .step.step-caja{display:block;}
   .step-caja .caja-vid{margin-bottom:16px;}
@@ -7308,10 +7309,13 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
           b.addEventListener('click', function () {
             try { v.currentTime = 0; } catch (e) {}
             b.classList.add('abriendo');
+            // Si todavía no termina de bajar (red lenta), el aviso dice «Abriendo…» hasta que parte.
+            if (v.readyState < 3 && chip) { b.classList.add('cargando'); chip.lastChild.nodeValue = 'Abriendo…'; }
             var p = v.play();
-            if (p && p.catch) p.catch(function () { b.classList.remove('abriendo'); });
+            if (p && p.catch) p.catch(function () { b.classList.remove('abriendo', 'cargando'); });
             try { if (window.deusEvento) window.deusEvento('accion:caja-abierta'); } catch (e) {}
           });
+          v.addEventListener('playing', function () { b.classList.remove('cargando'); });
           v.addEventListener('ended', function () {
             b.classList.remove('abriendo');
             if (chip) chip.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Ábrela de nuevo';
