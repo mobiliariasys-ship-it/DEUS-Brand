@@ -3594,7 +3594,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       (dos && !e.usado ? '<div class="rl-premio">Elige tu premio</div><div class="rl-envio">los dos con envío gratis</div>'
         : '<div class="rl-premio">' + esc(titulo) + '</div><div class="rl-envio">' + (pr.tipo === 'tapones' ? 'de regalo + envío gratis' : '+ envío gratis') + '</div>') +
       (regalo ? '<div class="rl-regalo"><div class="t">🎁 Te regalamos <b>1 giro más</b></div><div class="s">Te sale un premio distinto y, al comprar, eliges cuál de los dos usar.</div>' +
-        '<button type="button" class="rl-btn" id="rl-regalo">Girar mi giro de regalo</button></div>' : '') +
+        '<button type="button" class="rl-btn" id="rl-regalo">Girar otra vez</button></div>' : '') +
       medio +
       bloqueSorteo(e) +
       (vencidoSinUsar ? '<button type="button" class="rl-btn" id="rl-otra">Girar de nuevo</button>' +
@@ -3806,7 +3806,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     gajoApagado = indiceDe(pr.id);
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
       '<span class="rl-tag">' + (regalo ? '🎁 Giro de regalo' : '🎁 Otra oportunidad') + '</span>' +
-      '<div class="rl-tit">' + (regalo ? 'Tu giro <b>de regalo</b>' : 'Lanza <b>otra vez</b>') + '</div>' +
+      '<div class="rl-tit">' + (regalo ? 'Tu <b>segundo premio</b>' : 'Lanza <b>otra vez</b>') + '</div>' +
       '<p class="rl-sub">' + (regalo ? 'Te sale un premio distinto a tu <b>' + esc(nombrePremio(pr)) + '</b> y, al comprar, eliges cuál de los dos usar.'
         : 'Tienes otra oportunidad de lanzamiento: te sale un premio distinto a tu <b>' + esc(nombrePremio(pr)) + '</b> y ' + (e.sinCorreo ? 'eliges cuál de los dos usar' : 'te mandamos los dos para que elijas') + '.') + '</p>' +
       rueda(rot, undefined, gajoApagado) +

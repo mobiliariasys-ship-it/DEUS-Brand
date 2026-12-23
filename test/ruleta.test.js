@@ -823,7 +823,9 @@ test('giro de regalo (23-dic-2026): apenas termina el primer giro se le regala o
   const pp = HTML.slice(HTML.indexOf('  function pantallaPremio() {'), HTML.indexOf('  // Bajo el premio: si ya participa'));
   assert.match(pp, /var regalo = !dos && !e\.usado && !vencido && !!e\.codigo && puedeOtroLanzamiento\(e\);/);
   assert.ok(pp.includes('🎁 Te regalamos <b>1 giro más</b>'));
-  assert.ok(pp.includes('<button type="button" class="rl-btn" id="rl-regalo">Girar mi giro de regalo</button></div>'));
+  assert.ok(pp.includes('<button type="button" class="rl-btn" id="rl-regalo">Girar otra vez</button></div>'));
+  // «Girar mi giro de regalo» era redundante (pedido del dueño, 23-dic-2026).
+  assert.ok(!HTML.includes('Girar mi giro'));
   // Va arriba, bajo el premio (antes del código), para que en un celular chico se vea sin deslizar.
   assert.ok(pp.indexOf('🎁 Te regalamos <b>1 giro más</b>') < pp.indexOf('      medio +'));
   assert.ok(pp.includes("'O usar mi descuento ahora'"));
@@ -831,7 +833,7 @@ test('giro de regalo (23-dic-2026): apenas termina el primer giro se le regala o
   assert.ok(pp.includes("deRegalo.addEventListener('click', function () { if (girando) return; pantallaOtroLanzamiento(true); lanzarOtraVez(); });"));
   assert.ok(pp.includes("if (regaloVisto !== e.codigo) { regaloVisto = e.codigo; evento('ruleta-otro-ofrecido'); evento('ruleta-otro-tras-giro'); }"));
   assert.ok('ruleta-otro-tras-giro'.length <= 24);
-  assert.ok(HTML.includes("'Tu giro <b>de regalo</b>'"));
+  assert.ok(HTML.includes("(regalo ? 'Tu <b>segundo premio</b>' : 'Lanza <b>otra vez</b>')"));
   // La letra chica lo dice.
   assert.ok(HTML.includes('Todos los gajos son premio · 1 giro + 1 de regalo por persona · '));
   // El servidor lo da (RULETA_OTRO=no lo apaga).
