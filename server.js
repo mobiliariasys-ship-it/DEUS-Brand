@@ -30,6 +30,10 @@ const publicidadML_ = require('./services/publicidad-ml');
 const { getStock, decrementStock, setStock, fijarStock, marcarSinContar, sinContar: stockSinContar } = require('./services/stock');
 const metrics = require('./services/metrics');
 const persist = require('./services/persist');
+// La ruleta aprende sola (pedido del dueño, 23-dic-2026): dos pruebas que se reparten solas hacia
+// la versión que junta más correos (services/ruleta-pruebas.js).
+const pruebasRuleta_ = require('./services/ruleta-pruebas');
+const pruebasRuleta = pruebasRuleta_.servicio({ load: persist.load, save: persist.save, hoy: () => diaChileStr(0) });
 const { programarRecuperacion, marcarPagadoPorEmail } = require('./services/recovery');
 const metaCapi = require('./services/meta-capi');
 const metaAds = require('./services/meta-ads');
@@ -359,6 +363,9 @@ app.post('/crear-preferencia', async (req, res) => {
         // Acciones de la sesión → para atribuir la compra a la conducta aunque
         // se confirme por webhook (el cliente no vuelve a success.html).
         acciones_sesion: Array.isArray(acciones) ? acciones.join(',').slice(0, 500) : '',
+        // Las marcas de las pruebas de la ruleta, aparte: en la lista de arriba, cortada a 500
+        // letras, pueden quedar fuera (services/ruleta-pruebas.js).
+        pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(pruebasRuleta_.esEvento).join(',').slice(0, 200) : '',
         // Datos del navegador del cliente para la Conversions API de Meta.
         // El webhook los lee de aquí (ahí la IP sería la de MercadoPago, no la del cliente).
         client_ip: (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.ip || '',
@@ -639,7 +646,16 @@ app.get('/admin/ruleta', async (req, res) => {
   if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
   res.set('Cache-Control', 'no-store');
   const s = ruleta_.servicio();
-  res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo() });
+  let pruebas = null;
+  try { pruebas = await pruebasRuleta.resumen(); } catch (e) { console.error('[ruleta-pruebas] resumen:', e.message); }
+  res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo(), pruebas });
+});
+
+// El reparto de las pruebas de la ruleta para la página (sin cuentas): qué versión le toca a cada
+// visitante nuevo y, si ya hay, la que ganó (services/ruleta-pruebas.js).
+app.get('/ruleta/pruebas', async (req, res) => {
+  try { res.set('Cache-Control', 'public, max-age=300'); res.json(await pruebasRuleta.config()); }
+  catch (e) { console.error('[ruleta-pruebas] config:', e.message); res.set('Cache-Control', 'no-store'); res.json({}); }
 });
 
 // ── Darse de baja de los correos de la ruleta (pedido del dueño, 3-dic-2026) ──
@@ -906,7 +922,10 @@ app.post('/notificaciones', async (req, res) => {
         // Atribución de conducta: cuenta esta compra con las acciones que hizo
         // la sesión (viajaron en la metadata). Idempotente por n° de pago, así
         // que no se duplica si además el cliente cae en success.html.
-        metrics.registrarConversion((meta.acciones_sesion || '').split(',').filter(Boolean), info.id, false);
+        const accionesMP = (meta.acciones_sesion || '').split(',').filter(Boolean);
+        metrics.registrarConversion(sinMarcasDePrueba(accionesMP), info.id, false);
+        pruebasRuleta.anotarVenta(accionesMP.concat((meta.pruebas_ruleta || '').split(',').filter(Boolean)), info.id, false)
+          .catch(e => console.error('[ruleta-pruebas] venta:', e.message));
         if (!soloTaponesPago && !soloCorreasPago) decrementStock(info.id, true); // esMP: la sincronización con MP ya cuenta este pago; solo tapones no descuenta stock de banda
         // Registra la venta y asigna automáticamente el ticket del sorteo (1 por compra)
         const ticketMP = metrics.registrarVenta({ monto: info.transaction_amount, metodo: 'MercadoPago', nombre: pedido.customer.name, orden: info.id, email: emailCliente, unidades: pedido.cantidad, soloTapones: pedido.soloTapones, soloCorreas: pedido.soloCorreas, tapones: pedido.tapones, correas: pedido.correas.length });
@@ -994,16 +1013,25 @@ app.post('/track/checkout', (req, res) => {
 
 // Conducta del visitante: scroll por secciones, clicks, dispositivo, fuente.
 app.post('/track/event', (req, res) => {
+  // Las de las pruebas de la ruleta (rpm-/rpx-) van a su propio contador: no gastan claves de la
+  // conducta ni ensucian el recorrido de la visita.
+  if (pruebasRuleta_.esEvento(req.body?.ev)) {
+    pruebasRuleta.anotarEvento(req.body?.ev, !!req.body?.esOwner).catch(e => console.error('[ruleta-pruebas] evento:', e.message));
+    return res.sendStatus(204);
+  }
   metrics.registrarEvento(req.body?.ev, !!req.body?.esOwner);
   // Y el recorrido de esa visita, para la IA DEUS (services/actividad.js).
   if (!req.body?.esOwner) actividad.registrar(req.body?.sid, req.body?.ev);
   res.sendStatus(204);
 });
+// Sin las marcas de las pruebas de la ruleta (las cuenta services/ruleta-pruebas.js).
+const sinMarcasDePrueba = a => (Array.isArray(a) ? a.filter(x => !pruebasRuleta_.esEvento(x)) : a);
 
 // Conversión: al pagar, success.html manda las acciones que hizo la sesión,
 // para cruzar qué acción lleva más a comprar (p. ej. girar el 360°).
 app.post('/track/conversion', (req, res) => {
-  metrics.registrarConversion(req.body?.acciones, req.body?.orden, !!req.body?.esOwner);
+  metrics.registrarConversion(sinMarcasDePrueba(req.body?.acciones), req.body?.orden, !!req.body?.esOwner);
+  pruebasRuleta.anotarVenta(req.body?.acciones, req.body?.orden, !!req.body?.esOwner).catch(e => console.error('[ruleta-pruebas] venta:', e.message));
   if (!req.body?.esOwner) actividad.compra(req.body?.sid);
   res.sendStatus(204);
 });
@@ -1878,6 +1906,8 @@ const asistente = asistente_.crearAsistente({
   ideasAnuncios: () => ideasAnuncios.paraLaIA(),
   // La proyección de las ventas de hoy (tarjeta «📈 Proyección de hoy», 23-dic-2026).
   proyeccion: () => proyeccionDeHoy(),
+  // Las pruebas de la ruleta que se ajustan solas (tarjeta «🎯 La ruleta aprende», 23-dic-2026).
+  pruebasRuleta: () => pruebasRuleta.resumen(),
   // Las de la tarea (Higgsfield) o las fotos de sus anuncios en Meta, que baja
   // el servidor (distintas cada hora en «meta_otras»).
   verImagenes: (cuales, cantidad) => /^meta_/.test(cuales)
@@ -2361,6 +2391,14 @@ app.post('/admin/ideas-anuncios/calificar', async (req, res) => {
 });
 
 // La proyección de ventas del día (solo lectura, sin datos de clientes).
+// Las pruebas de la ruleta que se ajustan solas: cada versión con sus correos, ventas, reparto y
+// cuál va ganando (solo cuentas).
+app.get('/admin/metricas/ruleta-pruebas', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await pruebasRuleta.resumen()); }
+  catch (e) { res.status(500).json({ error: 'No se pudieron leer las pruebas de la ruleta: ' + e.message }); }
+});
+
 app.get('/admin/metricas/proyeccion', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try { res.json(await proyeccionDeHoy()); }

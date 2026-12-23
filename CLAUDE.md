@@ -135,6 +135,23 @@ haya) corrige su nivel solo si corregirse le habría subido la efectividad, apre
 cuánto creerle al ritmo del día y saca el rango de sus errores (`aprende` en la
 respuesta, factor «🔁 Aprende de sus errores»).
 
+La ruleta también aprende sola (pedido del dueño del 23-dic-2026: «que se
+retroalimente para darme mejores resultados en absorción de datos»; tarjeta
+«🎯 La ruleta aprende» en la sección Ruleta del panel, herramienta
+`ruleta_aprende` de la IA DEUS, modelo en `services/ruleta-pruebas.js`). Corren
+dos pruebas: **momento** (cuándo se abre sola al entrar: a = 3 s, la de antes;
+b = 10 s; c = al bajar a las reseñas o a los 20 s; se mide en correos por cada
+100 visitantes nuevos que se quedan 3 s) y **mensaje** (a = el giro de regalo es
+sorpresa; b = «🎁 2 giros gratis» antes de pedir el correo; correos por cada 100
+que ven la ruleta). A cada visitante le toca una versión de cada una y siempre
+ve esa (`deus-ruleta-prueba` en su navegador); cada día la que va ganando recibe
+más visitas, ninguna baja de 10%, y con 95% de seguridad tres días seguidos (y
+800 por versión) queda para todos. Si una junta más correos pero vende
+claramente menos que la de antes, no gana. Antes de cambiar cuándo se abre la
+ruleta o su texto de entrada, mirá cómo van (es lo que la prueba está midiendo):
+`curl -sS https://deusbrand.cl/admin/metricas/ruleta-pruebas`. Para una prueba
+nueva, agregala en `PRUEBAS` del servicio y en `PRUEBAS_RL` de `index.html`.
+
 Nunca imprimas ni repitas la clave. Detalle en DEPLOY.md.
 
 ## Diseño del panel: mirá cómo lo usa el dueño ANTES de tocar admin.html

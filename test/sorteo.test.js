@@ -253,7 +253,8 @@ test('la banda del título (opción B) es liviana, sin cuadro y con su brillo ro
 
 test('el aviso nombra el mes del sorteo ("Sorteo de diciembre"), no "cada mes" ni «1 ganador»', () => {
   const html = leer('index.html');
-  const i = html.indexOf('  function pantallaInicio(segunda) {');
+  const i = html.indexOf('  function pantallaInicio(segunda, sinPrueba) {');
+  assert.ok(i > 0, 'falta pantallaInicio');
   const fn = html.slice(i, html.indexOf('\n  }\n', i));
   // Desde el 23-dic-2026 la línea lleva el contador hasta el cierre (test/ruleta-contador.test.js).
   assert.ok(fn.includes('      htmlCuentaSorteo() +\n'));

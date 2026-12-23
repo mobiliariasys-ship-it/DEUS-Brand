@@ -89,7 +89,8 @@ test('premio a la vista y opción B: los dos premios en el título y «Girar y p
   // la opción B del sorteo: la DEUS Band va en el título, con la banda
   // recortada al final de la línea (sin el cuadrito de la caja ni brillo
   // rosado), y sale el recuadro del sorteo que iba bajo el botón.
-  const ini = HTML.indexOf('  function pantallaInicio(segunda) {');
+  const ini = HTML.indexOf('  function pantallaInicio(segunda, sinPrueba) {');
+  assert.ok(ini > 0, 'falta pantallaInicio');
   const fn = HTML.slice(ini, HTML.indexOf('\n  }\n', ini));
   assert.ok(HTML.includes("var MAYOR = (GAJOS.filter(function (g) { return g.dorado; })[0] || {}).a || '$10.000';"));
   // Opción 1 de los textos (13-dic-2026): primero la banda, «Gana una DEUS
@@ -288,7 +289,8 @@ test('la página: al vencer gira de nuevo, y la barra cuenta lo que le queda al 
   assert.ok(!/búscalo en tu bandeja/i.test(HTML), 'quedó la pantalla vieja sin código');
   // Vencido: «Girar de nuevo» lleva a girar con el mismo correo escrito.
   assert.ok(HTML.includes('<button type="button" class="rl-btn" id="rl-otra">Girar de nuevo</button>'));
-  assert.ok(HTML.includes("guardar({ estado: 'visto' }); pintarFlota(); pantallaInicio();"));
+  // Sin la prueba del mensaje: ya usó su giro de regalo y no se le anuncia (la ruleta aprende, 23-dic-2026).
+  assert.ok(HTML.includes("guardar({ estado: 'visto' }); pintarFlota(); pantallaInicio(false, true);"));
   // Al volver con el premio vencido y sin usar, la ruleta parte de cero (salvo que lo haya usado).
   const f = HTML.slice(HTML.indexOf('function reiniciarSiVencio'), HTML.indexOf('})();', HTML.indexOf('function reiniciarSiVencio')));
   assert.match(f, /e\.estado !== 'giro' \|\| e\.usado \|\| !v \|\| Date\.now\(\) < v\) return seguir\(\);/);
@@ -455,7 +457,8 @@ test('el panel ve cuánta gente dejó su correo, los correos y qué pasó con ca
   assert.strictEqual(l.find(x => x.codigo === a.codigo).orden, 'orden-77');
   assert.strictEqual(l.find(x => x.codigo === b.codigo).estado, 'vencido');
   const src = leer('server.js');
-  assert.ok(src.includes("res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo() });"));
+  // Con las pruebas de la ruleta que se ajustan solas (🎯 La ruleta aprende, 23-dic-2026).
+  assert.ok(src.includes("res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo(), pruebas });"));
   // Los correos son datos personales: el endpoint pide la clave del panel.
   const ep = src.slice(src.indexOf("app.get('/admin/ruleta'"), src.indexOf("app.get('/admin/ruleta'") + 500);
   assert.ok(ep.includes("if ((req.query.clave || '') !== clave) return res.status(403)"));

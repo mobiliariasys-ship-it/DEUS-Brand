@@ -566,6 +566,15 @@ const HERRAMIENTAS = [
     input_schema: { type: 'object', properties: {}, additionalProperties: false }
   },
   {
+    name: 'ruleta_aprende',
+    description: 'Las dos pruebas de la ruleta que se ajustan solas (tarjeta «🎯 La ruleta aprende» del panel, pedida por el dueño el 23-dic-2026): ' +
+      'momento = cuándo se abre sola al entrar (a: 3 s, la de antes; b: 10 s; c: al bajar a las reseñas o a los 20 s), medida en correos por cada 100 visitantes nuevos que se quedan 3 s; ' +
+      'mensaje = anunciar el giro de regalo antes de pedir el correo (a: sorpresa, la de antes; b: «🎁 2 giros gratis»), medida en correos por cada 100 que ven la ruleta. ' +
+      'Por versión: cuántos entraron, correos, ventas, qué parte de las visitas recibe hoy, la probabilidad de ser la mejor y si quedó frenada por vender menos que la de antes. ' +
+      'Cada día la que va ganando recibe más (ninguna baja de 10%) y con 95% de seguridad tres días seguidos queda para todos. Úsala cuando el dueño pregunte por la ruleta, sus correos o las pruebas, y antes de proponer cambios a la ruleta: no propongas cambiar algo que la prueba ya está midiendo.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false }
+  },
+  {
     name: 'ideas_anuncios',
     description: 'Las ideas de anuncios que llegan solas 3 veces al día: una tarea programada de Claude mira los anuncios de Meta (fotos y resultados), escribe ideas nuevas y genera sus imágenes en la cuenta de Higgsfield del dueño (tope de 1.000 créditos por semana, del que sale también el video del día). Te da las últimas tandas: el análisis de los anuncios, cada idea (título, por qué, en qué anuncio se basa, texto y titular propuestos, formato, cuántas imágenes) y los créditos gastados en 7 días; además, «calificaciones»: cómo calificó el dueño las imágenes (estrellas según cómo quedó puesta la banda en la muñeca, me gusta / no me gusta, posiciones que salen bien y mal, cuántas faltan por calificar). Una idea puede ser un carrusel (carrusel: true, con el texto de cada lámina). En «videos»: los últimos videos del día (1 al día, de deporte, hechos con imágenes bien calificadas y con los textos montados), su guion, su calificación y los videos pedidos que faltan. Las imágenes y los videos los ve el dueño en el panel, en «🎨 Ideas de anuncios», y las imágenes en tu chat para calificarlas. Nada se publica solo en Meta: el dueño elige cuáles sube.',
     input_schema: { type: 'object', properties: {}, additionalProperties: false }
@@ -942,6 +951,7 @@ function crearAsistente({
   resumenEnvios = async () => ({ actualizado: null }),
   ideasAnuncios = async () => ({ tandas: [] }),
   proyeccion = async () => null,
+  pruebasRuleta = async () => null,
   verImagenes = async () => [],
   pedirImagenes = async () => { throw new Error('Los pedidos de imágenes no están disponibles.'); },
   web = WEB_ACTIVA, maxBusquedas = MAX_BUSQUEDAS_DIA, horaLectura = HORA_LECTURA, diasLectura = DIAS_LECTURA,
@@ -1150,6 +1160,11 @@ function crearAsistente({
       if (enStarken) o.enStarken = enStarken;
       o.nota = notas.join(' ');
       return o;
+    }
+    if (nombre === 'ruleta_aprende') {
+      const r = await pruebasRuleta();
+      if (!r) return { nota: 'Las pruebas de la ruleta no están disponibles ahora.' };
+      return Object.assign({}, r, { nota: 'Cuentas por versión desde que arrancó cada prueba, con hoy. «probMejor» y la seguridad de «texto» incluyen hoy; el reparto de hoy se calculó con lo juntado hasta ayer. Con menos de 150 por versión todavía es suerte: no saques conclusiones.' });
     }
     if (nombre === 'proyeccion_ventas') {
       const r = await proyeccion();

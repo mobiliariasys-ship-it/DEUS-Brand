@@ -313,6 +313,26 @@
   .ru-gen .ru-acc{margin-bottom:6px;}
   .ru-gen select{background:var(--card,#141418);border:1px solid var(--border);color:#e8e8ee;border-radius:8px;padding:9px 11px;font:inherit;font-size:.78rem;}
   .ru-gen-nota{font-size:.64rem;color:#8a8a92;line-height:1.5;}
+  /* 🎯 La ruleta aprende (23-dic-2026) */
+  .ru-ap{border:1px solid var(--border);border-radius:12px;padding:10px 12px 2px;margin-bottom:10px;}
+  .ru-ap-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.78rem;font-weight:700;color:#e8e8ee;margin-bottom:4px;}
+  .ru-ap-est{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.6rem;font-weight:700;background:rgba(242,193,78,.14);color:#f2c14e;}
+  .ru-ap-est.decidida{background:rgba(63,217,160,.14);color:var(--green,#3fd9a0);}
+  .ru-ap-est.arrancando{background:rgba(160,160,170,.14);color:#b8b8c2;}
+  .ru-ap .ru-mejor{margin:2px 0 6px;}
+  .ru-ap-mide{font-size:.64rem;color:#8a8a92;margin-bottom:6px;}
+  .ru-ap-v{padding:8px 0 9px;border-top:1px solid var(--border);}
+  .ru-ap-v1{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;font-size:.78rem;color:#c8c8d0;}
+  .ru-ap-v1 b{color:#e8e8ee;font-weight:700;}
+  .ru-ap-num{margin-left:auto;font-size:.95rem;font-weight:700;color:#e8e8ee;white-space:nowrap;}
+  .ru-ap-num small{font-size:.6rem;font-weight:500;color:#8a8a92;}
+  .ru-ap-tag{padding:1px 7px;border-radius:999px;font-size:.6rem;font-weight:700;background:rgba(63,217,160,.14);color:var(--green,#3fd9a0);}
+  .ru-ap-tag.fr{background:rgba(255,107,107,.14);color:#ff8a8a;}
+  .ru-ap-barra{height:6px;border-radius:3px;background:rgba(255,255,255,.07);margin:6px 0 5px;overflow:hidden;}
+  .ru-ap-barra i{display:block;height:100%;border-radius:3px;background:#6e6e78;}
+  .ru-ap-v.top .ru-ap-barra i{background:var(--green,#3fd9a0);}
+  .ru-ap-v.fr .ru-ap-barra i{background:#a05a5a;}
+  .ru-ap-v2{font-size:.64rem;color:#8a8a92;line-height:1.5;}
   .ru-gen-c{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border);}
   .ru-gen-c:first-child{margin-top:8px;}
   .ru-gen-cod{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86rem;letter-spacing:.6px;color:#e8e8ee;user-select:all;}
@@ -1353,6 +1373,16 @@
       <div class="ru-dia">
         <div class="ru-dia-h"><span>📧 Correos nuevos por día · últimos 30 días <small style="color:#f2c14e;font-weight:600">— arriba: % de las visitas que dejó su correo</small> <small style="color:#b48cff;font-weight:600">· morado: % de esos correos que compró</small></span><span class="pill" id="ru-dia-total"></span></div>
         <div class="chart-container"><canvas id="chartCorreos" width="820" height="200"></canvas></div>
+      </div>
+      <!-- La ruleta aprende sola (pedido del dueño, 23-dic-2026: «que se retroalimente para darme
+           mejores resultados en absorción de datos»). Dos pruebas: cuándo se abre al entrar y si se
+           anuncia el giro de regalo. Cada día la que va ganando recibe más visitas; con 95% de
+           seguridad tres días seguidos queda para todos (services/ruleta-pruebas.js). -->
+      <div class="ru-mom" id="ru-aprende">
+        <div class="ru-dia-h"><span>🎯 La ruleta aprende · pruebas que se ajustan solas</span><span class="pill" id="ru-aprende-nota" style="display:none"></span></div>
+        <div id="ru-aprende-pruebas"></div>
+        <div class="ru-gen-nota">A cada visitante le toca una versión de cada prueba y siempre ve esa. «Recibe hoy»: qué parte de las visitas nuevas le toca hoy (la que va ganando recibe más; ninguna baja de 10%). «De ser la mejor»: la probabilidad, con lo juntado hasta ahora. Con 95% tres días seguidos, la ganadora queda para todos. Si una junta más correos pero vende claramente menos que la de antes, no gana (🛑).</div>
+        <div class="empty" id="ru-aprende-empty" style="display:none">Arrancó el 23-dic: las cuentas aparecen con las primeras visitas.</div>
       </div>
       <!-- Correos por momento (pedido del dueño, 3-dic-2026: "medir por momento"):
            qué momento abrió la ruleta en cada correo NUEVO. "La vieron" sale de
@@ -3128,7 +3158,7 @@
   // y después. «barra» = la barra de arriba, que anuncia el sorteo (opción B). «abajo» =
   // la tarjeta de abajo para quien la cerró sin girar (16-dic-2026).
   var RU_MOMENTOS = [
-    ['inicio', 'Sola a los 3 s'], ['pestana', 'Pestaña del costado'], ['barra', 'Barra de arriba'], ['abajo', 'Barra de abajo'], ['cupon', 'Cupón del checkout'],
+    ['inicio', 'Sola al entrar'], ['pestana', 'Pestaña del costado'], ['barra', 'Barra de arriba'], ['abajo', 'Barra de abajo'], ['cupon', 'Cupón del checkout'],
     ['checkout', '2ª: cerró el checkout'], ['interes', '2ª: 60 s y vio el precio'],
     ['vuelta', '2ª: volvió otro rato'], ['salida', '2ª: iba a cerrar (PC)']
   ];
@@ -3187,7 +3217,9 @@
   // dato». Desde el 13-dic (RU_NOVE_DESDE). `hoy` (AAAA-MM-DD) solo lo pasan los tests.
   var RU_NOVE_DESDE = '2026-12-13';
   var RU_NOVE = [
-    ['sale', 'Se fue antes de los 3 s (llegaba sin conocerla)'], ['ventana', 'Tenía abierto el checkout o el chat'],
+    ['sale', 'Se fue antes de los 3 s (llegaba sin conocerla)'],
+    // Desde el 23-dic, la prueba del momento (🎯 La ruleta aprende): a algunos se les abre a los 10 s o al bajar a las reseñas.
+    ['espera', 'Se fue esperando que se abriera (prueba: 10 s o reseñas)'], ['ventana', 'Tenía abierto el checkout o el chat'],
     ['giro', 'Volvió y ya había girado'], ['visto', 'Volvió y ya la había visto'], ['correo', 'Llegó del correo del premio']
   ];
   function visitasSinRuleta(vistasPorDia, conductaPorDia, dias, hoy){
@@ -3203,7 +3235,7 @@
     var vieron = Math.min(visitas, suma('ruleta-vista')), no = visitas - vieron;
     var seg = [neto('sale-0'), neto('sale-1'), neto('sale-2')];
     var filas = RU_NOVE.map(function(m){
-      var n = m[0] === 'sale' ? seg[0] + seg[1] + seg[2] : neto(m[0]);
+      var n = m[0] === 'sale' ? seg[0] + seg[1] + seg[2] : m[0] === 'espera' ? neto('espera-b') + neto('espera-c') : neto(m[0]);
       return { id: m[0], nombre: m[1], n: n, pct: visitas ? n / visitas * 100 : null, seg: m[0] === 'sale' ? seg : null };
     });
     var medidas = filas.reduce(function(a, f){ return a + f.n; }, 0);
@@ -4572,6 +4604,43 @@
     caja.addEventListener('click', ir);
     caja.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') ir(e); });
   })();
+  // 🎯 La ruleta aprende (23-dic-2026): cada prueba con sus versiones (lo que juntó cada una,
+  // qué parte de las visitas recibe hoy y su probabilidad de ser la mejor). `r` es el resumen de
+  // services/ruleta-pruebas.js que trae /admin/ruleta.
+  var RU_AP_ESTADO = { arrancando: 'Arrancando', aprendiendo: 'Aprendiendo', decidida: 'Decidida ✓' };
+  function pintarRuletaAprende(r){
+    var cont = document.getElementById('ru-aprende-pruebas'); if (!cont) return;
+    var pruebas = (r && r.pruebas) || [];
+    var vacia = !pruebas.length || pruebas.every(function(p){ return (p.versiones || []).every(function(v){ return !v.n; }); });
+    document.getElementById('ru-aprende-empty').style.display = vacia ? 'block' : 'none';
+    var nota = document.getElementById('ru-aprende-nota');
+    var dec = pruebas.filter(function(p){ return p.estado === 'decidida'; }).length;
+    nota.textContent = pruebas.length ? (dec ? dec + ' de ' + pruebas.length + ' decidida' + (dec > 1 ? 's' : '') : pruebas.length + ' pruebas aprendiendo') : '';
+    nota.style.display = pruebas.length ? '' : 'none';
+    if (vacia) { cont.innerHTML = ''; return; }
+    var coma = function(x){ return x == null ? '—' : String(x).replace('.', ','); };
+    var pct0 = function(x){ return fmtPct(Math.min(99, Math.round((x || 0) * 100)), 0); };
+    // Una fila por versión (en el celular no cabe una tabla de 6 columnas): sus correos por cada
+    // 100 en grande, una barra para compararlas y el detalle chico abajo.
+    cont.innerHTML = pruebas.map(function(p){
+      var arr = p.estado === 'arrancando';
+      var mejor = p.ganador ? p.ganador.version : (!arr && p.lider ? p.lider.version : null);
+      var max = Math.max.apply(null, (p.versiones || []).map(function(v){ return v.correosPor100 || 0; }).concat([0.0001]));
+      var filas = (p.versiones || []).map(function(v){
+        var top = v.version === mejor;
+        var marca = v.frenada ? '<span class="ru-ap-tag fr">🛑 vende menos</span>' : top ? '<span class="ru-ap-tag">' + (p.ganador ? '✓ ganó' : '✓ va ganando') + '</span>' : '';
+        var det = num0(v.n) + ' entraron · ' + num0(v.correos) + ' correos · ' + num0(v.ventas) + (v.ventas === 1 ? ' venta' : ' ventas') +
+          (p.ganador ? '' : ' · recibe hoy ' + fmtPct((v.reparto || 0) * 100, 0) + ' de las visitas' + (arr || v.frenada ? '' : ' · ' + pct0(v.probMejor) + ' de ser la mejor'));
+        return '<div class="ru-ap-v' + (top ? ' top' : '') + (v.frenada ? ' fr' : '') + '"><div class="ru-ap-v1"><b>' + esc(v.corto) + '</b>' + marca +
+          '<span class="ru-ap-num">' + coma(v.correosPor100) + ' <small>c/100</small></span></div>' +
+          '<div class="ru-ap-barra"><i style="width:' + Math.round((v.correosPor100 || 0) / max * 100) + '%"></i></div>' +
+          '<div class="ru-ap-v2">' + det + '</div></div>';
+      }).join('');
+      return '<div class="ru-ap"><div class="ru-ap-h">' + esc(p.nombre) + ' <span class="ru-ap-est ' + esc(p.estado) + '">' + esc(RU_AP_ESTADO[p.estado] || p.estado) + '</span></div>' +
+        '<div class="ru-ap-mide">Se mide en ' + esc(p.mide) + '</div>' +
+        '<div class="ru-mejor">' + esc(p.texto) + '</div>' + filas + '</div>';
+    }).join('');
+  }
   function pintarRuleta(){
     if(!ruleta) return;
     var todos = ruleta.personas || [];
@@ -4598,6 +4667,7 @@
     pintarCorreosMomento();
     pintarVisitasSinRuleta();
     pintarCorreosRuleta();
+    pintarRuletaAprende(ruleta.pruebas);
     // Tarjeta de arriba: correos de hoy y su variación contra ayer a esta hora.
     var ch = correosHoyVsAyer(pers), vC = document.getElementById('s-correos-hoy'), mC = document.getElementById('s-correos-hoy-m');
     correosHoyN = ch.hoy;

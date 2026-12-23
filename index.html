@@ -2953,7 +2953,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   var ESPERA_MS = 3000;
   // Desde dónde se abrió la ruleta esta vez (pedido del dueño, 3-dic-2026:
   // medir qué momento trae más correos). Va en el evento de la vista, en el
-  // del giro y con el correo al servidor: 'inicio' (sola a los 3 s), 'pestana',
+  // del giro y con el correo al servidor: 'inicio' (sola al entrar: a los 3 s, o lo que diga su
+  // versión de la prueba del momento), 'pestana',
   // 'cupon' (desde el checkout) o el motivo de la segunda oportunidad.
   var origenRuleta = '';
   var GIRO_MAX_MS = 3000;
@@ -2971,6 +2972,89 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       if (no) window.deusEvento('accion:ruleta-no-' + no + '-luego');
     } catch (e) {}
   }
+  // ── La ruleta aprende sola (pedido del dueño, 23-dic-2026) ──
+  // Dos pruebas a la vez (ver services/ruleta-pruebas.js). A cada visitante le toca al azar una
+  // versión de cada una, según el reparto que manda el servidor cada día (la que va ganando
+  // recibe más visitas), y siempre ve esa misma; cuando una gana, la ven todos.
+  //  - momento (rpm): cuándo se abre sola al entrar. a = a los 3 s (la de antes), b = a los 10 s,
+  //    c = al bajar a las reseñas (el precio ya se ve al entrar) o a los 20 s. Entra a la prueba
+  //    quien no la conoce y se queda 3 s: hasta ahí las tres versiones son iguales.
+  //  - mensaje (rpx): a = el giro de regalo es sorpresa (la de antes), b = se anuncia antes de
+  //    pedir el correo («🎁 2 giros gratis»). Entra quien ve la pantalla del correo.
+  // Se cuenta una vez por persona: rp?-<v> al entrar y rp?-<v>-giro al dejar su correo. En cada
+  // visita de alguien que está en una prueba queda rp?-<v>-cli entre las acciones de la sesión
+  // (sin mandarse): así su compra suma a su versión, y la que junte correos pero venda menos no
+  // gana.
+  var CLAVE_PRUEBA = 'deus-ruleta-prueba';
+  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'b', 'c'] }, mensaje: { p: 'rpx', v: ['a', 'b'] } };
+  var ESPERA_PRUEBA = { a: 3000, b: 10000, c: 20000 };
+  var confPrueba = null;
+  function leerPrueba() { try { var x = JSON.parse(localStorage.getItem(CLAVE_PRUEBA) || 'null'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
+  function guardarPrueba(x) { try { localStorage.setItem(CLAVE_PRUEBA, JSON.stringify(x)); } catch (e) {} }
+  function marcaPrueba(t, v) { try { sessionStorage.setItem('deus-ev-accion:' + PRUEBAS_RL[t].p + '-' + v + '-cli', '1'); } catch (e) {} }
+  function ganadorPrueba(t) { var c = confPrueba && confPrueba[t]; return c && PRUEBAS_RL[t].v.indexOf(c.ganador) >= 0 ? c.ganador : null; }
+  // La del mensaje anuncia el giro de regalo: sin giro de regalo no corre.
+  function correPrueba(t) { return t !== 'mensaje' || OTRO_LANZAMIENTO; }
+  // Con el reparto de hoy (parejo mientras no llega).
+  function sortearVersion(t) {
+    var vs = PRUEBAS_RL[t].v, pesos = (confPrueba && confPrueba[t] && confPrueba[t].pesos) || {}, tot = 0, i;
+    var peso = function (v) { var n = Number(pesos[v]); return n > 0 ? n : 0; };
+    for (i = 0; i < vs.length; i++) tot += peso(vs[i]);
+    var r = Math.random() * (tot || vs.length);
+    for (i = 0; i < vs.length; i++) { r -= tot ? peso(vs[i]) : 1; if (r < 0) return vs[i]; }
+    return vs[vs.length - 1];
+  }
+  // La versión que ve en la prueba t, sin sortear: la ganadora, la suya o null (la de antes).
+  function versionPrueba(t) {
+    if (!correPrueba(t)) return null;
+    var g = ganadorPrueba(t); if (g) return g;
+    var v = (leerPrueba().v || {})[t];
+    return PRUEBAS_RL[t].v.indexOf(v) >= 0 ? v : null;
+  }
+  // Entra a la prueba t: le toca su versión (si no tenía) y se anota una sola vez por persona.
+  function entrarPrueba(t) {
+    if (!correPrueba(t)) return null;
+    var g = ganadorPrueba(t); if (g) return g;
+    var x = leerPrueba(); x.v = x.v || {}; x.en = x.en || {};
+    if (PRUEBAS_RL[t].v.indexOf(x.v[t]) < 0) x.v[t] = sortearVersion(t);
+    var v = x.v[t];
+    if (!x.en[t]) { x.en[t] = Date.now(); guardarPrueba(x); evento(PRUEBAS_RL[t].p + '-' + v); }
+    marcaPrueba(t, v);
+    return v;
+  }
+  // Dejó su correo por primera vez: suma a su versión en cada prueba en que entró.
+  function giroPrueba() {
+    var x = leerPrueba(), cambio = false;
+    if (!x.en || !x.v) return;
+    x.g = x.g || {};
+    for (var t in PRUEBAS_RL) {
+      if (!x.en[t] || x.g[t] || PRUEBAS_RL[t].v.indexOf(x.v[t]) < 0 || ganadorPrueba(t)) continue;
+      x.g[t] = Date.now(); cambio = true;
+      evento(PRUEBAS_RL[t].p + '-' + x.v[t] + '-giro');
+    }
+    if (cambio) guardarPrueba(x);
+  }
+  function vioResenas() { try { return !!sessionStorage.getItem('deus-ev-hito:reviews'); } catch (e) { return false; } }
+  // ¿Ya toca abrirla sola? Con 3 s visibles en la de antes; en las otras, lo de su versión.
+  function tocaAbrirSola(espera, v) {
+    if (espera < ESPERA_MS) return false;
+    if (!v || v === 'a') return true;
+    return espera >= ESPERA_PRUEBA[v] || (v === 'c' && vioResenas());
+  }
+  (function () {
+    var x = leerPrueba();
+    // El reparto guardado la última vez (de menos de 2 días) mientras llega el de hoy.
+    if (x.conf && x.confEn && Date.now() - x.confEn < 2 * 86400000) confPrueba = x.conf;
+    try {
+      fetch(base + '/ruleta/pruebas').then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
+        if (!c || typeof c !== 'object' || !c.momento) return;
+        confPrueba = c;
+        var y = leerPrueba(); y.conf = c; y.confEn = Date.now(); guardarPrueba(y);
+      }).catch(function () {});
+    } catch (e) {}
+    // En cada visita, la marca de las pruebas en que ya está (para que su compra cuente).
+    for (var t in PRUEBAS_RL) if (x.en && x.en[t] && x.v && PRUEBAS_RL[t].v.indexOf(x.v[t]) >= 0 && !ganadorPrueba(t)) marcaPrueba(t, x.v[t]);
+  })();
   // El código aplicado en el checkout (deus-ruleta-aplicado), si hay uno.
   function codigoAplicado() { try { var ap = JSON.parse(localStorage.getItem('deus-ruleta-aplicado') || 'null'); return ap && ap.codigo; } catch (e) { return null; } }
   function checkoutAbierto() { var co = document.getElementById('checkout-overlay'); return !!(co && co.classList.contains('show')); }
@@ -3421,15 +3505,21 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // descuentos», con el monto en dorado. El mismo día se sacó «· 1 ganador»
   // del aviso del sorteo («desmotiva», dijo el dueño): queda «Sorteo de
   // diciembre» y las bases siguen explicando cómo se elige al ganador.
-  function pantallaInicio(segunda) {
+  // sinPrueba: vuelve a girar porque se le venció el premio (ya usó su giro de regalo: no se le
+  // anuncia y no entra a la prueba del mensaje).
+  function pantallaInicio(segunda, sinPrueba) {
     gajoApagado = -1;
+    // Prueba del mensaje (la ruleta aprende): la versión b anuncia el giro de regalo desde acá.
+    var dosGiros = !sinPrueba && entrarPrueba('mensaje') === 'b';
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
-      '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad' : '🎁 Un premio por visitarnos') + '</span>' +
+      '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad' : dosGiros ? '🎁 2 giros gratis' : '🎁 Un premio por visitarnos') + '</span>' +
       '<div class="rl-tit rl-tit-dos"><span class="rl-tit2"><span>Gana una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp" width="33" height="52" alt="" aria-hidden="true" decoding="async"></span>' +
       '<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +
       htmlCuentaSorteo() +
       '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>' +
-      '<p class="rl-sub">' + (segunda === true
+      '<p class="rl-sub">' + (dosGiros
+        ? (segunda === true ? 'Tienes otra oportunidad: <b>gira 2 veces</b>' : '<b>Gira 2 veces</b>') + ' y te quedas con el mejor premio. Además participas en el sorteo.'
+        : segunda === true
         ? 'Tienes otra oportunidad: <b>premio seguro</b> para usar ahora en tu compra y quedas participando en el sorteo.'
         : '<b>Premio seguro</b> en cada giro y quedas participando en el sorteo. Solo con tu correo.') + '</p>' +
       rueda(rot) +
@@ -3513,6 +3603,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       }
       // Código nuevo y sin usar: ya se le puede ofrecer otro lanzamiento.
       if (d.codigo && !d.yaGiro && !d.usado) armarOtroLanzamiento(d.codigo);
+      // La ruleta aprende: un correo nuevo suma a su versión de cada prueba.
+      if (!d.yaGiro) giroPrueba();
       // El correo del premio ya va en camino: si es un descuento, queda
       // aplicado y la página entera muestra su precio (ver ponerPremioGanado).
       if (d.codigo && !d.usado && typeof ponerPremioGanado === 'function') ponerPremioGanado(d);
@@ -3665,7 +3757,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       var correoAntes = e.email;
       evento('ruleta-regiro');
       try { localStorage.removeItem(CLAVE_2DA); } catch (x) {}
-      guardar({ estado: 'visto' }); pintarFlota(); pantallaInicio();
+      guardar({ estado: 'visto' }); pintarFlota(); pantallaInicio(false, true);
       var inp = document.getElementById('rl-email'); if (inp && correoAntes) inp.value = correoAntes;
     });
     var ver = card.querySelector('#rl-ver');
@@ -4066,6 +4158,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     var e = leer();
     if (e.estado === 'giro') return 'giro';
     if (e.estado) return 'visto';
+    // Se fue esperando que se abriera en su versión de la prueba (b: 10 s; c: reseñas o 20 s).
+    var vm = versionPrueba('momento');
+    if (esperaVisible >= ESPERA_MS && !tocaAbrirSola(esperaVisible, vm)) return 'espera-' + vm;
     if (esperaVisible >= ESPERA_MS) return 'ventana';
     return 'sale-' + Math.min(2, Math.floor(esperaVisible / 1000));
   }
@@ -4116,12 +4211,15 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       return;
     }
     if (leer().estado) return;
-    var PASO_MS = 200;
+    var PASO_MS = 200, vMomento = null;
     var t = setInterval(function () {
       if (document.visibilityState !== 'visible') return;
       esperaVisible += PASO_MS;
       if (esperaVisible < ESPERA_MS) return;
       if (leer().estado) { clearInterval(t); return; }
+      // A los 3 s entra a la prueba del momento: desde ahí cada versión espera lo suyo.
+      if (!vMomento) vMomento = entrarPrueba('momento') || 'a';
+      if (!tocaAbrirSola(esperaVisible, vMomento)) return;
       if (capa || otraVentanaAbierta()) return; // espera a que cierre la otra ventana
       clearInterval(t);
       window.abrirRuleta('inicio');

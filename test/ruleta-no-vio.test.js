@@ -17,7 +17,7 @@ const PANEL = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
 // El trozo de la tienda que anota la razón, con lo que necesita de alrededor.
 const INI = '  var esperaVisible = 0;';
 const FIN = "  window.addEventListener('pagehide', anotarNoVio);\n";
-function tienda({ estado = '', codigoUrl = null, sesion = {} } = {}) {
+function tienda({ estado = '', codigoUrl = null, sesion = {}, version = null, resenas = false } = {}) {
   const i = HTML.indexOf(INI), j = HTML.indexOf(FIN, i);
   assert.ok(i > 0 && j > i, 'falta el bloque que anota por qué no la vio');
   const enviados = [], oyentes = {};
@@ -25,6 +25,10 @@ function tienda({ estado = '', codigoUrl = null, sesion = {} } = {}) {
   const ctx = vm.createContext({
     enviados, ss,
     ESPERA_MS: 3000, CLAVE_NO: 'deus-ruleta-no', codigoUrl,
+    ESPERA_PRUEBA: { a: 3000, b: 10000, c: 20000 },
+    // Su versión de la prueba del momento (la ruleta aprende, 23-dic-2026).
+    versionPrueba: t => (t === 'momento' ? version : null),
+    vioResenas: () => resenas,
     leer: () => (estado ? { estado } : {}),
     sessionStorage: { getItem: k => (k in ss ? ss[k] : null), setItem: (k, v) => { ss[k] = String(v); } },
     document: { visibilityState: 'visible', addEventListener: (n, f) => { oyentes['doc:' + n] = f; } },
@@ -34,7 +38,9 @@ function tienda({ estado = '', codigoUrl = null, sesion = {} } = {}) {
   ctx.window.deusEvento = ev => { const f = 'deus-ev-' + ev; if (ss[f]) return; ss[f] = '1'; enviados.push(ev); };
   const evento = HTML.match(/ {2}function evento\(n\) \{[\s\S]*?\n {2}\}\n/);
   assert.ok(evento, 'falta evento()');
-  vm.runInContext(evento[0] + HTML.slice(i, j + FIN.length), ctx);
+  const toca = HTML.match(/ {2}function tocaAbrirSola\(espera, v\) \{[\s\S]*?\n {2}\}\n/);
+  assert.ok(toca, 'falta tocaAbrirSola()');
+  vm.runInContext(evento[0] + toca[0] + HTML.slice(i, j + FIN.length), ctx);
   return {
     enviados, ss,
     esperar: ms => vm.runInContext('esperaVisible = ' + ms, ctx),
@@ -93,15 +99,34 @@ test('las demás razones: otra ventana abierta, ya había girado, ya la había v
   }
 });
 
-test('el servidor acepta todos los nombres (sin tocarlo) y no cambia cuándo sale el pop-up', () => {
+test('prueba del momento: si se va esperando la apertura de su versión, no se confunde con «otra ventana abierta»', () => {
+  const casos = [
+    [{ version: 'b' }, 5000, 'espera-b'],
+    [{ version: 'b' }, 10200, 'ventana'],
+    [{ version: 'c' }, 12000, 'espera-c'],
+    [{ version: 'c', resenas: true }, 4000, 'ventana'],
+    [{ version: 'a' }, 3200, 'ventana'],
+    [{ version: 'b' }, 1200, 'sale-1']
+  ];
+  for (const [op, ms, r] of casos) {
+    const t = tienda(op);
+    t.esperar(ms);
+    t.salir();
+    assert.deepStrictEqual(t.enviados, ['accion:ruleta-no-' + r], JSON.stringify(op) + ' ' + ms + ' ms');
+  }
+});
+
+test('el servidor acepta todos los nombres (sin tocarlo) y sale el pop-up según la versión de la prueba', () => {
   const metrics = fs.readFileSync(path.join(__dirname, '..', 'services', 'metrics.js'), 'utf8');
   const ok = new RegExp(metrics.match(/const EVENTO_OK = \/(.+)\/;/)[1]);
-  for (const r of ['sale-0', 'sale-1', 'sale-2', 'ventana', 'giro', 'visto', 'correo']) {
+  for (const r of ['sale-0', 'sale-1', 'sale-2', 'ventana', 'giro', 'visto', 'correo', 'espera-b', 'espera-c']) {
     for (const k of ['accion:ruleta-no-' + r, 'accion:ruleta-no-' + r + '-luego']) assert.ok(ok.test(k), k + ' no pasa el filtro del servidor');
   }
-  // Los mismos 3 s de página visible y el mismo momento «inicio».
+  // Desde los 3 s de página visible entra a la prueba del momento y se abre cuando toca en su
+  // versión (a: 3 s, la de antes; b: 10 s; c: reseñas o 20 s), siempre con el momento «inicio».
   assert.ok(HTML.includes('  var ESPERA_MS = 3000;'));
-  assert.match(HTML, /esperaVisible \+= PASO_MS;\n\s+if \(esperaVisible < ESPERA_MS\) return;\n\s+if \(leer\(\)\.estado\) \{ clearInterval\(t\); return; \}\n\s+if \(capa \|\| otraVentanaAbierta\(\)\) return;[^\n]*\n\s+clearInterval\(t\);\n\s+window\.abrirRuleta\('inicio'\);/);
+  assert.ok(HTML.includes("  var ESPERA_PRUEBA = { a: 3000, b: 10000, c: 20000 };"));
+  assert.match(HTML, /esperaVisible \+= PASO_MS;\n\s+if \(esperaVisible < ESPERA_MS\) return;\n\s+if \(leer\(\)\.estado\) \{ clearInterval\(t\); return; \}\n[^\n]*\n\s+if \(!vMomento\) vMomento = entrarPrueba\('momento'\) \|\| 'a';\n\s+if \(!tocaAbrirSola\(esperaVisible, vMomento\)\) return;\n\s+if \(capa \|\| otraVentanaAbierta\(\)\) return;[^\n]*\n\s+clearInterval\(t\);\n\s+window\.abrirRuleta\('inicio'\);/);
   // La IA DEUS sabe qué significa cada razón en el recorrido de las visitas.
   const { LEYENDA } = require('../services/actividad.js');
   assert.ok(LEYENDA.includes('ruleta-no-<razón>') && LEYENDA.includes('-luego'));
@@ -138,7 +163,9 @@ const conducta = {
   // El 12 se empezó a medir en la tarde: no se cuenta.
   '2026-12-12': { 'accion:ruleta-vista': 600, 'accion:ruleta-no-sale-0': 50 },
   '2026-12-13': { 'accion:ruleta-vista': 660, 'accion:ruleta-no-sale-0': 70, 'accion:ruleta-no-sale-1': 40, 'accion:ruleta-no-sale-2': 20,
-    'accion:ruleta-no-sale-1-luego': 5, 'accion:ruleta-no-ventana': 10, 'accion:ruleta-no-giro': 60, 'accion:ruleta-no-visto': 90, 'accion:ruleta-no-correo': 4 },
+    'accion:ruleta-no-sale-1-luego': 5, 'accion:ruleta-no-ventana': 10, 'accion:ruleta-no-giro': 60, 'accion:ruleta-no-visto': 90, 'accion:ruleta-no-correo': 4,
+    // La prueba del momento (desde el 23-dic): se fueron esperando la versión b o c.
+    'accion:ruleta-no-espera-b': 8, 'accion:ruleta-no-espera-c': 6, 'accion:ruleta-no-espera-c-luego': 2 },
   '2026-12-14': { 'accion:ruleta-vista': 700, 'accion:ruleta-no-sale-0': 60, 'accion:ruleta-no-visto': 100, 'accion:ruleta-no-visto-luego': 10 }
 };
 
@@ -150,7 +177,7 @@ test('panel: cuántas visitas no la vieron y por qué, descontando a las que vol
   assert.strictEqual(r.vieron, 1360);
   assert.strictEqual(r.no, 640);
   const n = Object.fromEntries(r.filas.map(f => [f.id, f.n]));
-  assert.deepStrictEqual(n, { sale: 70 + 60 + 35 + 20, ventana: 10, giro: 60, visto: 180, correo: 4, 'sin-dato': 640 - (185 + 10 + 60 + 180 + 4) });
+  assert.deepStrictEqual(n, { sale: 70 + 60 + 35 + 20, espera: 8 + 4, ventana: 10, giro: 60, visto: 180, correo: 4, 'sin-dato': 640 - (185 + 12 + 10 + 60 + 180 + 4) });
   assert.deepStrictEqual(r.filas[0].seg, [130, 35, 20]);
   assert.strictEqual(r.filas[0].pct, 185 / 2000 * 100);
   assert.strictEqual(r.filas[r.filas.length - 1].nombre, 'Sin dato');
@@ -162,12 +189,13 @@ test('panel: la tabla se pinta con el detalle de los segundos, y antes del 13-di
   // pintarVisitasSinRuleta usa la fecha de hoy: se fija acá para que el test no dependa del día.
   p.run('var _vsr = visitasSinRuleta; visitasSinRuleta = function (a, b, d) { return _vsr(a, b, d, "2026-12-14"); };');
   p.run('pintarVisitasSinRuleta()');
-  assert.strictEqual(p.tbody.filas.length, 6);
+  assert.strictEqual(p.tbody.filas.length, 7);
+  assert.ok(p.tbody.filas[1].includes('Se fue esperando que se abriera'));
   assert.ok(p.tbody.filas[0].includes('Se fue antes de los 3 s') && p.tbody.filas[0].replace(/<[^>]+>/g, '').includes('a los 0-1 s: 130 · 1-2 s: 35 · 2-3 s: 20'));
   assert.strictEqual(p.els['ru-nove-nota'].textContent, '640 de 2.000 visitas (32%)');
   assert.strictEqual(p.els['ru-nove-empty'].style.display, 'none');
   p.run('_vsr2 = _vsr; visitasSinRuleta = function (a, b, d) { return _vsr2(a, b, d, "2026-12-12"); }; pintarVisitasSinRuleta()');
-  assert.strictEqual(p.tbody.filas.length, 6, 'no agrega filas: la tabla se vació');
+  assert.strictEqual(p.tbody.filas.length, 7, 'no agrega filas: la tabla se vació');
   assert.strictEqual(p.els['ru-nove-empty'].style.display, 'block');
   assert.ok(PANEL.includes('Se empezó a medir el 12-dic en la tarde: la tabla parte el 13-dic, el primer día completo.'));
   // Se pinta con las métricas y junto a la tabla de momentos.
