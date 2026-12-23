@@ -371,7 +371,11 @@ app.post('/crear-preferencia', async (req, res) => {
         client_ip: (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.ip || '',
         client_ua: (req.headers['user-agent'] || '').slice(0, 400),
         fbp: (req.body && req.body.fbp) || '',
-        fbc: (req.body && req.body.fbc) || ''
+        fbc: (req.body && req.body.fbc) || '',
+        // El visitante (deus-vid) y, si siguió en Safari, el del navegador de
+        // Instagram: el webhook se los manda a Meta junto al RUT (external_id).
+        vid: metaCapi.hashListo(req.body && req.body.vid),
+        vid_origen: metaCapi.hashListo(req.body && req.body.vidOrigen)
       }
     };
 
@@ -437,7 +441,9 @@ app.post('/crear-preferencia', async (req, res) => {
       comuna: shippingAddress && shippingAddress.commune,
       region: shippingAddress && shippingAddress.region,
       clientIp: prefBody.metadata.client_ip, clientUa: prefBody.metadata.client_ua,
-      fbp: prefBody.metadata.fbp, fbc: prefBody.metadata.fbc
+      fbp: prefBody.metadata.fbp, fbc: prefBody.metadata.fbc,
+      vid: prefBody.metadata.vid, vidOrigen: prefBody.metadata.vid_origen,
+      contenido: metaCapi.contenidoDe(pedido)
     }).catch(e => console.error('[capi]', e.message));
     guardarPedidos();
 
@@ -583,6 +589,16 @@ app.post('/ruleta/girar', async (req, res) => {
     const enPausa = !r.yaGiro && premioEnPausa(r.paraCorreo && r.paraCorreo.email);
     if (r.reenviar && !enPausa) enviarPremioRuleta(r.paraCorreo).catch(e => console.error('[ruleta] correo del premio:', e.message));
     res.json(enPausa ? { ...r.publico, correoEnPausa: true } : r.publico);
+    // Ya respondido: el Lead a Meta también desde el servidor (23-dic-2026), con el mismo event_id
+    // que el píxel ('lead-<código>') y el correo cifrado: solo la primera vez
+    // que este correo gira, como en el navegador. El dueño no cuenta.
+    if (!r.yaGiro && r.publico && r.publico.codigo && !(req.body && req.body.esOwner)) {
+      metaCapi.enviarLead({
+        codigo: r.publico.codigo, email: correo_.normalizar(email),
+        clientIp: ip, clientUa: String(req.headers['user-agent'] || '').slice(0, 400),
+        fbp: req.body.fbp, fbc: req.body.fbc, vid: req.body.vid
+      }).catch(e => console.error('[capi] lead:', e.message));
+    }
   } catch (e) {
     if (e.codigoError) return res.status(400).json({ error: e.message, campo: 'email' });
     console.error('[ruleta/girar]', e.message);
@@ -916,7 +932,9 @@ app.post('/notificaciones', async (req, res) => {
           clientIp: meta.client_ip, clientUa: meta.client_ua, fbp: meta.fbp, fbc: meta.fbc,
           nombre: pedido.customer.name, rut: pedido.customer.rut,
           comuna: pedido.shipping && pedido.shipping.address && pedido.shipping.address.commune,
-          region: pedido.shipping && pedido.shipping.address && pedido.shipping.address.region
+          region: pedido.shipping && pedido.shipping.address && pedido.shipping.address.region,
+          vid: meta.vid, vidOrigen: meta.vid_origen,
+          contenido: metaCapi.contenidoDe(pedido)
         })
           .catch(err => console.error('[capi] Error inesperado:', err.message));
         // Atribución de conducta: cuenta esta compra con las acciones que hizo
@@ -1023,6 +1041,21 @@ app.post('/track/event', (req, res) => {
   // Y el recorrido de esa visita, para la IA DEUS (services/actividad.js).
   if (!req.body?.esOwner) actividad.registrar(req.body?.sid, req.body?.ev);
   res.sendStatus(204);
+});
+// Respaldo del píxel desde el servidor (23-dic-2026, pedido del dueño: «que el
+// píxel aprenda al 100»): el navegador manda acá el ViewContent, el AddToCart y
+// el InitiateCheckout con el mismo event_id de su píxel, y el servidor los
+// reenvía a Meta por la Conversions API (services/meta-capi.js), con la IP y el
+// navegador de la persona. Responde al tiro; solo pasa lo que tiene la forma de
+// un evento de la tienda, y como mucho 60 por IP cada 10 minutos.
+const metaNavegadorIp = limitador(60, DIEZ_MIN);
+app.post('/track/meta', (req, res) => {
+  res.sendStatus(204);
+  const ip = ipCliente(req);
+  if (metaNavegadorIp.lleno(ip)) return;
+  metaNavegadorIp.anotar(ip);
+  const d = metaCapi.eventoDelNavegador(req.body, { ip, ua: req.headers['user-agent'] });
+  if (d) metaCapi.enviarDelNavegador(d).catch(e => console.error('[capi] navegador:', e.message));
 });
 // Sin las marcas de las pruebas de la ruleta (las cuenta services/ruleta-pruebas.js).
 const sinMarcasDePrueba = a => (Array.isArray(a) ? a.filter(x => !pruebasRuleta_.esEvento(x)) : a);

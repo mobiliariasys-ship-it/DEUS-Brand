@@ -28,7 +28,9 @@ test('la tienda anota el momento en la vista y en el giro, y lo manda con el cor
   assert.ok(TIENDA.includes("origenRuleta = motivo || 'checkout';"), 'la segunda oportunidad lleva su motivo');
   assert.ok(TIENDA.includes("evento('ruleta-vista-' + origenRuleta);"));
   assert.ok(TIENDA.includes("evento('ruleta-giro-' + (origenRuleta || 'pestana'));"));
-  assert.ok(TIENDA.includes("JSON.stringify({ email: correo, origen: origenRuleta || 'pestana' })"));
+  // Desde el 23-dic-2026 el giro lleva también las cookies del anuncio y el id del
+  // visitante (Lead de Meta desde el servidor, test/meta-pixel.test.js).
+  assert.ok(TIENDA.includes("JSON.stringify({ email: correo, origen: origenRuleta || 'pestana',"));
   // Cada evento tiene que pasar el filtro de métricas (si no, se descarta callado).
   for (const m of MOMENTOS) {
     for (const ev of ['accion:ruleta-vista-' + m, 'accion:ruleta-giro-' + m]) assert.match(ev, EVENTO_OK, ev);

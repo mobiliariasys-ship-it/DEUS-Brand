@@ -129,6 +129,8 @@ router.post('/flow/crear', async (req, res) => {
       clientIp: (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.ip || '',
       clientUa: req.headers['user-agent'] || '',
       fbp: (req.body && req.body.fbp) || '', fbc: (req.body && req.body.fbc) || '',
+      // El visitante y, si siguió en Safari, el del navegador de Instagram (external_id).
+      vid: metaCapi.hashListo(req.body && req.body.vid), vidOrigen: metaCapi.hashListo(req.body && req.body.vidOrigen),
       total: amount, status: 'pending', method: 'Flow'
     };
     pedidosFlow.set(commerceOrder, pedido);
@@ -147,7 +149,8 @@ router.post('/flow/crear', async (req, res) => {
       comuna: shippingAddress && shippingAddress.commune,
       region: shippingAddress && shippingAddress.region,
       clientIp: pedido.clientIp, clientUa: pedido.clientUa,
-      fbp: pedido.fbp, fbc: pedido.fbc
+      fbp: pedido.fbp, fbc: pedido.fbc,
+      vid: pedido.vid, vidOrigen: pedido.vidOrigen, contenido: metaCapi.contenidoDe(pedido)
     }).catch(e => console.error('[capi]', e.message));
     enviarPedidoNuevo(pedido).catch(e => console.error('[email]', e.message));
     // Si en 10 min no hay pago confirmado, correo de recuperación al cliente
@@ -248,7 +251,9 @@ router.post('/flow/confirmacion', async (req, res) => {
         nombre: pedido && pedido.customer && pedido.customer.name,
         rut: pedido && pedido.customer && pedido.customer.rut,
         comuna: pedido && pedido.shipping && pedido.shipping.address && pedido.shipping.address.commune,
-        region: pedido && pedido.shipping && pedido.shipping.address && pedido.shipping.address.region
+        region: pedido && pedido.shipping && pedido.shipping.address && pedido.shipping.address.region,
+        vid: pedido && pedido.vid, vidOrigen: pedido && pedido.vidOrigen,
+        contenido: metaCapi.contenidoDe(pedido)
       })
         .catch(e => console.error('[capi]', e.message));
       if (!reaviso) enviarPagoConfirmado({

@@ -41,6 +41,10 @@ function limpiar(d = {}) {
     // El clic del anuncio de Meta (cookie _fbc) para el otro navegador, solo si
     // tiene el formato de Meta (fb.1.<ms>.<fbclid>).
     fbc: /^fb\.\d\.\d{10,13}\.[A-Za-z0-9_-]{8,1000}$/.test(String(d.fbc || '')) ? String(d.fbc) : '',
+    // El id del visitante en el navegador de Instagram (deus-vid, 64 letras
+    // hexadecimales al azar): la compra en Safari lo manda a Meta junto al suyo,
+    // así Meta une la visita del anuncio con la compra (23-dic-2026).
+    vid: /^[0-9a-f]{64}$/.test(String(d.vid || '')) ? String(d.vid) : '',
     rescate: {
       medio: ['webpay', 'mercadopago'].includes(rescate.medio) ? rescate.medio : '',
       estado: ['rechazado', 'anulado', 'volvio'].includes(rescate.estado) ? rescate.estado : ''

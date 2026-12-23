@@ -154,6 +154,20 @@ nueva, agregala en `PRUEBAS` del servicio y en `PRUEBAS_RL` de `index.html`.
 
 Nunca imprimas ni repitas la clave. Detalle en DEPLOY.md.
 
+## Píxel de Meta: cada evento sale del navegador Y del servidor
+
+Pedido del dueño del 23-dic-2026 («que el píxel aprenda al 100»). `ViewContent`
+(3 s en la página con el precio a la vista, uno por color), `AddToCart`,
+`InitiateCheckout` y el `Lead` de la ruleta salen del píxel y también del
+servidor (`POST /track/meta` y `/ruleta/girar`, ver `services/meta-capi.js`) con
+el MISMO `event_id` (`vc-`, `atc-`, `ic-`, `lead-<código>`): Meta cuenta uno. La
+compra (`Purchase`, solo desde el servidor) lleva `contents` con el color y la
+cantidad, y `order_id`. La persona: `external_id` = RUT cifrado + `deus-vid` (+ el
+del navegador de Instagram si siguió en Safari), teléfono con el 56 y comuna y
+región con tilde y ñ, como las normaliza Meta. Si cambias un evento, cambialo en
+los dos lados con el mismo id (lo revisa `test/meta-pixel.test.js`). Nunca se
+manda un correo o teléfono sin cifrar desde el navegador.
+
 ## Diseño del panel: mirá cómo lo usa el dueño ANTES de tocar admin.html
 
 El dueño pidió (4-dic-2026) que la IA DEUS estudie sus clics y su scroll en el

@@ -5,6 +5,12 @@
 // aprueban sin que el cliente regrese → esas ventas nunca llegaban al píxel).
 //
 // El servidor es la ÚNICA fuente del Purchase: success.html ya no lo dispara.
+//
+// Desde el 23-dic-2026 (pedido del dueño: «que el píxel aprenda al 100») manda
+// también el Lead de la ruleta y, por POST /track/meta, el ViewContent, el
+// AddToCart y el InitiateCheckout que emite el navegador, con su mismo
+// event_id (Meta cuenta uno). Cada evento dice qué se miró o se compró (el
+// color, cuántos) y lleva los datos de la persona en el formato del píxel.
 // Una orden pagada = un correo de "pago confirmado" = un Purchase, porque los
 // tres salen del mismo bloque del webhook.
 //
@@ -26,6 +32,7 @@
 // se configure el token, así que desplegarlo no cambia el comportamiento actual.
 const https = require('https');
 const crypto = require('crypto');
+const net = require('net');
 const persist = require('./persist');
 
 const PIXEL_ID = (process.env.META_PIXEL_ID || '2086346891978245').trim();
@@ -62,57 +69,104 @@ function sha256Ubicacion(v) {
   return sha256(String(v).replace(/[0-9\s().-]/g, ''));
 }
 
-// Envía un evento a Meta por la Conversions API. Nunca lanza: registra el
-// resultado y resuelve un booleano, para no interferir con el flujo que lo
-// llamó (el webhook del pago, o la creación de la orden) si Meta falla.
+// Identificadores que ya llegan cifrados (64 caracteres hexadecimales): el del
+// visitante (deus-vid, al azar: el píxel no lo vuelve a cifrar) y el correo, el
+// teléfono o el RUT que el navegador cifra antes de mandarlos a /track/meta.
+const HASH = /^[0-9a-f]{64}$/;
+function hashListo(v) { return typeof v === 'string' && HASH.test(v) ? v : ''; }
+
+// Teléfono como lo arma el píxel del navegador (actualizarPixelMatching en
+// index.html): con el 56 de Chile delante. Meta lo pide con código de país y
+// casi todos escriben «9 1234 5678» sin el +56: así cifrado no calzaba con nada.
+function telefonoMeta(v) {
+  let t = String(v || '').replace(/[^0-9]/g, '');
+  if (t.startsWith('0056')) t = t.slice(2);
+  if (t.length === 9) t = '56' + t;          // celular (9…) o fijo (2…, 32…)
+  else if (t.length === 8) t = '569' + t;    // celular escrito sin el 9
+  return t;
+}
+
+// Arma el evento tal como lo recibe Meta, sin mandarlo (lo usan enviarEvento y
+// las pruebas). Devuelve null sin event_id.
 //
 // eventId tiene que ser EL MISMO que usa el píxel del navegador para ese mismo
 // hecho. Meta deduplica por (event_name, event_id): si no calzan, el evento se
 // cuenta dos veces y el embudo queda inflado.
-function enviarEvento(nombreEvento, { eventId, valor, email, phone, sourceUrl, clientIp, clientUa, fbp, fbc, nombre, rut, comuna, region, contentName }) {
+function armarEvento(nombreEvento, { eventId, valor, email, phone, sourceUrl, clientIp, clientUa, fbp, fbc, nombre, rut, comuna, region, contentName, emHash, phHash, xid, vid, vidOrigen, contenido, orden } = {}) {
+  if (!eventId) return null;
+  const userData = {};
+  if (email) userData.em = [sha256(email)];
+  else if (hashListo(emHash)) userData.em = [emHash];
+  const tel = telefonoMeta(phone);
+  if (tel) userData.ph = [sha256(tel)];
+  else if (hashListo(phHash)) userData.ph = [phHash];
+  // Identificadores estables de la PERSONA (a diferencia del event_id, que es
+  // por hecho): el RUT, que ya se pide para la boleta, y el id del visitante que
+  // usa el píxel antes de que escriba su RUT (deus-vid; vidOrigen es el del
+  // navegador de Instagram cuando siguió en Safari). Con los dos, Meta une su
+  // visita y su carrito con la compra (23-dic-2026).
+  const ext = [];
+  if (rut) { const r = String(rut).replace(/[^0-9kK]/g, ''); if (r) ext.push(sha256(r)); }
+  for (const v of [xid, vid, vidOrigen]) { const h = hashListo(v); if (h && !ext.includes(h)) ext.push(h); }
+  if (ext.length) userData.external_id = ext;
+  // Nombre, comuna y región: son los datos que llevan a AddPaymentInfo a
+  // 9.3/10 de Event Match Quality. El píxel del navegador ya los manda, pero
+  // solo cuando el cliente completa el flujo en su navegador; mandándolos
+  // también desde el servidor la cobertura deja de depender de eso.
+  if (nombre) {
+    const partes = String(nombre).trim().split(/\s+/).filter(Boolean);
+    if (partes[0]) userData.fn = [sha256(partes[0])];
+    if (partes.length > 1) userData.ln = [sha256(partes.slice(1).join(' '))];
+  }
+  if (comuna) userData.ct = [sha256Ubicacion(comuna)];
+  if (region) userData.st = [sha256Ubicacion(region)];
+  userData.country = [sha256('cl')]; // la tienda solo vende en Chile
+  // IP y navegador del cliente: van SIN hashear. Mejoran mucho el emparejamiento
+  // (Event Match Quality) y la atribución. Se capturan cuando el cliente inicia
+  // el pago desde su navegador (no en el webhook, donde la IP es la de la pasarela).
+  // Solo una IP de verdad: si el servidor no la supo, Meta rechazaría el evento entero.
+  if (clientIp && net.isIP(String(clientIp))) userData.client_ip_address = String(clientIp);
+  if (clientUa) userData.client_user_agent = String(clientUa);
+  // Cookies del píxel de Facebook: emparejan la compra con la sesión que vio el ad.
+  if (fbp) userData.fbp = String(fbp);
+  if (fbc) userData.fbc = String(fbc);
+
+  // Qué se compró (23-dic-2026): el color de cada banda (o tapones y correas),
+  // cuántos y la orden, con los mismos códigos que el navegador. Así Meta
+  // aprende qué color le vende a quién. valor null = evento sin monto (el Lead).
+  const customData = {};
+  if (valor !== null) { customData.value = Number(valor) || 0; customData.currency = 'CLP'; }
+  customData.content_name = contentName || 'DEUS Band';
+  if (contenido && Array.isArray(contenido.ids) && contenido.ids.length) {
+    customData.content_ids = contenido.ids;
+    customData.content_type = 'product';
+    customData.contents = contenido.contents;
+    customData.num_items = contenido.n;
+  }
+  if (orden) customData.order_id = String(orden);
+  return {
+    event_name: nombreEvento,
+    event_time: Math.floor(Date.now() / 1000),
+    event_id: eventId,               // mismo id que el píxel del navegador → dedup
+    action_source: 'website',
+    event_source_url: sourceUrl || 'https://deusbrand.cl/',
+    user_data: userData,
+    custom_data: customData
+  };
+}
+
+// Envía un evento a Meta por la Conversions API. Nunca lanza: registra el
+// resultado y resuelve un booleano, para no interferir con el flujo que lo
+// llamó (el webhook del pago, o la creación de la orden) si Meta falla.
+function enviarEvento(nombreEvento, datos) {
   return new Promise(resolve => {
     const token = (process.env.META_CAPI_TOKEN || '').trim();
     if (!token) { console.log('[capi] META_CAPI_TOKEN no configurado — se omite el envío a Meta'); return resolve(false); }
-    if (!eventId) { console.log('[capi] ' + nombreEvento + ' sin event_id — se omite'); return resolve(false); }
-
-    const userData = {};
-    if (email) userData.em = [sha256(email)];
-    if (phone) { const p = String(phone).replace(/[^0-9]/g, ''); if (p) userData.ph = [sha256(p)]; }
-    // Identificador estable por CLIENTE (el RUT, que ya se pide para la boleta),
-    // a diferencia del event_id que es por COMPRA.
-    if (rut) { const r = String(rut).replace(/[^0-9kK]/g, ''); if (r) userData.external_id = [sha256(r)]; }
-    // Nombre, comuna y región: son los datos que llevan a AddPaymentInfo a
-    // 9.3/10 de Event Match Quality. El píxel del navegador ya los manda, pero
-    // solo cuando el cliente completa el flujo en su navegador; mandándolos
-    // también desde el servidor la cobertura deja de depender de eso.
-    if (nombre) {
-      const partes = String(nombre).trim().split(/\s+/).filter(Boolean);
-      if (partes[0]) userData.fn = [sha256(partes[0])];
-      if (partes.length > 1) userData.ln = [sha256(partes.slice(1).join(' '))];
-    }
-    if (comuna) userData.ct = [sha256Ubicacion(comuna)];
-    if (region) userData.st = [sha256Ubicacion(region)];
-    userData.country = [sha256('cl')]; // la tienda solo vende en Chile
-    // IP y navegador del cliente: van SIN hashear. Mejoran mucho el emparejamiento
-    // (Event Match Quality) y la atribución. Se capturan cuando el cliente inicia
-    // el pago desde su navegador (no en el webhook, donde la IP es la de la pasarela).
-    if (clientIp) userData.client_ip_address = String(clientIp);
-    if (clientUa) userData.client_user_agent = String(clientUa);
-    // Cookies del píxel de Facebook: emparejan la compra con la sesión que vio el ad.
-    if (fbp) userData.fbp = String(fbp);
-    if (fbc) userData.fbc = String(fbc);
-
-    const body = JSON.stringify({
-      data: [{
-        event_name: nombreEvento,
-        event_time: Math.floor(Date.now() / 1000),
-        event_id: eventId,               // mismo id que el píxel del navegador → dedup
-        action_source: 'website',
-        event_source_url: sourceUrl || 'https://deusbrand.cl/',
-        user_data: userData,
-        custom_data: { value: Number(valor) || 0, currency: 'CLP', content_name: contentName || 'DEUS Band' }
-      }]
-    });
+    const evento = armarEvento(nombreEvento, datos);
+    if (!evento) { console.log('[capi] ' + nombreEvento + ' sin event_id — se omite'); return resolve(false); }
+    const eventId = evento.event_id;
+    const valor = evento.custom_data.value;
+    const body = JSON.stringify({ data: [evento] });
 
     const opts = {
       hostname: 'graph.facebook.com',
@@ -124,7 +178,8 @@ function enviarEvento(nombreEvento, { eventId, valor, email, phone, sourceUrl, c
       let raw = '';
       res.on('data', c => raw += c);
       res.on('end', () => {
-        if (res.statusCode === 200) console.log('[capi]', nombreEvento, 'enviado a Meta — event_id', eventId, '· valor', valor);
+        // Los del navegador son cientos al día: solo se anotan si fallan.
+        if (res.statusCode === 200) { if (!EVENTOS_NAVEGADOR[nombreEvento]) console.log('[capi]', nombreEvento, 'enviado a Meta — event_id', eventId, '· valor', valor); }
         else console.error('[capi] Meta respondió', res.statusCode, raw.substring(0, 250));
         resolve(res.statusCode === 200);
       });
@@ -177,7 +232,9 @@ function enviarPurchase(datos) {
     const lista = [...set];
     persist.save(REPORTADAS_FILE, lista.slice(-MAX_RECORDADAS))
       .catch(e => console.error('[capi] Error guardando órdenes reportadas:', e.message));
-    return enviarEvento('Purchase', Object.assign({}, datos, { eventId: 'purchase-' + orden }));
+    // La orden va también como order_id (23-dic-2026): Meta la usa para no
+    // contar dos veces la misma compra y para cruzarla con lo que se vendió.
+    return enviarEvento('Purchase', Object.assign({}, datos, { eventId: 'purchase-' + orden, orden }));
   });
 }
 
@@ -196,4 +253,103 @@ function enviarAddPaymentInfo(datos) {
   return enviarEvento('AddPaymentInfo', datos);
 }
 
-module.exports = { enviarPurchase, enviarAddPaymentInfo };
+// Productos con el mismo código en todos los eventos, del navegador y del
+// servidor: el color de la banda, o los tapones y las correas.
+const PRODUCTOS = ['negra', 'gris', 'rosada', 'tapones', 'correas'];
+
+// Qué se compró en un pedido (Purchase y AddPaymentInfo): cuántas bandas de
+// cada color, y los tapones y correas pagados (el regalo no cuenta).
+function contenidoDe(p) {
+  if (!p) return null;
+  const cuenta = {};
+  const sumar = (id, q) => { if (PRODUCTOS.includes(id) && q > 0) cuenta[id] = (cuenta[id] || 0) + q; };
+  const cant = Math.max(0, Math.min(50, Math.floor(Number(p.cantidad) || 0)));
+  const correas = Array.isArray(p.correas) ? p.correas.filter(Boolean).length
+    : (typeof p.correas === 'string' ? p.correas.split(',').filter(Boolean).length : 0);
+  if (p.soloTapones) sumar('tapones', cant || 1);
+  else if (p.soloCorreas) sumar('correas', correas || 1);
+  else {
+    const colores = Array.isArray(p.colores) && p.colores.length ? p.colores : (p.color ? Array(cant || 1).fill(p.color) : []);
+    colores.slice(0, 50).forEach(c => sumar(String(c), 1));
+    if (p.tapones) sumar('tapones', 1);
+    if (correas) sumar('correas', correas);
+  }
+  const ids = Object.keys(cuenta);
+  if (!ids.length) return null;
+  return { ids, contents: ids.map(id => ({ id, quantity: cuenta[id] })), n: ids.reduce((a, id) => a + cuenta[id], 0) };
+}
+
+// Lead de la ruleta (23-dic-2026): el navegador lo manda con event_id
+// 'lead-<código>' solo la primera vez que un correo gira; el servidor manda el
+// mismo con el correo cifrado, así Meta lo recibe aunque el píxel no cargue.
+function enviarLead(datos) {
+  if (!datos || !datos.codigo) return Promise.resolve(false);
+  // Las cookies llegan del navegador: solo pasan con el formato de Meta.
+  const fbp = FBP_OK.test(String(datos.fbp || '')) ? String(datos.fbp) : '';
+  const fbc = FBC_OK.test(String(datos.fbc || '')) ? String(datos.fbc) : '';
+  return enviarEvento('Lead', Object.assign({}, datos, { fbp, fbc, eventId: 'lead-' + datos.codigo, valor: null, contentName: 'Ruleta' }));
+}
+
+// Eventos del embudo que el navegador manda también por POST /track/meta, con
+// el mismo event_id que su píxel (23-dic-2026, pedido del dueño: «que el píxel
+// aprenda al 100»). Si el píxel no llega (bloqueador, Safari, el navegador de
+// Instagram) Meta igual lo recibe; si llegan los dos, cuenta uno. Es una ruta
+// pública: solo pasa lo que tiene la forma exacta de un evento de la tienda.
+const EVENTOS_NAVEGADOR = { ViewContent: 'vc', AddToCart: 'atc', InitiateCheckout: 'ic' };
+const ID_NAVEGADOR = /^(vc|atc|ic)-[a-z0-9]{6,12}-[0-9a-f]{16}$/;
+const FBP_OK = /^fb\.\d\.\d{10,13}\.\d{5,25}$/;
+const FBC_OK = /^fb\.\d\.\d{10,13}\.[A-Za-z0-9_-]{8,1000}$/;
+
+function contenidoDelNavegador(ids, contents) {
+  const lista = (Array.isArray(ids) ? ids : []).map(String).filter(id => PRODUCTOS.includes(id));
+  const unicos = [...new Set(lista)].slice(0, 5);
+  if (!unicos.length) return null;
+  const items = (Array.isArray(contents) ? contents : []).slice(0, 5)
+    .filter(c => c && unicos.includes(String(c.id)))
+    .map(c => {
+      const q = Math.floor(Number(c.quantity));
+      const it = { id: String(c.id), quantity: q >= 1 && q <= 50 ? q : 1 };
+      const pr = Number(c.item_price);
+      if (Number.isFinite(pr) && pr >= 0 && pr <= 1000000) it.item_price = Math.round(pr);
+      return it;
+    });
+  const contents_ = items.length ? items : unicos.map(id => ({ id, quantity: 1 }));
+  return { ids: unicos, contents: contents_, n: contents_.reduce((a, c) => a + c.quantity, 0) };
+}
+
+// El nombre que pone el navegador: «DEUS Band», o los tapones o las correas
+// cuando es lo único que se mira.
+function nombreDe(ids) {
+  const l = Array.isArray(ids) ? ids.map(String) : [];
+  if (l.length === 1 && l[0] === 'tapones') return 'Tapones de oído DEUS';
+  if (l.length === 1 && l[0] === 'correas') return 'Correas DEUS';
+  return 'DEUS Band';
+}
+
+function eventoDelNavegador(b, { ip, ua } = {}) {
+  if (!b || typeof b !== 'object' || b.esOwner) return null;
+  const prefijo = EVENTOS_NAVEGADOR[b.ev];
+  if (!prefijo || typeof b.id !== 'string' || !ID_NAVEGADOR.test(b.id) || !b.id.startsWith(prefijo + '-')) return null;
+  const valor = Number(b.valor);
+  if (!Number.isFinite(valor) || valor < 0 || valor > 5000000) return null;
+  const url = typeof b.url === 'string' && /^https:\/\/(www\.)?deusbrand\.cl\//.test(b.url) ? b.url.slice(0, 500) : '';
+  return {
+    ev: b.ev, eventId: b.id, valor: Math.round(valor), contenido: contenidoDelNavegador(b.ids, b.contents),
+    contentName: nombreDe(b.ids),
+    emHash: hashListo(b.em), phHash: hashListo(b.ph), xid: hashListo(b.xid), vid: hashListo(b.vid),
+    fbp: FBP_OK.test(String(b.fbp || '')) ? String(b.fbp) : '',
+    fbc: FBC_OK.test(String(b.fbc || '')) ? String(b.fbc) : '',
+    clientIp: ip ? String(ip) : '', clientUa: String(ua || '').slice(0, 400), sourceUrl: url
+  };
+}
+
+// El mismo evento no sale dos veces (el navegador puede reintentar el envío).
+const recientes = new Set();
+function enviarDelNavegador(d) {
+  if (!d || !d.eventId || recientes.has(d.eventId)) return Promise.resolve(false);
+  recientes.add(d.eventId);
+  if (recientes.size > 5000) recientes.delete(recientes.values().next().value);
+  return enviarEvento(d.ev, d);
+}
+
+module.exports = { enviarPurchase, enviarAddPaymentInfo, enviarLead, eventoDelNavegador, enviarDelNavegador, contenidoDe, armarEvento, telefonoMeta, hashListo };

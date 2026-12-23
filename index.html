@@ -161,6 +161,50 @@ window.deusSumarMatch = function (p) {
   if (window.fbq) fbq('init', '2086346891978245', m);
   return m;
 };
+// 4) El mismo evento también desde el servidor (23-dic-2026, pedido del dueño:
+//    «que el píxel aprenda al 100»): «vio el producto», «agregó al carrito» e
+//    «inició el pago» salen del píxel Y de POST /track/meta con el MISMO id, así
+//    que Meta los recibe aunque un bloqueador o Safari frenen el píxel, y si le
+//    llegan los dos cuenta uno. El correo y el teléfono que ya tiene el
+//    emparejamiento viajan cifrados aquí mismo (SHA-256), nunca en claro; el
+//    dueño no cuenta. Ver services/meta-capi.js.
+window.deusEsDueno = function () {
+  try { return localStorage.getItem('deus-admin-self') === 'true' || !!localStorage.getItem('deus-admin-key'); } catch (e) { return false; }
+};
+window.deusEventoId = function (prefijo) {
+  var r = '';
+  try { var a = new Uint8Array(8); crypto.getRandomValues(a); r = Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  catch (e) { while (r.length < 16) r += Math.floor(Math.random() * 16).toString(16); }
+  return prefijo + '-' + Date.now().toString(36) + '-' + r;
+};
+window.deusSha256 = function (t) {
+  try {
+    t = String(t || '').trim().toLowerCase();
+    if (!t) return Promise.resolve('');
+    if (/^[0-9a-f]{64}$/.test(t)) return Promise.resolve(t);
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    }).catch(function () { return ''; });
+  } catch (e) { return Promise.resolve(''); }
+};
+window.deusMetaServidor = function (ev, id, datos) {
+  try {
+    if (!id || window.deusEsDueno()) return;
+    var m = window.deusLeerMatch() || {};
+    var rut = /^[0-9a-f]{64}$/.test(m.external_id || '') ? '' : (m.external_id || '');
+    Promise.all([window.deusSha256(m.em), window.deusSha256(m.ph), window.deusSha256(rut)]).then(function (h) {
+      var cuerpo = JSON.stringify({
+        ev: ev, id: id, valor: datos.value, ids: datos.content_ids, contents: datos.contents,
+        em: h[0], ph: h[1], xid: h[2], vid: window.deusVisitante || '',
+        fbp: window.deusCookie('_fbp'), fbc: window.deusCookie('_fbc') || window.deusFbcGuardado(),
+        url: location.href.split('#')[0]
+      });
+      var url = (window.DEUS_API_BASE || '').replace(/\/$/, '') + '/track/meta';
+      if (navigator.sendBeacon) { try { if (navigator.sendBeacon(url, new Blob([cuerpo], { type: 'application/json' }))) return; } catch (e) {} }
+      fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: cuerpo }).catch(function () {});
+    });
+  } catch (e) {}
+};
 var __deusMatch = window.deusLeerMatch();
 if (__deusMatch && !__deusMatch.external_id && window.deusVisitante) __deusMatch = Object.assign({}, __deusMatch, { external_id: window.deusVisitante });
 if (!__deusMatch && window.deusVisitante) __deusMatch = { external_id: window.deusVisitante };
@@ -3587,7 +3631,11 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     btn.disabled = true; btn.textContent = 'Girando…'; inp.readOnly = true;
     evento('ruleta-giro');
     evento('ruleta-giro-' + (origenRuleta || 'pestana'));
-    var pedido = fetch(base + '/ruleta/girar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: correo, origen: origenRuleta || 'pestana' }) })
+    // Con las cookies del anuncio y el id del visitante: el servidor manda el
+    // mismo Lead a Meta (23-dic-2026). El dueño no cuenta.
+    var pedido = fetch(base + '/ruleta/girar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: correo, origen: origenRuleta || 'pestana',
+      fbp: window.deusCookie ? window.deusCookie('_fbp') : '', fbc: (window.deusCookie && window.deusCookie('_fbc')) || (window.deusFbcGuardado ? window.deusFbcGuardado() : ''),
+      vid: window.deusVisitante || '', esOwner: window.deusEsDueno ? window.deusEsDueno() : false }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.premio) { var e = new Error(d.error || 'error'); e.campo = d.campo; throw e; } return d; }); });
     girar(pedido, function (d) {
       var e = leer(); e.estado = 'giro'; e.email = correo; e.codigo = d.codigo; e.premio = d.premio; e.color = d.color; e.vence = d.vence; e.yaGiro = !!d.yaGiro; e.usado = !!d.usado; e.giroEn = Date.now(); delete e.otro; e.sorteo = d.sorteo ? d.sorteo.mes : null;
@@ -5548,15 +5596,20 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             content_type: 'product',
             contents: [{ content_id: id, content_name: nombre, quantity: cantidad, price: precio }]
           });
-          if (!window.fbq) return;
-          fbq('track', 'AddToCart', {
+          const datos = {
             value: precio * cantidad,
             currency: 'CLP',
             content_ids: [id],
             content_name: nombre,
             content_type: 'product',
-            contents: [{ id: id, quantity: cantidad, item_price: precio }]
-          });
+            contents: [{ id: id, quantity: cantidad, item_price: precio }],
+            num_items: cantidad
+          };
+          // El mismo evento también desde el servidor, con el mismo id (Meta cuenta uno).
+          const eventoId = window.deusEventoId('atc');
+          if (window.deusMetaServidor) window.deusMetaServidor('AddToCart', eventoId, datos);
+          if (!window.fbq) return;
+          fbq('track', 'AddToCart', datos, { eventID: eventoId });
         }
         function abrirCheckout(colorForzado, qtyForzada, soloTapones, soloCorreas) {
           checkoutTapones = !!soloTapones;
@@ -5654,7 +5707,14 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           // intentos comparten id y Meta los deduplica: cuenta una persona
           // que ingreso datos de pago, no dos. Se renueva al reabrir.
           nuevoApiEventId();
-          if (window.fbq) fbq('track', 'InitiateCheckout', { value: pxValor, currency: 'CLP', content_name: pxNombre });
+          // Qué se lleva y cuántos (23-dic-2026), con un id para el píxel y el
+          // servidor: Meta cuenta uno y aprende qué color pide cada persona.
+          const pxCant = checkoutSoloCorreas ? 1 : checkoutQty;
+          const datosIC = { value: pxValor * pxCant, currency: 'CLP', content_name: pxNombre, content_ids: [pxId], content_type: 'product',
+            contents: [{ id: pxId, quantity: pxCant, item_price: pxValor }], num_items: pxCant };
+          const idIC = window.deusEventoId('ic');
+          if (window.fbq) fbq('track', 'InitiateCheckout', datosIC, { eventID: idIC });
+          if (window.deusMetaServidor) window.deusMetaServidor('InitiateCheckout', idIC, datosIC);
           if (window.ttq) ttq.track('InitiateCheckout', { value: pxValor, currency: 'CLP', content_type: 'product', content_id: checkoutTapones ? 'tapones' : (checkoutSoloCorreas ? 'correas' : 'deus-band'), content_name: pxNombre });
           if (window.deusTrackCheckout) window.deusTrackCheckout();
           // Embudo del checkout — paso 1: abrió el checkout.
@@ -6603,10 +6663,13 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           const nombre = (partes[0] || '').toLowerCase();
           const apellido = (partes.slice(1).join(' ') || '').toLowerCase();
           let tel = (d.customerPhone || '').replace(/[^\d]/g, '');
-          if (tel.length === 9 && tel.startsWith('9')) tel = '56' + tel;
-          else if (tel.length === 8) tel = '569' + tel;
-          // Meta exige ciudad/región sin tildes ni espacios, en minúscula.
-          const limpiar = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '');
+          if (tel.length === 9) tel = '56' + tel;          // celular (9…) o fijo (2…, 32…)
+          else if (tel.length === 8) tel = '569' + tel;    // celular escrito sin el 9
+          // Comuna y región como las normaliza Meta: en minúscula y sin dígitos,
+          // espacios, paréntesis, puntos ni guiones, pero CON la tilde y la ñ
+          // (23-dic-2026: antes se las borraba y «Ñuñoa» no calzaba con lo que
+          // manda el servidor ni con lo que tiene Meta; ver services/meta-capi.js).
+          const limpiar = s => (s || '').toLowerCase().replace(/[0-9\s().-]/g, '');
           const ciudad = limpiar(selectedShipping?.address?.commune);
           const region = limpiar(selectedShipping?.address?.region);
           const matching = {
@@ -6744,7 +6807,12 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             // Ver nuevoApiEventId(): el backend lo usa como event_id del
             // AddPaymentInfo que manda por la Conversions API, para deduplicar
             // contra el que acaba de emitir el píxel de esta misma página.
-            apiEventId: apiEventId
+            apiEventId: apiEventId,
+            // El mismo id del visitante que usa el píxel (deus-vid) y, si siguió
+            // en Safari, el del navegador de Instagram: el servidor los manda a
+            // Meta con el RUT y así une el anuncio, el carrito y la compra.
+            vid: window.deusVisitante || '',
+            vidOrigen: (function () { try { return sessionStorage.getItem('deus-vid-origen') || ''; } catch (e) { return ''; } })()
           };
         }
         // Lee una cookie por nombre (para _fbp / _fbc del píxel).
@@ -7262,7 +7330,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
               correas: d.correas, soloTapones: d.soloTapones, soloCorreas: d.soloCorreas, codigoPremio: d.codigoPremio, colorPremio: d.colorPremio,
               rescate: rescatePago || {},
               // El clic del anuncio viaja al otro navegador (ahí no está la cookie).
-              fbc: cookieDeus('_fbc') || (window.deusFbcGuardado ? window.deusFbcGuardado() : '')
+              fbc: cookieDeus('_fbc') || (window.deusFbcGuardado ? window.deusFbcGuardado() : ''),
+              // Y quién es para el píxel, para unir sus dos navegadores.
+              vid: window.deusVisitante || ''
             };
             if (!linkPedido) {
               const res = await fetchBackend('/checkout/llevar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ datos: datos }) });
@@ -7307,6 +7377,10 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           // solo si este navegador no tiene uno propio.
           if (d.fbc && window.deusFbcGuardado && !cookieDeus('_fbc') && !window.deusFbcGuardado()) {
             window.deusGuardarFbc(d.fbc); window.deusReponerFbc(d.fbc);
+          }
+          // El id del visitante en el navegador de Instagram: viaja con la compra.
+          if (/^[0-9a-f]{64}$/.test(d.vid || '') && d.vid !== window.deusVisitante) {
+            try { sessionStorage.setItem('deus-vid-origen', d.vid); } catch (e) {}
           }
           reponerPedido(d);
           const dir = d.shippingAddress || {};
@@ -8943,7 +9017,45 @@ function goSlide(i, elegir) {
   // Los círculos marcan el color ELEGIDO, no la foto visible.
   document.querySelectorAll('.cdot').forEach((d,idx) => d.classList.toggle('active', colorOrder[idx]===selectedColor));
   updateStockUI();
+  // Si ya vio el precio, el color al que pasó cuenta como «vio el producto».
+  if (window.deusVioProducto) window.deusVioProducto();
 }
+
+// «Vio el producto» para Meta (ViewContent, 23-dic-2026, pedido del dueño: «que
+// el píxel aprenda al 100»). No existía: Meta sabía quién entraba y quién
+// agregaba al carrito, pero no el paso del medio. Sale cuando la persona lleva 3
+// segundos en la página Y llegó a ver el precio, una vez por color en la visita:
+// si después desliza o toca otro color, ese cuenta aparte (no hay carrusel
+// automático, así que son solo sus gestos). Lleva el color y el precio, y un id
+// para el píxel y el servidor (Meta cuenta uno). El dueño no cuenta.
+window.deusVioProducto = (function () {
+  let tiempo = false, precio = false;
+  const vistos = {};
+  function disparar() {
+    try {
+      if (!tiempo || !precio || window.deusEsDueno()) return;
+      const c = colorOrder[currentSlide];
+      if (!c || vistos[c]) return;
+      vistos[c] = true;
+      try { if (sessionStorage.getItem('deus-vc-' + c)) return; sessionStorage.setItem('deus-vc-' + c, '1'); } catch (e) {}
+      const p = precioBanda();
+      const datos = { value: p, currency: 'CLP', content_ids: [c], content_name: 'DEUS Band', content_type: 'product',
+        contents: [{ id: c, quantity: 1, item_price: p }] };
+      const id = window.deusEventoId('vc');
+      if (window.fbq) fbq('track', 'ViewContent', datos, { eventID: id });
+      window.deusMetaServidor('ViewContent', id, datos);
+    } catch (e) {}
+  }
+  setTimeout(function () { tiempo = true; disparar(); }, 3000);
+  const bloque = document.querySelector('.price-block');
+  if (bloque && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver(function (ents) {
+      if (ents.some(function (en) { return en.isIntersecting; })) { precio = true; io.disconnect(); disparar(); }
+    }, { threshold: 0 });
+    io.observe(bloque);
+  } else precio = true;
+  return disparar;
+})();
 
 // Única vía para cambiar el color del pedido: tocar un círculo.
 function setColor(color, el) {
