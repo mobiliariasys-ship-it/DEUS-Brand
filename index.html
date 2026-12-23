@@ -37,7 +37,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
      en 4G no espere a que baje todo el HTML. Mismos srcset/sizes que la <img>.
      sizes 68vw en celular: con pantallas de 3x elige la de 800 px (77 KB) y no
      la de 1200 (136 KB); a ~340 px de ancho se ve igual de nítida (10-nov-2026). -->
-<link rel="preload" as="image" fetchpriority="high" imagesrcset="img/portada/negra-800.webp?v=15 800w, img/portada/negra-1200.webp?v=15 1200w" imagesizes="(max-width:900px) 68vw, 600px">
+<link rel="preload" as="image" fetchpriority="high" imagesrcset="img/portada/negra-800.webp?v=16 800w, img/portada/negra-1200.webp?v=16 1200w" imagesizes="(max-width:900px) 68vw, 600px">
 <title>DEUS Band Chile — Smartband y Pulsera Inteligente | Sueño, Ritmo Cardíaco y Fitness</title>
 <meta name="description" content="DEUS Band: smartband chilena con monitor de sueño, ritmo cardíaco, HRV y hasta 20 días de batería. Pulsera inteligente sin pantalla para entrenar, dormir y recuperarte mejor. $68.990 con envío a todo Chile en 1-3 días. 3 cuotas sin interés.">
 <meta name="keywords" content="deus band, deusband, smartband chile, smartband sin pantalla, smartwatch sin pantalla, pulsera inteligente, banda inteligente, pulsera de actividad, fitness tracker chile, monitor de sueño, ritmo cardíaco, HRV, banda de recuperación, alternativa whoop, alternativa oura, banda sin suscripción, wearable chile, DEUS Band Chile">
@@ -1710,10 +1710,12 @@ body.sb-on .wa-float{bottom:82px;}
 .slide-w{position:relative;min-width:100%;width:100%;height:100%;overflow:hidden;}
 /* Mientras baja cada foto se ve su mismo fondo (medido en la foto), no el gris
    oscuro: en 4G la gris y la rosada tardan un poco al cambiar de color. */
-/* Mientras baja cada foto se ve su mismo fondo (acero en la negra y la gris
-   desde el 22-nov-2026). La rosada es un color del producto: siempre rosado
-   (la conversión de paleta del 22-nov la había dejado celeste por error). */
-.slide[data-color="negra"]{background:linear-gradient(90deg,#1a1c21,#30333b 50%,#3f444e);}
+/* Mientras baja cada foto se ve su mismo fondo: grafito de su color desde el
+   22-dic-2026; la negra, desde el 23-dic-2026, con la luz celeste glaciar
+   detrás de las bandas (por eso su degradado sube hacia la derecha). La rosada
+   es un color del producto: siempre rosado (la conversión de paleta del 22-nov
+   la había dejado celeste por error). */
+.slide[data-color="negra"]{background:linear-gradient(90deg,#161b22,#202832 30%,#3e5261 50%,#6b90a6 79%,#5c7c90);}
 .slide[data-color="gris"]{background:linear-gradient(90deg,#363a3f,#474b53 50%,#565a62);}
 .slide[data-color="rosada"]{background:linear-gradient(90deg,#2c2830,#3c333d 50%,#4e404a);}
 .sl-arte{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;}
@@ -4453,9 +4455,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
              igual que la foto; las bandas se mecen como péndulos al cambiar
              de color o al tocarlas (ver bandasHero). Se arma al terminar la
              página: no compite con la foto principal. -->
-        <div class="slide-w"><img class="slide" loading="eager" fetchpriority="high" width="600" height="600" sizes="(max-width:900px) 68vw, 600px" srcset="img/portada/negra-800.webp?v=15 800w, img/portada/negra-1200.webp?v=15 1200w" src="img/portada/negra-800.webp?v=15" data-color="negra" alt="DEUS Band negra — smartband de salud color negro"><div class="sl-arte" data-color="negra" aria-hidden="true"></div></div>
-        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/rosada-800.webp?v=15 800w, img/portada/rosada-1200.webp?v=15 1178w" data-src="img/portada/rosada-800.webp?v=15" data-color="rosada" alt="DEUS Band rosada con el dispositivo oro rosa (Gold Rose)"><div class="sl-arte" data-color="rosada" aria-hidden="true"></div></div>
-        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/gris-800.webp?v=15 800w, img/portada/gris-1200.webp?v=15 1200w" data-src="img/portada/gris-800.webp?v=15" data-color="gris" alt="DEUS Band gris"><div class="sl-arte" data-color="gris" aria-hidden="true"></div></div>
+        <div class="slide-w"><img class="slide" loading="eager" fetchpriority="high" width="600" height="600" sizes="(max-width:900px) 68vw, 600px" srcset="img/portada/negra-800.webp?v=16 800w, img/portada/negra-1200.webp?v=16 1200w" src="img/portada/negra-800.webp?v=16" data-color="negra" alt="DEUS Band negra — smartband de salud color negro"><div class="sl-arte" data-color="negra" aria-hidden="true"></div></div>
+        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/rosada-800.webp?v=16 800w, img/portada/rosada-1200.webp?v=16 1178w" data-src="img/portada/rosada-800.webp?v=16" data-color="rosada" alt="DEUS Band rosada con el dispositivo oro rosa (Gold Rose)"><div class="sl-arte" data-color="rosada" aria-hidden="true"></div></div>
+        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/gris-800.webp?v=16 800w, img/portada/gris-1200.webp?v=16 1200w" data-src="img/portada/gris-800.webp?v=16" data-color="gris" alt="DEUS Band gris"><div class="sl-arte" data-color="gris" aria-hidden="true"></div></div>
       </div>
       <div class="slider-dots">
         <span class="sdot active" onclick="goSlide(0,true)"></span>
@@ -4854,7 +4856,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           <div class="checkout-head">
             <div class="checkout-title">Finalizar compra</div>
             <div class="co-prod">
-              <img id="co-prod-img" src="img/thumb-negra.webp?v=5" alt="DEUS Band" width="64" height="64" decoding="async">
+              <img id="co-prod-img" src="img/thumb-negra.webp?v=6" alt="DEUS Band" width="64" height="64" decoding="async">
               <div>
                 <div class="co-prod-name">DEUS Band</div>
                 <!-- Se quitó el selector "Confirma tu color" (los 3 círculos).
@@ -8464,9 +8466,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 // el dispositivo oro rosa «Gold Rose» en vez del negro (pedido del dueño:
 // scripts/dispositivo-oro-rosa.py, que se corre después de recolorear-portada).
 const bandImages = {
-  negra: "img/portada/negra-1200.webp?v=15",
-  gris: "img/portada/gris-1200.webp?v=15",
-  rosada: "img/portada/rosada-1200.webp?v=15",
+  negra: "img/portada/negra-1200.webp?v=16",
+  gris: "img/portada/gris-1200.webp?v=16",
+  rosada: "img/portada/rosada-1200.webp?v=16",
 };
 // Miniaturas para el recuadro de 64x64 del checkout. Antes ahí se usaba la
 // imagen grande (1200x1306, 95 KB) encogida por CSS: se descargaba entera en
@@ -8476,7 +8478,7 @@ const bandThumbs = {
   // acero en la negra y la gris, rosado y oro rosa en la rosada); antes
   // seguían con el fondo gris viejo.
   // ?v=5 (22-dic-2026): la negra y la gris, rehechas desde su portada oscura.
-  negra: "img/thumb-negra.webp?v=5",
+  negra: "img/thumb-negra.webp?v=6",
   gris: "img/thumb-gris.webp?v=5",
   // ?v=5 (22-dic-2026): la rosada, rehecha desde su portada nueva (grafito rosado).
   rosada: "img/thumb-rosada.webp?v=5",
@@ -9007,8 +9009,9 @@ var bandasHero = (function () {
   // ?v=13 (18-dic-2026): los bordes de adentro del marco oro rosa, sin la raya negra.
   // ?v=14 (22-dic-2026): la rosada con las bandas rose gold nuevas sobre grafito rosado (scripts/portada-rosada-gold.py).
   // ?v=15 (22-dic-2026): la negra y la gris sobre grafito de su propio color (scripts/portada-oscura.py).
+  // ?v=16 (23-dic-2026): la negra con una luz celeste glaciar amplia detrás de las bandas (la opción 11 de 14 que eligió el dueño).
   // Las imágenes se cachean 7 días: al cambiarlas se sube el número.
-  function srcset(c, pieza) { var b = 'img/hero-bandas2/' + c + '-' + pieza + '-'; return b + '800.webp?v=15 800w, ' + b + '1200.webp?v=15 1200w'; }
+  function srcset(c, pieza) { var b = 'img/hero-bandas2/' + c + '-' + pieza + '-'; return b + '800.webp?v=16 800w, ' + b + '1200.webp?v=16 1200w'; }
   function pct(n) { return (n * 100).toFixed(3) + '%'; }
   function armar(c) {
     if (quieto || armadas[c] || !BANDAS_HERO[c]) return armadas[c];

@@ -200,7 +200,9 @@ test('fotos principales: grafito de su color con textos claros, y la versión de
   // Desde el 22-dic-2026 las tres van sobre grafito de su propio color con los
   // textos claros: la negra y la gris con scripts/portada-oscura.py (que parte
   // de la variante 'acero' de scripts/recolorear-portada.py) y la rosada, con las
-  // bandas rose gold, con scripts/portada-rosada-gold.py. Se cachean una
+  // bandas rose gold, con scripts/portada-rosada-gold.py. Desde el 23-dic-2026
+  // la negra lleva además una luz celeste glaciar amplia detrás de las bandas
+  // (en el celular la banda negra se perdía en el fondo). Se cachean una
   // semana: al cambiarlas se sube ?v=N, el mismo en las fotos y en la capa de
   // las bandas que se mecen (si no, se mezclaría una foto vieja con el fondo
   // nuevo de las bandas).
@@ -222,9 +224,11 @@ test('fotos principales: grafito de su color con textos claros, y la versión de
   assert.match(HTML, /\.sdot\.active\{background:#414756;/);
   assert.ok(!HTML.includes("toggle('foto-clara'"), 'ya no cambian según la foto');
   // Mientras baja, cada foto muestra su fondo: grafito del color de su banda.
-  assert.match(HTML, /\.slide\[data-color="negra"\]\{background:linear-gradient\(90deg,#1a1c21,#30333b 50%,#3f444e\);\}/);
+  assert.match(HTML, /\.slide\[data-color="negra"\]\{background:linear-gradient\(90deg,#161b22,#202832 30%,#3e5261 50%,#6b90a6 79%,#5c7c90\);\}/);
   assert.match(HTML, /\.slide\[data-color="gris"\]\{background:linear-gradient\(90deg,#363a3f,#474b53 50%,#565a62\);\}/);
-  for (const c of ['negra', 'gris']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'scripts', 'portada-oscura.py')) && new RegExp(`${c}: "img/thumb-${c}\\.webp\\?v=5"`).test(HTML), `miniatura de la ${c} al día`);
+  // La miniatura sube de versión cuando cambia su foto (la negra, el 23-dic-2026).
+  for (const [c, v] of [['negra', 6], ['gris', 5]]) assert.ok(fs.existsSync(path.join(__dirname, '..', 'scripts', 'portada-oscura.py')) && new RegExp(`${c}: "img/thumb-${c}\\.webp\\?v=${v}"`).test(HTML), `miniatura de la ${c} al día`);
+  assert.match(HTML, /id="co-prod-img" src="img\/thumb-negra\.webp\?v=6"/, 'la miniatura del checkout también');
   assert.match(HTML, /\.slide\[data-color="rosada"\]\{background:linear-gradient\(90deg,#2c2830,#3c333d 50%,#4e404a\);\}/);
   // Las tres son oscuras: los puntitos van sobre una pastilla clara para verse.
   assert.match(HTML, /\.slider-dots\{[^}]*background:rgba\(255,255,255,\.62\)/);

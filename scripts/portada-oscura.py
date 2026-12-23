@@ -6,14 +6,17 @@ los dos colores en su propio color»).
 La rosada pasó a grafito rosado (scripts/portada-rosada-gold.py). Este script
 hace lo mismo con las otras dos, por capas:
   - fondo: grafito negro para la negra y grafito gris para la gris, con un
-    brillo suave detrás de las bandas para que se despeguen del fondo;
+    brillo suave detrás de las bandas para que se despeguen del fondo (desde el
+    23-dic-2026 la negra lleva una luz celeste glaciar amplia: en el celular la
+    banda negra se perdía en el grafito casi negro);
   - textos e íconos: los de la foto original, pintados claros;
   - bandas: las mismas recortadas de hoy (img/hero-bandas2), en el mismo lugar
     (BANDAS_HERO de index.html), con el borde limpio (sin el claro del fondo
     viejo) y la sombra que les pone la web.
 Escribe img/portada/{c}-{800,1200}.webp, img/hero-bandas2/{c}-{fondo,silicona,
-nylon}-{800,1200}.webp e img/thumb-{c}.webp. Las bandas no cambian de lugar,
-así que BANDAS_HERO queda igual.
+nylon}-{800,1200}.webp e img/thumb-{c}.webp (los recortes de las bandas solo si
+la salida es otra carpeta: en img ya están limpios). Las bandas no cambian de
+lugar, así que BANDAS_HERO queda igual.
 
 Uso (desde la raíz del repo):
     python3 scripts/portada-oscura.py [negra|gris ...] [salida]
@@ -39,8 +42,13 @@ ORIGINALES = {'negra': 'img/img-afadcb86.webp', 'gris': 'img/img-80cd4240.webp'}
 # bandas, texto, sombra). La sombra es la misma que les pone la web al mecerse
 # (.sl-banda img en index.html).
 VARIANTES = {
-    # Grafito negro: casi negro, frío como la tienda (#262a33).
-    'negra': dict(izq=(26, 28, 33), der=(50, 54, 62), halo=(112, 120, 134), halo_k=0.50,
+    # Grafito con luz glaciar (23-dic-2026, la opción 11 de 14 que eligió el
+    # dueño: «se ve muy oscuro el fondo y se pierden las bandas»). Los textos
+    # siguen sobre el lado oscuro y detrás de las bandas va una luz amplia del
+    # celeste de la tienda (#9dd7f4), para que la banda negra se despegue.
+    # Antes (22-dic): izq=(26, 28, 33), der=(50, 54, 62), halo=(112, 120, 134), halo_k=0.50.
+    'negra': dict(izq=(22, 27, 35), der=(40, 50, 64), halo=(157, 215, 244), halo_k=0.70,
+                  halo_x=0.79, halo_y=0.45, halo_rx=0.36, halo_ry=0.85, halo_caida=1.3,
                   texto=(242, 244, 248), sombra=(4, 5, 8), sombra_a=0.45, luces=0),
     # Grafito gris: un gris acero más claro que la negra, sin llegar al gris
     # del nylon (si no, la banda gris se perdería en el fondo).
@@ -79,6 +87,11 @@ def procesar(c, conf, salida):
         k = conf[pieza]
         im = im.resize((round(k['w'] * W), round(k['h'] * H)), Image.LANCZOS)
         capa.alpha_composite(im, (round(k['x'] * W), extra + round(k['y'] * H)))
+        # Los recortes quedaron limpios el 22-dic-2026: si la salida es la misma
+        # carpeta de donde se leen (img), no se vuelven a guardar, porque cada
+        # pasada por WEBP con pérdida les quitaría un poco de calidad.
+        if os.path.abspath(f'{salida}/hero-bandas2') == os.path.abspath('img/hero-bandas2'):
+            continue
         im.save(f'{salida}/hero-bandas2/{c}-{pieza}-1200.webp', 'WEBP', quality=86, method=6)
         im.resize((max(1, round(im.width * 800 / W)), max(1, round(im.height * 800 / W))), Image.LANCZOS).save(
             f'{salida}/hero-bandas2/{c}-{pieza}-800.webp', 'WEBP', quality=86, method=6)

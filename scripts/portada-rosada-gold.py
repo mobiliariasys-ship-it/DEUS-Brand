@@ -115,8 +115,11 @@ def fondo(H, W, v, semilla=7):
     f = (t * t * (3 - 2 * t))[..., None]
     out = np.array(v['izq'], float) * (1 - f) + np.array(v['der'], float) * f
     # Halo más claro detrás de las bandas (difuminado, alargado en vertical).
-    d = ((x - 0.77) / 0.30) ** 2 + ((y - 0.42) / 0.62) ** 2
-    halo = (np.exp(-d * 1.6) * v['halo_k'])[..., None]
+    # Centro, tamaño y caída se pueden cambiar por variante (la negra, desde el
+    # 23-dic-2026, lleva una luz glaciar más amplia); si no, los de siempre.
+    d = (((x - v.get('halo_x', 0.77)) / v.get('halo_rx', 0.30)) ** 2
+         + ((y - v.get('halo_y', 0.42)) / v.get('halo_ry', 0.62)) ** 2)
+    halo = (np.exp(-d * v.get('halo_caida', 1.6)) * v['halo_k'])[..., None]
     out = out * (1 - halo) + np.array(v['halo'], float) * halo
     # Sombra suave abajo para dar piso.
     out *= (1 - 0.18 * np.clip((y - 0.55) / 0.45, 0, 1) ** 1.5)[..., None]
