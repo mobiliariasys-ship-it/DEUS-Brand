@@ -2727,6 +2727,11 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 .rl-tit3{display:block;font-size:min(24px,6vw);color:#ececf1;margin-top:8px;white-space:nowrap;}
 .rl-kick{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:#ff8fbf;font-weight:800;margin:2px 0 8px;}
 .rl-gan{font-size:11px;color:#a9a9b0;margin:-4px 0 8px;}
+.rl-kick-cd{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px 8px;}
+.rl-cd{display:inline-flex;gap:4px;letter-spacing:.6px;}
+.rl-cd i{font-style:normal;display:inline-flex;align-items:baseline;gap:1px;padding:3px 5px 2px;border-radius:6px;border:1px solid rgba(255,143,191,.4);background:rgba(255,255,255,.06);line-height:1;}
+.rl-cd b{font-family:'Bebas Neue',sans-serif;font-size:16px;font-weight:400;letter-spacing:.6px;color:#fff;font-variant-numeric:tabular-nums;min-width:15px;text-align:center;}
+html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
 .rl-gan:empty{display:none;}
 @media (max-width:359px){.rl-card.inicio .rl-tit{font-size:33px;}.rl-tit2{gap:4px;font-size:7vw;}.rl-banda{height:44px;}.rl-tit-dos .rl-tit2{gap:4px;}.rl-tit-dos .rl-banda{height:36px;margin:-8px 0 -6px;}}
 /* resultado */
@@ -2936,16 +2941,46 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // (hora de Chile). El ganador lo elige el servidor cuando termina el mes
   // (ver services/ruleta.js); acá solo se avisa. Bases: bases-sorteo.html.
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-  function mesActual() {
+  // t opcional (ms): el mes de ese instante; sin t, el de ahora.
+  function mesActual(t) {
+    var cuando = t ? new Date(t) : new Date();
     try {
       var y = '', m = '';
-      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit' }).formatToParts(new Date())
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit' }).formatToParts(cuando)
         .forEach(function (x) { if (x.type === 'year') y = x.value; if (x.type === 'month') m = x.value; });
       if (y && m) return y + '-' + m;
     } catch (e) {}
-    var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    return cuando.getFullYear() + '-' + String(cuando.getMonth() + 1).padStart(2, '0');
   }
   function nombreMes(mes) { return MESES[Number(String(mes || '').slice(5, 7)) - 1] || ''; }
+
+  // ── Contador del sorteo (pedido del dueño, 23-dic-2026: «un contador en la ruleta para que
+  // sea como una urgencia participar»). Cuenta hasta el cierre real del sorteo del mes: la
+  // medianoche del 1 del mes siguiente en Chile (las bases: un sorteo por mes calendario, hora
+  // de Chile). Al llegar a cero pasa solo al mes nuevo. Va en la línea «Sorteo de …», bajo el
+  // título, para no alargar la ruleta en el celular; el último día dice «Último día».
+  function finSorteo(t) {
+    var mes = mesActual(t), y = +mes.slice(0, 4), m = +mes.slice(5, 7);
+    var sig = m === 12 ? (y + 1) + '-01' : y + '-' + String(m + 1).padStart(2, '0');
+    // La medianoche de Chile cae a las 03:00 UTC en verano (UTC-3) y a las 04:00 en invierno (UTC-4).
+    var f = Date.UTC(+sig.slice(0, 4), +sig.slice(5, 7) - 1, 1, 3);
+    return mesActual(f) === sig ? f : f + 3600e3;
+  }
+  function dosCifras(n) { return (n < 10 ? '0' : '') + n; }
+  function htmlCuentaSorteo() {
+    var ahora = Date.now(), seg = Math.max(0, Math.floor((finSorteo(ahora) - ahora) / 1000));
+    var d = Math.floor(seg / 86400), h = Math.floor(seg % 86400 / 3600), mi = Math.floor(seg % 3600 / 60), se = seg % 60;
+    return '<div class="rl-kick rl-kick-cd' + (d ? '' : ' ultimo') + '"><span>' + (d ? 'Sorteo de ' : 'Último día · sorteo de ') + nombreMes(mesActual(ahora)) + ' · cierra en</span>' +
+      '<span class="rl-cd" id="rl-cd" role="timer">' + (d ? '<i><b>' + dosCifras(d) + '</b>d</i>' : '') +
+      '<i><b>' + dosCifras(h) + '</b>h</i><i><b>' + dosCifras(mi) + '</b>m</i><i><b>' + dosCifras(se) + '</b>s</i></span></div>';
+  }
+  var relojSorteo = 0;
+  function moverCuentaSorteo() {
+    var el = document.getElementById('rl-cd'), linea = el && el.parentNode;
+    if (!linea) { clearInterval(relojSorteo); relojSorteo = 0; return; }
+    var tmp = document.createElement('div'); tmp.innerHTML = htmlCuentaSorteo();
+    linea.parentNode.replaceChild(tmp.firstChild, linea);
+  }
   var BASES = '<a href="/bases-sorteo.html" target="_blank" rel="noopener">Bases del sorteo</a>';
   // Último ganador (correo tapado), para que se vea que el sorteo es real.
   var ultimoGanador = null;
@@ -3291,7 +3326,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad' : '🎁 Un premio por visitarnos') + '</span>' +
       '<div class="rl-tit rl-tit-dos"><span class="rl-tit2"><span>Gana una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp" width="33" height="52" alt="" aria-hidden="true" decoding="async"></span>' +
       '<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +
-      '<div class="rl-kick">Sorteo de ' + nombreMes(mesActual()) + '</div>' +
+      htmlCuentaSorteo() +
       '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>' +
       '<p class="rl-sub">' + (segunda === true
         ? 'Tienes otra oportunidad: <b>premio seguro</b> para usar ahora en tu compra y quedas participando en el sorteo.'
@@ -3303,6 +3338,7 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
       '<button type="button" class="rl-no" id="rl-no">No, gracias</button>' +
       '<div class="rl-fino">Todos los gajos son premio · Un giro por persona · ' + BASES + '</div>');
     card.classList.add('inicio');
+    if (!relojSorteo) relojSorteo = setInterval(moverCuentaSorteo, 1000);
     card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
     // Despierta el servidor mientras la persona escribe su correo (si estaba
     // dormido, el giro igual termina en 3 segundos) y de paso trae el último
