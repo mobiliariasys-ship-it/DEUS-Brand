@@ -259,12 +259,77 @@ function historial(dias, cal, n = 14) {
   return out;
 }
 
+// ── Aprende de sus errores (pedido del dueño, 23-dic-2026: «que se vaya retroalimentando») ──
+// Los días para aprender: lo que proyectó para cada día antes de que empezara, contra lo que se
+// vendió. Primero los días reales (lo que el servidor guardó al empezar cada día, sin su propia
+// corrección: services/proyeccion-registro.js) y, para los días que no estén, la prueba hacia
+// atrás. Los últimos 21: a medida que pasan los días, los reales reemplazan a la prueba.
+function diasParaAprender(hist, reales) {
+  const porFecha = new Map(hist.map(h => [h.fecha, { fecha: h.fecha, real: h.real, base: h.proyectado, de: 'prueba' }]));
+  for (const x of Array.isArray(reales) ? reales : []) {
+    if (x && x.fecha && num(x.base) > 0 && x.real != null && Number.isFinite(Number(x.real))) {
+      porFecha.set(x.fecha, { fecha: x.fecha, real: num(x.real), base: num(x.base), de: 'real' });
+    }
+  }
+  return [...porFecha.values()].sort((a, b) => (a.fecha < b.fecha ? -1 : 1)).slice(-21);
+}
+// El sesgo: la mediana de lo vendido contra lo proyectado (un día de locura no lo arrastra),
+// empujada hacia «sin sesgo» cuando hay pocos días.
+function sesgoDe(lista) {
+  if (lista.length < 4) return 1;
+  return Math.exp(cuantil(lista.map(d => Math.log((d.real + 1) / (d.base + 1))), 0.5) * lista.length / (lista.length + 6));
+}
+// Antes de corregirse se prueba a sí mismo: rehace cada día con el sesgo que conocía hasta el
+// día anterior, con 0%, 25%, 50%, 75% y 100% de la corrección, y usa la que más acierta. Si
+// corregirse no habría ayudado (por más de media venta en total), no se corrige.
+const FUERZAS = [0, 0.25, 0.5, 0.75, 1];
+function aprenderNivel(dias) {
+  const base = dias.reduce((t, d) => t + Math.max(d.real, 1), 0);
+  const errores = FUERZAS.map(f => dias.reduce((t, d, i) => t + Math.abs(d.real - d.base * Math.pow(sesgoDe(dias.slice(0, i)), f)), 0));
+  const iMin = errores.indexOf(Math.min(...errores));
+  const mejor = errores[iMin] < errores[0] - 0.5 ? iMin : 0;
+  const sesgo = sesgoDe(dias);
+  return {
+    mult: entre(Math.pow(sesgo, FUERZAS[mejor]), 0.8, 1.25), sesgo, fuerza: FUERZAS[mejor], dias: dias.length,
+    reales: dias.filter(d => d.de === 'real').length,
+    vendido: dias.reduce((t, d) => t + d.real, 0), proyectado: dias.reduce((t, d) => t + d.base, 0),
+    efectividadSin: base ? Math.max(0, 1 - errores[0] / base) : null,
+    efectividadCon: base ? Math.max(0, 1 - errores[mejor] / base) : null,
+  };
+}
+// Cuánto creerle al ritmo del día: con lo que guardó a mediodía y a las 6 de la tarde (lo que
+// llevaba, lo que esperaba para el resto del día y el ritmo), rehace esas proyecciones
+// creyéndole al ritmo la mitad, 3/4, lo mismo, 1,5 o 2 veces, y se queda con la que más acierta
+// (con 6 tomas o más, y si mejora por más de media venta; si no, lo mismo de siempre).
+const CREER_RITMO = [0.5, 0.75, 1, 1.5, 2];
+function aprenderRitmo(tomas) {
+  const lista = (Array.isArray(tomas) ? tomas : [])
+    .filter(x => x && ['real', 'llevaba', 'resto', 'ritmo', 'av'].every(k => x[k] != null && Number.isFinite(Number(x[k]))));
+  const proy = (x, k) => num(x.llevaba) + num(x.resto) * Math.pow(num(x.ritmo), Math.min(1, num(x.av) * k));
+  const errores = CREER_RITMO.map(k => lista.reduce((t, x) => t + Math.abs(num(x.real) - proy(x, k)), 0));
+  const iMin = errores.indexOf(Math.min(...errores));
+  const mejor = lista.length >= 6 && errores[iMin] < errores[2] - 0.5 ? iMin : 2;
+  return { k: CREER_RITMO[mejor], tomas: lista.length, errorSin: errores[2], errorCon: errores[mejor] };
+}
+
 function rangoDesde(hist) {
   const r = hist.map(h => Math.log((h.real + 1) / (h.proyectado + 1)));
   if (r.length < 5) return { bajo: 0.7, alto: 1.35, de: 'por defecto' };
   return { bajo: entre(Math.exp(cuantil(r, 0.15)), 0.4, 1), alto: entre(Math.exp(cuantil(r, 0.85)), 1, 2.5), de: r.length + ' días' };
 }
 
+function textoAprende(n) {
+  const de = n.reales ? ' (' + n.reales + (n.reales === 1 ? ' día real' : ' días reales') + (n.reales < n.dias ? ', el resto de la prueba hacia atrás' : '') + ')'
+    : ' (de la prueba hacia atrás; desde mañana entran los días reales)';
+  const dif = n.proyectado > 0 ? n.vendido / n.proyectado - 1 : 0;
+  let t = 'En los últimos ' + n.dias + ' días proyectó ' + String(redondear(n.proyectado, 0)) + ' ventas y se vendieron ' + n.vendido + de + ': ' +
+    (Math.abs(dif) < 0.03 ? 'casi justo' : (dif > 0 ? 'se quedó corto ' : 'se pasó ') + Math.round(Math.abs(dif) * 100) + '%') +
+    '; en un día típico, ' + (Math.abs(n.sesgo - 1) < 0.01 ? 'sin sesgo' : pctSigno(n.sesgo)) + '. ';
+  t += n.fuerza > 0
+    ? 'Probó corregirse con lo que sabía cada día y así acertaba más (' + pct(n.efectividadSin, 0) + ' → ' + pct(n.efectividadCon, 0) + '): corrige ' + pctSigno(n.mult) + '.'
+    : 'Probó corregirse con lo que sabía cada día y no acertaba más (' + pct(n.efectividadSin, 0) + '), así que hoy no corrige: lo vuelve a probar cada día.';
+  return t;
+}
 function pesos(x) { return (x < 0 ? '−' : '') + '$' + Math.round(Math.abs(x)).toLocaleString('es-CL'); }
 function signo(x, d = 1) { const v = redondear(x, d); return (v > 0 ? '+' : v < 0 ? '−' : '') + String(Math.abs(v)).replace('.', ','); }
 function pct(x, d = 1) { return (x * 100).toFixed(d).replace('.', ',') + '%'; }
@@ -319,7 +384,13 @@ function calcular(datos) {
   for (const d of base) d.ef = cal ? efectoDelDia(cal, d.fecha) : 1;
   const m = ajustar(base, cal);
   const hist = historial(base, cal, 14);
-  const rango = rangoDesde(hist);
+  // Lo que aprende de sus errores: el nivel (con su propia prueba), cuánto creerle al ritmo del
+  // día y el ancho del rango (de cuánto se equivocó esos mismos días, ya corregido).
+  const aprender = datos.aprender || {};
+  const paraAprender = diasParaAprender(hist, aprender.nivel);
+  const nivel = aprenderNivel(paraAprender);
+  const creerRitmo = aprenderRitmo(aprender.ritmo);
+  const rango = rangoDesde(paraAprender.map(d => ({ real: d.real, proyectado: d.base * nivel.mult })));
   for (const h of hist) { h.min = Math.floor(h.proyectado * rango.bajo); h.max = Math.ceil(h.proyectado * rango.alto); }
   const conVentas = hist.filter(h => h.real > 0);
   const precision = {
@@ -399,6 +470,9 @@ function calcular(datos) {
       supuesto: redondear(g.prior, 3), aprendido: redondear(g.mult, 3), diasConDatos: g.dias },
     predecir(m, { gasto: gastoDia, conv: convHoy, dia: multAcum, rinde }));
   }
+  if (paraAprender.length >= 4) {
+    paso({ clave: 'aprende', icono: '🔁', nombre: 'Aprende de sus errores', detalle: textoAprende(nivel) }, previo * nivel.mult);
+  }
   const previa = previo;
   // Intención de compra: checkouts abiertos hoy contra los que esas visitas suelen abrir.
   // Adelanta las ventas de las próximas horas (y si hay checkouts y no ventas, algo falla).
@@ -413,9 +487,11 @@ function calcular(datos) {
   paso({ clave: 'intencion', icono: '🧺', nombre: 'Intención de compra hoy',
     detalle: ckAhora + ' checkouts abiertos con ' + sesionesAhora + ' visitas; lo normal serían ~' + String(redondear(ckEsperados, 1)).replace('.', ',') + '.' },
     previa - restoBase + restoCk);
-  const resto = restoCk * Math.pow(ritmo, avVentas);
+  const resto = restoCk * Math.pow(ritmo, Math.min(1, avVentas * creerRitmo.k));
   let ventas = paso({ clave: 'ritmo', icono: '⏱️', nombre: 'Ritmo de hoy',
-    detalle: 'Llevas ' + pedidosAhora + ' y a esta hora se suele llevar ' + String(redondear(esperadasAhora, 1)).replace('.', ',') + '.' }, pedidosAhora + resto);
+    detalle: 'Llevas ' + pedidosAhora + ' y a esta hora se suele llevar ' + String(redondear(esperadasAhora, 1)).replace('.', ',') + '.' +
+      (creerRitmo.k !== 1 ? ' De ' + creerRitmo.tomas + ' tomas guardadas a mediodía y a las 6 aprendió que le conviene creerle ' + (creerRitmo.k > 1 ? 'más' : 'menos') + ' al ritmo del día (×' + String(creerRitmo.k).replace('.', ',') + ').' : '') },
+    pedidosAhora + resto);
   let minV = Math.max(pedidosAhora, Math.floor(pedidosAhora + resto * rango.bajo - 0.5 * Math.sqrt(resto)));
   let maxV = Math.ceil(pedidosAhora + resto * rango.alto + 0.5 * Math.sqrt(resto));
   // Tope: el stock que queda (en pedidos).
@@ -439,11 +515,11 @@ function calcular(datos) {
     const c = cal ? cal.delDia(fecha) : { grupos: [], mult: 1 };
     const dow = m.dias[diaSemana(fecha)], mult = dow * c.mult;
     const rindeF = Math.pow(m.tendencia, 0.5);
-    const v = predecir(m, { gasto: g7, conv: m.conv14, dia: mult, rinde: rindeF });
+    const v = predecir(m, { gasto: g7, conv: m.conv14, dia: mult, rinde: rindeF }) * nivel.mult;
     acumulado += v;
     // ¿Conviene otro gasto ese día? Se prueba la mitad, 3/4 y 1,25 veces el de siempre.
     const opciones = [0.5, 0.75, 1, 1.25].map(f => {
-      const g = Math.round(g7 * f / 1000) * 1000, vv = predecir(m, { gasto: g, conv: m.conv14, dia: mult, rinde: rindeF });
+      const g = Math.round(g7 * f / 1000) * 1000, vv = predecir(m, { gasto: g, conv: m.conv14, dia: mult, rinde: rindeF }) * nivel.mult;
       return { gasto: g, ventas: vv, utilidad: utilidadDe(vv, g), conDatos: g >= gMin * 0.85 && g <= gMax * 1.15 };
     });
     const actual = opciones[2], mejor = opciones.reduce((x, y) => (y.utilidad > x.utilidad ? y : x));
@@ -475,18 +551,18 @@ function calcular(datos) {
   // Sin redondear: el panel recalcula con esto al mover el simulador (b redondeado a 3
   // decimales ya movía la utilidad en ~$1.000).
   const params = { otras: m.otras, metaProm: m.metaProm, a: m.trafico ? m.trafico.a : null, b: m.trafico ? m.trafico.b : null,
-    conv: m.conv14, margen, iva: costos.iva };
+    conv: m.conv14 * nivel.mult, margen, iva: costos.iva };
   const tope = Math.max(2 * m.gasto14, gMax * 1.3, 10000);
   const puntos = [];
   for (let i = 0; i <= 12; i++) {
     const g = Math.round((tope * i) / 12 / 1000) * 1000;
-    const v = predecir(m, { gasto: g, conv: m.conv14, dia: 1, rinde: 1 });
+    const v = predecir(m, { gasto: g, conv: m.conv14 * nivel.mult, dia: 1, rinde: 1 });
     puntos.push({ gasto: g, ventas: redondear(v, 1), utilidad: Math.round(utilidadDe(v, g)), conDatos: g >= gMin * 0.85 && g <= gMax * 1.15 });
   }
   // Qué cambia con $10.000 más (sin IVA) desde el gasto típico. No hay «gasto óptimo»: fuera
   // de lo que ya se probó los datos no dicen nada, y el simulador lo marca (conDatos: false).
-  const v0 = predecir(m, { gasto: m.gasto14, conv: m.conv14, dia: 1, rinde: 1 });
-  const v1 = predecir(m, { gasto: m.gasto14 + 10000, conv: m.conv14, dia: 1, rinde: 1 });
+  const v0 = predecir(m, { gasto: m.gasto14, conv: m.conv14 * nivel.mult, dia: 1, rinde: 1 });
+  const v1 = predecir(m, { gasto: m.gasto14 + 10000, conv: m.conv14 * nivel.mult, dia: 1, rinde: 1 });
   const porCada10mil = { ventas: redondear(v1 - v0, 2), utilidad: Math.round(utilidadDe(v1, m.gasto14 + 10000) - utilidadDe(v0, m.gasto14)) };
   const costoPorVentaExtra = v1 > v0 ? Math.round((10000 * (1 + costos.iva)) / (v1 - v0)) : null;
 
@@ -506,6 +582,9 @@ function calcular(datos) {
       gastoEstimado: Math.round(gastoDia), diaTipico: redondear(tipico, 1), sinRitmo: redondear(previa, 1),
       efectoFechas: redondear(calHoy.mult, 3), fechas: calHoy.grupos.map(g => ({ icono: g.icono, nombre: g.nombre, efecto: redondear(g.mult - 1, 3) })),
       avanceDelDia: redondear(avVentas, 3),
+      // Para el registro: con esto, mañana se puede ver cuánto se equivocó sin su corrección y
+      // rehacer el ritmo creyéndole más o menos (services/proyeccion-registro.js).
+      piezas: { previa: redondear(previa, 3), correccion: redondear(nivel.mult, 4), av: redondear(avVentas, 4), resto: redondear(restoCk, 3), ritmo: redondear(ritmo, 4) },
     },
     factores,
     proximos7: { dias: proximos, ventas: redondear(acumulado, 1), gastoPorDia: Math.round(g7) },
@@ -514,6 +593,14 @@ function calcular(datos) {
       efectividad: precision.efectividad == null ? null : redondear(precision.efectividad, 3) },
     simulador: { puntos, porCada10mil, costoPorVentaExtra, params, gastoMinProbado: Math.round(gMin), gastoMaxProbado: Math.round(gMax), gastoTipico: Math.round(m.gasto14) },
     calendario: { aprendido, diasUsados: cal ? cal.diasUsados : 0, desde: cal ? cal.desde : null },
+    aprende: {
+      nivel: { correccion: redondear(nivel.mult, 3), sesgo: redondear(nivel.sesgo, 3), fuerza: nivel.fuerza, dias: nivel.dias, diasReales: nivel.reales,
+        vendido: nivel.vendido, proyectado: redondear(nivel.proyectado, 1),
+        efectividadSin: nivel.efectividadSin == null ? null : redondear(nivel.efectividadSin, 3),
+        efectividadCon: nivel.efectividadCon == null ? null : redondear(nivel.efectividadCon, 3) },
+      ritmo: { creerle: creerRitmo.k, tomas: creerRitmo.tomas },
+      rango: { bajo: redondear(rango.bajo, 3), alto: redondear(rango.alto, 3), de: rango.de },
+    },
     avisos,
     modelo: {
       diasUsados: base.length, desde: base[0].fecha, hasta: base[base.length - 1].fecha,
@@ -528,4 +615,4 @@ function calcular(datos) {
   };
 }
 
-module.exports = { calcular, avanceDelDia, ajustarTrafico, aprenderCalendario, NOMBRES_DIA, DIA_MS };
+module.exports = { calcular, avanceDelDia, ajustarTrafico, aprenderCalendario, aprenderNivel, aprenderRitmo, diasParaAprender, NOMBRES_DIA, DIA_MS };

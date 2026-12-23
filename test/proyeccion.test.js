@@ -88,8 +88,8 @@ test('el ritmo de hoy mueve la proyección y aparece como factor', () => {
   assert.match(ritmo.detalle, /Llevas 8/);
   // Los factores de siempre más los de las fechas de ese día, ordenados por cuánto pesan.
   const claves = rapido.factores.map(f => f.clave);
-  for (const k of ['anuncios', 'conversion', 'dia', 'gasto', 'intencion', 'ritmo', 'tendencia']) assert.ok(claves.includes(k), k);
-  for (const k of claves) assert.ok(['anuncios', 'conversion', 'dia', 'gasto', 'intencion', 'ritmo', 'tendencia'].includes(k) || k.startsWith('fecha:'), k);
+  for (const k of ['anuncios', 'aprende', 'conversion', 'dia', 'gasto', 'intencion', 'ritmo', 'tendencia']) assert.ok(claves.includes(k), k);
+  for (const k of claves) assert.ok(['anuncios', 'aprende', 'conversion', 'dia', 'gasto', 'intencion', 'ritmo', 'tendencia'].includes(k) || k.startsWith('fecha:'), k);
   for (let i = 1; i < rapido.factores.length; i++) assert.ok(Math.abs(rapido.factores[i - 1].efecto) >= Math.abs(rapido.factores[i].efecto));
   // La suma de los efectos lleva del día típico a la proyección.
   const suma = rapido.factores.reduce((s, f) => s + f.efecto, 0);
@@ -554,4 +554,94 @@ test('panel: la efectividad arriba de la tarjeta, con días reales o, mientras t
   assert.match(h, /<span class="f">mar 22-dic<\/span><span>proyectó ≈ 8 <small>6–12<\/small><\/span><span>vendiste <b>7<\/b><\/span><span class="e">86%<\/span>/);
   assert.match(h, /Prueba con los 14 días anteriores: \d+% de efectividad/);
   assert.match(h, /Efectividad = 100% menos el error/);
+  // Cómo se retroalimenta, en palabras.
+  assert.match(h, /🔁 <b>Se retroalimenta:<\/b> cada día compara lo que proyectó con lo que vendiste \(\d+ días, por ahora de la prueba\) y prueba si corregirse le sube la efectividad: (corrige [+−]\d+% porque así acertaba más|hoy no se corrige)/);
+  assert.match(h, /Desde 6 tomas de mediodía y las 6 aprende cuánto creerle al ritmo del día \(van 0\)\. El rango sale de cuánto se equivocó esos mismos días\./);
+});
+
+// ── Se retroalimenta: aprende de sus errores (pedido del dueño, 23-dic-2026) ──
+
+test('aprende de sus errores: si siempre se queda corto, se corrige; si corregirse no ayuda, no', () => {
+  const dia = i => iso(Date.parse('2026-12-01T00:00:00Z') + i * 86400000);
+  // Siempre vende 40% más de lo que proyecta: se corrige hacia arriba (con tope de +25%).
+  const corto = Array.from({ length: 21 }, (_, i) => ({ fecha: dia(i), real: 7 + (i % 3), base: 5 + (i % 3) * 0.7 }));
+  const a = P.aprenderNivel(corto);
+  assert.ok(a.fuerza > 0, JSON.stringify(a));
+  assert.ok(a.mult > 1.15 && a.mult <= 1.25, String(a.mult));
+  assert.ok(a.efectividadCon > a.efectividadSin);
+  // Erra para los dos lados sin sesgo: corregirse no habría ayudado y no se corrige.
+  const parejo = Array.from({ length: 21 }, (_, i) => ({ fecha: dia(i), real: i % 2 ? 9 : 3, base: 6 }));
+  const b = P.aprenderNivel(parejo);
+  assert.strictEqual(b.fuerza, 0);
+  assert.strictEqual(b.mult, 1);
+  // Un solo día de locura no lo arrastra (la mediana).
+  const loco = Array.from({ length: 21 }, (_, i) => ({ fecha: dia(i), real: i === 10 ? 40 : 6, base: 6 }));
+  assert.strictEqual(P.aprenderNivel(loco).mult, 1);
+});
+
+test('aprende de sus errores: los días reales reemplazan a la prueba hacia atrás', () => {
+  const hist = [{ fecha: '2026-12-20', real: 8, proyectado: 6 }, { fecha: '2026-12-21', real: 5, proyectado: 7 }];
+  const dias = P.diasParaAprender(hist, [{ fecha: '2026-12-21', real: 5, base: 5.5 }, { fecha: '2026-12-22', real: 9, base: 8 }, { fecha: 'x', base: 0, real: 3 }]);
+  assert.deepStrictEqual(dias.map(d => d.fecha + ':' + d.de + ':' + d.base), ['2026-12-20:prueba:6', '2026-12-21:real:5.5', '2026-12-22:real:8']);
+  const muchos = Array.from({ length: 30 }, (_, i) => ({ fecha: iso(Date.parse('2026-11-01T00:00:00Z') + i * 86400000), real: 5, proyectado: 5 }));
+  assert.strictEqual(P.diasParaAprender(muchos, []).length, 21, 'solo los últimos 21');
+});
+
+test('aprende cuánto creerle al ritmo del día con lo guardado a mediodía y a las 6', () => {
+  // De verdad convenía creerle el doble: lo aprende con 6 tomas o más.
+  const tomas = [];
+  for (let i = 0; i < 8; i++) {
+    const t = { fecha: '2026-12-' + String(10 + i), toma: i % 2 ? 'tarde' : 'mediodia', llevaba: 3 + (i % 3), resto: 4, ritmo: i % 2 ? 1.6 : 0.6, av: 0.45 };
+    t.real = Math.round(t.llevaba + t.resto * Math.pow(t.ritmo, Math.min(1, t.av * 2)));
+    tomas.push(t);
+  }
+  const a = P.aprenderRitmo(tomas);
+  assert.strictEqual(a.k, 2, JSON.stringify(a));
+  assert.ok(a.errorCon < a.errorSin);
+  // Con pocas tomas, lo mismo de siempre.
+  assert.strictEqual(P.aprenderRitmo(tomas.slice(0, 5)).k, 1);
+  assert.strictEqual(P.aprenderRitmo(null).k, 1);
+  // Y la proyección de hoy lo usa: el factor del ritmo lo cuenta.
+  const dias = diasSinteticos(42);
+  const r = P.calcular({ dias, hoy: { fecha: fechaTras(dias, 1), hora: 15, gasto: 100000, sesiones: 480, sesionesMeta: 400, pedidos: 9 }, aprender: { ritmo: tomas } });
+  const sin = P.calcular({ dias, hoy: { fecha: fechaTras(dias, 1), hora: 15, gasto: 100000, sesiones: 480, sesionesMeta: 400, pedidos: 9 } });
+  assert.strictEqual(r.aprende.ritmo.creerle, 2);
+  assert.match(r.factores.find(f => f.clave === 'ritmo').detalle, /De 8 tomas guardadas a mediodía y a las 6 aprendió que le conviene creerle más al ritmo del día \(×2\)/);
+  assert.ok(r.hoy.ventas.exacto > sin.hoy.ventas.exacto, 'va rápido: creerle más sube la proyección');
+});
+
+test('la corrección aprendida mueve hoy, los próximos 7 días y el simulador, y queda guardada para mañana', () => {
+  const dias = diasSinteticos(42);
+  const fecha = fechaTras(dias, 1);
+  const hoy = { fecha, hora: 1, gasto: 5000, sesiones: 20, sesionesMeta: 15, pedidos: 0 };
+  const sin = P.calcular({ dias, hoy });
+  // 21 días reales en que siempre vendió 40% más de lo que esperaba al empezar el día.
+  const nivel = Array.from({ length: 21 }, (_, i) => ({ fecha: iso(Date.parse(fecha + 'T00:00:00Z') - (21 - i) * 86400000), real: 7 + (i % 3), base: 5 + (i % 3) * 0.7 }));
+  const con = P.calcular({ dias, hoy, aprender: { nivel } });
+  const k = con.aprende.nivel.correccion;
+  assert.ok(k > 1.15 && k <= 1.25, String(k));
+  assert.strictEqual(con.aprende.nivel.diasReales, 21);
+  const f = con.factores.find(x => x.clave === 'aprende');
+  assert.ok(f.efecto > 0);
+  assert.match(f.detalle, /En los últimos 21 días proyectó \d+ ventas y se vendieron \d+ \(21 días reales\): se quedó corto \d+%/);
+  assert.match(f.detalle, /Probó corregirse con lo que sabía cada día y así acertaba más \(\d+% → \d+%\): corrige \+\d+%\./);
+  // Sin esos días aprende solo de la prueba hacia atrás (con estos datos, una corrección chica).
+  const k0 = sin.aprende.nivel.correccion;
+  assert.strictEqual(sin.aprende.nivel.diasReales, 0);
+  assert.ok(Math.abs(con.proximos7.dias[0].ventas / sin.proximos7.dias[0].ventas - k / k0) < 0.05);
+  assert.ok(Math.abs(con.simulador.params.conv / sin.simulador.params.conv - k / k0) < 0.005);
+  // Lo que guarda el registro: lo esperado del día con su corrección, y la corrección aparte.
+  assert.ok(Math.abs(con.hoy.piezas.previa / con.hoy.piezas.correccion - sin.hoy.piezas.previa / sin.hoy.piezas.correccion) < 0.01);
+  assert.ok(Math.abs(sin.hoy.piezas.correccion - k0) < 0.001);
+  for (const x of ['previa', 'correccion', 'av', 'resto', 'ritmo']) assert.ok(Number.isFinite(con.hoy.piezas[x]), x);
+  // Sin días para aprender todavía (menos de 4), no aparece el factor.
+  assert.ok(!P.calcular({ dias: diasSinteticos(12), hoy: { fecha: fechaTras(diasSinteticos(12), 1), hora: 10, pedidos: 1 } }).factores.some(x => x.clave === 'aprende'));
+});
+
+test('servidor: le pasa al modelo lo guardado los días anteriores para que aprenda', () => {
+  const s = leer('server.js');
+  const f = s.slice(s.indexOf('async function proyeccionDeHoy'), s.indexOf("app.get('/admin/proyeccion'"));
+  assert.match(f, /aprender = proyeccionRegistro_\.paraAprender\(await registroProy\.leer\(\), c\.historia && c\.historia\.length \? c\.historia : c\.dias, \{ hoy \}\)/);
+  assert.match(f, /stock: stockSinContar\(\) \? null : getStock\(\),\n    aprender,\n  \}\);/);
+  assert.ok(f.indexOf('paraAprender') < f.indexOf('proyeccion.calcular('), 'antes de calcular');
 });

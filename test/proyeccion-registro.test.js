@@ -131,3 +131,23 @@ test('servidor: guarda lo proyectado, entrega la efectividad y hace las tomas so
   assert.match(f, /setInterval\(\(\) => \{\n  registroProy\.falta\(diaChileStr\(0\), metrics\.minutoChile\(Date\.now\(\)\) \/ 60\)\n    \.then\(f => \(f \? proyeccionDeHoy\(\) : null\)\)/);
   assert.match(f, /\}, 10 \* 60000\)\.unref\(\);/);
 });
+
+test('guarda las piezas para aprender y se las pasa al modelo, día por día', async () => {
+  const m = memoria();
+  const reg = R.servicio(m);
+  const conPiezas = (fecha, hora, exacto, piezas, llevas = 0) => ({ ...proy(fecha, hora, exacto, 2, 9, llevas), hoy: { ...proy(fecha, hora, exacto, 2, 9, llevas).hoy, piezas } });
+  await reg.anotar(conPiezas('2026-12-21', 1, 5.5, { previa: 6, correccion: 1.2, av: 0.02, resto: 5.9, ritmo: 1 }));
+  await reg.anotar(conPiezas('2026-12-21', 12.5, 7, { previa: 6, correccion: 1.2, av: 0.4, resto: 3.6, ritmo: 1.5 }, 3));
+  await reg.anotar(conPiezas('2026-12-21', 18.2, 8, { previa: 6, correccion: 1.2, av: 0.7, resto: 1.8, ritmo: 1.4, otra: 99 }, 6));
+  await reg.anotar(proy('2026-12-22', 2, 6, 3, 9));                   // de antes del cambio: sin piezas
+  await reg.anotar(conPiezas('2026-12-23', 1, 6, { previa: 6, correccion: 1, av: 0, resto: 6, ritmo: 1 }));   // hoy
+  const g = m.datos[R.ARCHIVO].dias['2026-12-21'];
+  assert.deepStrictEqual(g.mediodia, { hora: 12.5, exacto: 7, probable: 7, min: 2, max: 9, llevaba: 3, previa: 6, correccion: 1.2, av: 0.4, resto: 3.6, ritmo: 1.5 });
+  assert.ok(!('otra' in g.tarde), 'solo las piezas conocidas');
+  const a = R.paraAprender(await reg.leer(), [{ fecha: '2026-12-21', pedidos: 9 }, { fecha: '2026-12-22', pedidos: 4 }, { fecha: '2026-12-23', pedidos: 1 }], { hoy: '2026-12-23' });
+  // Lo esperado al empezar el día, sin su propia corrección (6 / 1,2 = 5); el de antes del cambio, lo proyectado.
+  assert.deepStrictEqual(a.nivel, [{ fecha: '2026-12-21', real: 9, base: 5 }, { fecha: '2026-12-22', real: 4, base: 6 }]);
+  assert.deepStrictEqual(a.ritmo.map(x => x.toma + ':' + x.llevaba + ':' + x.resto + ':' + x.ritmo + ':' + x.av + ':' + x.real), ['mediodia:3:3.6:1.5:0.4:9', 'tarde:6:1.8:1.4:0.7:9']);
+  // Sin lo vendido de un día, ese día no se usa.
+  assert.deepStrictEqual(R.paraAprender(await reg.leer(), [], { hoy: '2026-12-23' }), { nivel: [], ritmo: [] });
+});

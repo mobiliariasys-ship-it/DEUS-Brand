@@ -115,6 +115,9 @@ function servicio({ load, save }) {
     if (d[t.clave]) return false;
     const v = r.hoy.ventas;
     d[t.clave] = { hora: r.hora, exacto: v.exacto, probable: v.probable, min: v.min, max: v.max, llevaba: r.hoy.llevas ? r.hoy.llevas.ventas : 0 };
+    // Las piezas para aprender de sus errores (lo esperado para el día sin su corrección y el ritmo).
+    const pz = r.hoy.piezas;
+    if (pz) for (const k of ['previa', 'correccion', 'av', 'resto', 'ritmo']) if (Number.isFinite(Number(pz[k]))) d[t.clave][k] = Number(pz[k]);
     const fechas = Object.keys(reg.dias).sort();
     while (fechas.length > DIAS_GUARDADOS) delete reg.dias[fechas.shift()];
     await save(ARCHIVO, reg);
@@ -123,4 +126,26 @@ function servicio({ load, save }) {
   return { leer, falta, anotar };
 }
 
-module.exports = { servicio, efectividad, tomaDeLaHora, TOMAS, ARCHIVO, DIAS_GUARDADOS };
+// Lo que el modelo usa para aprender de sus errores (services/proyeccion.js), de cada día
+// terminado: lo que esperaba para el día al empezarlo, sin su propia corrección (si la toma es
+// de antes de este cambio, lo que proyectó), y las piezas del ritmo de mediodía y de las 6.
+function paraAprender(registro, reales, { hoy } = {}) {
+  const real = new Map((Array.isArray(reales) ? reales : []).filter(d => d && d.fecha).map(d => [d.fecha, Number(d.pedidos) || 0]));
+  const dias = registro && registro.dias ? registro.dias : {};
+  const nivel = [], ritmo = [];
+  for (const fecha of Object.keys(dias).sort()) {
+    if (fecha === hoy || !real.has(fecha)) continue;
+    const g = dias[fecha], r = real.get(fecha), ini = g.inicio;
+    if (ini) {
+      const base = ini.previa != null ? ini.previa / (ini.correccion || 1) : ini.exacto;
+      if (base > 0) nivel.push({ fecha, real: r, base: Math.round(base * 1000) / 1000 });
+    }
+    for (const t of ['mediodia', 'tarde']) {
+      const x = g[t];
+      if (x && x.resto != null && x.ritmo != null && x.av != null) ritmo.push({ fecha, toma: t, real: r, llevaba: x.llevaba || 0, resto: x.resto, ritmo: x.ritmo, av: x.av });
+    }
+  }
+  return { nivel, ritmo };
+}
+
+module.exports = { servicio, efectividad, paraAprender, tomaDeLaHora, TOMAS, ARCHIVO, DIAS_GUARDADOS };

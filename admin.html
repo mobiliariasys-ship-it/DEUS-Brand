@@ -5675,6 +5675,18 @@
   function proyPct(e){ var n = Math.round((Number(e) || 0) * 100); return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + '%'; }
   // 0,81 → «81%» (la efectividad, sin signo).
   function proyPctN(x){ return Math.round((Number(x) || 0) * 100) + '%'; }
+  // Cómo se retroalimenta (pedido del dueño, 23-dic-2026: «que se vaya retroalimentando»).
+  function proyAprendeHtml(a){
+    if (!a || !a.nivel || !a.nivel.dias) return '';
+    var n = a.nivel, rt = a.ritmo || {};
+    var corr = n.fuerza > 0 ? 'corrige ' + (n.correccion >= 1 ? '+' : '−') + Math.round(Math.abs(n.correccion - 1) * 100) + '% porque así acertaba más (' + proyPctN(n.efectividadSin) + ' → ' + proyPctN(n.efectividadCon) + ')'
+      : 'hoy no se corrige: corregirse no le subía la efectividad (' + proyPctN(n.efectividadSin) + ')';
+    return '<p class="proy-nota proy-aprende">🔁 <b>Se retroalimenta:</b> cada día compara lo que proyectó con lo que vendiste (' + n.dias + ' días' +
+      (n.diasReales ? ', ' + n.diasReales + ' reales' : ', por ahora de la prueba') + ') y prueba si corregirse le sube la efectividad: ' + corr + '. ' +
+      (rt.tomas >= 6 ? 'Al ritmo del día le cree ' + (rt.creerle === 1 ? 'lo de siempre' : '×' + String(rt.creerle).replace('.', ',')) + ' (de ' + rt.tomas + ' tomas de mediodía y las 6). '
+        : 'Desde 6 tomas de mediodía y las 6 aprende cuánto creerle al ritmo del día (van ' + (rt.tomas || 0) + '). ') +
+      'El rango sale de cuánto se equivocó esos mismos días.</p>';
+  }
   var PROY_DET = ['proy-mas-d', 'proy-prox-d', 'proy-cal-d', 'proy-hist-d', 'proy-sim-d'];
   function proyPlata(n){ return (n < 0 ? '−' : '') + money0(Math.abs(n)); }
   // Un día de los próximos 7: ventas, rango, utilidad, por qué y la sugerencia de gasto.
@@ -5819,7 +5831,7 @@
         '<div class="proy-hist-x">' + hs.map(function(x){ return '<span>' + Number(x.fecha.slice(8)) + '</span>'; }).join('') + '</div>' +
         '<p class="proy-nota">Punto = lo que se vendió; raya = lo proyectado; franja = el rango. En rojo, los días que se salieron del rango. Cada día se proyectó solo con lo que se sabía antes de ese día, con el gasto que tuvo.</p>';
     }
-    if (hs.length || efReal) html += '<p class="proy-nota">Efectividad = 100% menos el error: si proyectó 10 y vendiste 8, erró 2 de 8 (75%). Se suma sobre los días, así un día de 1 venta no pesa lo mismo que uno de 12.</p></details>';
+    if (hs.length || efReal) html += '<p class="proy-nota">Efectividad = 100% menos el error: si proyectó 10 y vendiste 8, erró 2 de 8 (75%). Se suma sobre los días, así un día de 1 venta no pesa lo mismo que uno de 12.</p>' + proyAprendeHtml(d.aprende) + '</details>';
     // Simulador: un día típico según el gasto en Meta (sin el ritmo de hoy).
     var sm = d.simulador;
     if (sm && sm.puntos && sm.puntos.length) {

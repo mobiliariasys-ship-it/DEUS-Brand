@@ -129,7 +129,11 @@ agrégalas ahí. Su efectividad con días reales (pedido del mismo día: «un % 
 efectividad a medida que pasen los días») sale de `services/proyeccion-registro.js`:
 el servidor guarda solo lo que proyecta cada día al empezar, a mediodía y a las
 6 de la tarde (`proyecciones.json` en la base) y lo compara con lo vendido; viene
-en `efectividad` de la misma ruta.
+en `efectividad` de la misma ruta. Y se retroalimenta (pedido del mismo día: «que
+se vaya retroalimentando»): con esos días (y la prueba hacia atrás mientras no
+haya) corrige su nivel solo si corregirse le habría subido la efectividad, aprende
+cuánto creerle al ritmo del día y saca el rango de sus errores (`aprende` en la
+respuesta, factor «🔁 Aprende de sus errores»).
 
 Nunca imprimas ni repitas la clave. Detalle en DEPLOY.md.
 

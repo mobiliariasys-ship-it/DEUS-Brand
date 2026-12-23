@@ -1430,6 +1430,10 @@ async function proyeccionDeHoy({ forzar = false } = {}) {
   const vHoy = metrics.ventasPorDia(1)[0] || {};
   const sesHoy = metrics.sesionesPorDia()[hoy] || { sesiones: 0, sesionesMeta: 0, checkouts: 0 };
   const imp7 = g && g.hayHist ? sumar(g.promedio7, 'impresiones') : 0;
+  // Lo que guardó los días anteriores, para que aprenda de sus errores (se retroalimenta).
+  let aprender = null;
+  try { aprender = proyeccionRegistro_.paraAprender(await registroProy.leer(), c.historia && c.historia.length ? c.historia : c.dias, { hoy }); }
+  catch (e) { console.error('[proyeccion] aprender:', e.message); }
   const r = proyeccion.calcular({
     dias: c.dias,
     hoy: {
@@ -1450,6 +1454,7 @@ async function proyeccionDeHoy({ forzar = false } = {}) {
     historia: c.historia,
     eventos: fechasVentas(),
     stock: stockSinContar() ? null : getStock(),
+    aprender,
   });
   const avisos = [];
   if (!c.adsOk) avisos.push('Meta no entregó el gasto de los días anteriores: ' + c.adsError);
