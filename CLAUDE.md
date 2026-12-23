@@ -125,7 +125,11 @@ lados distintos (el 23-dic: último momento + y «ya no llega a Navidad» −), 
 supuesto que se corrige con lo vendido en días iguales desde junio-2026. Las que
 no salen de una regla (CyberDay, una promo propia) se anotan en
 `services/datos/fechas-ventas.json`: cuando se sepan las fechas del CyberDay,
-agrégalas ahí.
+agrégalas ahí. Su efectividad con días reales (pedido del mismo día: «un % de
+efectividad a medida que pasen los días») sale de `services/proyeccion-registro.js`:
+el servidor guarda solo lo que proyecta cada día al empezar, a mediodía y a las
+6 de la tarde (`proyecciones.json` en la base) y lo compara con lo vendido; viene
+en `efectividad` de la misma ruta.
 
 Nunca imprimas ni repitas la clave. Detalle en DEPLOY.md.
 

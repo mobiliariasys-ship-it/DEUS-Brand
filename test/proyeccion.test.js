@@ -58,6 +58,10 @@ test('recupera la regla de los datos: tráfico casi proporcional al gasto y el d
   assert.ok(Math.abs(proy / real - 1) < 0.15, real + ' vs ' + proy);
   assert.strictEqual(r.historial.length, 14);
   for (const h of r.historial) assert.ok(h.min <= h.max);
+  // Efectividad de la prueba: 100% menos el error sumado sobre los días.
+  const err = r.historial.reduce((s, h) => s + Math.abs(h.real - h.proyectado), 0), base = r.historial.reduce((s, h) => s + Math.max(h.real, 1), 0);
+  assert.ok(Math.abs(r.precision.efectividad - (1 - err / base)) < 0.01, String(r.precision.efectividad));
+  assert.ok(r.precision.efectividad > 0.8 && r.precision.efectividad <= 1);
 });
 
 test('a medianoche proyecta un día típico; al final del día manda lo vendido', () => {
@@ -244,6 +248,8 @@ test('IA DEUS: lee la proyección con proyeccion_ventas, sin los parámetros int
   assert.match(herr, /las FECHAS \(regalos de Navidad y su corte de envío/);
   assert.ok(res.simulador.porCada10mil && !('params' in res.simulador), 'sin los parámetros internos del simulador');
   assert.match(res.nota, /sin Mercado Libre/);
+  assert.match(res.nota, /efectividad es la de días reales/);
+  assert.match(herr, /su efectividad real \(lo que proyectó cada día al empezar, a mediodía y a las 6 de la tarde/);
 });
 
 // ── Fechas (services/calendario-ventas.js) ──────────────────────────────────
@@ -454,4 +460,93 @@ test('panel: pinta las fechas, los próximos 7 días y lo aprendido sin romperse
   if (r.factores.length > 6) assert.match(html, /<details id="proy-mas-d"><summary>Los otros \d+ factores/);
   // Sin datos de nadie: solo números y textos del modelo.
   assert.ok(!/@/.test(html));
+});
+
+// ── Barritas de los próximos 7 días y efectividad (pedidos del dueño, 23-dic-2026) ──
+
+// Corre el código de la tarjeta del panel con un documento de mentira.
+function panelProy(s) {
+  const ini = s.indexOf('  var proySt = {'), fin = s.indexOf("  document.addEventListener('change', function(e){ if (e.target && e.target.id === 'proy-sim-r'");
+  assert.ok(ini > 0 && fin > ini);
+  const nodos = {};
+  const nodo = id => (nodos[id] = nodos[id] || { id, innerHTML: '', textContent: '', open: false, contains: () => false });
+  const document = { getElementById: id => (id === 'proy-cuerpo' || id === 'proy-acierto' || nodos[id] ? nodo(id) : null), activeElement: null };
+  const esc = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const money0 = n => '$' + Math.round(n).toLocaleString('es-CL');
+  // eslint-disable-next-line no-new-func
+  const k = new Function('document', 'esc', 'money0', 'BASE', 'clave', s.slice(ini, fin) + '\nreturn { proySt: proySt, pintar: pintarProyeccion, elegir: elegirProyDia };')(document, esc, money0, '', '');
+  return Object.assign(k, { nodos });
+}
+function boton(f) {
+  const clases = new Set(), attrs = {};
+  return { clases, attrs, getAttribute: k => (k === 'data-f' ? f : attrs[k]), setAttribute: (k, v) => { attrs[k] = String(v); },
+    classList: { toggle: (c, on) => (on ? clases.add(c) : clases.delete(c)) } };
+}
+function proyDel23() {
+  const dias = diasSinteticos(42).map((d, i, a) => ({ ...d, fecha: iso(Date.parse('2026-12-22T00:00:00Z') - (a.length - 1 - i) * 86400000) }));
+  return P.calcular({ dias, historia: historiaSintetica({ dias: 205 }), hoy: { fecha: '2026-12-23', hora: 16, pedidos: 4, sesiones: 430, sesionesMeta: 350, checkouts: 20 } });
+}
+
+test('panel: los próximos 7 días como barritas en el celular; al tocar una se ve su detalle', () => {
+  const s = leer('admin.html');
+  // En el celular van las barritas; en el PC, la lista.
+  assert.match(s, /\.proy-movil7\{display:none;\}/);
+  assert.match(s, /@media \(max-width:560px\)\{ \.proy-movil7\{display:block;\} \.proy-lista\{display:none;\} \}/);
+  const r = proyDel23();
+  const k = panelProy(s);
+  k.proySt.d = r; k.pintar();
+  const html = k.nodos['proy-cuerpo'].innerHTML;
+  const botones = html.match(/<button type="button" class="pb[^"]*" data-f="[^"]+"/g) || [];
+  assert.strictEqual(botones.length, 7);
+  assert.match(botones[0], /class="pb sel/, 'mañana viene elegido');
+  assert.match(html, /onclick="elegirProyDia\('2026-12-25'\)"/);
+  assert.match(html, /aria-label="vie 25-dic: unas [\d,]+ ventas, entre \d+ y \d+"/);
+  assert.match(html, /<div class="proy-dia-sel" id="proy-dia-sel" aria-live="polite"><div class="proy-dia"><div class="dn">jue 24-dic<\/div>/);
+  assert.strictEqual((html.match(/<div class="proy-lista">/g) || []).length, 1);
+  assert.strictEqual((html.slice(html.indexOf('<div class="proy-lista">')).match(/<div class="proy-dia">/g) || []).length, 7);
+  // La barra de Navidad queda más baja que la del lunes 28.
+  const alto = f => Number((html.match(new RegExp('data-f="' + f + '"[\\s\\S]*?class="pbar" style="height:([\\d.]+)%')) || [])[1]);
+  assert.ok(alto('2026-12-25') < alto('2026-12-28'), alto('2026-12-25') + ' vs ' + alto('2026-12-28'));
+  // Tocar el sábado lo marca, cambia el detalle y sigue elegido al repintar.
+  const btns = r.proximos7.dias.map(x => boton(x.fecha));
+  k.nodos['proy-barras'] = { children: btns };
+  k.nodos['proy-dia-sel'] = { innerHTML: '' };
+  k.elegir('2026-12-26');
+  assert.strictEqual(k.proySt.diaSel, '2026-12-26');
+  assert.deepStrictEqual(btns.map(b => b.attrs['aria-pressed']), ['false', 'false', 'true', 'false', 'false', 'false', 'false']);
+  assert.ok(btns[2].clases.has('sel') && !btns[0].clases.has('sel'));
+  assert.match(k.nodos['proy-dia-sel'].innerHTML, /<div class="dn">sáb 26-dic<\/div>/);
+  delete k.nodos['proy-barras']; delete k.nodos['proy-dia-sel'];
+  k.pintar();
+  assert.match(k.nodos['proy-cuerpo'].innerHTML, /data-f="2026-12-26" aria-pressed="true"/);
+  k.elegir('1999-01-01');
+  assert.strictEqual(k.proySt.diaSel, '2026-12-26', 'un día que no está no cambia nada');
+});
+
+test('panel: la efectividad arriba de la tarjeta, con días reales o, mientras tanto, la de la prueba', () => {
+  const s = leer('admin.html');
+  assert.match(s, /<span class="pill" id="proy-acierto" role="button" tabindex="0" onclick="abrirProyDet\('proy-hist-d'\)"/);
+  const r = proyDel23();
+  // Sin días reales todavía: la de la prueba, y explica que desde hoy se guarda.
+  let k = panelProy(s);
+  k.proySt.d = { ...r, efectividad: { efectividad: null, dias: 0, porToma: {}, ultimos: [] } }; k.pintar();
+  assert.strictEqual(k.nodos['proy-acierto'].textContent, 'efectividad ' + Math.round(r.precision.efectividad * 100) + '% · prueba');
+  assert.match(k.nodos['proy-cuerpo'].innerHTML, /Desde hoy se guarda lo que proyecta cada día \(al empezar el día, a mediodía y a las 6 de la tarde\)/);
+  // Con días reales: la real, con la lista de días.
+  const R = require('../services/proyeccion-registro');
+  const ef = R.efectividad({ dias: {
+    '2026-12-21': { inicio: { exacto: 6, min: 4, max: 9 } },
+    '2026-12-22': { inicio: { exacto: 8, min: 6, max: 12 }, mediodia: { exacto: 7.5, min: 6, max: 10 } },
+  } }, [{ fecha: '2026-12-21', pedidos: 8 }, { fecha: '2026-12-22', pedidos: 7 }]);
+  k = panelProy(s);
+  k.proySt.d = { ...r, efectividad: ef }; k.pintar();
+  // Erró 2 de 8 y 1 de 7 → 1 − 3/15 = 80%.
+  assert.strictEqual(k.nodos['proy-acierto'].textContent, 'efectividad 80% · 2 días');
+  const h = k.nodos['proy-cuerpo'].innerHTML;
+  assert.match(h, /<summary>¿Cuánto acierta\? <small>efectividad 80% en 2 días reales<\/small><\/summary>/);
+  assert.match(h, /<div class="big">80%<\/div>/);
+  assert.match(h, /Lo proyectado a mediodía: 93%\./);
+  assert.match(h, /<span class="f">mar 22-dic<\/span><span>proyectó ≈ 8 <small>6–12<\/small><\/span><span>vendiste <b>7<\/b><\/span><span class="e">86%<\/span>/);
+  assert.match(h, /Prueba con los 14 días anteriores: \d+% de efectividad/);
+  assert.match(h, /Efectividad = 100% menos el error/);
 });

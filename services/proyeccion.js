@@ -327,6 +327,10 @@ function calcular(datos) {
     errorMedio: conVentas.length ? conVentas.reduce((s, h) => s + Math.abs(h.real - h.proyectado) / h.real, 0) / conVentas.length : null,
     dentroDelRango: hist.length ? hist.filter(h => h.real >= h.min && h.real <= h.max).length : 0,
   };
+  // Efectividad de la prueba: 100% menos el error, sumado sobre los días (la misma medida que
+  // services/proyeccion-registro.js usa con los días reales).
+  const baseEf = hist.reduce((s, h) => s + Math.max(h.real, 1), 0);
+  precision.efectividad = baseEf > 0 ? Math.max(0, 1 - hist.reduce((s, h) => s + Math.abs(h.real - h.proyectado), 0) / baseEf) : null;
 
   // Plata: ticket y unidades por pedido de los últimos 14 días.
   const u14 = base.slice(-14), P14 = u14.reduce((s, d) => s + d.pedidos, 0);
@@ -506,7 +510,8 @@ function calcular(datos) {
     factores,
     proximos7: { dias: proximos, ventas: redondear(acumulado, 1), gastoPorDia: Math.round(g7) },
     historial: hist.map(h => ({ fecha: h.fecha, real: h.real, proyectado: redondear(h.proyectado, 1), min: h.min, max: h.max, gasto: Math.round(h.gasto) })),
-    precision: { dias: precision.dias, errorMedio: precision.errorMedio == null ? null : redondear(precision.errorMedio, 3), dentroDelRango: precision.dentroDelRango },
+    precision: { dias: precision.dias, errorMedio: precision.errorMedio == null ? null : redondear(precision.errorMedio, 3), dentroDelRango: precision.dentroDelRango,
+      efectividad: precision.efectividad == null ? null : redondear(precision.efectividad, 3) },
     simulador: { puntos, porCada10mil, costoPorVentaExtra, params, gastoMinProbado: Math.round(gMin), gastoMaxProbado: Math.round(gMax), gastoTipico: Math.round(m.gasto14) },
     calendario: { aprendido, diasUsados: cal ? cal.diasUsados : 0, desde: cal ? cal.desde : null },
     avisos,

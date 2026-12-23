@@ -24,6 +24,7 @@ const recordatorios_ = require('./services/recordatorios');
 let recordatorios = null; // se arranca en arrancar(), con los datos ya cargados
 const utilidad_ = require('./services/utilidad');
 const proyeccion = require('./services/proyeccion');
+const proyeccionRegistro_ = require('./services/proyeccion-registro');
 const devoluciones_ = require('./services/devoluciones');
 const publicidadML_ = require('./services/publicidad-ml');
 const { getStock, decrementStock, setStock, fijarStock, marcarSinContar, sinContar: stockSinContar } = require('./services/stock');
@@ -1392,6 +1393,9 @@ function fechasVentas() {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'services', 'datos', 'fechas-ventas.json'), 'utf8')).eventos || []; }
   catch (e) { return []; }
 }
+// Lo que proyectó cada día (al empezar, a mediodía y a las 6 de la tarde), para la efectividad
+// con días reales (pedido del dueño, 23-dic-2026). Se guarda en la base: sobrevive a los deploys.
+const registroProy = proyeccionRegistro_.servicio({ load: persist.load, save: persist.save });
 async function proyeccionDeHoy({ forzar = false } = {}) {
   const ahora = Date.now(), hoy = diaChileStr(0);
   const c = proyCache;
@@ -1451,8 +1455,24 @@ async function proyeccionDeHoy({ forzar = false } = {}) {
   if (!c.adsOk) avisos.push('Meta no entregó el gasto de los días anteriores: ' + c.adsError);
   if (gastoError) avisos.push('Meta no entregó el gasto de hoy por hora: ' + gastoError);
   if (!c.historia) avisos.push('Sin la historia larga de ventas y gasto: las fechas se miden solo con los últimos 30 días.');
-  return { ...r, avisos: avisos.concat(r.avisos || []), leido: ahora, leidoMeta: g ? g.leidoHoy : null };
+  // Efectividad real: guarda esta proyección si es hora de una toma y la compara, día por día,
+  // con lo que de verdad se vendió en la web.
+  let efectividad = null;
+  if (r.ok) {
+    try {
+      await registroProy.anotar(r);
+      efectividad = proyeccionRegistro_.efectividad(await registroProy.leer(), c.historia && c.historia.length ? c.historia : c.dias, { hoy });
+    } catch (e) { console.error('[proyeccion] registro:', e.message); }
+  }
+  return { ...r, efectividad, avisos: avisos.concat(r.avisos || []), leido: ahora, leidoMeta: g ? g.leidoHoy : null };
 }
+// Toma la proyección al empezar el día, a mediodía y a las 6 de la tarde aunque nadie abra el
+// panel: cada 10 minutos revisa si toca alguna que falte.
+setInterval(() => {
+  registroProy.falta(diaChileStr(0), metrics.minutoChile(Date.now()) / 60)
+    .then(f => (f ? proyeccionDeHoy() : null))
+    .catch(e => console.error('[proyeccion] toma:', e.message));
+}, 10 * 60000).unref();
 
 app.get('/admin/proyeccion', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
