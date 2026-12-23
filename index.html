@@ -4169,8 +4169,8 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
              de color o al tocarlas (ver bandasHero). Se arma al terminar la
              página: no compite con la foto principal. -->
         <div class="slide-w"><img class="slide" loading="eager" fetchpriority="high" width="600" height="600" sizes="(max-width:900px) 68vw, 600px" srcset="img/portada/negra-800.webp?v=15 800w, img/portada/negra-1200.webp?v=15 1200w" src="img/portada/negra-800.webp?v=15" data-color="negra" alt="DEUS Band negra — smartband de salud color negro"><div class="sl-arte" data-color="negra" aria-hidden="true"></div></div>
-        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/gris-800.webp?v=15 800w, img/portada/gris-1200.webp?v=15 1200w" data-src="img/portada/gris-800.webp?v=15" data-color="gris" alt="DEUS Band gris"><div class="sl-arte" data-color="gris" aria-hidden="true"></div></div>
         <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/rosada-800.webp?v=15 800w, img/portada/rosada-1200.webp?v=15 1178w" data-src="img/portada/rosada-800.webp?v=15" data-color="rosada" alt="DEUS Band rosada con el dispositivo oro rosa (Gold Rose)"><div class="sl-arte" data-color="rosada" aria-hidden="true"></div></div>
+        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/gris-800.webp?v=15 800w, img/portada/gris-1200.webp?v=15 1200w" data-src="img/portada/gris-800.webp?v=15" data-color="gris" alt="DEUS Band gris"><div class="sl-arte" data-color="gris" aria-hidden="true"></div></div>
       </div>
       <div class="slider-dots">
         <span class="sdot active" onclick="goSlide(0,true)"></span>
@@ -4193,8 +4193,8 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
         <div class="colors-row">
           <span class="clabel">Color</span>
           <div class="cdot active" style="background:#111;" title="Negro" onclick="setColor('negra',this)"></div>
-          <div class="cdot" style="background:#888;" title="Gris" onclick="setColor('gris',this)"></div>
           <div class="cdot" style="background:#e8b4bc;" title="Rosado · Gold Rose" onclick="setColor('rosada',this)"></div>
+          <div class="cdot" style="background:#888;" title="Gris" onclick="setColor('gris',this)"></div>
           <span class="color-now" id="color-now">Negro</span>
           <!-- Color sin stock: "Gris agotado · pronto restock", en su propio
                renglón dentro de la fila de colores. Sale SOLO mientras se
@@ -8199,7 +8199,9 @@ const bandThumbs = {
   // ?v=5 (22-dic-2026): la rosada, rehecha desde su portada nueva (grafito rosado).
   rosada: "img/thumb-rosada.webp?v=5",
 };
-const colorOrder = ['negra','gris','rosada'];
+// Orden del carrusel y de los círculos de color: negra, rosada y gris (pedido del
+// dueño, 22-dic-2026). Las fotos de #slides y los .cdot van en este mismo orden.
+const colorOrder = ['negra','rosada','gris'];
 let currentSlide = 0;
 // COLOR QUE SE COMPRA. Separado a propósito de currentSlide (la foto que se
 // está mirando): antes eran lo mismo, así que deslizar la galería para ver
