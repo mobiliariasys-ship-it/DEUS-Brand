@@ -96,6 +96,58 @@
   .gh-porque b{color:#fff;}
   .gh-porque:empty{display:none;}
   .pill{font-size:.62rem;padding:4px 11px;border-radius:20px;border:none;color:#fff;letter-spacing:.3px;background:var(--pill);font-variant-numeric:tabular-nums;font-weight:600;}
+  /* Proyección de hoy (23-dic-2026): ver pintarProyeccion(). */
+  .proy .proy-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px;cursor:pointer;}
+  .proy .pt{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;min-width:0;}
+  .proy .pt .k{font-size:.66rem;color:var(--muted);letter-spacing:.4px;margin-bottom:8px;}
+  .proy .pt .v{font-size:1.35rem;font-weight:800;line-height:1;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap;}
+  .proy .pt.ventas .v{font-size:2.1rem;color:var(--cyan);}
+  .proy .pt .r{font-size:.7rem;color:var(--muted);margin-top:7px;font-variant-numeric:tabular-nums;}
+  .proy-barra{position:relative;height:12px;border-radius:7px;background:#1d1d1d;margin:6px 0 9px;}
+  .proy-barra .rango{position:absolute;top:0;bottom:0;border-radius:7px;background:rgba(127,216,242,.16);}
+  .proy-barra .lleva{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:linear-gradient(90deg,var(--cyan-deep),var(--cyan));}
+  .proy-barra .marca{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff;border-radius:1px;}
+  .proy-ritmo{font-size:.78rem;color:#cfcfcf;margin-bottom:12px;line-height:1.5;}
+  .proy-ritmo b{color:#fff;}
+  .proy-f{list-style:none;margin:0 0 4px;padding:0;}
+  .proy-f li{display:grid;grid-template-columns:64px 1fr 14px;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--border-soft);font-size:.8rem;cursor:pointer;}
+  .proy-f .ef{font-weight:800;font-variant-numeric:tabular-nums;font-size:.9rem;}
+  .proy-f .ef small{display:block;font-size:.6rem;font-weight:500;color:var(--faint);}
+  .proy-f .ef.up{color:var(--green);} .proy-f .ef.down{color:var(--red);} .proy-f .ef.eq{color:var(--muted);}
+  .proy-f .nm{color:#fff;font-weight:600;} .proy-f .dt{color:var(--muted);font-size:.72rem;margin-top:3px;line-height:1.45;}
+  .proy-f .ir{color:var(--faint);align-self:center;}
+  .proy details{border-top:1px solid var(--border-soft);}
+  .proy summary{cursor:pointer;list-style:none;padding:12px 0;min-height:44px;font-size:.82rem;font-weight:600;color:#e6e6e6;display:flex;align-items:center;gap:10px;}
+  .proy summary::-webkit-details-marker{display:none;}
+  .proy summary small{color:var(--muted);font-weight:500;margin-left:auto;text-align:right;}
+  .proy summary::after{content:'▾';color:var(--muted);transition:transform .2s;}
+  .proy details[open] summary::after{transform:rotate(180deg);}
+  .proy-hist{display:flex;align-items:stretch;gap:3px;height:120px;}
+  .proy-hist .d{flex:1;position:relative;}
+  .proy-hist .d .rg{position:absolute;left:12%;right:12%;background:rgba(127,216,242,.15);border-radius:3px;}
+  .proy-hist .d .pr{position:absolute;left:4%;right:4%;height:2px;margin-bottom:-1px;background:var(--cyan-soft);}
+  .proy-hist .d .re{position:absolute;left:50%;width:9px;height:9px;margin:0 0 -4.5px -4.5px;border-radius:50%;background:#fff;}
+  .proy-hist .d .re.fuera{background:var(--red);}
+  .proy-hist-x{display:flex;gap:3px;font-size:.58rem;color:var(--faint);margin:6px 0 4px;font-variant-numeric:tabular-nums;}
+  .proy-hist-x span{flex:1;text-align:center;}
+  .proy-sim input[type=range]{width:100%;accent-color:var(--cyan);margin:8px 0 10px;height:32px;}
+  .proy-sim .sv{display:flex;gap:8px 20px;flex-wrap:wrap;font-size:.8rem;color:#cfcfcf;}
+  .proy-sim .sv b{color:#fff;font-size:1.05rem;font-variant-numeric:tabular-nums;}
+  .proy-sim .aviso{color:var(--red);font-size:.74rem;margin-top:8px;}
+  .proy-nota{font-size:.68rem;color:var(--faint);margin:10px 0 0;line-height:1.5;}
+  .pz{display:inline-block;font-size:.66rem;line-height:1.3;padding:3px 8px;border-radius:10px;margin:5px 5px 0 0;background:#191919;border:1px solid var(--border);color:#cfcfcf;font-weight:600;font-variant-numeric:tabular-nums;}
+  .pz.up{color:var(--green);border-color:rgba(143,206,74,.28);} .pz.down{color:var(--red);border-color:rgba(224,136,90,.28);}
+  .proy-hoyf{margin:-4px 0 12px;cursor:pointer;} .proy-hoyf .t{font-size:.66rem;color:var(--muted);margin-right:6px;letter-spacing:.3px;}
+  .proy-f .partes{margin-top:1px;} .proy-f .dt b{color:#e6e6e6;}
+  .proy-dia{display:grid;grid-template-columns:78px 84px 1fr auto;gap:4px 10px;align-items:center;padding:9px 0;border-top:1px solid var(--border-soft);font-size:.78rem;}
+  .proy-dia .dn{color:#fff;font-weight:600;white-space:nowrap;} .proy-dia .dv{font-variant-numeric:tabular-nums;white-space:nowrap;} .proy-dia .dv b{color:var(--cyan);font-size:.95rem;} .proy-dia .dv small{color:var(--faint);}
+  .proy-dia .dr .pz{margin-top:0;margin-bottom:3px;} .proy-dia .du{font-variant-numeric:tabular-nums;font-size:.74rem;font-weight:600;text-align:right;white-space:nowrap;}
+  .proy-dia .sg{grid-column:1 / -1;font-size:.72rem;color:#e7cf9c;line-height:1.45;}
+  .proy-ap{list-style:none;margin:0;padding:0;}
+  .proy-ap li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border-soft);font-size:.76rem;color:#e6e6e6;}
+  .proy-ap .vs{color:var(--muted);font-variant-numeric:tabular-nums;} .proy-ap b.up{color:var(--green);} .proy-ap b.down{color:var(--red);}
+  .proy-nota.mal{color:var(--red);}
+  @media (max-width:560px){ .proy-dia{grid-template-columns:auto 1fr auto;} .proy-dia .du{grid-column:3;grid-row:1;} .proy-dia .dr{grid-column:1 / -1;grid-row:2;} .proy .proy-top{grid-template-columns:1fr 1fr;} .proy .pt.ventas{grid-column:1 / -1;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;} .proy .pt.ventas .k{width:100%;margin-bottom:2px;} .proy .pt.ventas .r{margin-top:0;} }
 
   /* Funnel bars */
   .fn-row{display:flex;align-items:center;gap:13px;margin:11px 0;}
@@ -1170,6 +1222,17 @@
       <div class="stat cuarto" data-va="Gráficos" onclick="irA('sec-graficos')" title="Ver la conversión día por día"><div class="k">Conversión histórica</div><div class="v" id="s-conv">— <small id="s-conv-d"></small></div></div>
       <div class="stat cuarto" data-va="Ads" onclick="irA('sec-ads')" title="Ver los anuncios"><div class="k">Anuncios hoy</div><div class="v" id="t-ads">—</div><div class="t-d" id="t-ads-d"></div><div class="t-sp" id="t-ads-sp"></div></div>
     </div>
+
+    <!-- Proyección de las ventas de hoy (pedido del dueño, 23-dic-2026: «un sistema de
+         proyecciones multifactorial de ventas diarias» que mezcle Meta Ads y el panel).
+         Va en Hoy, que es donde más está el dueño; «Gráficos» la pasa de largo en el
+         celular, así que el acierto de días pasados va dentro de la misma tarjeta. Se
+         carga sola cada 2 minutos. Va en la pestaña Hoy (asignarPestanas). Ver
+         pintarProyeccion() y services/proyeccion.js. -->
+    <section class="proy" id="sec-proy">
+      <div class="sec-h"><h2>📈 Proyección de hoy</h2><span class="pill" id="proy-acierto"></span></div>
+      <div id="proy-cuerpo" aria-live="polite"><p class="hint">Calculando la proyección…</p></div>
+    </section>
 
     <!-- Filtro de periodo: aplica a la conducta y las ventas del periodo (el checkout tiene el suyo).
          Sirve para medir si un cambio funcionó, comparando con el acumulado. -->
@@ -5140,7 +5203,7 @@
   function cargar(primera){
     return fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(respuestaStats).then(function(d){
       intentosStats=0; statsLeidoEn=Date.now();
-      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarIdeasAnuncios(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); else if(puedeFijarIA() && prefFijaIA()) abrirIA(true); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
+      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarProyeccion(); cargarIdeasAnuncios(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); else if(puedeFijarIA() && prefFijaIA()) abrirIA(true); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
       // Con el chat de la IA abierto no se repinta el panel cada 5 s (trababa
       // la escritura en la web y en el celular): se guarda lo último y se
       // pinta al cerrarlo (cerrarIA). Los avisos de venta siguen igual.
@@ -5561,6 +5624,148 @@
       })
       .catch(function(){ utilHora.pidiendo = false; utilHora.proximo = Date.now() + 2 * 60000; });
   }
+  // ── Proyección de hoy (pedido del dueño, 23-dic-2026) ──
+  // El servidor (/admin/proyeccion) cruza el gasto, los clics y las impresiones de Meta
+  // con las visitas por fuente y las ventas del panel; aquí solo se pinta. Cada 2 min
+  // (el servidor guarda lo de Meta 55 s y los días completos 15 min).
+  var proySt = { d: null, proximo: 0, pidiendo: false, gasto: null };
+  function cargarProyeccion(forzar){
+    if (!clave || proySt.pidiendo || (!forzar && Date.now() < proySt.proximo)) return;
+    proySt.pidiendo = true;
+    fetch(BASE+'/admin/proyeccion?clave='+encodeURIComponent(clave)+(forzar ? '&forzar=1' : ''), { cache:'no-store' })
+      .then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error((j && j.error) || 'sin datos'); return j; }); })
+      .then(function(d){ proySt.d = d; proySt.pidiendo = false; proySt.proximo = Date.now() + 2 * 60000; pintarProyeccion(); })
+      .catch(function(e){
+        proySt.pidiendo = false; proySt.proximo = Date.now() + 60000;
+        if (!proySt.d) { proySt.d = { ok: false, motivo: 'No se pudo calcular la proyección (' + (e.message || 'sin conexión') + '). Se reintenta en un minuto.' }; pintarProyeccion(); }
+      });
+  }
+  function abrirProyDet(id){
+    // Si ese desplegable no está (p. ej. sin historia de fechas), abre el de los próximos días.
+    var el = document.getElementById(id) || document.getElementById('proy-prox-d') || document.getElementById('proy-hist-d'); if (!el) return;
+    el.open = true;
+    try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+  }
+  function proyNum(n, dec){ var k = Math.pow(10, dec == null ? 1 : dec); return String(Math.round(n * k) / k).replace('.', ','); }
+  // +13% / −30% (efecto 0,13 / −0,30).
+  function proyPct(e){ var n = Math.round((Number(e) || 0) * 100); return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + '%'; }
+  var PROY_DET = ['proy-mas-d', 'proy-prox-d', 'proy-cal-d', 'proy-hist-d', 'proy-sim-d'];
+  function proyPlata(n){ return (n < 0 ? '−' : '') + money0(Math.abs(n)); }
+  function pintarProyeccion(){
+    var d = proySt.d, el = document.getElementById('proy-cuerpo'), pill = document.getElementById('proy-acierto');
+    if (!el || !d) return;
+    // Mientras arrastra el simulador no se repinta (se perdería lo que está mirando).
+    if (el.contains(document.activeElement) && document.activeElement.type === 'range') { proySt.pendiente = true; return; }
+    proySt.pendiente = false;
+    var abiertos = {}; PROY_DET.forEach(function(id){ var x = document.getElementById(id); abiertos[id] = !!(x && x.open); });
+    if (!d.ok) { el.innerHTML = '<p class="hint">' + esc(d.motivo || d.error || 'Todavía no hay datos para proyectar.') + '</p>'; if (pill) pill.textContent = ''; return; }
+    var h = d.hoy, v = h.ventas, p = d.precision || {};
+    if (pill) pill.textContent = p.dias ? 'acertó ' + p.dentroDelRango + ' de ' + p.dias + ' días' : '';
+    var tope = Math.max(v.max, h.llevas.ventas, 1) * 1.05;
+    var pc = function(x){ return Math.min(100, Math.max(0, x / tope * 100)).toFixed(1) + '%'; };
+    var html = '<div class="proy-top" role="button" tabindex="0" onclick="abrirProyDet(\'proy-hist-d\')" title="Ver cuánto acierta la proyección">' +
+      '<div class="pt ventas"><div class="k">Ventas web al cierre del día</div><div class="v">≈ ' + v.probable + '</div><div class="r">entre ' + v.min + ' y ' + v.max + '</div></div>' +
+      '<div class="pt"><div class="k">Ingresos</div><div class="v">' + proyPlata(h.ingresos.probable) + '</div><div class="r">' + proyPlata(h.ingresos.min) + ' a ' + proyPlata(h.ingresos.max) + '</div></div>' +
+      '<div class="pt"><div class="k">Utilidad · ads con IVA</div><div class="v" style="color:' + (h.utilidad.probable >= 0 ? 'var(--green)' : 'var(--red)') + '">' + proyPlata(h.utilidad.probable) + '</div><div class="r">' + proyPlata(h.utilidad.min) + ' a ' + proyPlata(h.utilidad.max) + '</div></div>' +
+      '</div>';
+    html += '<div class="proy-barra" title="Lo vendido (azul), el rango del día (franja) y lo que a esta hora se suele llevar (raya blanca)">' +
+      '<div class="rango" style="left:' + pc(v.min) + ';width:calc(' + pc(v.max) + ' - ' + pc(v.min) + ')"></div>' +
+      '<div class="lleva" style="width:' + pc(h.llevas.ventas) + '"></div>' +
+      '<div class="marca" style="left:' + pc(h.llevas.esperadasAEstaHora) + '"></div></div>';
+    html += '<div class="proy-ritmo">Llevas <b>' + h.llevas.ventas + '</b> ' + (h.llevas.ventas === 1 ? 'venta' : 'ventas') +
+      ' · a esta hora se suele llevar <b>' + proyNum(h.llevas.esperadasAEstaHora) + '</b>' +
+      ' · Meta lleva <b>' + money0(h.llevas.gasto) + '</b> y va para ~' + money0(h.gastoEstimado) + ' (sin IVA)</div>';
+    // Las fechas de hoy, de un vistazo (el detalle va en los factores).
+    if (h.fechas && h.fechas.length) html += '<div class="proy-hoyf" role="button" tabindex="0" onclick="abrirProyDet(\'proy-cal-d\')">' + '<span class="t">Fechas de hoy</span>' +
+      h.fechas.map(function(f){ return '<span class="pz ' + (f.efecto >= 0 ? 'up' : 'down') + '">' + esc(f.icono) + ' ' + esc(f.nombre) + ' ' + proyPct(f.efecto) + '</span>'; }).join('') + '</div>';
+    // Los factores: los que más pesan a la vista, el resto plegado.
+    var IR = { gasto: "irA('sec-ads')", anuncios: "irA('sec-ads')", tendencia: "irA('sec-ads')", conversion: "irA('sec-graficos')", intencion: "irA('sec-checkout')",
+      stock: "irA('sec-negocio')", dia: "abrirProyDet('proy-hist-d')", ritmo: "abrirProyDet('proy-hist-d')" };
+    var fila = function(f){
+      var e = Number(f.efecto) || 0, cl = Math.abs(e) < 0.05 ? 'eq' : e > 0 ? 'up' : 'down';
+      var txt = cl === 'eq' ? '0' : (e > 0 ? '▲ +' : '▼ −') + proyNum(Math.abs(e));
+      var det = '';
+      if (f.tipo === 'fecha') {
+        det = '<div class="partes">' + (f.partes || []).map(function(q){ return '<span class="pz ' + (q.efecto >= 0 ? 'up' : 'down') + '" title="' + esc(q.detalle) + '">' + proyPct(q.efecto) + ' ' + esc(q.nombre) + '</span>'; }).join('') + '</div>' +
+          '<div class="dt">' + (f.diasConDatos ? 'Supuesto ' + proyPct(f.supuesto - 1) + ' → con ' + f.diasConDatos + (f.diasConDatos === 1 ? ' día así' : ' días así') + ' en los datos queda en <b>' + proyPct(f.aprendido - 1) + '</b>.'
+            : 'Supuesto ' + proyPct(f.supuesto - 1) + ': todavía no hay días así en los datos.') + '</div>';
+      } else det = '<div class="dt">' + esc(f.detalle) + '</div>';
+      return '<li onclick="' + (IR[f.clave] || "abrirProyDet('proy-cal-d')") + '"><div class="ef ' + cl + '">' + txt + '<small>ventas</small></div>' +
+        '<div><div class="nm">' + esc(f.icono || '') + ' ' + esc(f.nombre) + '</div>' + det + '</div><div class="ir">›</div></li>';
+    };
+    var fs = d.factores || [], vista = fs.filter(function(f, i){ return i < 6 && Math.abs(f.efecto) >= 0.05; }), resto = fs.filter(function(f){ return vista.indexOf(f) < 0; });
+    html += '<ul class="proy-f">' + vista.map(fila).join('') + '</ul>';
+    if (resto.length) html += '<details id="proy-mas-d"><summary>Los otros ' + resto.length + ' factores <small>pesan poco hoy</small></summary><ul class="proy-f">' + resto.map(fila).join('') + '</ul></details>';
+    // Los próximos 7 días, con el gasto de siempre y las fechas de cada uno.
+    var px = d.proximos7;
+    if (px && px.dias && px.dias.length) {
+      var flojo = px.dias.reduce(function(a, x){ return !a || x.ventas < a.ventas ? x : a; }, null);
+      html += '<details id="proy-prox-d"><summary>Próximos 7 días <small>≈ ' + proyNum(px.ventas, 0) + ' ventas · el más flojo: ' + esc(flojo.nombre) + '</small></summary>' +
+        px.dias.map(function(x){
+          return '<div class="proy-dia"><div class="dn">' + esc(x.nombre) + '</div><div class="dv"><b>≈ ' + proyNum(x.ventas) + '</b> <small>' + x.min + '–' + x.max + '</small></div>' +
+            '<div class="dr">' + ((x.razones || []).slice(0, 3).map(function(r){ return '<span class="pz ' + (r.efecto >= 0 ? 'up' : 'down') + '">' + esc(r.icono) + ' ' + esc(r.nombre) + ' ' + proyPct(r.efecto) + '</span>'; }).join('') || '<span class="pz">día normal</span>') + '</div>' +
+            '<div class="du" style="color:' + (x.utilidad >= 0 ? 'var(--green)' : 'var(--red)') + '">' + proyPlata(x.utilidad) + '</div>' +
+            (x.sugerencia ? '<div class="sg">💡 Según el modelo: ' + esc(x.sugerencia.texto) + '</div>' : '') + '</div>';
+        }).join('') +
+        '<p class="proy-nota">Con el gasto de los últimos 7 días (~' + money0(px.gastoPorDia) + ' por día, sin IVA). La utilidad ya resta los anuncios con IVA. Las sugerencias de gasto solo salen en días que las fechas mueven mucho: las decides tú.</p></details>';
+    }
+    // Lo que aprendió de cada fecha: el supuesto contra lo que de verdad se vendió.
+    var ap = d.calendario && d.calendario.aprendido;
+    if (ap && ap.length) {
+      html += '<details id="proy-cal-d"><summary>Lo que aprendió de las fechas <small>' + ap.length + ' con datos desde ' + esc(String(d.calendario.desde || '').split('-').reverse().slice(0, 2).join('-')) + '</small></summary>' +
+        '<ul class="proy-ap">' + ap.map(function(g){
+          return '<li><span>' + esc(g.icono) + ' ' + esc(g.nombre) + '</span><span class="vs">supuesto ' + proyPct(g.supuesto) + ' → <b class="' + (g.aprendido >= 0 ? 'up' : 'down') + '">' + proyPct(g.aprendido) + '</b> <small>(' + g.dias + (g.dias === 1 ? ' día' : ' días') + ')</small></span></li>';
+        }).join('') + '</ul><p class="proy-nota">Cada fecha parte de un supuesto (por ejemplo, que después del corte de envío la gente compra menos porque no llega) y se corrige con lo que de verdad se vendió en días iguales, separando el gasto en anuncios y el día de la semana. Con pocos días pesa más el supuesto.</p></details>';
+    }
+    // Cuánto acertó: cada día proyectado solo con lo que se sabía antes de ese día.
+    var hs = d.historial || [];
+    if (hs.length) {
+      var ymax = Math.max.apply(null, hs.map(function(x){ return Math.max(x.max, x.real); }).concat([1])) * 1.08;
+      var y = function(n){ return (Math.max(0, n) / ymax * 100).toFixed(1) + '%'; };
+      html += '<details id="proy-hist-d"><summary>¿Cuánto acierta? <small>' + (p.errorMedio != null ? 'se equivoca ±' + Math.round(p.errorMedio * 100) + '% en promedio' : '') + '</small></summary>' +
+        '<div class="proy-hist">' + hs.map(function(x){
+          var fuera = x.real < x.min || x.real > x.max;
+          return '<div class="d" title="' + x.fecha + ': vendió ' + x.real + ' · proyectado ' + proyNum(x.proyectado) + ' (entre ' + x.min + ' y ' + x.max + ')">' +
+            '<div class="rg" style="bottom:' + y(x.min) + ';height:calc(' + y(x.max) + ' - ' + y(x.min) + ')"></div>' +
+            '<div class="pr" style="bottom:' + y(x.proyectado) + '"></div>' +
+            '<div class="re' + (fuera ? ' fuera' : '') + '" style="bottom:' + y(x.real) + '"></div></div>';
+        }).join('') + '</div>' +
+        '<div class="proy-hist-x">' + hs.map(function(x){ return '<span>' + Number(x.fecha.slice(8)) + '</span>'; }).join('') + '</div>' +
+        '<p class="proy-nota">Punto = lo que se vendió; raya = lo proyectado; franja = el rango. En rojo, los días que se salieron del rango. Cada día se proyectó solo con lo que se sabía antes de ese día, con el gasto que tuvo.</p></details>';
+    }
+    // Simulador: un día típico según el gasto en Meta (sin el ritmo de hoy).
+    var sm = d.simulador;
+    if (sm && sm.puntos && sm.puntos.length) {
+      var gmax = sm.puntos[sm.puntos.length - 1].gasto;
+      var g0 = proySt.gasto != null ? Math.min(proySt.gasto, gmax) : Math.round(sm.gastoTipico / 1000) * 1000;
+      html += '<details id="proy-sim-d"><summary>Simulador de gasto en Meta <small>un día típico</small></summary><div class="proy-sim">' +
+        '<input type="range" id="proy-sim-r" min="0" max="' + gmax + '" step="1000" value="' + g0 + '" oninput="simularProy(this.value)" aria-label="Gasto diario en Meta, sin IVA">' +
+        '<div class="sv" id="proy-sim-v"></div><div class="aviso" id="proy-sim-a"></div>' +
+        (sm.porCada10mil ? '<p class="proy-nota">Con el gasto de siempre (~' + money0(sm.gastoTipico) + '), cada $10.000 más trae ~' + proyNum(sm.porCada10mil.ventas) +
+          ' ventas y ' + (sm.porCada10mil.utilidad >= 0 ? '+' : '') + proyPlata(sm.porCada10mil.utilidad) + ' de utilidad' +
+          (sm.costoPorVentaExtra ? ' (cada venta de más cuesta ~' + money0(sm.costoPorVentaExtra) + ' en anuncios con IVA)' : '') + '.</p>' : '') +
+        '</div></details>';
+    }
+    var notas = (d.avisos || []).map(function(a){ return '<p class="proy-nota mal">⚠ ' + esc(a) + '</p>'; }).join('');
+    html += notas + '<p class="proy-nota">Solo ventas de la web (las de Mercado Libre no pasan por los anuncios). Junta el gasto, los clics y las impresiones de Meta con las visitas que llegan desde Instagram y Facebook, las de otras fuentes, la conversión, el día de la semana, las fechas (regalos, corte de envío, feriados, sueldo…), los checkouts, el ritmo de hoy y el stock. Se pone al día sola cada 2 minutos.</p>';
+    el.innerHTML = html;
+    Object.keys(abiertos).forEach(function(id){ var x = document.getElementById(id); if (x && abiertos[id]) x.open = true; });
+    var r = document.getElementById('proy-sim-r'); if (r) simularProy(r.value);
+  }
+  function simularProy(valor){
+    var d = proySt.d, sm = d && d.simulador; if (!sm) return;
+    var g = Number(valor) || 0, q = sm.params || {};
+    proySt.gasto = g;
+    var meta = q.a != null ? (g > 0 ? q.a * Math.pow(g, q.b) : 0) : (q.metaProm || 0);
+    var ventas = ((q.otras || 0) + meta) * (q.conv || 0);
+    var util = ventas * (q.margen || 0) - g * (1 + (q.iva || 0));
+    var out = document.getElementById('proy-sim-v'), av = document.getElementById('proy-sim-a');
+    if (out) out.innerHTML = '<span>Gasto <b>' + money0(g) + '</b> <small>(' + money0(g * (1 + (q.iva || 0))) + ' con IVA)</small></span>' +
+      '<span>Ventas <b>≈ ' + proyNum(ventas) + '</b></span><span>Utilidad <b style="color:' + (util >= 0 ? 'var(--green)' : 'var(--red)') + '">' + proyPlata(util) + '</b></span>';
+    if (av) av.textContent = g < sm.gastoMinProbado * 0.85 || g > sm.gastoMaxProbado * 1.15
+      ? '⚠ En los últimos días el gasto fue de ' + money0(sm.gastoMinProbado) + ' a ' + money0(sm.gastoMaxProbado) + ': fuera de eso el modelo no tiene datos y solo estira la tendencia.' : '';
+  }
+  document.addEventListener('change', function(e){ if (e.target && e.target.id === 'proy-sim-r' && proySt.pendiente) setTimeout(pintarProyeccion, 400); });
   var MESES_UTIL = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   // La nota bajo «Utilidad hoy»: hoy contra el promedio del mes a esta hora y
   // el promedio del día completo. Vacía si el dato no llegó (queda la de 7 días).
@@ -7159,6 +7364,7 @@
     var nav=navUso(), o={};
     for(var id in nav){ var b=nav[id], ico=b.querySelector('.ico'), txt=b.textContent.replace(ico?ico.textContent:'','').replace(/\s+/g,' ').trim().slice(0,30); if(txt) o[id]=txt; }
     o.mas='Más';
+    o['sec-proy']='Proyección';
     return o;
   }
   function navUso(){
@@ -7360,7 +7566,7 @@
     Array.prototype.forEach.call(main.children, function(el){
       if (el.hasAttribute('data-pest') || el.tagName === 'HEADER' || el.id === 'alertas' || el.id === 'atajos' || el.classList.contains('vm-fondo')) return;
       var p = 'mas';
-      if (el.id === 'alertas-hoy' || el.classList.contains('bento') || el.classList.contains('rango-bar')) p = 'hoy';
+      if (el.id === 'alertas-hoy' || el.id === 'sec-proy' || el.classList.contains('bento') || el.classList.contains('rango-bar')) p = 'hoy';
       else if (PEST_DE[el.id]) p = PEST_DE[el.id];
       else if (el.classList.contains('grupo-h')) { var sig = el.nextElementSibling; while (sig && !sig.id) sig = sig.nextElementSibling; p = (sig && PEST_DE[sig.id]) || 'mas'; }
       el.setAttribute('data-pest', p);
@@ -7601,11 +7807,14 @@
   var MIN_MS = 60000, utilLeido = 0;
   // (El del minuto se salta con el chat de la IA abierto: anima el gráfico.)
   setInterval(function(){ if(panelAbierto() && !document.hidden && (!IA.abierto || (IA.fija && !iaEscribiendo()))) cargarGastoHora(); }, MIN_MS);
+  // La proyección de hoy: cada 2 minutos (cargarProyeccion lleva su propio reloj).
+  setInterval(function(){ if(panelAbierto() && !document.hidden) cargarProyeccion(); }, MIN_MS);
   setInterval(function(){ if(panelAbierto() && !document.hidden){ utilLeido = Date.now(); cargarUtilidad(); cargarAds(true); } }, 5 * MIN_MS);
   document.addEventListener('visibilitychange', function(){
     if(document.hidden || !panelAbierto()) return;
     if(adsLeido && Date.now() - adsLeido >= HORA_MS) cargarAds();
     if(Date.now() - ghSt.leido >= MIN_MS) cargarGastoHora();
+    cargarProyeccion();
   });
 
   // ── Arrastrar hacia abajo para actualizar ─────────────────────────────────
@@ -7632,7 +7841,7 @@
     var desde = Date.now();
     var ventas = cargar(true); // true: repinta aunque no haya cambios
     // Si una sección falla, las demás se actualizan igual.
-    [function(){ cargarAds(); }, function(){ cargarGastoHora(true); }, cargarRuleta, cargarUtilMensual,
+    [function(){ cargarAds(); }, function(){ cargarGastoHora(true); }, function(){ cargarProyeccion(true); }, cargarRuleta, cargarUtilMensual,
      cargarIdeasAnuncios, cargarResenasPanel, cargarAsistente, function(){ var en = document.getElementById('sec-envios'); if (en && !en.classList.contains('cerrada')) cargarEnvios(); }].forEach(function(f){
       try { f(); } catch(e){ console.warn('[actualizar]', e); }
     });

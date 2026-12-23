@@ -108,7 +108,7 @@ test('cada bloque del panel queda en su pestaña, sin tocar el orden de las secc
   };
   // El mismo orden que el panel de verdad.
   const header = el('HEADER'), atajos = el('DIV', 'atajos', ['atajos']), alertas = el('DIV', 'alertas');
-  const alertasHoy = el('DIV', 'alertas-hoy'), bento = el('DIV', '', ['grid', 'bento']), rango = el('DIV', '', ['rango-bar']);
+  const alertasHoy = el('DIV', 'alertas-hoy'), bento = el('DIV', '', ['grid', 'bento']), proy = el('SECTION', 'sec-proy', ['proy']), rango = el('DIV', '', ['rango-bar']);
   const indice = el('DIV', 'mas-indice', ['mas-indice'], 'mas'), graficos = el('DIV', 'sec-graficos', ['graficos']);
   const tPlata = el('DIV', '', ['grupo-h']), util = el('SECTION', 'sec-utilidad'), cascada = el('SECTION', 'sec-cascada');
   const tRuleta = el('DIV', '', ['grupo-h']), ruleta = el('SECTION', 'sec-ruleta'), porMes = el('SECTION', 'sec-utilmes');
@@ -118,7 +118,7 @@ test('cada bloque del panel queda en su pestaña, sin tocar el orden de las secc
   vm.runInContext(variable('PEST_DE') + extraer('asignarPestanas') + 'asignarPestanas();', ctx);
   const pest = e => e.getAttribute('data-pest');
   for (const e of [header, atajos, alertas, ventana]) assert.strictEqual(pest(e), undefined, 'el encabezado, los avisos y las ventanas salen en todas');
-  for (const e of [alertasHoy, bento, rango]) assert.strictEqual(pest(e), 'hoy');
+  for (const e of [alertasHoy, bento, proy, rango]) assert.strictEqual(pest(e), 'hoy');
   for (const e of [tPlata, util, cascada, porMes]) assert.strictEqual(pest(e), 'utilidad');
   for (const e of [tRuleta, ruleta]) assert.strictEqual(pest(e), 'ruleta');
   for (const e of [indice, graficos, tPlata2, checkout, pedidos]) assert.strictEqual(pest(e), 'mas');

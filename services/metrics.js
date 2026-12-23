@@ -140,6 +140,32 @@ function promedioDeLaHora(h, antesDe) {
   return n ? { promedio: suma / n, dias: n } : null;
 }
 
+// Para la proyección de ventas (services/proyeccion.js, 23-dic-2026). Visitas de cada día
+// (una por sesión: el aparato se marca una vez) y cuántas llegaron desde los anuncios de
+// Meta: los utm_source de las campañas (ig, fb, an = Audience Network, th = Threads, ad) y
+// los que entran por Instagram o Facebook sin utm. Más los checkouts abiertos.
+const FUENTES_META = ['ig', 'fb', 'an', 'th', 'ad', 'instagram', 'facebook'];
+function sesionesPorDia() {
+  const out = {};
+  for (const [d, x] of Object.entries(eventosPorDia)) {
+    out[d] = {
+      sesiones: (Number(x['disp:movil']) || 0) + (Number(x['disp:desktop']) || 0),
+      sesionesMeta: FUENTES_META.reduce((s, f) => s + (Number(x['fuente:' + f]) || 0), 0),
+      checkouts: Number(x['co:1abrio']) || 0,
+    };
+  }
+  return out;
+}
+
+// Forma del día: visitas de cada hora sumadas en los días anteriores a `antesDe`,
+// sin el primer día guardado (empezó a medio día).
+function perfilVisitasPorHora(antesDe) {
+  const dias = Object.keys(vistasPorHora).filter(d => d < antesDe).sort().slice(1);
+  const out = new Array(24).fill(0);
+  for (const d of dias) for (let h = 0; h < 24; h++) out[h] += Number(vistasPorHora[d][h]) || 0;
+  return dias.length ? out : null;
+}
+
 // El promedio HISTÓRICO de una hora (pedido del dueño, 6-dic-2026: «no de 3
 // días, el histórico»). Las visitas hora a hora se miden recién desde el
 // 3-dic, pero las visitas por día vienen desde el primer día de la tienda. Se
@@ -938,5 +964,6 @@ module.exports = {
   init, ping, registrarVenta, ordenConfirmada, buscarVenta, snapshot, visitantesEnVivo, ventasPorDia, minutoChile,
   asignarTicket, reclamarInstagram, obtenerTickets, ticketsTotal, buscarTicketPorOrden, ventaYaRegistrada, importarMercadoLibre,
   quitarMLNetasCargadasAMano, ML_PRECIO_COMPLETO_DESDE, ventasManualesDelDia, quitarVentaManual, resetTiempoPromedio, resetConducta, registrarCheckout, registrarEvento, registrarConversion,
-  registrarFalloChat, ventasPorHora, alVender, resumenVentas, ventasDesde, ultimaHora, promedioDeLaHora
+  registrarFalloChat, ventasPorHora, alVender, resumenVentas, ventasDesde, ultimaHora, promedioDeLaHora,
+  ventasPorMomento, sesionesPorDia, perfilVisitasPorHora, FUENTES_META
 };

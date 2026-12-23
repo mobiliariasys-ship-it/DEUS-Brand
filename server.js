@@ -23,6 +23,7 @@ const llevarPedido_ = require('./services/llevar-pedido');
 const recordatorios_ = require('./services/recordatorios');
 let recordatorios = null; // se arranca en arrancar(), con los datos ya cargados
 const utilidad_ = require('./services/utilidad');
+const proyeccion = require('./services/proyeccion');
 const devoluciones_ = require('./services/devoluciones');
 const publicidadML_ = require('./services/publicidad-ml');
 const { getStock, decrementStock, setStock, fijarStock, marcarSinContar, sinContar: stockSinContar } = require('./services/stock');
@@ -1314,9 +1315,9 @@ const gastoHoraCache = { hoy: null, hoyClave: '', tHoy: 0, hist: null, histClave
 function diaChileStr(atras) {
   return new Date(Date.now() - atras * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
 }
-app.get('/admin/ads/gasto-horario', async (req, res) => {
-  if (!claveAdsOk(req, res)) return;
-  try {
+// Lee (con la caché de arriba) el gasto por hora de hoy y el promedio por hora de los 7
+// días anteriores. La usan la sección «en vivo» y la proyección de ventas.
+async function leerGastoHorario({ forzar = false } = {}) {
     const c = gastoHoraCache, ahora = Date.now();
     const hoy = diaChileStr(0), desde = diaChileStr(7), ayer = diaChileStr(1);
     // Campañas para el camino campaña por campaña: la lista se renueva cada
@@ -1339,7 +1340,7 @@ app.get('/admin/ads/gasto-horario', async (req, res) => {
     }
     const opts = c.campanas ? { campanas: c.campanas } : {};
     const optsHist = c.campanasHist ? { campanas: c.campanasHist } : {};
-    const vence = req.query.forzar === '1' ? 15000 : 55000;
+    const vence = forzar ? 15000 : 55000;
     if (!c.hoy || c.hoyClave !== hoy || ahora - c.tHoy > vence) {
       c.hoy = await metaAds.getGastoHorario(hoy, hoy, opts);
       c.hoyClave = hoy; c.tHoy = ahora;
@@ -1362,16 +1363,101 @@ app.get('/admin/ads/gasto-horario', async (req, res) => {
     for (const f of (c.hist ? c.hist.filas : [])) {
       const x = promedio7[f.hora]; x.gasto += f.gasto / 7; x.impresiones += f.impresiones / 7; x.clics += f.clics / 7;
     }
+    return { hoy, horasHoy, promedio7, leidoHoy: c.tHoy, leidoHist: c.tHist, via: c.hoy.via, histError, hayHist: !!c.hist };
+}
+
+app.get('/admin/ads/gasto-horario', async (req, res) => {
+  if (!claveAdsOk(req, res)) return;
+  try {
+    const g = await leerGastoHorario({ forzar: req.query.forzar === '1' });
+    const { hayHist, ...resto } = g;
     res.json({
-      hoy,
+      ...resto,
       horaActual: Number(new Date().toLocaleString('en-US', { timeZone: 'America/Santiago', hour: 'numeric', hour12: false })) % 24,
-      horasHoy, promedio7,
       ventas: metrics.ventasPorHora(),
-      leidoHoy: c.tHoy, leidoHist: c.tHist, via: c.hoy.via, histError
     });
   } catch (e) {
     errorAds(res, e);
   }
+});
+
+// ── Proyección de las ventas del día (pedido del dueño, 23-dic-2026) ──
+// Mezcla los números de Meta (gasto, clics e impresiones por hora) con los del panel
+// (visitas por fuente, ventas y utilidad por día) y los pasa por services/proyeccion.js.
+// Los días completos se releen cada 15 min; lo de hoy, con la caché del gasto por hora
+// (55 s). Solo ventas de la web: las de Mercado Libre no pasan por los anuncios ni la web.
+const proyCache = { dias: null, clave: '', t: 0, costos: null, adsOk: true, adsError: '', historia: null, claveHist: '', tHist: 0 };
+// Fechas especiales que no salen de una regla (CyberDay, promos propias): ver el archivo.
+function fechasVentas() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'services', 'datos', 'fechas-ventas.json'), 'utf8')).eventos || []; }
+  catch (e) { return []; }
+}
+async function proyeccionDeHoy({ forzar = false } = {}) {
+  const ahora = Date.now(), hoy = diaChileStr(0);
+  const c = proyCache;
+  // La historia larga (ventas y gasto desde el primer día) para aprender el efecto de las
+  // fechas y del día de la semana: cambia poco en el día, se relee cada 6 horas.
+  if (!c.historia || c.claveHist !== hoy || ahora - c.tHist > 6 * 3600000) {
+    try {
+      const u = await utilidadDiaria('meses');
+      // Sin el gasto de Meta la historia no sirve para separar fechas de anuncios.
+      c.historia = u.adsOk === false ? null : u.filas.filter(f => f.fecha < hoy)
+        .map(f => ({ fecha: f.fecha, pedidos: f.pedidos - (f.pedidosExternos || 0), gasto: f.adsNeto || 0 }));
+    } catch (e) { console.error('[proyeccion] historia:', e.message); c.historia = null; }
+    c.claveHist = hoy; c.tHist = ahora;
+  }
+  if (!c.dias || c.clave !== hoy || ahora - c.t > 15 * 60000) {
+    const u = await utilidadDiaria(30);
+    const ses = metrics.sesionesPorDia();
+    c.dias = u.filas.filter(f => f.fecha < hoy).map(f => ({
+      fecha: f.fecha,
+      pedidos: f.pedidos - (f.pedidosExternos || 0),
+      unidades: f.unidades - (f.unidadesExternas || 0),
+      ingresos: f.ingresos - (f.ingresosExternos || 0),
+      gasto: f.adsNeto || 0,
+      ...(ses[f.fecha] || { sesiones: 0, sesionesMeta: 0, checkouts: 0 }),
+    }));
+    c.costos = u.costos; c.adsOk = u.adsOk; c.adsError = u.adsError || '';
+    c.clave = hoy; c.t = ahora;
+  }
+  let g = null, gastoError = '';
+  try { g = await leerGastoHorario({ forzar }); } catch (e) { gastoError = e.message || 'Meta no respondió'; }
+  const sumar = (filas, k) => (filas || []).reduce((s, x) => s + (Number(x[k]) || 0), 0);
+  const vHoy = metrics.ventasPorDia(1)[0] || {};
+  const sesHoy = metrics.sesionesPorDia()[hoy] || { sesiones: 0, sesionesMeta: 0, checkouts: 0 };
+  const imp7 = g && g.hayHist ? sumar(g.promedio7, 'impresiones') : 0;
+  const r = proyeccion.calcular({
+    dias: c.dias,
+    hoy: {
+      fecha: hoy,
+      hora: metrics.minutoChile(ahora) / 60,
+      pedidos: (vHoy.pedidos || 0) - (vHoy.pedidosExternos || 0),
+      ingresos: (vHoy.ingresos || 0) - (vHoy.ingresosExternos || 0),
+      gasto: g ? sumar(g.horasHoy, 'gasto') : 0,
+      clics: g ? sumar(g.horasHoy, 'clics') : 0,
+      impresiones: g ? sumar(g.horasHoy, 'impresiones') : 0,
+      ...sesHoy,
+    },
+    horasVentas: metrics.ventasPorMomento().horas,
+    horasGasto: g && g.hayHist ? g.promedio7.map(x => x.gasto) : null,
+    horasVisitas: metrics.perfilVisitasPorHora(hoy),
+    ctr7: imp7 ? sumar(g.promedio7, 'clics') / imp7 : null,
+    costos: c.costos,
+    historia: c.historia,
+    eventos: fechasVentas(),
+    stock: stockSinContar() ? null : getStock(),
+  });
+  const avisos = [];
+  if (!c.adsOk) avisos.push('Meta no entregó el gasto de los días anteriores: ' + c.adsError);
+  if (gastoError) avisos.push('Meta no entregó el gasto de hoy por hora: ' + gastoError);
+  if (!c.historia) avisos.push('Sin la historia larga de ventas y gasto: las fechas se miden solo con los últimos 30 días.');
+  return { ...r, avisos: avisos.concat(r.avisos || []), leido: ahora, leidoMeta: g ? g.leidoHoy : null };
+}
+
+app.get('/admin/proyeccion', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  try { res.json(await proyeccionDeHoy({ forzar: req.query.forzar === '1' })); }
+  catch (e) { console.error('[proyeccion]', e.message); res.status(500).json({ error: 'No se pudo calcular la proyección: ' + e.message }); }
 });
 
 // Utilidad diaria: cruza las ventas del panel con el gasto real en Meta.
@@ -1764,6 +1850,8 @@ const asistente = asistente_.crearAsistente({
   resumenEnvios: async () => ({ ...(await enviosStarken.resumen()), lecturaDeEtiquetas: await etiquetasStarken.estado().catch(() => null) }),
   // Las ideas de anuncios con imágenes de Higgsfield (más abajo, ideasAnuncios).
   ideasAnuncios: () => ideasAnuncios.paraLaIA(),
+  // La proyección de las ventas de hoy (tarjeta «📈 Proyección de hoy», 23-dic-2026).
+  proyeccion: () => proyeccionDeHoy(),
   // Las de la tarea (Higgsfield) o las fotos de sus anuncios en Meta, que baja
   // el servidor (distintas cada hora en «meta_otras»).
   verImagenes: (cuales, cantidad) => /^meta_/.test(cuales)
@@ -2244,6 +2332,13 @@ app.post('/admin/ideas-anuncios/calificar', async (req, res) => {
     if (!(e instanceof ideasAnuncios_.ErrorIdeas)) console.error('[ideas-anuncios]', e.message);
     res.status(e instanceof ideasAnuncios_.ErrorIdeas ? 400 : 500).json({ error: e instanceof ideasAnuncios_.ErrorIdeas ? e.message : 'No se pudo guardar la calificación.' });
   }
+});
+
+// La proyección de ventas del día (solo lectura, sin datos de clientes).
+app.get('/admin/metricas/proyeccion', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await proyeccionDeHoy()); }
+  catch (e) { res.status(500).json({ error: 'No se pudo calcular la proyección: ' + e.message }); }
 });
 
 app.get('/admin/metricas/utilidad', async (req, res) => {

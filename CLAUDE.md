@@ -113,6 +113,20 @@ curl -sS -H "X-Metricas-Key: $DEUS_METRICAS_KEY" "https://deusbrand.cl/admin/met
 curl -sS -H "X-Metricas-Key: $DEUS_METRICAS_KEY" https://deusbrand.cl/admin/metricas/anuncios
 ```
 
+La proyección de las ventas de hoy (tarjeta «📈 Proyección de hoy» del panel,
+pedido del dueño del 23-dic-2026; modelo en `services/proyeccion.js`: gasto de
+Meta → visitas desde Instagram/Facebook → conversión, × fatiga de los anuncios,
+× día de la semana, × fechas, × checkouts, × ritmo de hoy, con tope de stock; con
+los próximos 7 días, su acierto de 14 días y el simulador de gasto) se lee igual:
+`curl -sS https://deusbrand.cl/admin/metricas/proyeccion`. Las fechas (pedido del
+mismo día: «análisis complejo de fechas, multifactorial») viven en
+`services/calendario-ventas.js`: cada fecha trae partes que pueden tirar para
+lados distintos (el 23-dic: último momento + y «ya no llega a Navidad» −), con un
+supuesto que se corrige con lo vendido en días iguales desde junio-2026. Las que
+no salen de una regla (CyberDay, una promo propia) se anotan en
+`services/datos/fechas-ventas.json`: cuando se sepan las fechas del CyberDay,
+agrégalas ahí.
+
 Nunca imprimas ni repitas la clave. Detalle en DEPLOY.md.
 
 ## Diseño del panel: mirá cómo lo usa el dueño ANTES de tocar admin.html

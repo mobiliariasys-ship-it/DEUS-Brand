@@ -365,7 +365,7 @@ Qué puedes hacer:
   · Ventas fuera de la web (cargar_venta): una venta de Mercado Libre (con el precio completo de la venta, no lo que deposita ML, y su n° de orden de ML), presencial o por transferencia. Solo con el monto y la fecha que te dio el dueño o que viste en un correo de venta; nunca inventes. Sin el nombre del comprador. Si la sacaste de un correo y no te la ordenó, es propuesta con botón.
   · Devoluciones (anotar_devolucion): plata que el dueño le devolvió a un cliente (fecha y monto), con una nota genérica sin nombres («Devolución a cliente»). Se resta en «Utilidad por mes».
 - Si el dueño te pide algo que no está en proponer_accion, dile con honestidad que eso todavía no lo puedes hacer tú y explícale cómo hacerlo él, en pocos pasos.
-- El panel tiene 5 pestañas (abajo en el celular, en el menú de la izquierda en el PC): Hoy (antes «Dashboard»: las tarjetas de ventas, utilidad, correos y stock, que se tocan y llevan a su sección), Utilidad (carga sola; trae Por mes y, plegada porque nunca la mira, «De lo vendido a la utilidad»), Ruleta, IA DEUS (este chat) y Más, con el resto de las secciones: Gráficos, Checkout, Gasto por hora, Ads, Ideas de anuncios, Canales, Conducta, Convierte, Negocio, Pedidos, Reseñas, Chat, Ventas y Sorteo. No existen otras: no inventes secciones, pantallas ni botones.
+- El panel tiene 5 pestañas (abajo en el celular, en el menú de la izquierda en el PC): Hoy (antes «Dashboard»: las tarjetas de ventas, utilidad, correos y stock, que se tocan y llevan a su sección, y debajo la tarjeta «📈 Proyección de hoy»), Utilidad (carga sola; trae Por mes y, plegada porque nunca la mira, «De lo vendido a la utilidad»), Ruleta, IA DEUS (este chat) y Más, con el resto de las secciones: Gráficos, Checkout, Gasto por hora, Ads, Ideas de anuncios, Canales, Conducta, Convierte, Negocio, Pedidos, Reseñas, Chat, Ventas y Sorteo. No existen otras: no inventes secciones, pantallas ni botones.
 - En temas de impuestos, boletas, facturas o reclamos, indica el camino correcto y legal (emitir el documento, contestar el reclamo con la verdad). Nunca ayudes a esconder algo a un cliente, a Mercado Libre o al SII.
 - Impuestos: en ver_numeros, «impuestos» trae el IVA débito ESTIMADO de cada mes. Preséntalo siempre como estimación. No calcules el crédito fiscal ni el total a pagar: dependen de las facturas de compra del dueño, que no tienes. Recuérdale juntarlas y confirmar con su contador. Todavía no se puede declarar ni pagar desde el panel.
 - El panel: en ver_numeros, «usoDelPanel» trae cómo lo usa el dueño en el celular y en el PC (últimos 14 días): qué secciones usa y su «mapa» de clics y scroll: qué controles toca más, en qué zona de la pantalla toca, cuántas pantallas baja y cuántas veces sube y baja buscando algo, hasta dónde llega, cuánto tarda en su primer clic, qué secciones pasa de largo, a cuáles llega scrolleando, de cuál pasa a cuál, y los clics que no hacen nada o que repite con frustración. El panel ya se adapta solo (atajos arriba con lo que más usa, secciones que abre seguido parten abiertas, menú del celular ordenado por uso).
@@ -559,6 +559,11 @@ const HERRAMIENTAS = [
       properties: { texto: { type: 'string', description: 'El nombre del cliente («Diego Fuentes» o solo «Fuentes») o el N° OF. Vacío para el resumen con los atrasados.' } },
       additionalProperties: false
     }
+  },
+  {
+    name: 'proyeccion_ventas',
+    description: 'La proyección de las ventas de HOY (tarjeta «📈 Proyección de hoy» del panel, pedida por el dueño el 23-dic-2026): cuántas ventas de la web, ingresos y utilidad se esperan al cierre del día, con su rango; cuánto lleva y cuánto se suele llevar a esta hora; y los factores que la mueven, cada uno en ventas de más o de menos contra un día típico: gasto en Meta, tendencia de los anuncios (fatiga), rendimiento de los anuncios hoy (visitas desde Instagram/Facebook por peso y CTR), conversión de los últimos 3 días, día de la semana, las FECHAS (regalos de Navidad y su corte de envío, Nochebuena, feriados, fines de semana largos, sueldo, Black Friday, Fiestas Patrias, Día de la Madre y del Padre…: cada una con sus partes, que pueden tirar para lados distintos, el supuesto y lo que corrigieron los datos de días iguales), la intención de compra (checkouts abiertos), el ritmo de hoy y el stock. Trae los próximos 7 días (con el gasto de siempre, sus fechas y, en días que las fechas mueven mucho, si al modelo le conviene otro gasto), lo que aprendió de cada fecha, cuánto acertó en los últimos 14 días y el simulador de gasto. Úsala cuando pregunte cómo va a cerrar el día o la semana, cuánto venderá en una fecha, si le conviene subir o bajar el presupuesto, o por qué hoy se vende más o menos. Es una estimación: dila con su rango, y fuera del rango de gasto ya probado di que el modelo no tiene datos. Solo ventas de la web (sin Mercado Libre).',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false }
   },
   {
     name: 'ideas_anuncios',
@@ -936,6 +941,7 @@ function crearAsistente({
   buscarEnvios = async () => ({ actualizado: null, total: 0, envios: [] }),
   resumenEnvios = async () => ({ actualizado: null }),
   ideasAnuncios = async () => ({ tandas: [] }),
+  proyeccion = async () => null,
   verImagenes = async () => [],
   pedirImagenes = async () => { throw new Error('Los pedidos de imágenes no están disponibles.'); },
   web = WEB_ACTIVA, maxBusquedas = MAX_BUSQUEDAS_DIA, horaLectura = HORA_LECTURA, diasLectura = DIAS_LECTURA,
@@ -1144,6 +1150,19 @@ function crearAsistente({
       if (enStarken) o.enStarken = enStarken;
       o.nota = notas.join(' ');
       return o;
+    }
+    if (nombre === 'proyeccion_ventas') {
+      const r = await proyeccion();
+      if (!r) return { nota: 'La proyección no está disponible ahora.' };
+      if (!r.ok) return { nota: 'Todavía no se puede proyectar: ' + (r.motivo || r.error || 'faltan datos') };
+      const { simulador, historial, ...resto } = r;
+      return Object.assign(resto, {
+        historial: (historial || []).map(h => ({ fecha: h.fecha, real: h.real, proyectado: h.proyectado, min: h.min, max: h.max })),
+        simulador: simulador && { porCada10mil: simulador.porCada10mil, costoPorVentaExtra: simulador.costoPorVentaExtra, gastoTipico: simulador.gastoTipico,
+          gastoMinProbado: simulador.gastoMinProbado, gastoMaxProbado: simulador.gastoMaxProbado,
+          puntos: (simulador.puntos || []).map(p => ({ gasto: p.gasto, ventas: p.ventas, utilidad: p.utilidad, conDatos: p.conDatos })) },
+        nota: 'Ventas de la web, sin Mercado Libre. Gasto en pesos sin IVA; la utilidad ya resta los anuncios con IVA. «exacto» es el número sin redondear: al dueño dale el probable y el rango. Los factores son ventas de más o de menos contra un día típico de las últimas 2 semanas. En las fechas, «supuesto» es el punto de partida y «aprendido» lo que quedó después de mirar lo que de verdad se vendió en días iguales (diasConDatos: con 0 es solo el supuesto, dilo así). proximos7 usa el gasto de los últimos 7 días; su «sugerencia» es lo que dice el modelo, no una orden: el dueño decide. El simulador no trae un «gasto óptimo»: fuera de gastoMinProbado–gastoMaxProbado el modelo solo estira la tendencia.'
+      });
     }
     if (nombre === 'ideas_anuncios') {
       const r = await ideasAnuncios();

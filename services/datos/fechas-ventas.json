@@ -1,0 +1,4 @@
+{
+  "nota": "Fechas especiales para la proyección de ventas (services/calendario-ventas.js), además de las que salen solas (Navidad y su corte de envío, Año Nuevo, feriados, fines de semana largos, sueldo, Black Friday, Día de la Madre y del Padre, San Valentín, Fiestas Patrias, cuesta de marzo). Aquí van las que no tienen regla fija: el CyberDay cuando se anuncien sus fechas, una promo propia, un lanzamiento. Cada evento: desde y hasta (AAAA-MM-DD), clave (la misma clave en años distintos aprende de los dos), nombre, icono y partes [{nombre, efecto, detalle}] (efecto: +0.20 = 20% más ventas; −0.10 = 10% menos). El efecto es el supuesto de partida: la proyección lo corrige con lo que de verdad se vendió. Repositorio público: sin datos de personas.",
+  "eventos": []
+}
