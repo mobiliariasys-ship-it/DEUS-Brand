@@ -2732,6 +2732,39 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 .rl-cd i{font-style:normal;display:inline-flex;align-items:baseline;gap:1px;padding:3px 5px 2px;border-radius:6px;border:1px solid rgba(255,143,191,.4);background:rgba(255,255,255,.06);line-height:1;}
 .rl-cd b{font-family:'Bebas Neue',sans-serif;font-size:16px;font-weight:400;letter-spacing:.6px;color:#fff;font-variant-numeric:tabular-nums;min-width:15px;text-align:center;}
 html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
+/* Opciones del contador (23-dic-2026). «reloj»: un reloj grande, con el segundo que se da vuelta. */
+.rl-cdr .rl-kick{margin-bottom:6px;}
+.rl-cdreloj{display:flex;justify-content:center;align-items:flex-start;gap:3px;margin:0 0 10px;perspective:260px;}
+.rl-cdreloj .u{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.rl-cdreloj b{position:relative;display:block;min-width:46px;padding:6px 5px 3px;border-radius:9px;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:31px;line-height:1;letter-spacing:1.2px;color:#fff;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#2b2b32 0 50%,#222228 50% 100%);border:1px solid rgba(255,143,191,.45);box-shadow:0 6px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);}
+.rl-cdreloj b::after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.5);}
+.rl-cdreloj b.gira{animation:rlVuelta .34s cubic-bezier(.2,.8,.2,1);}
+@keyframes rlVuelta{from{transform:rotateX(-80deg);opacity:.35;}to{transform:none;opacity:1;}}
+.rl-cdreloj small{font-size:8.5px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#a9a9b0;}
+.rl-cdreloj > i{font-style:normal;font-family:'Bebas Neue',sans-serif;font-size:24px;line-height:42px;color:#ff8fbf;}
+html.nvr-oro .rl-cdreloj b{color:#f6e2a8;border-color:rgba(241,207,124,.5);background:linear-gradient(180deg,#2d281e 0 50%,#231f18 50% 100%);}
+html.nvr-oro .rl-cdreloj > i{color:#f1cf7c;}
+.rl-cdr.ultimo .rl-cdreloj b{border-color:rgba(255,77,109,.75);box-shadow:0 0 16px rgba(255,77,109,.3),inset 0 1px 0 rgba(255,255,255,.08);}
+/* «barra»: lo que queda del mes del sorteo, en una barra que se vacía. */
+.rl-cdb{width:100%;max-width:310px;margin:0 auto 11px;}
+.rl-cdb-t{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin:2px 0 6px;}
+.rl-cdb-t > span:first-child{white-space:nowrap;}
+.rl-cdb-t .q{color:#ececf1;letter-spacing:1.2px;white-space:nowrap;}
+@media (max-width:389px){.rl-cdb-t{letter-spacing:1.3px;}.rl-cdb-t .ql{display:none;}}
+.rl-cdb-t .q b{font-family:'Bebas Neue',sans-serif;font-size:17px;font-weight:400;letter-spacing:.9px;color:#fff;font-variant-numeric:tabular-nums;}
+.rl-cdb-barra{position:relative;height:8px;border-radius:99px;background:rgba(255,255,255,.08);box-shadow:inset 0 1px 2px rgba(0,0,0,.5);overflow:hidden;}
+.rl-cdb-barra i{position:absolute;left:0;top:0;bottom:0;border-radius:inherit;background:linear-gradient(90deg,#ff5d8f,#ffb3d1);overflow:hidden;transition:width 1s linear;}
+.rl-cdb-barra i::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);transform:translateX(-100%);animation:rlBarraLuz 2.6s ease-in-out infinite;}
+@keyframes rlBarraLuz{to{transform:translateX(100%);}}
+html.nvr-oro .rl-cdb-barra i{background:linear-gradient(90deg,#c88e3a,#f6e2a8);}
+.rl-cdb.ultimo .rl-cdb-barra i{background:linear-gradient(90deg,#ff3b5c,#ff8a5b);}
+.rl-cdb.ultimo .rl-cdb-t .q b{color:#ff8a9b;}
+/* «boton»: la cuenta va dentro del botón, en chico, bajo «Girar y participar». */
+.rl-btn.rl-btn-cd{height:auto;min-height:58px;padding:8px 12px 7px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.1;}
+.rl-btn-cd small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:none;opacity:.8;font-variant-numeric:tabular-nums;}
+.rl-btn-cd small b{font-weight:800;}
+.rl-btn-cd.ultimo small{opacity:1;color:#c0123a;}
+@media (prefers-reduced-motion: reduce){.rl-cdreloj b.gira{animation:none;}.rl-cdb-barra i::after{animation:none;display:none;}.rl-cdb-barra i{transition:none;}}
 .rl-gan:empty{display:none;}
 @media (max-width:359px){.rl-card.inicio .rl-tit{font-size:33px;}.rl-tit2{gap:4px;font-size:7vw;}.rl-banda{height:44px;}.rl-tit-dos .rl-tit2{gap:4px;}.rl-tit-dos .rl-banda{height:36px;margin:-8px 0 -6px;}}
 /* resultado */
@@ -2759,6 +2792,15 @@ html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
 .rl-precio s{color:#7a7a83;font-size:15px;}
 .rl-precio b{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:1px;color:#f2f2f2;font-weight:400;}
 .rl-reloj{font-size:11.5px;color:#a9a9b0;margin-top:10px;}
+/* Giro de regalo apenas termina el primero (pedido del dueño, 23-dic-2026). */
+.rl-regalo{margin:6px 0 12px;padding:10px 12px 12px;border-radius:12px;border:1px dashed rgba(255,143,191,.6);background:rgba(255,143,191,.08);}
+.rl-regalo .t{font-weight:800;font-size:14.5px;letter-spacing:.2px;color:#fff;}
+.rl-regalo .t b{color:#ff8fbf;}
+.rl-regalo .s{font-size:11.5px;color:#c9c9d0;margin-top:3px;line-height:1.35;}
+.rl-regalo .rl-btn{margin-top:9px;}
+html.nvr-oro .rl-regalo{border-color:rgba(241,207,124,.65);background:rgba(226,183,102,.09);}
+html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
+.rl-no.rl-usar-ya{margin-top:8px;}
 .rl-reloj b{color:#f2f2f2;font-variant-numeric:tabular-nums;}
 .rl-sub b{color:#f2f2f2;}
 .rl-ops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 4px;}
@@ -2966,20 +3008,79 @@ html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
     var f = Date.UTC(+sig.slice(0, 4), +sig.slice(5, 7) - 1, 1, 3);
     return mesActual(f) === sig ? f : f + 3600e3;
   }
+  // El comienzo del sorteo del mes (la medianoche del 1, hora de Chile): para la barra que se vacía.
+  function inicioSorteo(t) {
+    var mes = mesActual(t), f = Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7) - 1, 1, 3);
+    return mesActual(f) === mes ? f : f + 3600e3;
+  }
   function dosCifras(n) { return (n < 10 ? '0' : '') + n; }
+  // Formas del contador (opciones del 23-dic-2026, pedido del dueño: «dame 3 opciones del contador
+  // de la ruleta»): «reloj» (opción 1, la que eligió el dueño ese mismo día: un reloj grande con
+  // días, horas, minutos y segundos), «barra» (lo que queda del mes en una barra que se vacía),
+  // «boton» (la cuenta dentro del botón) y «actual» (las cajitas en la línea del sorteo, la de
+  // antes). ?cd=<forma> en la dirección muestra otra (para comparar).
+  var FORMAS_CD = ['reloj', 'barra', 'boton', 'actual'];
+  var formaCd = (function () {
+    var q = ''; try { q = location.search || ''; } catch (e) {}
+    var m = /[?&]cd=([a-z]+)/.exec(q);
+    return m && FORMAS_CD.indexOf(m[1]) >= 0 ? m[1] : 'reloj';
+  })();
+  function cuentaSorteo(ahora) {
+    var fin = finSorteo(ahora), seg = Math.max(0, Math.floor((fin - ahora) / 1000));
+    // La barra mide lo que queda del mes; el último día, lo que queda de ese día (en la escala del mes no se vería).
+    var escala = seg < 86400 ? 86400e3 : fin - inicioSorteo(ahora);
+    return { d: Math.floor(seg / 86400), h: Math.floor(seg % 86400 / 3600), m: Math.floor(seg % 3600 / 60), s: seg % 60,
+      queda: Math.max(0, Math.min(1, (fin - ahora) / escala)), mes: nombreMes(mesActual(ahora)) };
+  }
+  function interiorReloj(c) {
+    var u = function (k, v, n) { return '<span class="u"><b data-k="' + k + '">' + dosCifras(v) + '</b><small>' + n + '</small></span>'; };
+    return (c.d ? u('d', c.d, c.d === 1 ? 'día' : 'días') + '<i>:</i>' : '') + u('h', c.h, 'horas') + '<i>:</i>' + u('m', c.m, 'min') + '<i>:</i>' + u('s', c.s, 'seg');
+  }
+  function textoBarra(c) { return '<span class="ql">quedan </span><b>' + (c.d ? c.d + (c.d === 1 ? ' día' : ' días') + ' · ' : '') + dosCifras(c.h) + ':' + dosCifras(c.m) + ':' + dosCifras(c.s) + '</b>'; }
+  function textoBoton(c) { return (c.d ? '⏳ El sorteo cierra en <b>' + c.d + 'd ' : '⏳ Último día: cierra en <b>') + dosCifras(c.h) + 'h ' + dosCifras(c.m) + 'm ' + dosCifras(c.s) + 's</b>'; }
   function htmlCuentaSorteo() {
-    var ahora = Date.now(), seg = Math.max(0, Math.floor((finSorteo(ahora) - ahora) / 1000));
-    var d = Math.floor(seg / 86400), h = Math.floor(seg % 86400 / 3600), mi = Math.floor(seg % 3600 / 60), se = seg % 60;
-    return '<div class="rl-kick rl-kick-cd' + (d ? '' : ' ultimo') + '"><span>' + (d ? 'Sorteo de ' : 'Último día · sorteo de ') + nombreMes(mesActual(ahora)) + ' · cierra en</span>' +
-      '<span class="rl-cd" id="rl-cd" role="timer">' + (d ? '<i><b>' + dosCifras(d) + '</b>d</i>' : '') +
-      '<i><b>' + dosCifras(h) + '</b>h</i><i><b>' + dosCifras(mi) + '</b>m</i><i><b>' + dosCifras(se) + '</b>s</i></span></div>';
+    var c = cuentaSorteo(Date.now()), ult = !c.d, tit = (ult ? 'Último día · sorteo de ' : 'Sorteo de ') + c.mes;
+    if (formaCd === 'boton') return '<div class="rl-kick rl-cdw' + (ult ? ' ultimo' : '') + '" data-ult="' + ult + '">' + tit + '</div>';
+    if (formaCd === 'reloj') return '<div class="rl-cdw rl-cdr' + (ult ? ' ultimo' : '') + '" data-ult="' + ult + '"><div class="rl-kick">' + tit + ' · cierra en</div>' +
+      '<div class="rl-cdreloj" id="rl-cd" role="timer">' + interiorReloj(c) + '</div></div>';
+    if (formaCd === 'barra') return '<div class="rl-cdw rl-cdb' + (ult ? ' ultimo' : '') + '" data-ult="' + ult + '"><div class="rl-kick rl-cdb-t"><span>' + (ult ? 'Último día del sorteo' : tit) + '</span>' +
+      '<span class="q" id="rl-cd" role="timer">' + textoBarra(c) + '</span></div><div class="rl-cdb-barra" aria-hidden="true"><i style="width:' + (c.queda * 100).toFixed(2) + '%"></i></div></div>';
+    return '<div class="rl-kick rl-kick-cd rl-cdw' + (ult ? ' ultimo' : '') + '" data-ult="' + ult + '"><span>' + tit + ' · cierra en</span>' +
+      '<span class="rl-cd" id="rl-cd" role="timer">' + (c.d ? '<i><b>' + dosCifras(c.d) + '</b>d</i>' : '') +
+      '<i><b>' + dosCifras(c.h) + '</b>h</i><i><b>' + dosCifras(c.m) + '</b>m</i><i><b>' + dosCifras(c.s) + '</b>s</i></span></div>';
+  }
+  // El botón de girar: en la forma «boton» lleva la cuenta abajo, en chico.
+  function htmlBotonGiro() {
+    if (formaCd !== 'boton') return '<button class="rl-btn" id="rl-btn" type="submit">Girar y participar</button>';
+    var c = cuentaSorteo(Date.now());
+    return '<button class="rl-btn rl-btn-cd' + (c.d ? '' : ' ultimo') + '" id="rl-btn" type="submit"><span>Girar y participar</span><small id="rl-cd" role="timer">' + textoBoton(c) + '</small></button>';
   }
   var relojSorteo = 0;
   function moverCuentaSorteo() {
-    var el = document.getElementById('rl-cd'), linea = el && el.parentNode;
-    if (!linea) { clearInterval(relojSorteo); relojSorteo = 0; return; }
-    var tmp = document.createElement('div'); tmp.innerHTML = htmlCuentaSorteo();
-    linea.parentNode.replaceChild(tmp.firstChild, linea);
+    var el = document.getElementById('rl-cd');
+    if (!el) { clearInterval(relojSorteo); relojSorteo = 0; return; }
+    var c = cuentaSorteo(Date.now());
+    if (formaCd === 'boton') { el.innerHTML = textoBoton(c); return; }
+    var caja = el.parentNode;
+    while (caja && !(caja.classList && caja.classList.contains('rl-cdw'))) caja = caja.parentNode;
+    if (!caja) return;
+    // Las cajitas se arman de nuevo cada segundo (como siempre); las otras, solo al pasar al último día.
+    if (formaCd === 'actual' || caja.getAttribute('data-ult') !== String(!c.d)) {
+      var tmp = document.createElement('div'); tmp.innerHTML = htmlCuentaSorteo();
+      caja.parentNode.replaceChild(tmp.firstChild, caja);
+      return;
+    }
+    if (formaCd === 'reloj') {
+      var v = { d: c.d, h: c.h, m: c.m, s: c.s };
+      [].forEach.call(el.querySelectorAll('b[data-k]'), function (b) {
+        var t = dosCifras(v[b.getAttribute('data-k')]);
+        if (b.textContent !== t) { b.textContent = t; b.classList.remove('gira'); void b.offsetWidth; b.classList.add('gira'); }
+      });
+    } else if (formaCd === 'barra') {
+      el.innerHTML = textoBarra(c);
+      var barra = caja.querySelector('.rl-cdb-barra i');
+      if (barra) barra.style.width = (c.queda * 100).toFixed(2) + '%';
+    }
   }
   var BASES = '<a href="/bases-sorteo.html" target="_blank" rel="noopener">Bases del sorteo</a>';
   // Último ganador (correo tapado), para que se vea que el sorteo es real.
@@ -3334,9 +3435,9 @@ html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
       rueda(rot) +
       '<form class="rl-form" id="rl-form" novalidate><input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Tu correo electrónico">' +
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
-      '<button class="rl-btn" id="rl-btn" type="submit">Girar y participar</button></form>' +
+      htmlBotonGiro() + '</form>' +
       '<button type="button" class="rl-no" id="rl-no">No, gracias</button>' +
-      '<div class="rl-fino">Todos los gajos son premio · Un giro por persona · ' + BASES + '</div>');
+      '<div class="rl-fino">Todos los gajos son premio · 1 giro + 1 de regalo por persona · ' + BASES + '</div>');
     card.classList.add('inicio');
     if (!relojSorteo) relojSorteo = setInterval(moverCuentaSorteo, 1000);
     card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
@@ -3390,6 +3491,7 @@ html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
       return;
     }
     correoUsado = correo;
+    var btnAntes = btn.innerHTML;
     btn.disabled = true; btn.textContent = 'Girando…'; inp.readOnly = true;
     evento('ruleta-giro');
     evento('ruleta-giro-' + (origenRuleta || 'pestana'));
@@ -3417,7 +3519,8 @@ html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
       finalFuerte(indiceDe(d.premio.id));
       setTimeout(function () { pantallaPremio(); }, quieto ? 300 : 1300);
     }, function (e) {
-      btn.disabled = false; btn.textContent = 'Girar gratis'; inp.readOnly = false;
+      btn.disabled = false; btn.innerHTML = btnAntes; inp.readOnly = false;
+      if (!relojSorteo) relojSorteo = setInterval(moverCuentaSorteo, 1000);
       err.textContent = (e && e.message && e.message !== 'error' && e.message !== 'tiempo') ? e.message : 'No pudimos girar la ruleta. Revisa tu conexión e intenta de nuevo.';
     });
   }
@@ -3432,6 +3535,7 @@ html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
       '<div class="rl-op-d">' + det + '</div><div class="rl-op-c">' + esc(x.codigo) + '</div>' +
       (vencido ? '' : '<button type="button" class="rl-op-b" data-i="' + i + '">Usar este</button>') + '</div>';
   }
+  var regaloVisto = null;   // el código al que ya se le contó «giro de regalo ofrecido»
   function pantallaPremio() {
     gajoApagado = -1;
     var e = leer(); if (!e.premio) return pantallaInicio();
@@ -3456,6 +3560,8 @@ html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
     // nuevo al tiro por otro (15-dic-2026, ver VIGENCIA_MS en services/ruleta.js).
     // Antes había que esperar 24 h más y «Girar de nuevo» volvía a esta pantalla.
     var vencidoSinUsar = vencido && !e.usado;
+    // Giro de regalo (23-dic-2026): con un solo premio vigente y sin usar, se le regala otro giro.
+    var regalo = !dos && !e.usado && !vencido && !!e.codigo && puedeOtroLanzamiento(e);
     if (e.usado) {
       medio = '<p class="rl-texto">Con este correo ya ganaste y usaste tu premio. ¡Gracias por tu compra!</p>';
     } else if (vencidoSinUsar && !dos) {
@@ -3487,6 +3593,8 @@ html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
       '<span class="rl-tag">' + (e.usado ? 'Ya usaste tu premio' : vencido ? (dos ? 'Tus premios vencieron' : 'Tu premio venció') : dos ? '¡Ganaste dos premios!' : tag) + '</span>' +
       (dos && !e.usado ? '<div class="rl-premio">Elige tu premio</div><div class="rl-envio">los dos con envío gratis</div>'
         : '<div class="rl-premio">' + esc(titulo) + '</div><div class="rl-envio">' + (pr.tipo === 'tapones' ? 'de regalo + envío gratis' : '+ envío gratis') + '</div>') +
+      (regalo ? '<div class="rl-regalo"><div class="t">🎁 Te regalamos <b>1 giro más</b></div><div class="s">Te sale un premio distinto y, al comprar, eliges cuál de los dos usar.</div>' +
+        '<button type="button" class="rl-btn" id="rl-regalo">Girar mi giro de regalo</button></div>' : '') +
       medio +
       bloqueSorteo(e) +
       (vencidoSinUsar ? '<button type="button" class="rl-btn" id="rl-otra">Girar de nuevo</button>' +
@@ -3495,6 +3603,8 @@ html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
           '<div class="rl-reloj" id="rl-ver-nota">Solo sirve comprando con ' + aCorreo + '</div>'
         : (e.usado || !e.codigo) ? '<button type="button" class="rl-btn" id="rl-listo">Entendido</button>'
         : dos ? '<div class="rl-reloj">Tus premios vencen en <b id="rl-reloj">--:--:--</b></div>'
+        : regalo ? '<button type="button" class="rl-no rl-usar-ya" id="rl-usar">' + (pr.tipo === 'descuento' ? 'O usar mi descuento ahora' : 'O usar mi premio ahora') + '</button>' +
+          '<div class="rl-reloj">Tu premio vence en <b id="rl-reloj">--:--:--</b></div>'
         : '<button type="button" class="rl-btn" id="rl-usar">' + (pr.tipo === 'descuento' ? 'Usar mi descuento' : 'Usar mi premio') + '</button>' +
           '<div class="rl-reloj">Tu premio vence en <b id="rl-reloj">--:--:--</b></div>'));
     card.classList.add('gano');
@@ -3515,6 +3625,11 @@ html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
     if (anotar) anotar.addEventListener('click', function () { participarSorteo(anotar); });
     var usar = card.querySelector('#rl-usar');
     if (usar) usar.addEventListener('click', function () { usarPremio(); });
+    var deRegalo = card.querySelector('#rl-regalo');
+    if (deRegalo) {
+      if (regaloVisto !== e.codigo) { regaloVisto = e.codigo; evento('ruleta-otro-ofrecido'); evento('ruleta-otro-tras-giro'); }
+      deRegalo.addEventListener('click', function () { if (girando) return; pantallaOtroLanzamiento(true); lanzarOtraVez(); });
+    }
     Array.prototype.forEach.call(card.querySelectorAll('.rl-op-b'), function (b) {
       b.addEventListener('click', function () {
         var est = leer();
@@ -3672,10 +3787,12 @@ html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
   // lo permite una vez por correo y pide el código del primer giro (ver
   // otroLanzamiento en services/ruleta.js).
   function armarOtroLanzamiento(codigo) { codigoVivo = codigo; desde = Date.now(); }
-  // Un solo premio por correo (pedido del dueño, 15-dic-2026: «que sea un solo premio por correo, ya
-  // no hagamos las dos tiradas»): ya no se ofrece el otro lanzamiento. Los pares que ya existían
-  // siguen sirviendo hasta que venzan.
-  var OTRO_LANZAMIENTO = false;
+  // Del 15 al 23-dic-2026 fue un solo premio por correo (pedido del dueño). El 23-dic pidió volver a
+  // darlo, ahora apenas termina el primer giro: «después del giro te regalamos un giro más para
+  // mejorar la conversión y los que quieran comprar puedan elegir entre dos premios». Va en la
+  // pantalla del premio (🎁 Te regalamos 1 giro más); si no lo usa ahí, la reaparición de siempre
+  // se lo ofrece una vez más. Sigue siendo un premio por compra: usar uno anula el otro.
+  var OTRO_LANZAMIENTO = true;
   function puedeOtroLanzamiento(e) {
     if (!OTRO_LANZAMIENTO) return false;
     if (!e.codigo || !e.email || e.codigo !== codigoVivo || e.usado || e.otro) return false;
@@ -3684,19 +3801,21 @@ html.nvr-oro .rl-cd i{border-color:rgba(241,207,124,.42);}
     var ap = JSON.parse(localStorage.getItem('deus-ruleta-aplicado') || 'null');
     return !(ap && ap.codigo && ap.codigo !== e.codigo);
   }
-  function pantallaOtroLanzamiento() {
+  function pantallaOtroLanzamiento(regalo) {
     var e = leer(), pr = e.premio || {};
     gajoApagado = indiceDe(pr.id);
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
-      '<span class="rl-tag">🎁 Otra oportunidad</span>' +
-      '<div class="rl-tit">Lanza <b>otra vez</b></div>' +
-      '<p class="rl-sub">Tienes otra oportunidad de lanzamiento: te sale un premio distinto a tu <b>' + esc(nombrePremio(pr)) + '</b> y ' + (e.sinCorreo ? 'eliges cuál de los dos usar' : 'te mandamos los dos para que elijas') + '.</p>' +
+      '<span class="rl-tag">' + (regalo ? '🎁 Giro de regalo' : '🎁 Otra oportunidad') + '</span>' +
+      '<div class="rl-tit">' + (regalo ? 'Tu giro <b>de regalo</b>' : 'Lanza <b>otra vez</b>') + '</div>' +
+      '<p class="rl-sub">' + (regalo ? 'Te sale un premio distinto a tu <b>' + esc(nombrePremio(pr)) + '</b> y, al comprar, eliges cuál de los dos usar.'
+        : 'Tienes otra oportunidad de lanzamiento: te sale un premio distinto a tu <b>' + esc(nombrePremio(pr)) + '</b> y ' + (e.sinCorreo ? 'eliges cuál de los dos usar' : 'te mandamos los dos para que elijas') + '.') + '</p>' +
       rueda(rot, undefined, gajoApagado) +
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
       '<button class="rl-btn" id="rl-btn" type="button">Lanzar otra vez</button>' +
-      '<button type="button" class="rl-no" id="rl-no">No, me quedo con mi premio</button>' +
+      (regalo ? '' : '<button type="button" class="rl-no" id="rl-no">No, me quedo con mi premio</button>') +
       '<div class="rl-fino">Los dos llegan a ' + esc(e.email) + ' · Usas uno y el otro se anula.</div>');
-    card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
+    var no = card.querySelector('#rl-no');   // el giro de regalo gira al tiro: sin «me quedo con mi premio»
+    if (no) no.addEventListener('click', cerrarRuleta);
     card.querySelector('#rl-btn').addEventListener('click', lanzarOtraVez);
   }
   function lanzarOtraVez() {

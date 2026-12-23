@@ -257,7 +257,8 @@ test('el aviso nombra el mes del sorteo ("Sorteo de diciembre"), no "cada mes" n
   const fn = html.slice(i, html.indexOf('\n  }\n', i));
   // Desde el 23-dic-2026 la línea lleva el contador hasta el cierre (test/ruleta-contador.test.js).
   assert.ok(fn.includes('      htmlCuentaSorteo() +\n'));
-  assert.ok(html.includes("(d ? 'Sorteo de ' : 'Último día · sorteo de ') + nombreMes(mesActual(ahora))"));
+  assert.ok(html.includes("tit = (ult ? 'Último día · sorteo de ' : 'Sorteo de ') + c.mes;"));
+  assert.ok(html.includes('mes: nombreMes(mesActual(ahora)) };'));
   // El 13-dic-2026 el dueño pidió sacar «· 1 ganador»: «desmotiva». Las bases
   // (bases-sorteo.html) siguen diciendo cómo se elige al ganador.
   assert.ok(!/1 ganador/i.test(fn), 'volvió «1 ganador» al aviso del sorteo');

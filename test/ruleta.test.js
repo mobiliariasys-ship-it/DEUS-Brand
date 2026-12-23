@@ -107,7 +107,9 @@ test('premio a la vista y opción B: los dos premios en el título y «Girar y p
   const rueda = fn.indexOf('rueda(rot)'), form = fn.indexOf(`'<form class="rl-form"`), no = fn.indexOf('id="rl-no"');
   assert.ok(rueda > 0 && form > rueda && no > form, 'el orden debe ser rueda, correo y «No, gracias»');
   assert.ok(!fn.includes('sorteo +') && !fn.includes('rl-sb'), 'volvió el recuadro del sorteo bajo el botón');
-  assert.ok(fn.includes('type="submit">Girar y participar</button>'));
+  // El botón lo arma htmlBotonGiro() (con el reloj del 23-dic-2026 queda igual que siempre).
+  assert.ok(fn.includes("      htmlBotonGiro() + '</form>' +"));
+  assert.ok(HTML.includes(`if (formaCd !== 'boton') return '<button class="rl-btn" id="rl-btn" type="submit">Girar y participar</button>';`));
   assert.ok(fs.statSync(path.join(__dirname, '..', 'img', 'sorteo-banda.webp')).size < 15 * 1024, 'la banda del título pesa de más');
   assert.ok(!HTML.includes('Girar la ruleta'), 'quedó el texto viejo del botón');
   assert.ok(fn.includes("card.classList.add('inicio');"));
@@ -812,12 +814,28 @@ test('la página ofrece otro lanzamiento a quien giró y no usó su premio', () 
   for (const ev of ['ruleta-otro-ofrecido', 'ruleta-otro-checkout', 'ruleta-otro-giro', 'ruleta-otro-usar']) assert.ok(ev.length <= 24);
 });
 
-test('un solo premio por correo (15-dic-2026): la página ya no ofrece otro lanzamiento y el servidor lo rechaza', () => {
-  assert.ok(HTML.includes('var OTRO_LANZAMIENTO = false;'));
+test('giro de regalo (23-dic-2026): apenas termina el primer giro se le regala otro y elige entre los dos', () => {
+  // Del 15 al 23-dic fue un solo premio por correo; el dueño pidió volver a darlo, ahora al tiro.
+  assert.ok(HTML.includes('var OTRO_LANZAMIENTO = true;'));
   const f = HTML.slice(HTML.indexOf('function puedeOtroLanzamiento'), HTML.indexOf('function pantallaOtroLanzamiento'));
   assert.match(f, /if \(!OTRO_LANZAMIENTO\) return false;/);
-  assert.ok(HTML.includes("if (!d || !d.ok || !OTRO_LANZAMIENTO) return;"), 'al volver no queda esperando ofrecerlo');
+  // En la pantalla del premio (uno solo, vigente y sin usar): el regalo, su botón y, en chico, usar el que ya tiene.
+  const pp = HTML.slice(HTML.indexOf('  function pantallaPremio() {'), HTML.indexOf('  // Bajo el premio: si ya participa'));
+  assert.match(pp, /var regalo = !dos && !e\.usado && !vencido && !!e\.codigo && puedeOtroLanzamiento\(e\);/);
+  assert.ok(pp.includes('🎁 Te regalamos <b>1 giro más</b>'));
+  assert.ok(pp.includes('<button type="button" class="rl-btn" id="rl-regalo">Girar mi giro de regalo</button></div>'));
+  // Va arriba, bajo el premio (antes del código), para que en un celular chico se vea sin deslizar.
+  assert.ok(pp.indexOf('🎁 Te regalamos <b>1 giro más</b>') < pp.indexOf('      medio +'));
+  assert.ok(pp.includes("'O usar mi descuento ahora'"));
+  // Un toque: la ruleta del regalo (con su premio apagado) y gira al tiro; se cuenta una vez por código.
+  assert.ok(pp.includes("deRegalo.addEventListener('click', function () { if (girando) return; pantallaOtroLanzamiento(true); lanzarOtraVez(); });"));
+  assert.ok(pp.includes("if (regaloVisto !== e.codigo) { regaloVisto = e.codigo; evento('ruleta-otro-ofrecido'); evento('ruleta-otro-tras-giro'); }"));
+  assert.ok('ruleta-otro-tras-giro'.length <= 24);
+  assert.ok(HTML.includes("'Tu giro <b>de regalo</b>'"));
+  // La letra chica lo dice.
+  assert.ok(HTML.includes('Todos los gajos son premio · 1 giro + 1 de regalo por persona · '));
+  // El servidor lo da (RULETA_OTRO=no lo apaga).
   const src = leer('server.js');
   const ep = src.slice(src.indexOf("app.post('/ruleta/otra'"));
-  assert.match(ep.slice(0, 900), /process\.env\.RULETA_OTRO !== 'si'\) return res\.status\(410\)/);
+  assert.match(ep.slice(0, 900), /process\.env\.RULETA_OTRO === 'no'\) return res\.status\(410\)/);
 });
