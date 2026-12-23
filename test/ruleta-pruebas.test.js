@@ -137,7 +137,8 @@ test('el resumen explica en palabras cómo va cada prueba', async () => {
   const r0 = await h.s.resumen();
   assert.strictEqual(r0.ok, true);
   assert.deepStrictEqual(r0.pruebas.map(p => p.clave), ['momento', 'mensaje']);
-  assert.match(r0.pruebas[0].texto, /^Arrancó el 23-dic\. Reparte parejo hasta tener 150 visitantes nuevos por versión/);
+  assert.match(r0.pruebas[0].texto, /^Arrancó el 23-dic\. Reparte parejo hasta que cada versión tenga 150 visitantes nuevos \(la que menos lleva va en 0\)\.$/);
+  assert.match(r0.pruebas[1].texto, /^Arrancó el 23-dic\. Reparte parejo hasta que cada versión tenga 150 personas que vieron la ruleta /);
   assert.match(r0.pruebas[1].mide, /correos por cada 100 que ven la ruleta/);
   for (let i = 0; i < 2; i++) await dia(h, { mensaje: { a: 0.16, b: 0.19 } }, 600);
   const m = (await h.s.resumen()).pruebas.find(p => p.clave === 'mensaje');

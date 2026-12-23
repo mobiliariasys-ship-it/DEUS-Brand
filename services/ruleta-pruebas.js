@@ -56,7 +56,7 @@ const PRUEBAS = {
     nombre: 'Anunciar el giro de regalo antes de pedir el correo',
     prefijo: 'rpx',
     mide: 'correos por cada 100 que ven la ruleta',
-    quienes: 'vieron la ruleta',
+    quienes: 'personas que vieron la ruleta',
     arranque: 150,
     decidir: 800,
     versiones: {
@@ -302,7 +302,7 @@ function resumenDe(st, hoy) {
     if (p.ganador) {
       texto = `Ganó ${def.cortos[p.ganador.version]} el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora la ven todos (${def.versiones[p.ganador.version]}).`;
     } else if (estado === 'arrancando') {
-      texto = `Arrancó el ${fechaCorta(p.inicio)}. Reparte parejo hasta tener ${def.arranque} ${def.quienes} por versión (la que menos lleva va en ${minN}).`;
+      texto = `Arrancó el ${fechaCorta(p.inicio)}. Reparte parejo hasta que cada versión tenga ${def.arranque} ${def.quienes} (la que menos lleva va en ${minN}).`;
     } else if (lider === 'a') {
       texto = `Por ahora gana la de antes: ${coma(A.correosPor100)} ${def.mide}. Seguridad: ${pct(pm.a)} (para quedar hace falta ${pct(SEGURIDAD)} tres días seguidos).`;
     } else {
