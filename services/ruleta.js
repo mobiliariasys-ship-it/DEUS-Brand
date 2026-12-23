@@ -65,18 +65,29 @@ const { precioBanda, descuentoPremio } = require('./precio');
 // salen de los que casi no venden: el 5% OFF 7% → 1% y el $3.000 19,3% →
 // 11,8%. El descuento promedio por giro sube de ≈ $5.595 a ≈ $6.513 y el
 // dueño aceptó ese tope (test/ruleta.test.js).
+// El 23-dic-2026 el dueño pidió aprovechar más el $10.000 y subirlo a 50%.
+// Comparando dentro de cada día qué premio tenían los que compraron (del 6 al
+// 22-dic, sin los códigos del rescate), el $10.000 vende ≈ 14% más que el 10%
+// OFF por cada vez que sale (le basta 8,3% más para dejar la misma plata) y
+// los premios chicos un tercio menos. Los 25 puntos salen de esos chicos: el
+// 7% 15% → 3%, el $3.000 11,8% → 3%, la correa 5% → 1,5% y el 5% 1% → 0,3%;
+// el 10%, el $7.000 y los tapones quedan igual. Con el giro de regalo (el 2º
+// nunca repite el premio del 1º) y si 7 de cada 10 lo usan, terminan con el
+// $10.000 unos 77 de cada 100 que giran. El descuento promedio por giro sube
+// de ≈ $6.513 a ≈ $8.145 y el dueño aceptó ese tope (test/ruleta.test.js).
 const PREMIOS = [
-  { id: 'd3000',   etiqueta: '$3.000 OFF',     tipo: 'descuento', monto: 3000, prob: 0.118, prefijo: 'DEUS3K' },
-  { id: 'p5',      etiqueta: '5% OFF',         tipo: 'descuento', pct: 5,      prob: 0.01,  prefijo: 'DEUS5' },
-  { id: 'correa',  etiqueta: 'Correa extra',   tipo: 'correa',                 prob: 0.05,  prefijo: 'CORREA' },
-  { id: 'p7',      etiqueta: '7% OFF',         tipo: 'descuento', pct: 7,      prob: 0.15,  prefijo: 'DEUS7' },
+  { id: 'd3000',   etiqueta: '$3.000 OFF',     tipo: 'descuento', monto: 3000, prob: 0.03,  prefijo: 'DEUS3K' },
+  { id: 'p5',      etiqueta: '5% OFF',         tipo: 'descuento', pct: 5,      prob: 0.003, prefijo: 'DEUS5' },
+  { id: 'correa',  etiqueta: 'Correa extra',   tipo: 'correa',                 prob: 0.015, prefijo: 'CORREA' },
+  { id: 'p7',      etiqueta: '7% OFF',         tipo: 'descuento', pct: 7,      prob: 0.03,  prefijo: 'DEUS7' },
   { id: 'd7000',   etiqueta: '$7.000 OFF',     tipo: 'descuento', monto: 7000, prob: 0.02,  prefijo: 'DEUS7K' },
   // El $10.000 va en dorado en la ruleta de la página (GAJOS, dorado: true).
-  { id: 'd10000',  etiqueta: '$10.000 OFF',    tipo: 'descuento', monto: 10000, prob: 0.25,  prefijo: 'DEUS10K' },
+  // Desde el 23-dic-2026, el que más sale (ver arriba).
+  { id: 'd10000',  etiqueta: '$10.000 OFF',    tipo: 'descuento', monto: 10000, prob: 0.50,  prefijo: 'DEUS10K' },
   // Los tapones tienen que poder salir: un premio que se muestra en la ruleta
   // y nunca sale sería publicidad engañosa (SERNAC).
   { id: 'tapones', etiqueta: 'Tapones de oído gratis', tipo: 'tapones',        prob: 0.002, prefijo: 'TAPONES' },
-  // Fuera de la ruleta del 20-nov al 5-dic-2026; desde ahí, el que más sale (ver arriba).
+  // Fuera de la ruleta del 20-nov al 5-dic-2026; desde ahí, de los que más salen (ver arriba).
   { id: 'p10',     etiqueta: '10% OFF',        tipo: 'descuento', pct: 10,     prob: 0.40,  prefijo: 'DEUS10' },
 ];
 // El premio de la ruleta dura 24 horas desde que gira (pedido del dueño,
@@ -96,8 +107,10 @@ const COLORES_CORREA = ['negra', 'gris'];  // correas de tela que hay en stock
 const ARCHIVO = 'ruleta.json';
 // Recordatorio (pedido del dueño, 21-nov-2026): a quien no compró, 5 horas
 // después de que se le generó el código, un correo que le recuerda que su
-// código vence y le mejora el premio: el descuento sube a 10% OFF (si el suyo
-// valía menos) y la correa o los tapones suman un 10% OFF. Si el código se
+// código vence y le mejora el premio: el descuento sube a $10.000 OFF (si el
+// suyo valía menos; hasta el 23-dic-2026 subía a 10% OFF) y la correa o los
+// tapones suman un 10% OFF. Con dos códigos (giro de regalo) sube solo el que
+// más descuenta, y nada si ya tiene el $10.000 (ver mejorar()). Si el código se
 // generó a las 20:00 o más tarde, sale al otro día. Nunca de noche: solo entre
 // las 9:00 y las 22:00 de Chile (lo que caiga fuera sale a las 10:00). Ese mismo
 // día pidió que sean DOS: el segundo es el último aviso, 6 horas antes de que
@@ -112,7 +125,8 @@ const ULTIMO_ANTES_MS = 6 * 60 * 60 * 1000;   // el 2º recordatorio, 6 h antes 
 const MARGEN_COMPRA_MS = 2 * 60 * 60 * 1000;  // nunca con menos de 2 h para comprar
 const ENTRE_RECORDATORIOS_MS = 4 * 60 * 60 * 1000;
 const NOCHE_ANTERIOR = 21;                    // hora de Chile del 2º si la mañana ya no alcanza
-const MEJORA_PCT = 10;
+const MEJORA_PCT = 10;          // lo que suman la correa y los tapones
+const MEJORA_A = 'd10000';      // el premio al que sube un descuento más chico
 const ZONA = 'America/Santiago';
 
 // Fecha y hora de Chile (con su horario de verano) de un instante en ms.
@@ -254,8 +268,9 @@ function sortear(r) {
 }
 
 // El segundo lanzamiento: el mismo sorteo pero SIN el premio que ya tiene.
-// Si no, muchas veces le saldría lo mismo (el 10% sale el 40%) y no habría
-// nada que elegir. Los demás premios mantienen su peso.
+// Si no, muchas veces le saldría lo mismo (el $10.000 sale el 50% y el 10% el
+// 40%) y no habría nada que elegir. Los demás premios mantienen su peso: a quien
+// le salió el 10%, el 2º le da el $10.000 5 de cada 6 veces.
 function sortearOtro(r, excluir) {
   const opciones = PREMIOS.filter(p => p.enRuleta !== false && p.prob > 0 && p.id !== excluir);
   const total = opciones.reduce((s, p) => s + p.prob, 0);
@@ -337,7 +352,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
   // Lo que ve el navegador. Sin el correo: cualquiera que tipee un código
   // ajeno en el checkout no tiene por qué ver de quién es.
   function datos(reg) {
-    // Con recordatorio: el premio mejorado (mejora = 'p10') o el mismo más un %.
+    // Con recordatorio: el premio mejorado (mejora = 'd10000'; antes 'p10') o el mismo más un %.
     const p = premioPorId(reg.mejora || reg.premio);
     const premio = premioPublico(p);
     if (reg.mejora) premio.mejoradoDe = reg.premio;
@@ -642,7 +657,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
       if (!u || !u.fecha) continue;
       const venta = buscarVenta ? buscarVenta(u.orden) : null;
       if (buscarVenta && !venta) continue;
-      // Con recordatorio: el premio mejorado (mejora = 'p10') o el mismo más un %.
+      // Con recordatorio: el premio mejorado (mejora = 'd10000'; antes 'p10') o el mismo más un %.
       const p = premioPorId(reg.mejora || reg.premio);
       if (!p) continue;
       const fecha = new Date(u.fecha).toLocaleDateString('en-CA', { timeZone: ZONA });
@@ -763,19 +778,30 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
   }
 
   // ── Recordatorio (ver RECORDATORIO_MS) ──
-  // El premio mejorado: descuento que vale menos de 10% → 10% OFF; correa o
-  // tapones → el mismo premio + 10% OFF. Un descuento que ya vale 10% o más
-  // ($7.000, $10.000) se queda como está. No hace nada si ya se mejoró.
-  function mejorar(reg) {
-    const p = premioPorId(reg.premio);
-    if (!p || reg.mejora || reg.extraPct) return;
-    if (p.tipo === 'descuento') {
-      const precio = precioBanda();
-      const vale = p.monto ? p.monto : Math.ceil(precio * p.pct / 100);
-      if (vale < Math.ceil(precio * MEJORA_PCT / 100)) reg.mejora = 'p10';
-    } else {
-      reg.extraPct = MEJORA_PCT;
+  // Lo que descuenta en plata (una banda) el premio de un código, ya mejorado.
+  function valeEnPlata(reg) {
+    const p = premioPorId(reg.mejora || reg.premio);
+    if (!p || p.tipo !== 'descuento') return 0;
+    return p.monto ? p.monto : Math.ceil(precioBanda() * p.pct / 100);
+  }
+  // El premio mejorado (23-dic-2026; antes el descuento subía a 10% OFF): un
+  // descuento que vale menos de $10.000 → $10.000 OFF (MEJORA_A); correa o
+  // tapones → el mismo premio + 10% OFF. `regs` son los códigos de la persona
+  // (dos si usó el giro de regalo): sube solo el descuento más grande, y
+  // ninguno si ya tiene uno de $10.000 o más (dos códigos iguales no suman, y
+  // a quien ya tiene el $10.000 le llega el correo como antes). No hace nada
+  // con lo que ya se mejoró.
+  function mejorar(regs) {
+    const tope = valeEnPlata({ premio: MEJORA_A });
+    const yaTiene = regs.some(r => valeEnPlata(r) >= tope);
+    let mayor = null;
+    for (const r of regs) {
+      const p = premioPorId(r.premio);
+      if (!p || r.mejora || r.extraPct) continue;
+      if (p.tipo !== 'descuento') r.extraPct = MEJORA_PCT;
+      else if (!mayor || valeEnPlata(r) > valeEnPlata(mayor)) mayor = r;
     }
+    if (mayor && !yaTiene) mayor.mejora = MEJORA_A;
   }
   // Quienes ya deberían recibirlo: una fila por persona (su giro actual), sin
   // usar, sin vencer, sin recordatorio todavía y con la hora cumplida. Con
@@ -809,7 +835,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
     if (!reg) return null;
     const regs = [reg, parDe(reg)].filter(Boolean);
     const antes = regs.map(r => premioPublico(premioPorId(r.premio)));
-    regs.forEach(mejorar); // en el 2º ya está mejorado: no cambia nada
+    mejorar(regs); // en el 2º ya está mejorado: no cambia nada
     await guardar();
     return {
       email: reg.emailEnvio || reg.email,
@@ -885,5 +911,5 @@ module.exports = {
   PREMIOS, VIGENCIA_MS, VIGENCIA_MANUAL_MS, RESERVA_MS, COLORES_CORREA, MENSAJES, DESECHABLES, LARGO_CODIGO,
   SORTEO_PLAZO_MS, SORTEO_UNA_CADA_MS, mesChile, nombreMes,
   sortear, sortearOtro, premioPorId, normalizarCodigo, validarCorreo, enmascarar, crearServicio, servicio,
-  RECORDATORIO_MS, MEJORA_PCT, partesChile, instanteChile, enHorarioCorreos, momentoRecordatorio, momentoUltimoRecordatorio,
+  RECORDATORIO_MS, MEJORA_PCT, MEJORA_A, partesChile, instanteChile, enHorarioCorreos, momentoRecordatorio, momentoUltimoRecordatorio,
 };

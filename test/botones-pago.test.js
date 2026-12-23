@@ -137,3 +137,29 @@ test('al volver con «atrás» desde la pasarela, los botones quedan como al pri
   assert.strictEqual(msg.style.display, 'none', 'se va el «Conectando con Webpay...»');
   assert.match(HTML, /window\.addEventListener\('pageshow', restaurarBotonesPago\);/);
 });
+
+test('en el navegador de Instagram, Facebook o TikTok, Mercado Pago va primero; en Safari y Chrome, Webpay', () => {
+  // Pedido de la IA DEUS del 7-dic-2026, aprobado por el dueño el 23-dic-2026:
+  // en esos navegadores se cae la mitad de los pagos con Webpay.
+  const re = HTML.match(/const EN_APP = (\/[^\n]+\/i)\.test\(UA_PAGO\);/);
+  assert.ok(re, 'falta EN_APP');
+  const i = HTML.indexOf('        if (EN_APP) {\n          const wpBtn');
+  assert.ok(i > 0, 'falta el cambio de orden');
+  const bloqueOrden = HTML.slice(i, HTML.indexOf('\n        }\n', i) + 10);
+  const orden = ua => {
+    const padre = { hijos: [] };
+    const wp = { id: 'wp-btn', parentNode: padre }, mp = { id: 'mp-btn', parentNode: padre };
+    padre.hijos = [wp, mp];
+    padre.insertBefore = (a, b) => { padre.hijos = padre.hijos.filter(x => x !== a); padre.hijos.splice(padre.hijos.indexOf(b), 0, a); };
+    const ctx = vm.createContext({ document: { getElementById: id => ({ 'wp-btn': wp, 'mp-btn': mp })[id] || null }, UA_PAGO: ua });
+    vm.runInContext('const EN_APP = ' + re[1] + '.test(UA_PAGO);\n' + bloqueOrden, ctx);
+    return padre.hijos.map(x => x.id).join(' ');
+  };
+  assert.strictEqual(orden('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 Instagram 300.0'), 'mp-btn wp-btn');
+  assert.strictEqual(orden('Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile [FB_IAB/FB4A;FBAV/440.0]'), 'mp-btn wp-btn');
+  assert.strictEqual(orden('Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile musical_ly_2023'), 'mp-btn wp-btn');
+  assert.strictEqual(orden('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Version/17.0 Mobile/15E148 Safari/604.1'), 'wp-btn mp-btn');
+  assert.strictEqual(orden('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0 Safari/537.36'), 'wp-btn mp-btn');
+  // En el HTML Webpay sigue primero: el cambio es solo en esos navegadores.
+  assert.ok(bloque.indexOf('id="wp-btn"') < bloque.indexOf('id="mp-btn"'));
+});

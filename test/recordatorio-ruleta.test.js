@@ -2,8 +2,8 @@
 // Recordatorio de la ruleta (pedido del dueño, 21-nov-2026): a quien no compró,
 // 5 horas después de que se le generó el código (al otro día si se generó desde
 // las 20:00, y nunca de noche), un correo que le recuerda que su código vence y
-// le mejora el premio: el descuento sube a 10% OFF y la correa o los tapones
-// suman 10% OFF. Un segundo correo, el último aviso, unas 6 horas antes de que
+// le mejora el premio: el descuento sube a $10.000 OFF (hasta el 23-dic-2026,
+// a 10% OFF) y la correa o los tapones suman 10% OFF. Un segundo correo, el último aviso, unas 6 horas antes de que
 // venza. Solo a quien no compró. Estos tests cuidan cuándo sale cada uno, qué
 // premio queda (y que el cobro lo respete) y que nadie reciba de más.
 const test = require('node:test');
@@ -38,8 +38,9 @@ function servicio(azarFijo, inicio = '2026-11-21 10:00') {
 // Valores de azar que hacen salir cada premio (orden y pesos de PREMIOS).
 // (5-dic-2026: el 10% volvió con 40% y va al final de PREMIOS. 12-dic-2026:
 // la correa baja a 5% y el $10.000 sube a 11,5%. 15-dic-2026: el $10.000 sube
-// a 25%, el 5% baja a 1% y el $3.000 a 11,8%.)
-const SALE = { d3000: 0.1, p5: 0.123, correa: 0.15, p7: 0.25, d7000: 0.338, d10000: 0.47, tapones: 0.599, p10: 0.8 };
+// a 25%, el 5% baja a 1% y el $3.000 a 11,8%. 23-dic-2026: el $10.000 sube
+// a 50% y los premios chicos bajan.)
+const SALE = { d3000: 0.015, p5: 0.0315, correa: 0.04, p7: 0.06, d7000: 0.09, d10000: 0.3, tapones: 0.599, p10: 0.8 };
 
 test('el 1º sale 5 horas después del código, al otro día si se generó desde las 20:00, y nunca de noche', () => {
   const caso = (generado, esperado) => assert.strictEqual(horaChile(ruleta.momentoRecordatorio(chile(generado))), esperado, generado);
@@ -70,17 +71,17 @@ test('el 2º (último aviso) sale 6 horas antes de que venza, sin caer de noche 
 
 test('cada premio mejora como pidió el dueño', async () => {
   const esperado = {
-    p7: { id: 'p10', mejoradoDe: 'p7' },
-    p5: { id: 'p10', mejoradoDe: 'p5' },
-    d3000: { id: 'p10', mejoradoDe: 'd3000' },
+    // 23-dic-2026: todo descuento de menos de $10.000 sube a $10.000 OFF (antes
+    // subía a 10% OFF, y el 10% y el $7.000 se quedaban como estaban).
+    p7: { id: 'd10000', mejoradoDe: 'p7' },
+    p5: { id: 'd10000', mejoradoDe: 'p5' },
+    d3000: { id: 'd10000', mejoradoDe: 'd3000' },
+    d7000: { id: 'd10000', mejoradoDe: 'd7000' },
+    p10: { id: 'd10000', mejoradoDe: 'p10' },
     correa: { id: 'correa', pctExtra: 10 },
     tapones: { id: 'tapones', pctExtra: 10 },
-    // Ya valen 10% o más: se quedan como están (subirlos a 10% sería bajarlos).
-    d7000: { id: 'd7000' },
+    // Ya tiene el $10.000: se queda como está.
     d10000: { id: 'd10000' },
-    // 5-dic-2026: el 10% de la ruleta tampoco mejora (el dueño eligió dejarlo
-    // así: el $10.000 queda para el rescate).
-    p10: { id: 'p10' },
   };
   for (const [premio, e] of Object.entries(esperado)) {
     const x = servicio(SALE[premio]);
@@ -99,14 +100,14 @@ test('cada premio mejora como pidió el dueño', async () => {
   }
 });
 
-test('el cobro respeta el premio mejorado: 10% OFF, y la correa con su 10% OFF', async () => {
+test('el cobro respeta el premio mejorado: $10.000 OFF, y la correa con su 10% OFF', async () => {
   const x = servicio(SALE.p7);
   const g = await x.s.girar('ana@gmail.com');
   x.ir(5 * H);
   await x.s.prepararRecordatorio(g.paraCorreo.codigo);
   const p = await x.s.premioParaCobro(g.paraCorreo.codigo, null, { cliente: 'ana@gmail.com' });
-  assert.deepStrictEqual({ id: p.id, pct: p.pct }, { id: 'p10', pct: 10 });
-  assert.strictEqual(calcularMonto({ cantidad: 1, premio: p }).total, PRECIO - Math.ceil(PRECIO * 0.1));
+  assert.deepStrictEqual({ id: p.id, monto: p.monto }, { id: 'd10000', monto: 10000 });
+  assert.strictEqual(calcularMonto({ cantidad: 1, premio: p }).total, PRECIO - 10000);
 
   const y = servicio(SALE.correa);
   const gc = await y.s.girar('beto@gmail.com');
@@ -139,7 +140,7 @@ test('quién está pendiente: hora cumplida, sin usar, sin vencer y una vez cada
   assert.deepStrictEqual(await x.s.pendientesRecordatorio(), [], 'no hay un tercero');
   const fila = (await x.s.lista())[0];
   assert.ok(fila.recordatorio && fila.recordatorio2 && fila.mejorado);
-  assert.strictEqual(fila.premio, '7% OFF → 10% OFF');
+  assert.strictEqual(fila.premio, '7% OFF → $10.000 OFF');
 });
 
 test('nadie que ya usó su código (o el otro del par), ni con el código vencido, recibe recordatorio', async () => {
@@ -159,7 +160,7 @@ test('con segundo lanzamiento cuenta desde el correo con los dos códigos y mejo
   const x = servicio(SALE.p7);
   const g = await x.s.girar('fran@gmail.com');
   x.ir(2 * H);
-  x.premio(0.18); // en el 2º lanzamiento (sin el 7%, pesos normalizados del 15-dic-2026) sale la correa
+  x.premio(0.04); // en el 2º lanzamiento (sin el 7%, pesos normalizados del 23-dic-2026) sale la correa
   const o = await x.s.otroLanzamiento('fran@gmail.com', g.paraCorreo.codigo);
   assert.strictEqual(o.publico.premio.id, 'correa');
   x.ir(4 * H); // 6 h desde el 1º, 4 h desde el 2º: todavía no
@@ -167,8 +168,38 @@ test('con segundo lanzamiento cuenta desde el correo con los dos códigos y mejo
   x.ir(1 * H);
   const [p] = await x.s.pendientesRecordatorio();
   const datos = await x.s.prepararRecordatorio(p.codigo, p.vez);
-  assert.deepStrictEqual(datos.codigos.map(c => c.premio.id), ['p10', 'correa']);
+  assert.deepStrictEqual(datos.codigos.map(c => c.premio.id), ['d10000', 'correa']);
   assert.strictEqual(datos.codigos[1].premio.pctExtra, 10);
+});
+
+test('con dos códigos sube solo el descuento más grande, y nada si ya tiene el $10.000', async () => {
+  // $10.000 y 10%: ya tiene el mejor; el correo llega como antes y no promete mejoras.
+  const x = servicio(SALE.d10000);
+  const g = await x.s.girar('gise@gmail.com');
+  x.premio(0.8); // en el 2º (sin el $10.000) sale el 10%
+  const o = await x.s.otroLanzamiento('gise@gmail.com', g.paraCorreo.codigo);
+  assert.strictEqual(o.publico.premio.id, 'p10');
+  x.ir(5 * H);
+  const d = await x.s.prepararRecordatorio(g.paraCorreo.codigo, 1);
+  assert.deepStrictEqual(d.codigos.map(c => [c.premio.id, c.premio.mejoradoDe || null]), [['d10000', null], ['p10', null]]);
+  assert.strictEqual(email.asuntoRecordatorioRuleta(d.codigos, 1), '🔥 Tus códigos DEUS vencen pronto ⏰');
+  assert.ok(!/mejora/i.test(email.htmlRecordatorioRuleta(d)), 'no promete una mejora que no hubo');
+
+  // 10% y 7%: sube solo el 10% (el más grande) a $10.000 y el 7% queda igual,
+  // también en el último aviso.
+  const y = servicio(SALE.p10);
+  const gy = await y.s.girar('hilda@gmail.com');
+  y.premio(0.1); // en el 2º (sin el 10%) sale el 7%
+  const oy = await y.s.otroLanzamiento('hilda@gmail.com', gy.paraCorreo.codigo);
+  assert.strictEqual(oy.publico.premio.id, 'p7');
+  y.ir(5 * H);
+  const dy = await y.s.prepararRecordatorio(gy.paraCorreo.codigo, 1);
+  assert.deepStrictEqual(dy.codigos.map(c => [c.premio.id, c.premio.mejoradoDe || null]), [['d10000', 'p10'], ['p7', null]]);
+  assert.strictEqual(email.asuntoRecordatorioRuleta(dy.codigos, 1), '🔥🎁 Tus códigos DEUS vencen pronto: te subimos uno a $10.000 OFF ⏰');
+  assert.ok(email.htmlRecordatorioRuleta(dy).includes('te mejoramos uno'));
+  const d2 = await y.s.prepararRecordatorio(gy.paraCorreo.codigo, 2);
+  assert.deepStrictEqual(d2.codigos.map(c => c.premio.id), ['d10000', 'p7']);
+  assert.ok(email.htmlRecordatorioRuleta({ ...d2, vez: 2 }).includes('uno ya mejorado'));
 });
 
 // El proceso automático, con un correo falso.
@@ -192,7 +223,7 @@ test('el proceso manda el recordatorio mejorado una vez, y el último aviso desp
   assert.strictEqual((await r.revisar()).enviados, 1);
   assert.strictEqual(enviados[0].vez, 1);
   assert.strictEqual(enviados[0].codigos[0].codigo, g.paraCorreo.codigo);
-  assert.strictEqual(enviados[0].codigos[0].premio.id, 'p10');
+  assert.strictEqual(enviados[0].codigos[0].premio.id, 'd10000');
   assert.strictEqual((await r.revisar()).enviados, 0, 'no se repite');
   x.en('2026-11-21 21:00');
   assert.strictEqual((await r.revisar()).enviados, 1);
@@ -261,13 +292,13 @@ test('el correo dice qué pasa: vence, el premio mejorado, el código y cómo da
   const d = await x.s.prepararRecordatorio(g.paraCorreo.codigo, 1);
   const asunto = email.asuntoRecordatorioRuleta(d.codigos, d.vez, d.horasQuedan);
   assert.match(asunto, /vence/);
-  assert.match(asunto, /10% OFF/);
+  assert.match(asunto, /\$10\.000 OFF/);
   const html = email.htmlRecordatorioRuleta(d);
   assert.ok(html.includes(g.paraCorreo.codigo));
-  assert.ok(html.includes('de 7% OFF pasa a 10% OFF'));
+  assert.ok(html.includes('de 7% OFF pasa a $10.000 OFF'));
   assert.ok(html.includes('?premio=' + encodeURIComponent(g.paraCorreo.codigo)));
   assert.ok(html.includes('BAJA'));
-  assert.ok(html.includes('$62.091'), 'precio con el 10%');
+  assert.ok(html.includes('$58.990'), 'precio con el $10.000');
 
   const y = servicio(SALE.correa);
   const gc = await y.s.girar('lalo@gmail.com');
@@ -295,6 +326,9 @@ test('el checkout de la tienda descuenta el 10% extra de la correa y muestra el 
   assert.strictEqual(vm.runInContext('descuentoRuleta()', ctx), Math.ceil(PRECIO * 0.1));
   ctx.premioRuleta = { codigo: 'DEUS7-AAAAAA', premio: { id: 'p10', tipo: 'descuento', pct: 10, mejoradoDe: 'p7' } };
   assert.strictEqual(vm.runInContext('descuentoRuleta()', ctx), Math.ceil(PRECIO * 0.1));
+  // Desde el 23-dic-2026 el recordatorio sube a $10.000 OFF.
+  ctx.premioRuleta = { codigo: 'DEUS10-AAAAAA', premio: { id: 'd10000', tipo: 'descuento', monto: 10000, mejoradoDe: 'p10' } };
+  assert.strictEqual(vm.runInContext('descuentoRuleta()', ctx), 10000);
   // Al abrir el checkout se toma el premio que dice el servidor (pudo mejorar).
   assert.ok(html.includes('premioRuleta.premio = d.premio;'));
 });

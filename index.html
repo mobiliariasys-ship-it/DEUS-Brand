@@ -2957,9 +2957,10 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // frustrante que no le salga»). La rueda gira con el reloj: al frenar en un
   // gajo, el de su derecha (i+1) acaba de pasar por el puntero y el de su
   // izquierda (i-1) quedó a un paso.
-  //  1. Al lado del $10.000 van los dos premios más raros ($7.000 y tapones):
-  //     quedar pegado al dorado pasa en 2 de cada 100 giros (antes en 55: el
-  //     10% y el 7% estaban a sus lados).
+  //  1. Al lado del $10.000 van dos de los premios que menos salen ($7.000 y
+  //     tapones): quedar pegado al dorado pasa en 2 de cada 100 giros (antes
+  //     en 55: el 10% y el 7% estaban a sus lados). Desde el 23-dic-2026 el
+  //     dorado sale en la mitad de los giros.
   //  2. El 10% (40% de los giros) queda lejos del dorado y entre premios más
   //     chicos: frena justo después de pasar el $3.000, no el $10.000.
   //  3. Los «gemelos» no se tocan: 10% y $10.000, 7% y $7.000. De reojo se
@@ -7181,6 +7182,16 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         const EN_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|musical_ly|BytedanceWebview/i.test(UA_PAGO);
         const ES_IOS = /iPhone|iPad|iPod/i.test(UA_PAGO);
         const ES_ANDROID = /Android/i.test(UA_PAGO);
+        // En el navegador de Instagram, Facebook o TikTok, Mercado Pago va
+        // primero (pedido de la IA DEUS del 7-dic-2026, aprobado por el dueño el
+        // 23-dic-2026): en 14 días se cayó la mitad de los intentos con Webpay y
+        // 3 de cada 10 con Mercado Pago, y en ese navegador el 53%. En Safari y
+        // Chrome, Webpay sigue primero. Se mueve el botón (no solo se ve
+        // arriba) para que el orden al tabular sea el mismo que se ve.
+        if (EN_APP) {
+          const wpBtn = document.getElementById('wp-btn'), mpBtn = document.getElementById('mp-btn');
+          if (wpBtn && mpBtn && wpBtn.parentNode === mpBtn.parentNode) wpBtn.parentNode.insertBefore(mpBtn, wpBtn);
+        }
         const SALIDA_PAGO = 'deus-pago-salio';
         const MEDIOS_PAGO = {
           webpay: { nombre: 'Webpay', btn: 'wp-btn', pagar: () => iniciarPagoFlow() },

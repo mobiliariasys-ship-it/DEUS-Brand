@@ -1169,9 +1169,11 @@ async function enviarDosPremiosRuleta(datos, email) {
 // Recordatorio de la ruleta (pedido del dueño, 21-nov-2026): a quien no compró,
 // 5 horas después de que se le generó el código (al otro día si fue de noche).
 // Le recuerda que su código vence y le cuenta la mejora: el descuento sube a
-// 10% OFF, o a la correa / los tapones se les suma un 10% OFF (la hace
-// services/ruleta.js). datos: { email, vence, codigos: [{ codigo, premio, antes, vence }] }
-// (dos códigos si lanzó dos veces). El asunto dice de qué se trata y el pie
+// $10.000 OFF (hasta el 23-dic-2026, a 10% OFF), o a la correa / los tapones
+// se les suma un 10% OFF (la hace services/ruleta.js). datos: { email, vence,
+// codigos: [{ codigo, premio, antes, vence }] } (dos códigos si lanzó dos
+// veces: sube solo uno, o ninguno si ya tiene el $10.000, y el correo dice
+// cuántos mejoró). El asunto dice de qué se trata y el pie
 // cómo darse de baja (art. 28 B, Ley 19.496). Solo por Resend: devuelve
 // { ok, status, cuerpo } para detenerse si se acaba la cuota del día.
 function textoMejora(c) {
@@ -1187,9 +1189,14 @@ function asuntoRecordatorioRuleta(codigos, vez, horasQuedan) {
     const h = Math.max(1, Number(horasQuedan) || 1);
     return `🚨🔥 Último aviso: ${lista.length > 1 ? 'tus códigos DEUS vencen' : 'tu código DEUS vence'} en ${h} ${h === 1 ? 'hora' : 'horas'}`;
   }
-  if (lista.length > 1) return lista.some(c => c.premio && (c.premio.mejoradoDe || c.premio.pctExtra))
-    ? '🔥🎁 Tus códigos DEUS vencen pronto: te mejoramos los premios ⏰'
-    : '🔥 Tus códigos DEUS vencen pronto ⏰';
+  if (lista.length > 1) {
+    const mejorados = lista.filter(c => c.premio && (c.premio.mejoradoDe || c.premio.pctExtra));
+    if (!mejorados.length) return '🔥 Tus códigos DEUS vencen pronto ⏰';
+    if (mejorados.length > 1) return '🔥🎁 Tus códigos DEUS vencen pronto: te mejoramos los premios ⏰';
+    const m = mejorados[0].premio;
+    return m.mejoradoDe ? `🔥🎁 Tus códigos DEUS vencen pronto: te subimos uno a ${m.etiqueta} ⏰`
+      : '🔥🎁 Tus códigos DEUS vencen pronto: te mejoramos uno ⏰';
+  }
   const p = (lista[0] && lista[0].premio) || {}, a = (lista[0] && lista[0].antes) || {};
   if (p.mejoradoDe) return `🔥🎁 Te subimos el premio a ${p.etiqueta} · tu código vence pronto ⏰`;
   if (p.pctExtra) return a.tipo === 'tapones'
@@ -1226,14 +1233,18 @@ function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan, email }) {
   const ultimo = vez === 2;
   const h = Math.max(1, Number(horasQuedan) || 1);
   const quedan = h + (h === 1 ? ' hora' : ' horas');
-  const mejorado = lista.some(c => c.premio && (c.premio.mejoradoDe || c.premio.pctExtra));
+  // Con dos códigos sube solo uno (o ninguno si ya tiene el $10.000): el correo
+  // dice cuántos mejoró, sin prometer de más.
+  const nMejorados = lista.filter(c => c.premio && (c.premio.mejoradoDe || c.premio.pctExtra)).length;
+  const mejorado = nMejorados > 0;
   const lead = ultimo
-    ? `Te quedan <b>${quedan}</b> para usar ${dos ? 'tus premios' : 'tu premio'}${mejorado ? ' mejorado' + (dos ? 's' : '') : ''}. Después ${dos ? 'los códigos dejan' : 'el código deja'} de servir.`
+    ? `Te quedan <b>${quedan}</b> para usar ${dos ? 'tus premios' : 'tu premio'}${mejorado ? (dos ? (nMejorados > 1 ? ' mejorados' : ', uno ya mejorado') : ' mejorado') : ''}. Después ${dos ? 'los códigos dejan' : 'el código deja'} de servir.`
     : dos
-    ? 'Todavía no usas tus premios y tus códigos vencen pronto. Para que no los pierdas, <b>te los mejoramos</b>. Usa el que más te guste: al usar uno, el otro se anula.'
+    ? 'Todavía no usas tus premios y tus códigos vencen pronto.' + (mejorado ? ` Para que no los pierdas, <b>${nMejorados > 1 ? 'te los mejoramos' : 'te mejoramos uno'}</b>.` : '') + ' Usa el que más te guste: al usar uno, el otro se anula.'
     : 'Todavía no usas tu premio y tu código vence pronto.' + (uno.corto ? ` Para que no lo pierdas, <b>${uno.corto}</b>.` : ' Úsalo antes de que se pierda.');
+  const previa = dos ? (mejorado ? (nMejorados > 1 ? 'Te mejoramos tus premios.' : 'Te mejoramos uno de tus premios.') : '') : (uno.corto ? 'Te mejoramos tu premio.' : '');
   return `
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">⏰ Tu código vence el ${venceTxt}. ${dos ? 'Te mejoramos tus premios.' : (uno.corto ? 'Te mejoramos tu premio.' : '')}</div>
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">⏰ Tu código vence el ${venceTxt}. ${previa}</div>
     <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
       <div style="background:#fff4d6;border-bottom:1px solid #f0d58a;color:#7a5200;padding:11px 16px;text-align:center;font-size:13.5px;font-weight:bold">⏰ ${ultimo ? 'Último aviso: quedan ' + quedan : (dos ? 'Tus códigos vencen' : 'Tu código vence') + ' el ' + venceTxt}</div>
       <div style="background:#080808;padding:22px 24px;text-align:center">
@@ -1241,7 +1252,7 @@ function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan, email }) {
       </div>
       <div style="padding:26px 24px 24px;text-align:center;color:#222">
         <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b0812f;font-weight:bold">${ultimo ? 'Último aviso' : 'Recordatorio de tu premio'}</div>
-        <h1 style="font-size:25px;line-height:1.2;margin:8px 0 8px;color:#111">${ultimo ? (dos ? 'Tus premios vencen hoy' : 'Tu premio vence en ' + quedan) : dos ? 'Te mejoramos tus premios' : (uno.corto ? 'Te mejoramos tu premio' : 'Tu premio te está esperando')}</h1>
+        <h1 style="font-size:25px;line-height:1.2;margin:8px 0 8px;color:#111">${ultimo ? (dos ? 'Tus premios vencen hoy' : 'Tu premio vence en ' + quedan) : dos ? (nMejorados > 1 ? 'Te mejoramos tus premios' : mejorado ? 'Te mejoramos uno de tus premios' : 'Tus premios te están esperando') : (uno.corto ? 'Te mejoramos tu premio' : 'Tu premio te está esperando')}</h1>
         <p style="font-size:14.5px;color:#555;line-height:1.5;margin:0 0 18px">${lead}</p>
         ${lista.map((c, i) => tarjeta(c, dos ? (i === 0 ? '1er lanzamiento' : '2º lanzamiento') : '')).join('')}
         <p style="font-size:12.5px;color:#888;margin:4px 0 0;line-height:1.5">${dos ? 'Los dos vencen' : 'Tu código vence'} el <b>${venceTxt}</b>. Un solo uso, en una compra hecha con <b>este mismo correo</b>.</p>
