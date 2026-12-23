@@ -2173,13 +2173,11 @@ body.sb-on .wa-float{bottom:82px;}
    pidió sacarlo ya: «compra antes del 21» se leía como plazo vencido y frenaba las compras, así que
    la línea corre solo hasta el fin del 20-dic. Aysén y Magallanes (10 a 12 días hábiles) no
    alcanzan. El resto del tema está al final del <body> (window.NAVIDAD lo usa).
-   «nav-caja» prende la cajita DEUS bajo el precio con «Empieza el 2027 en tu mejor versión»
-   (el dueño eligió ese texto el 21-dic-2026, opción 3 de 3): no depende del tema, sigue
-   después del 25-dic y se apaga sola al terminar el 7-ene (cajaHasta). ── */
-window.NAVIDAD = { fin: '2026-12-26T03:00:00Z', llegaHasta: '2026-12-21T03:00:00Z', fecha: '20-dic', cajaHasta: '2027-01-08T03:00:00Z' };
+   La cajita DEUS bajo el precio («Empieza el 2027 en tu mejor versión», 21-dic-2026) se sacó el
+   23-dic-2026 a pedido del dueño. ── */
+window.NAVIDAD = { fin: '2026-12-26T03:00:00Z', llegaHasta: '2026-12-21T03:00:00Z', fecha: '20-dic' };
 (function () {
   var N = window.NAVIDAD, t = Date.now(), h = document.documentElement;
-  if (t < Date.parse(N.cajaHasta)) h.classList.add('nav-caja');
   if (t >= Date.parse(N.fin)) return;
   h.classList.add('nav', 'nvp-vidrio', 'nvr-oro');
   if (t < Date.parse(N.llegaHasta)) h.classList.add('nav-llega');
@@ -2199,10 +2197,6 @@ window.NAVIDAD = { fin: '2026-12-26T03:00:00Z', llegaHasta: '2026-12-21T03:00:00
 .nv-destello{position:absolute;width:1.6px;height:3px;border-radius:1px;background:#fff;opacity:0;animation:nvDestello var(--d,5s) ease-in var(--dl,0s) infinite;}
 @keyframes nvDestello{0%,55%{opacity:0;transform:translateY(0)}64%{opacity:.95}100%{opacity:0;transform:translateY(calc(var(--l) * 1px))}}
 /* Sin nieve cayendo (pedido del dueño, 15-dic-2026): queda solo la nieve de los bordes. */
-.nv-llega{display:flex;align-items:center;gap:8px;margin:9px 0 0;padding:8px 11px;border-radius:11px;font-size:.72rem;line-height:1.3;font-weight:600;letter-spacing:.2px;background:linear-gradient(90deg,rgba(226,183,102,.16),rgba(226,183,102,.05));border:1px solid rgba(226,183,102,.38);color:#f6e2a8;}
-.nv-llega b{font-weight:800;}
-.nv-llega .nv-caja{flex:none;width:46px;height:46px;object-fit:cover;object-position:center 70%;border-radius:8px;border:1px solid rgba(226,183,102,.5);background:#efece6;}
-.nv-llega small{display:block;font-size:.62rem;font-weight:500;color:#c9b98f;margin-top:2px;}
 .nv-mono{position:absolute;z-index:6;width:86px;height:86px;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35));}
 .nv-mono svg{width:100%;height:100%;display:block;}
 html.nav .btn-p{box-shadow:0 12px 28px -12px rgba(255,214,130,.55),0 0 0 1.5px rgba(226,183,102,.75),inset 0 -2px 0 rgba(0,0,0,.08);}
@@ -4492,36 +4486,6 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
   // que la nieve sale con la página. La barra de compra y el checkout vienen más abajo: al terminar el HTML.
   iniciar();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', alTerminar); else alTerminar();
-})();
-</script>
-<script>
-/* ── Cajita DEUS bajo el precio: la caja que se abre (img/sorteo-caja.*, 4 s, ~40 KB) con
-   «Empieza el 2027 en tu mejor versión · Mide tu sueño, tu pulso y tu recuperación». El dueño
-   eligió este texto el 21-dic-2026 (opción 3 de 3) en lugar de «Llega antes de Navidad si compras
-   antes del 21», que ya se leía como plazo vencido. No promete fechas de llegada. Se prende con
-   «nav-caja» desde el <head> (window.NAVIDAD.cajaHasta, hasta el fin del 7-ene) y no depende del
-   tema de Navidad, que se apaga el 26-dic. Va justo después de la caja del precio, que ya existe. ── */
-(function () {
-  if (!document.documentElement.classList.contains('nav-caja') || document.querySelector('.nv-llega')) return;
-  var ben = document.querySelector('.buybox .beneficios');
-  if (!ben) return;
-  var d = document.createElement('div');
-  d.className = 'nv-llega';
-  // Se abre una vez cuando el recuadro se ve y queda abierta mostrando la banda.
-  var quieta = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var caja = quieta ? '<img class="nv-caja" src="img/sorteo-caja-final.webp" alt="" aria-hidden="true">'
-    : '<video class="nv-caja" muted playsinline preload="metadata" poster="img/sorteo-caja-inicio.webp" aria-hidden="true">' +
-      '<source src="img/sorteo-caja.webm" type="video/webm"><source src="img/sorteo-caja.mp4" type="video/mp4"></video>';
-  d.innerHTML = caja + '<span><b>Empieza el 2027 en tu mejor versión</b><small>Mide tu sueño, tu pulso y tu recuperación</small></span>';
-  ben.parentNode.insertBefore(d, ben.nextSibling);
-  var v = d.querySelector('video.nv-caja');
-  if (!v) return;
-  var abrir = function () { try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (x) {} };
-  if (!('IntersectionObserver' in window)) { abrir(); return; }
-  var io = new IntersectionObserver(function (es) {
-    if (es.some(function (x) { return x.isIntersecting; })) { io.disconnect(); abrir(); }
-  }, { threshold: 0.6 });
-  io.observe(d);
 })();
 </script>
       <!-- Caja de tapones de regalo — retirada: la oferta era solo para reserva. -->
