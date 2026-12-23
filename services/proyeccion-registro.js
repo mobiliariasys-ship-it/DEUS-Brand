@@ -73,13 +73,18 @@ function efectividad(registro, reales, { hoy } = {}) {
     }
     return o;
   });
+  // Lo que ya se guardó hoy: el día no terminó, se compara mañana (y deja ver que el registro anda).
+  const deHoy = hoy && reg[hoy] ? TOMAS.filter(t => reg[hoy][t.clave]).map(t => {
+    const x = reg[hoy][t.clave];
+    return { toma: t.clave, nombre: t.nombre, proyectado: x.exacto, min: x.min, max: x.max };
+  }) : [];
   return {
     efectividad: principal ? porToma[principal].efectividad : null,
     dias: principal ? porToma[principal].dias : 0,
     dentroDelRango: principal ? porToma[principal].dentroDelRango : 0,
     toma: principal, nombreToma: principal ? porToma[principal].nombre : null,
     desde: fechas.length ? fechas[0] : null,
-    porToma, evolucion, ultimos,
+    porToma, evolucion, ultimos, hoy: deHoy,
   };
 }
 

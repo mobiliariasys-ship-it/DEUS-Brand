@@ -97,6 +97,9 @@ test('efectividad: 100% menos el error, sumado sobre los días terminados', () =
   assert.ok(Math.abs(e.evolucion[0].efectividad - 0.75) < 0.001);
   assert.ok(Math.abs(e.evolucion[1].efectividad - e.efectividad) < 1e-9);
   assert.strictEqual(e.desde, '2026-12-20');
+  // Lo de hoy no se cuenta, pero se muestra lo que ya quedó guardado.
+  assert.deepStrictEqual(e.hoy, [{ toma: 'inicio', nombre: 'al empezar el día', proyectado: 6, min: 4, max: 9 }]);
+  assert.deepStrictEqual(R.efectividad(registro, reales).hoy, [], 'sin decir qué día es hoy no hay «hoy»');
 });
 
 test('efectividad: sin días terminados no inventa un número; sin la toma del inicio usa la que haya', () => {

@@ -532,6 +532,11 @@ test('panel: la efectividad arriba de la tarjeta, con días reales o, mientras t
   k.proySt.d = { ...r, efectividad: { efectividad: null, dias: 0, porToma: {}, ultimos: [] } }; k.pintar();
   assert.strictEqual(k.nodos['proy-acierto'].textContent, 'efectividad ' + Math.round(r.precision.efectividad * 100) + '% · prueba');
   assert.match(k.nodos['proy-cuerpo'].innerHTML, /Desde hoy se guarda lo que proyecta cada día \(al empezar el día, a mediodía y a las 6 de la tarde\)/);
+  assert.ok(!/Hoy ya guardó/.test(k.nodos['proy-cuerpo'].innerHTML));
+  // Apenas guarda la de hoy, lo dice (así se ve que el registro anda).
+  k = panelProy(s);
+  k.proySt.d = { ...r, efectividad: { efectividad: null, dias: 0, porToma: {}, ultimos: [], hoy: [{ toma: 'inicio', nombre: 'al empezar el día', proyectado: 5.25, min: 3, max: 10 }] } }; k.pintar();
+  assert.match(k.nodos['proy-cuerpo'].innerHTML, /Hoy ya guardó lo que proyectó al empezar el día \(≈ 5,3, 3–10\): mañana se compara con lo vendido\./);
   // Con días reales: la real, con la lista de días.
   const R = require('../services/proyeccion-registro');
   const ef = R.efectividad({ dias: {

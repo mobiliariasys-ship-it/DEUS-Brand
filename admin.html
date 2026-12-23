@@ -5803,6 +5803,7 @@
         html += '<p class="proy-nota proy-efe-nota">Desde hoy se guarda lo que proyecta cada día (al empezar el día, a mediodía y a las 6 de la tarde) y al día siguiente se compara con lo vendido: así la efectividad se arma con días reales.' +
           (p.efectividad != null ? ' Mientras tanto, la prueba con los 14 días anteriores da ' + proyPctN(p.efectividad) + '.' : '') + '</p>';
       }
+      if (ef && ef.hoy && ef.hoy.length) html += '<p class="proy-nota">Hoy ya guardó lo que proyectó ' + ef.hoy.map(function(t){ return esc(t.nombre) + ' (≈ ' + proyNum(t.proyectado) + ', ' + t.min + '–' + t.max + ')'; }).join(' y ') + ': mañana se compara con lo vendido.</p>';
     }
     if (hs.length) {
       var ymax = Math.max.apply(null, hs.map(function(x){ return Math.max(x.max, x.real); }).concat([1])) * 1.08;
