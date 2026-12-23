@@ -3535,6 +3535,12 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       '<div class="rl-op-d">' + det + '</div><div class="rl-op-c">' + esc(x.codigo) + '</div>' +
       (vencido ? '' : '<button type="button" class="rl-op-b" data-i="' + i + '">Usar este</button>') + '</div>';
   }
+  // Cuánto descuenta un premio en una banda (0 si es la correa o los tapones).
+  function ahorroDe(p) {
+    if (!p || p.tipo !== 'descuento') return 0;
+    var pb = precio();
+    return (p.monto ? p.monto : Math.ceil(pb * (p.pct || 0) / 100)) + (p.pctExtra ? Math.ceil(pb * p.pctExtra / 100) : 0);
+  }
   var regaloVisto = null;   // el código al que ya se le contó «giro de regalo ofrecido»
   function pantallaPremio() {
     gajoApagado = -1;
@@ -3543,8 +3549,21 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     // Lanzó dos veces: los dos premios lado a lado y elige uno (ver pantallaOtroLanzamiento).
     var dos = !!(e.otro && e.otro.premio && e.otro.codigo);
     var ultimo = dos ? e.otro.premio : pr;   // el gajo donde quedó la ruleta
+    // Dos premios que son descuentos: se queda solo con el que más descuenta (pedido del dueño,
+    // 23-dic-2026: «que se tome automáticamente el que sea mejor»). Manda el que ya quedó aplicado
+    // en la página: con varias bandas el pago lo cambia por el otro si conviene más (ver
+    // mejorPremioDelPar). Con la correa extra o los tapones, elige la persona.
+    var elige = dos && (pr.tipo !== 'descuento' || e.otro.premio.tipo !== 'descuento');
+    var mejor = null, peor = null;
+    if (dos && !elige) {
+      var x1 = { codigo: e.codigo, premio: pr, color: e.color }, x2 = { codigo: e.otro.codigo, premio: e.otro.premio, color: e.otro.color, segundo: true };
+      var ap = codigoAplicado();
+      if (ap === x2.codigo || (ap !== x1.codigo && ahorroDe(x2.premio) > ahorroDe(x1.premio))) { mejor = x2; peor = x1; }
+      else { mejor = x1; peor = x2; }
+    }
+    var verPr = mejor ? mejor.premio : pr, verCod = mejor ? mejor.codigo : e.codigo;
     var giroFinal = rotFinal != null ? rotFinal : destino(ultimo.id);
-    var titulo = nombrePremio(pr);
+    var titulo = nombrePremio(verPr);
     var tag = e.yaGiro ? 'Ya giraste con este correo' : '¡Ganaste!';
     // Llegó desde el botón del correo en otro equipo: no se sabe el correo, se dice «tu correo».
     var aCorreo = e.email ? esc(e.email) : 'tu correo';
@@ -3553,7 +3572,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         '<div class="rl-fino" style="margin:-6px 0 10px">Úsalo comprando con ' + aCorreo + '. Un código por compra.</div>'
       : '<div class="rl-ok"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7fc9a0" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Te lo enviamos a ' + aCorreo + '</div>' +
         '<div class="rl-fino" style="margin:-6px 0 10px">Úsalo comprando con ese mismo correo. Un código por compra.</div>';
-    var cod = '<div class="rl-cod"><div><div class="k">Tu código</div><div class="v">' + esc(e.codigo) + '</div></div><button type="button" class="rl-copiar" id="rl-copiar">Copiar</button></div>';
+    var cod = '<div class="rl-cod"><div><div class="k">Tu código</div><div class="v">' + esc(verCod) + '</div></div><button type="button" class="rl-copiar" id="rl-copiar">Copiar</button></div>';
     var medio = '';
     var vencido = venceMs && Date.now() > venceMs;
     // Vencido sin usar: el código dura 24 h desde que gira y después gira de
@@ -3564,21 +3583,22 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     var regalo = !dos && !e.usado && !vencido && !!e.codigo && puedeOtroLanzamiento(e);
     if (e.usado) {
       medio = '<p class="rl-texto">Con este correo ya ganaste y usaste tu premio. ¡Gracias por tu compra!</p>';
-    } else if (vencidoSinUsar && !dos) {
-      medio = '<p class="rl-texto">Tu código' + (e.codigo ? ' <b>' + esc(e.codigo) + '</b>' : '') + ' venció. <b>Gira de nuevo</b> y gana otro: dura 24 horas desde que giras.</p>';
+    } else if (vencidoSinUsar && !elige) {
+      medio = '<p class="rl-texto">Tu código' + (verCod ? ' <b>' + esc(verCod) + '</b>' : '') + ' venció. <b>Gira de nuevo</b> y gana otro: dura 24 horas desde que giras.</p>';
     } else if (!e.codigo) {
       // Estado de antes del 15-dic-2026: giró con un correo que ya tenía premio
       // y la pantalla no mostraba el código. Ahora el servidor lo devuelve: se
       // pide con un toque (sirve solo comprando con ese correo).
       medio = '<p class="rl-texto">Ya giraste con este correo. Toca el botón y te mostramos <b>tu código aquí mismo</b>.</p>';
-    } else if (dos) {
+    } else if (elige) {
       medio = '<p class="rl-texto">' + (e.sinCorreo ? '<b>Guárdalos:</b> cópialos o sácales una captura.' : 'Te mandamos los dos a <b>' + aCorreo + '</b>.') + ' <b>Elige uno:</b> al usarlo, el otro se anula.</p>' +
         '<div class="rl-ops">' + opcion({ codigo: e.codigo, premio: pr }, '1er lanzamiento', 0, vencido) +
         opcion({ codigo: e.otro.codigo, premio: e.otro.premio }, '2º lanzamiento', 1, vencido) + '</div>';
-    } else if (pr.tipo === 'descuento') {
-      var p = precio(), d = pr.monto ? pr.monto : Math.ceil(p * pr.pct / 100);
-      medio = cod + enviado + '<div class="rl-precio"><s>' + clp(p) + '</s><b>' + clp(p - d) + '</b></div>' +
-        (!vencido && codigoAplicado() === e.codigo ? '<div class="rl-fino" style="margin:-4px 0 12px;color:#7fc9a0">Listo: ya ves este precio en toda la página.</div>' : '');
+    } else if (verPr.tipo === 'descuento') {
+      var p = precio(), d = verPr.monto ? verPr.monto : Math.ceil(p * verPr.pct / 100);
+      medio = (mejor ? '<p class="rl-texto rl-mejor">Te dejamos <b>el mejor</b> de tus dos premios. El otro era ' + esc(nombrePremio(peor.premio)) + '.</p>' : '') +
+        cod + enviado + '<div class="rl-precio"><s>' + clp(p) + '</s><b>' + clp(p - d) + '</b></div>' +
+        (!vencido && codigoAplicado() === verCod ? '<div class="rl-fino" style="margin:-4px 0 12px;color:#7fc9a0">Listo: ya ves este precio en toda la página.</div>' : '');
     } else if (pr.tipo === 'correa') {
       var col = e.color === 'gris' ? 'gris' : 'negra';
       medio = '<p class="rl-texto">Tu DEUS Band llega con <b>3 correas</b>: las 2 de siempre + <b>1 de tela extra</b>, del color que elijas.</p>' +
@@ -3591,9 +3611,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     }
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' + rueda(giroFinal, indiceDe(ultimo.id)) +
       '<span class="rl-tag">' + (e.usado ? 'Ya usaste tu premio' : vencido ? (dos ? 'Tus premios vencieron' : 'Tu premio venció') : dos ? '¡Ganaste dos premios!' : tag) + '</span>' +
-      (dos && !e.usado ? '<div class="rl-premio">Elige tu premio</div><div class="rl-envio">los dos con envío gratis</div>'
-        : '<div class="rl-premio">' + esc(titulo) + '</div><div class="rl-envio">' + (pr.tipo === 'tapones' ? 'de regalo + envío gratis' : '+ envío gratis') + '</div>') +
-      (regalo ? '<div class="rl-regalo"><div class="t">🎁 Te regalamos <b>1 giro más</b></div><div class="s">Te sale un premio distinto y, al comprar, eliges cuál de los dos usar.</div>' +
+      (elige && !e.usado ? '<div class="rl-premio">Elige tu premio</div><div class="rl-envio">los dos con envío gratis</div>'
+        : '<div class="rl-premio">' + esc(titulo) + '</div><div class="rl-envio">' + (verPr.tipo === 'tapones' ? 'de regalo + envío gratis' : '+ envío gratis') + '</div>') +
+      (regalo ? '<div class="rl-regalo"><div class="t">🎁 Te regalamos <b>1 giro más</b></div><div class="s">Te sale un premio distinto y te quedas con el mejor de los dos.</div>' +
         '<button type="button" class="rl-btn" id="rl-regalo">Girar otra vez</button></div>' : '') +
       medio +
       bloqueSorteo(e) +
@@ -3602,17 +3622,17 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         : (!e.usado && !e.codigo && e.email) ? '<button type="button" class="rl-btn" id="rl-ver">Ver mi código</button>' +
           '<div class="rl-reloj" id="rl-ver-nota">Solo sirve comprando con ' + aCorreo + '</div>'
         : (e.usado || !e.codigo) ? '<button type="button" class="rl-btn" id="rl-listo">Entendido</button>'
-        : dos ? '<div class="rl-reloj">Tus premios vencen en <b id="rl-reloj">--:--:--</b></div>'
+        : elige ? '<div class="rl-reloj">Tus premios vencen en <b id="rl-reloj">--:--:--</b></div>'
         : regalo ? '<button type="button" class="rl-no rl-usar-ya" id="rl-usar">' + (pr.tipo === 'descuento' ? 'O usar mi descuento ahora' : 'O usar mi premio ahora') + '</button>' +
           '<div class="rl-reloj">Tu premio vence en <b id="rl-reloj">--:--:--</b></div>'
-        : '<button type="button" class="rl-btn" id="rl-usar">' + (pr.tipo === 'descuento' ? 'Usar mi descuento' : 'Usar mi premio') + '</button>' +
+        : '<button type="button" class="rl-btn" id="rl-usar">' + (verPr.tipo === 'descuento' ? 'Usar mi descuento' : 'Usar mi premio') + '</button>' +
           '<div class="rl-reloj">Tu premio vence en <b id="rl-reloj">--:--:--</b></div>'));
     card.classList.add('gano');
     ajustarLienzo();
     var copiar = card.querySelector('#rl-copiar');
     if (copiar) copiar.addEventListener('click', function () {
       var hecho = function () { copiar.textContent = '¡Copiado!'; setTimeout(function () { copiar.textContent = 'Copiar'; }, 1600); };
-      try { navigator.clipboard.writeText(e.codigo).then(hecho, hecho); } catch (x) { hecho(); }
+      try { navigator.clipboard.writeText(verCod).then(hecho, hecho); } catch (x) { hecho(); }
     });
     Array.prototype.forEach.call(card.querySelectorAll('.rl-col'), function (b) {
       b.addEventListener('click', function () {
@@ -3624,7 +3644,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     var anotar = card.querySelector('#rl-participar');
     if (anotar) anotar.addEventListener('click', function () { participarSorteo(anotar); });
     var usar = card.querySelector('#rl-usar');
-    if (usar) usar.addEventListener('click', function () { usarPremio(); });
+    if (usar) usar.addEventListener('click', function () { usarPremio(mejor ? { codigo: mejor.codigo, color: mejor.color, segundo: !!mejor.segundo } : undefined); });
     var deRegalo = card.querySelector('#rl-regalo');
     if (deRegalo) {
       if (regaloVisto !== e.codigo) { regaloVisto = e.codigo; evento('ruleta-otro-ofrecido'); evento('ruleta-otro-tras-giro'); }
@@ -3807,8 +3827,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
       '<span class="rl-tag">' + (regalo ? '🎁 Giro de regalo' : '🎁 Otra oportunidad') + '</span>' +
       '<div class="rl-tit">' + (regalo ? 'Tu <b>segundo premio</b>' : 'Lanza <b>otra vez</b>') + '</div>' +
-      '<p class="rl-sub">' + (regalo ? 'Te sale un premio distinto a tu <b>' + esc(nombrePremio(pr)) + '</b> y, al comprar, eliges cuál de los dos usar.'
-        : 'Tienes otra oportunidad de lanzamiento: te sale un premio distinto a tu <b>' + esc(nombrePremio(pr)) + '</b> y ' + (e.sinCorreo ? 'eliges cuál de los dos usar' : 'te mandamos los dos para que elijas') + '.') + '</p>' +
+      '<p class="rl-sub">' + (regalo ? 'Te sale un premio distinto a tu <b>' : 'Tienes otra oportunidad de lanzamiento: te sale un premio distinto a tu <b>') +
+        esc(nombrePremio(pr)) + '</b> y te quedas con el mejor de los dos.</p>' +
       rueda(rot, undefined, gajoApagado) +
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
       '<button class="rl-btn" id="rl-btn" type="button">Lanzar otra vez</button>' +
@@ -6003,6 +6023,30 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           actualizarTotalCheckout();
           return true;
         }
+        // Dos premios de la ruleta (giro de regalo) que son descuentos: el pago usa solo el que
+        // más descuenta para las bandas que lleva (pedido del dueño, 23-dic-2026: «que se tome
+        // automáticamente el que sea mejor»). Con una banda suele ganar el monto fijo y con varias
+        // puede ganar el %. Con la correa extra o los tapones elige la persona: no se toca.
+        function parDeLaRuleta() {
+          let st = null;
+          try { st = JSON.parse(localStorage.getItem('deus-ruleta') || 'null'); } catch (e) {}
+          if (!st || st.usado || !st.premio || !st.otro || !st.otro.premio || typeof st.codigo !== 'string' || typeof st.otro.codigo !== 'string') return null;
+          if (st.premio.tipo !== 'descuento' || st.otro.premio.tipo !== 'descuento') return null;
+          return [{ codigo: st.codigo, premio: st.premio }, { codigo: st.otro.codigo, premio: st.otro.premio }];
+        }
+        function mejorPremioDelPar() {
+          if (!premioRuleta || checkoutTapones) return false;
+          const par = parDeLaRuleta();
+          if (!par) return false;
+          const aplicado = String(premioRuleta.codigo || '').toUpperCase();
+          const i = par.findIndex(x => x.codigo.toUpperCase() === aplicado);
+          if (i < 0) return false;   // aplicó otro código: no se toca
+          const otro = par[1 - i], n = checkoutQty || 1;
+          if (!(descuentoRuleta(n, otro.premio) > descuentoRuleta(n, premioRuleta.premio))) return false;
+          premioRuleta = { codigo: otro.codigo, premio: otro.premio, color: null };
+          guardarPremioAplicado();
+          return true;
+        }
         // Vuelve con un premio aplicado (de la ruleta o del correo): se ve con
         // su precio desde que carga la página y se le pregunta al servidor si
         // sigue sirviendo (pudo vencer o usarse en otro equipo). Si no, la
@@ -6129,8 +6173,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           btn.textContent = 'Quitar';
           const nombre = (pr.tipo === 'correa' ? 'correa de tela extra' : pr.tipo === 'tapones' ? 'tapones de oído de regalo' : String(pr.etiqueta || 'premio'))
             + (pr.pctExtra ? ' + ' + Number(pr.pctExtra) + '% OFF' : '') + (pr.mejoradoDe ? ' (mejorado)' : '');
+          const par = parDeLaRuleta();
           msg.className = 'rlc-msg bien';
-          msg.innerHTML = ok + '<span>Premio de la ruleta aplicado: <b></b></span>';
+          msg.innerHTML = ok + '<span>Premio de la ruleta aplicado: <b></b>' + (par && par.some(x => x.codigo.toUpperCase() === cod) ? ' · el mejor de tus 2 premios' : '') + '</span>';
           msg.querySelector('b').textContent = nombre;
           if (pr.tipo === 'correa') {
             const col = premioRuleta.color === 'gris' ? 'gris' : 'negra';
@@ -6164,6 +6209,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         }
         function actualizarTotalCheckout() {
           pintarCorreasCheckout();
+          // Con los dos premios de la ruleta, el que más descuenta para esta cantidad.
+          if (mejorPremioDelPar()) pintarCodigoRuleta();
           const bandTotal = precioBanda() * checkoutQty;
           const total = subtotalCheckout() + (selectedShipping?.price || 0);
           if (document.getElementById('total-display')) {

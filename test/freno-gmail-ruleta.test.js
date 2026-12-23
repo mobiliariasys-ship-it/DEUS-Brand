@@ -127,7 +127,8 @@ test('la pantalla del premio pide guardarlo cuando no se mandó por correo', () 
   assert.match(HTML, /var aCorreo = e\.email \? esc\(e\.email\) : 'tu correo';/);
   assert.match(HTML, /Úsalo comprando con ' \+ aCorreo \+ '\. Un código por compra\./);
   assert.match(HTML, /e\.sinCorreo \? '<b>Guárdalos:<\/b> cópialos o sácales una captura\.' : 'Te mandamos los dos a/);
-  assert.match(HTML, /e\.sinCorreo \? 'eliges cuál de los dos usar' : 'te mandamos los dos para que elijas'/);
+  // Desde el 23-dic-2026 se queda con el mejor de los dos (con la correa o los tapones, elige).
+  assert.ok(HTML.includes("'</b> y te quedas con el mejor de los dos.</p>'"));
 });
 
 // ── «¿Quisiste decir …?» ──

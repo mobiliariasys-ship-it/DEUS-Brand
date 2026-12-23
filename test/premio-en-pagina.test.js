@@ -134,3 +134,51 @@ test('junto al código del checkout va el cuadrado con la ruleta, que la abre', 
   assert.ok(funcion('ruletaDesdeCupon').includes("abrirRuleta('cupon')"), 'la abre, anotando que fue desde el cupón');
   assert.match(HTML, /\.rlc-rueda\{[^}]*width:46px;height:46px;/, 'cuadrado, del alto del campo');
 });
+
+test('con dos descuentos de la ruleta, el pago usa el que más descuenta para las bandas que lleva (23-dic-2026)', () => {
+  const guardado = {};
+  const ctx = vm.createContext({
+    checkoutTapones: false, checkoutQty: 1, premioRuleta: null,
+    precioBanda: () => PRECIO,
+    localStorage: { getItem: k => (k in guardado ? guardado[k] : null) },
+    guardarPremioAplicado: () => ctx.llamadas.push('guardar'),
+  });
+  ctx.llamadas = [];
+  vm.runInContext(['descuentoRuleta', 'parDeLaRuleta', 'mejorPremioDelPar'].map(funcion).join('\n'), ctx);
+  const mejor = () => vm.runInContext('mejorPremioDelPar()', ctx);
+  guardado['deus-ruleta'] = JSON.stringify({ estado: 'giro', email: 'x@gmail.com', codigo: 'DEUS7-AAAAAA', premio: P7, otro: { codigo: 'DEUS10K-BBBBBB', premio: D10000 } });
+  ctx.premioRuleta = { codigo: 'DEUS10K-BBBBBB', premio: D10000, color: null };
+  // Con 1 y 2 bandas el $10.000 descuenta más que el 7% ($4.830 y $9.659): no se toca.
+  assert.strictEqual(mejor(), false);
+  ctx.checkoutQty = 2;
+  assert.strictEqual(mejor(), false);
+  // Con 3 bandas el 7% descuenta $14.488: pasa al 7% solo.
+  ctx.checkoutQty = 3;
+  assert.strictEqual(mejor(), true);
+  assert.strictEqual(vm.runInContext('premioRuleta.codigo', ctx), 'DEUS7-AAAAAA');
+  assert.deepStrictEqual(ctx.llamadas, ['guardar']);
+  // Y si vuelve a 1 banda, vuelve al $10.000.
+  ctx.checkoutQty = 1;
+  assert.strictEqual(mejor(), true);
+  assert.strictEqual(vm.runInContext('premioRuleta.codigo', ctx), 'DEUS10K-BBBBBB');
+  // Aunque haya escrito el código en minúsculas.
+  ctx.checkoutQty = 3; ctx.premioRuleta = { codigo: 'deus10k-bbbbbb', premio: D10000, color: null };
+  assert.strictEqual(mejor(), true);
+  // Con la correa en el par elige la persona: no se toca nada.
+  guardado['deus-ruleta'] = JSON.stringify({ estado: 'giro', codigo: 'DEUS7-AAAAAA', premio: P7, otro: { codigo: 'CORREA-CCCCCC', premio: { id: 'correa', tipo: 'correa' } } });
+  ctx.premioRuleta = { codigo: 'DEUS7-AAAAAA', premio: P7, color: null };
+  assert.strictEqual(mejor(), false);
+  // Un código que no es del par, uno ya usado o el pago solo de tapones: tampoco.
+  guardado['deus-ruleta'] = JSON.stringify({ estado: 'giro', codigo: 'DEUS7-AAAAAA', premio: P7, otro: { codigo: 'DEUS10K-BBBBBB', premio: D10000 } });
+  ctx.premioRuleta = { codigo: 'DEUS3K-DDDDDD', premio: { id: 'd3000', tipo: 'descuento', monto: 3000 }, color: null };
+  assert.strictEqual(mejor(), false);
+  guardado['deus-ruleta'] = JSON.stringify({ estado: 'giro', usado: true, codigo: 'DEUS7-AAAAAA', premio: P7, otro: { codigo: 'DEUS10K-BBBBBB', premio: D10000 } });
+  ctx.premioRuleta = { codigo: 'DEUS10K-BBBBBB', premio: D10000, color: null };
+  assert.strictEqual(mejor(), false);
+  guardado['deus-ruleta'] = JSON.stringify({ estado: 'giro', codigo: 'DEUS7-AAAAAA', premio: P7, otro: { codigo: 'DEUS10K-BBBBBB', premio: D10000 } });
+  ctx.checkoutTapones = true;
+  assert.strictEqual(mejor(), false);
+  // Se revisa cada vez que cambia el total del pago, y el aviso lo dice.
+  assert.ok(HTML.includes('          pintarCorreasCheckout();\n          // Con los dos premios de la ruleta, el que más descuenta para esta cantidad.\n          if (mejorPremioDelPar()) pintarCodigoRuleta();'));
+  assert.ok(HTML.includes("(par && par.some(x => x.codigo.toUpperCase() === cod) ? ' · el mejor de tus 2 premios' : '')"));
+});

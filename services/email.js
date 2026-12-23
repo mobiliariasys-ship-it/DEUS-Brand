@@ -1110,6 +1110,8 @@ async function enviarPremioRuleta(datos) {
 // "Otra oportunidad de lanzamiento" (20-nov-2026): los DOS códigos en un
 // correo, cada uno con su botón, para que elija cuál usar. Usar uno anula el
 // otro y los dos vencen juntos. datos: lo de enviarPremioRuleta + otro: { codigo, premio, vence }.
+// Desde el 23-dic-2026 (giro de regalo, pedido del dueño: «que se tome automáticamente el que sea
+// mejor»), si los dos son descuentos va solo el que más descuenta; con la correa o los tapones, elige.
 async function enviarDosPremiosRuleta(datos, email) {
   const { precioBanda } = require('./precio');
   const precio = precioBanda();
@@ -1132,24 +1134,33 @@ async function enviarDosPremiosRuleta(datos, email) {
           <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}${marca('premio2')}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">Usar este premio</a>
         </td></tr></table>`;
   };
+  const ahorro = p => p && p.tipo === 'descuento' ? (p.monto ? p.monto : (p.pct ? Math.ceil(precio * p.pct / 100) : 0)) : 0;
+  const soloMejor = (datos.premio || {}).tipo === 'descuento' && (datos.otro.premio || {}).tipo === 'descuento';
+  const [mejor, otro] = ahorro(datos.otro.premio) > ahorro(datos.premio) ? [datos.otro, datos] : [datos, datos.otro];
   const html = `
     <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
       <div style="background:#080808;padding:24px;text-align:center">
         <img src="${SITIO}/img/logo-email.png" alt="DEUS BRAND" width="190" style="width:190px;max-width:72%;height:auto;display:inline-block;border:0;outline:none;text-decoration:none;">
       </div>
       <div style="padding:28px 24px 24px;text-align:center;color:#222">
-        <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b0812f;font-weight:bold">Otra oportunidad de lanzamiento</div>
-        <h1 style="font-size:25px;line-height:1.2;margin:8px 0 6px;color:#111">Elige tu premio</h1>
+        <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b0812f;font-weight:bold">Tus 2 premios de la ruleta</div>
+        ${soloMejor ? `<h1 style="font-size:25px;line-height:1.2;margin:8px 0 6px;color:#111">Te dejamos el mejor</h1>
+        <p style="font-size:14.5px;color:#555;line-height:1.5;margin:0 0 18px">Ganaste dos premios y te quedas con el que más descuenta (el otro era ${titulo(otro.premio || {})}). Si llevas varias bandas, al pagar se usa solo el que más te descuente.</p>
+        ${tarjeta(mejor, 'Tu premio')}
+        <p style="font-size:12.5px;color:#888;margin:4px 0 0;line-height:1.5">Vence el <b>${vence}</b>. Un código por compra, hecha con <b>este mismo correo</b>.</p>`
+        : `<h1 style="font-size:25px;line-height:1.2;margin:8px 0 6px;color:#111">Elige tu premio</h1>
         <p style="font-size:14.5px;color:#555;line-height:1.5;margin:0 0 18px">Lanzaste dos veces y estos son tus dos premios. Usa el que más te guste: <b>al usar uno, el otro se anula</b>.</p>
         ${tarjeta(datos, '1er lanzamiento')}
         ${tarjeta(datos.otro, '2º lanzamiento')}
-        <p style="font-size:12.5px;color:#888;margin:4px 0 0;line-height:1.5">Los dos vencen el <b>${vence}</b>. Un código por compra, hecha con <b>este mismo correo</b>.</p>
+        <p style="font-size:12.5px;color:#888;margin:4px 0 0;line-height:1.5">Los dos vencen el <b>${vence}</b>. Un código por compra, hecha con <b>este mismo correo</b>.</p>`}
       </div>
       <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
         Recibiste este correo porque giraste la ruleta en deusbrand.cl.${pieBaja(email)}<br>DEUS Brand · Santiago, Chile
       </div>
     </div>`;
-  const asunto = `🎁 Tus 2 premios de la ruleta DEUS: elige ${titulo(datos.premio || {})} o ${titulo(datos.otro.premio || {})}`;
+  const asunto = soloMejor
+    ? `🎁 Te dejamos el mejor de tus 2 premios: ${titulo(mejor.premio || {})} + envío gratis`
+    : `🎁 Tus 2 premios de la ruleta DEUS: elige ${titulo(datos.premio || {})} o ${titulo(datos.otro.premio || {})}`;
   const ok = await enviarCorreo(asunto, html, null, email, require('./baja').cabeceras(email), 'marketing');
   console.log(ok ? '[email] Dos premios de la ruleta enviados: ' + email : '[email] No se pudieron enviar los dos premios de la ruleta: ' + email);
   return ok;

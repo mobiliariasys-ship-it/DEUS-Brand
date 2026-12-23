@@ -779,6 +779,23 @@ test('el servidor tiene la ruta del otro lanzamiento, con los frenos del giro', 
   assert.ok(ep.includes('enviarPremioRuleta(r.paraCorreo)'), 'los dos códigos van al correo (salvo con el freno por Gmail)');
 });
 
+test('con dos descuentos el correo trae solo el mejor (23-dic-2026); con la correa, los dos para elegir', async () => {
+  const email = require('../services/email');
+  const [m] = await conCorreos(() => email.enviarPremioRuleta({
+    email: 'camila@gmail.com', codigo: 'DEUS7-K7Q2AB', vence: '2026-12-24T18:42:00Z',
+    premio: { id: 'p7', etiqueta: '7% OFF', tipo: 'descuento', pct: 7 },
+    otro: { codigo: 'DEUS10K-M3P9ZZ', vence: '2026-12-24T18:42:00Z', premio: { id: 'd10000', etiqueta: '$10.000 OFF', tipo: 'descuento', monto: 10000 } },
+  }));
+  assert.strictEqual(m.subject, '🎁 Te dejamos el mejor de tus 2 premios: $10.000 OFF + envío gratis');
+  assert.ok(m.html.includes('Te dejamos el mejor'));
+  assert.ok(m.html.includes('https://deusbrand.cl/?premio=DEUS10K-M3P9ZZ&c=premio2"'), 'el botón del mejor');
+  assert.ok(m.html.includes('$58.990'), 'el $10.000 con su precio final');
+  assert.ok(!m.html.includes('DEUS7-K7Q2AB'), 'el otro código no va: se usa solo el mejor');
+  assert.ok(m.html.includes('(el otro era 7% OFF)'));
+  assert.ok(m.html.includes('al pagar se usa solo el que más te descuente'));
+  assert.ok(!m.html.includes('Elige tu premio'));
+});
+
 test('el correo del segundo lanzamiento trae los dos códigos, cada uno con su botón', async () => {
   const email = require('../services/email');
   const [m] = await conCorreos(() => email.enviarPremioRuleta({
@@ -833,6 +850,7 @@ test('giro de regalo (23-dic-2026): apenas termina el primer giro se le regala o
   assert.ok(pp.includes("deRegalo.addEventListener('click', function () { if (girando) return; pantallaOtroLanzamiento(true); lanzarOtraVez(); });"));
   assert.ok(pp.includes("if (regaloVisto !== e.codigo) { regaloVisto = e.codigo; evento('ruleta-otro-ofrecido'); evento('ruleta-otro-tras-giro'); }"));
   assert.ok('ruleta-otro-tras-giro'.length <= 24);
+  assert.ok(pp.includes('Te sale un premio distinto y te quedas con el mejor de los dos.'));
   assert.ok(HTML.includes("(regalo ? 'Tu <b>segundo premio</b>' : 'Lanza <b>otra vez</b>')"));
   // La letra chica lo dice.
   assert.ok(HTML.includes('Todos los gajos son premio · 1 giro + 1 de regalo por persona · '));
@@ -840,4 +858,27 @@ test('giro de regalo (23-dic-2026): apenas termina el primer giro se le regala o
   const src = leer('server.js');
   const ep = src.slice(src.indexOf("app.post('/ruleta/otra'"));
   assert.match(ep.slice(0, 900), /process\.env\.RULETA_OTRO === 'no'\) return res\.status\(410\)/);
+});
+
+test('dos premios (23-dic-2026): con dos descuentos se queda solo con el mejor; con la correa o los tapones, elige', () => {
+  const pp = HTML.slice(HTML.indexOf('  function pantallaPremio() {'), HTML.indexOf('  // Bajo el premio: si ya participa'));
+  // Elige solo si uno de los dos no es descuento (la correa extra o los tapones).
+  assert.ok(pp.includes("var elige = dos && (pr.tipo !== 'descuento' || e.otro.premio.tipo !== 'descuento');"));
+  // El mejor: el que ya quedó aplicado en la página o, si no, el que más descuenta en una banda.
+  assert.ok(pp.includes('if (ap === x2.codigo || (ap !== x1.codigo && ahorroDe(x2.premio) > ahorroDe(x1.premio))) { mejor = x2; peor = x1; }'));
+  assert.ok(pp.includes("'<p class=\"rl-texto rl-mejor\">Te dejamos <b>el mejor</b> de tus dos premios. El otro era ' + esc(nombrePremio(peor.premio)) + '.</p>'"));
+  // Las dos tarjetas con «Usar este» quedan solo para elegir.
+  assert.ok(pp.includes("} else if (elige) {"));
+  assert.ok(pp.includes("(elige && !e.usado ? '<div class=\"rl-premio\">Elige tu premio</div>"));
+  // «Usar mi descuento» usa el mejor (y cuenta si era el segundo).
+  assert.ok(pp.includes("usarPremio(mejor ? { codigo: mejor.codigo, color: mejor.color, segundo: !!mejor.segundo } : undefined)"));
+  assert.ok(pp.includes('navigator.clipboard.writeText(verCod)'));
+  // Cuánto descuenta cada uno en una banda (la correa y los tapones, nada).
+  const f = HTML.slice(HTML.indexOf('  function ahorroDe(p) {'), HTML.indexOf('  var regaloVisto = null;'));
+  const ahorroDe = new Function('precio', f + '; return ahorroDe;')(() => 68990);
+  assert.strictEqual(ahorroDe({ tipo: 'descuento', pct: 7 }), 4830);
+  assert.strictEqual(ahorroDe({ tipo: 'descuento', monto: 10000 }), 10000);
+  assert.strictEqual(ahorroDe({ tipo: 'descuento', pct: 10 }), 6899);
+  assert.strictEqual(ahorroDe({ tipo: 'correa' }), 0);
+  assert.strictEqual(ahorroDe({ tipo: 'tapones' }), 0);
 });
