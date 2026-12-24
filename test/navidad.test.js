@@ -25,12 +25,12 @@ function clasesEl(fechaIso) {
 
 test('el tema se prende ya y se apaga solo al terminar el 25-dic (hora de Chile)', () => {
   assert.ok(ini > 0 && ini < SRC.indexOf('</head>'), 'las clases se ponen desde el <head>, sin parpadeo');
-  assert.strictEqual(clasesEl('2026-12-15T15:00:00Z'), 'nav nav-llega nvp-vidrio nvr-oro');
-  assert.strictEqual(clasesEl('2026-12-20T23:59:00-03:00'), 'nav nav-llega nvp-vidrio nvr-oro', 'el 20-dic todavía se promete');
+  assert.strictEqual(clasesEl('2026-12-15T15:00:00Z'), 'nav nav-llega nvp-vidrio');
+  assert.strictEqual(clasesEl('2026-12-20T23:59:00-03:00'), 'nav nav-llega nvp-vidrio', 'el 20-dic todavía se promete');
   // El 21-dic el dueño pidió sacar «compra antes del 21»: ese día ya se leía como plazo vencido.
-  assert.strictEqual(clasesEl('2026-12-21T00:00:00-03:00'), 'nav nvp-vidrio nvr-oro', 'desde el 21-dic ya no promete llegar antes de Navidad');
-  assert.strictEqual(clasesEl('2026-12-21T09:00:00-03:00'), 'nav nvp-vidrio nvr-oro');
-  assert.strictEqual(clasesEl('2026-12-25T23:59:00-03:00'), 'nav nvp-vidrio nvr-oro');
+  assert.strictEqual(clasesEl('2026-12-21T00:00:00-03:00'), 'nav nvp-vidrio', 'desde el 21-dic ya no promete llegar antes de Navidad');
+  assert.strictEqual(clasesEl('2026-12-21T09:00:00-03:00'), 'nav nvp-vidrio');
+  assert.strictEqual(clasesEl('2026-12-25T23:59:00-03:00'), 'nav nvp-vidrio');
   assert.strictEqual(clasesEl('2026-12-26T00:00:00-03:00'), '', 'el 26-dic la tienda vuelve a la normalidad');
 });
 

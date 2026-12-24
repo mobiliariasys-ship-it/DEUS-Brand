@@ -2224,7 +2224,9 @@ window.NAVIDAD = { fin: '2026-12-26T03:00:00Z', llegaHasta: '2026-12-21T03:00:00
 (function () {
   var N = window.NAVIDAD, t = Date.now(), h = document.documentElement;
   if (t >= Date.parse(N.fin)) return;
-  h.classList.add('nav', 'nvp-vidrio', 'nvr-oro');
+  // Sin «nvr-oro» desde el 24-dic-2026 (pedido del dueño): la ruleta vuelve al diseño de antes de
+  // Navidad, con sus rayos rosados; el resto de la página sigue navideño hasta el 26-dic.
+  h.classList.add('nav', 'nvp-vidrio');
   if (t < Date.parse(N.llegaHasta)) h.classList.add('nav-llega');
 })();
 </script>
@@ -2257,8 +2259,9 @@ html.nvp-vidrio .sticky-buy{background:rgba(34,40,52,.62);-webkit-backdrop-filte
 html.nvp-vidrio .chat-fab{background:rgba(93,98,107,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);}
 /* Ruleta: vidrio ahumado dorado con nieve blanca y carámbanos en el borde de arriba */
 .rl-card .nv-arriba,.rl-card .nv-brillo-card{z-index:-1;}
+/* Desde el 24-dic-2026 la ruleta va sin nieve ni brillo de vidrio (diseño de antes de Navidad). */
+.rl-card .nv-deco,.rl-card .nv-brillo-card{display:none;}
 .nv-brillo-card{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.13),rgba(255,255,255,0) 32%,rgba(255,255,255,0) 70%,rgba(255,236,190,.07));}
-html.nav .rl-capa{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(8,8,12,.46);}
 html.nvr-oro .rl-card{padding-top:34px;background:linear-gradient(165deg,rgba(46,40,30,.58),rgba(18,17,20,.72) 60%);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);border:1px solid rgba(240,208,138,.42);box-shadow:inset 0 1px 0 rgba(255,240,200,.28),0 26px 60px rgba(0,0,0,.6),0 0 46px rgba(226,183,102,.14);}
 html.nvr-oro .rl-card::before{background:radial-gradient(closest-side,rgba(240,208,138,.18),transparent);}
 html.nvr-oro .rl-tag{color:#f6e2a8;border-color:rgba(240,208,138,.5);background:rgba(226,183,102,.12);}
@@ -2699,7 +2702,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 .rl-sub{font-size:13px;color:#a9a9b0;line-height:1.45;margin:0 auto 14px;max-width:290px;}
 .rl-rueda{position:relative;width:262px;height:262px;margin:4px auto 16px;touch-action:none;}
 .rl-aro{position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(from 0deg,#2a2a31,#3a3a43,#2a2a31,#3a3a43,#2a2a31);box-shadow:0 0 0 1px #45454f inset,0 10px 30px rgba(0,0,0,.5);}
-.rl-luces{position:absolute;inset:-9px;}
+.rl-luces{position:absolute;inset:-9px;display:none;} /* sin los puntos de luz del aro (pedido del dueño, 24-dic-2026) */
 .rl-luces i{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 6px 1px rgba(255,255,255,.7);}
 .rl-luces i.off{background:#55555c;box-shadow:none;}
 .rl-giro{position:absolute;inset:0;will-change:transform;}
@@ -3268,6 +3271,39 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // Con la ruleta dorada de Navidad (html.nvr-oro) son dorados, del oro del gajo
   // de $10.000 OFF (pedido del dueño, 15-dic-2026).
   var lienzo = null, ctx = null, rayos = [], dibujando = false, ultimoRayo = 0;
+  // Chispas que raspan (pedido del dueño, 24-dic-2026): mientras gira, el marcador suelta chispas
+  // como un esmeril contra la ruleta; más fuertes al empezar y se apagan al frenar. Van en el
+  // mismo lienzo que los rayos. velRueda = la rapidez del giro (grados por segundo).
+  var chispas = [], velRueda = 0;
+  function soltarChispas(vel, dt) {
+    if (quieto || !lienzo) return;
+    var c = centroRueda(); if (!c) return;
+    var inten = Math.min(1, vel / 1080), n = Math.round(inten * 260 * dt + (Math.random() < inten ? 1 : 0));
+    var px = c.x, py = c.y - c.r * 1.02, ahora = performance.now();
+    for (var k = 0; k < n && chispas.length < 140; k++) {
+      var a = -Math.PI / 2 + (Math.random() - .15) * 1.8, sp = (180 + Math.random() * 390) * (.55 + inten);
+      chispas.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: ahora, vida: 350 + Math.random() * 250, tono: k % 4 === 0 ? '255,255,255' : (k % 2 ? '255,214,231' : '255,200,120') });
+    }
+    if (!dibujando) { dibujando = true; requestAnimationFrame(pintarRayos); }
+  }
+  function pintarChispas(ahora) {
+    chispas = chispas.filter(function (p) { return ahora - p.t < p.vida; });
+    if (!chispas.length && !(girando && velRueda > 30)) return;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.shadowColor = '#ff8fc4'; ctx.shadowBlur = 8; ctx.lineWidth = 1.6;
+    chispas.forEach(function (p) {
+      var e = (ahora - p.t) / 1000, e0 = Math.max(0, e - .045), al = 1 - (ahora - p.t) / p.vida;
+      ctx.strokeStyle = 'rgba(' + p.tono + ',' + al + ')';
+      ctx.beginPath(); ctx.moveTo(p.x + p.vx * e0, p.y + p.vy * e0 + 450 * e0 * e0); ctx.lineTo(p.x + p.vx * e, p.y + p.vy * e + 450 * e * e); ctx.stroke();
+    });
+    var c = centroRueda();
+    if (c && girando && velRueda > 30) { // el punto caliente donde roza
+      var px = c.x, py = c.y - c.r * 1.02, g = ctx.createRadialGradient(px, py, 0, px, py, 16);
+      g.addColorStop(0, 'rgba(255,240,220,' + (.85 * Math.min(1, velRueda / 1080)) + ')'); g.addColorStop(1, 'rgba(255,95,162,0)');
+      ctx.shadowBlur = 0; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 16, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
   function colorRayos() {
     return document.documentElement.classList.contains('nvr-oro')
       ? { halo: '#e2b766', borde: '226,170,80', centro: '255,241,199', rama: '247,221,155', luz: '255,248,226' }
@@ -3335,7 +3371,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       ctx.shadowBlur = 0; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, radio, 0, Math.PI * 2); ctx.fill();
     });
     ctx.restore();
-    if (rayos.length || girando) requestAnimationFrame(pintarRayos);
+    pintarChispas(ahora);
+    if (rayos.length || chispas.length || girando) requestAnimationFrame(pintarRayos);
     else { dibujando = false; ctx.clearRect(0, 0, r.width, r.height); }
   }
   // Un rayo desde el borde de la tarjeta hasta un punto del aro de la ruleta.
@@ -3380,7 +3417,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   }
   function girar(pedido, alTerminar, alFallar) {
     girando = true;
-    var t0 = performance.now(), w0 = quieto ? 540 : 1080, resp = null, plan = null, ultimo = t0, proxRayo = t0;
+    var t0 = performance.now(), w0 = quieto ? 540 : 1080, resp = null, plan = null, ultimo = t0, proxRayo = t0, rotAntes = rot;
     var lucesEl = document.getElementById('rl-luces'), alt = 0;
     lucesTimer = setInterval(function () {
       alt++; if (!lucesEl) return;
@@ -3405,6 +3442,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         rot = plan.desde + plan.delta * (1 - Math.pow(1 - u, 3));
         if (u >= 1) { pintarRot(rot); rotFinal = rot; terminar(); alTerminar(resp); return; }
       }
+      if (dt > 0) { velRueda = Math.abs(rot - rotAntes) / dt; soltarChispas(velRueda, dt); }
+      rotAntes = rot;
       pintarRot(rot);
       if (!quieto && ahora > proxRayo) { rayoAlAro(false); proxRayo = ahora + 70 + Math.random() * 110; }
       requestAnimationFrame(cuadro);
@@ -3412,7 +3451,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     requestAnimationFrame(cuadro);
   }
   function terminar() {
-    girando = false;
+    girando = false; velRueda = 0;
     clearInterval(lucesTimer);
   }
   // Al detenerse: un rayo grande cae sobre el gajo ganador (justo bajo el
