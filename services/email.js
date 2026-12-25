@@ -1034,7 +1034,8 @@ function pieBaja(email, que) {
 }
 // Marca de qué correo vino cada clic (&c=…): la tienda la anota al llegar
 // (accion:correo-<tipo>) y el panel cuenta los clics de cada correo.
-const marca = tipo => '&c=' + tipo;
+// &g=<versión> (25-dic-2026): con qué gancho salió el correo (services/correos-ganchos.js).
+const marca = (tipo, g) => '&c=' + tipo + (g ? '&g=' + g : '');
 async function enviarPremioRuleta(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return false;
@@ -1204,7 +1205,7 @@ function asuntoRecordatorioRuleta(codigos, vez, horasQuedan) {
     : `🔥💸 +${p.pctExtra}% OFF a tu correa extra · vence pronto ⏰`;
   return `🔥🎁 No pierdas tu ${p.etiqueta || 'premio'} · tu código DEUS vence pronto ⏰`;
 }
-function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan, email }) {
+function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan, email, gancho }) {
   const { precioBanda } = require('./precio');
   const precio = precioBanda();
   const lista = codigos || [];
@@ -1226,7 +1227,7 @@ function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan, email }) {
           ${antesTxt}
           <div style="font-size:14px;color:#555;margin:0 0 10px">DEUS Band ${d ? `<s style="color:#999">${money(precio)}</s> <b style="color:#111;font-size:18px">${money(precio - d)}</b>` : `<b style="color:#111;font-size:18px">${money(precio)}</b>`} <span style="font-size:12px;color:#0a7d2c;font-weight:bold">· envío gratis</span></div>
           <div style="border:2px dashed #d9b46c;background:#fbf6ec;border-radius:8px;padding:8px 10px;margin:0 0 10px;text-align:center"><div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#888">Tu código</div><div style="font-size:22px;font-weight:bold;letter-spacing:3px;color:#111;margin-top:2px">${codigo}</div></div>
-          <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}${marca(vez === 2 ? 'rec2' : 'rec1')}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">${p.mejoradoDe || p.pctExtra ? 'Usar mi premio mejorado' : 'Usar mi premio'}</a>
+          <a href="${SITIO}/?premio=${encodeURIComponent(codigo)}${marca(vez === 2 ? 'rec2' : 'rec1', gancho && gancho.version)}" style="display:block;background:#111111;color:#e7cf9c;text-decoration:none;font-weight:bold;letter-spacing:1.2px;font-size:13px;text-transform:uppercase;border-radius:9px;padding:14px;text-align:center">${p.mejoradoDe || p.pctExtra ? 'Usar mi premio mejorado' : 'Usar mi premio'}</a>
         </td></tr></table>`;
   };
   const uno = lista[0] ? textoMejora(lista[0]) : { corto: '' };
@@ -1244,7 +1245,7 @@ function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan, email }) {
     : 'Todavía no usas tu premio y tu código vence pronto.' + (uno.corto ? ` Para que no lo pierdas, <b>${uno.corto}</b>.` : ' Úsalo antes de que se pierda.');
   const previa = dos ? (mejorado ? (nMejorados > 1 ? 'Te mejoramos tus premios.' : 'Te mejoramos uno de tus premios.') : '') : (uno.corto ? 'Te mejoramos tu premio.' : '');
   return `
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">⏰ Tu código vence el ${venceTxt}. ${previa}</div>
+    ${gancho && gancho.previa ? require('./correos-ganchos').htmlPrevia(gancho.previa) : `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">⏰ Tu código vence el ${venceTxt}. ${previa}</div>`}
     <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
       <div style="background:#fff4d6;border-bottom:1px solid #f0d58a;color:#7a5200;padding:11px 16px;text-align:center;font-size:13.5px;font-weight:bold">⏰ ${ultimo ? 'Último aviso: quedan ' + quedan : (dos ? 'Tus códigos vencen' : 'Tu código vence') + ' el ' + venceTxt}</div>
       <div style="background:#080808;padding:22px 24px;text-align:center">
@@ -1265,9 +1266,18 @@ function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan, email }) {
 async function enviarRecordatorioRuleta(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
-  const r = await resendDetallado(asuntoRecordatorioRuleta(datos.codigos, datos.vez, datos.horasQuedan), htmlRecordatorioRuleta({ ...datos, email }), null, email,
+  // Los correos aprenden (25-dic-2026): con un solo código, el asunto y la vista previa salen de
+  // la versión que toca hoy (services/correos-ganchos.js); con dos códigos, los de siempre.
+  const ganchos = require('./correos-ganchos');
+  const etapa = datos.vez === 2 ? 'rec2' : 'rec1';
+  const uno = (datos.codigos || []).length === 1;
+  const version = uno ? await ganchos.elegir(etapa) : null;
+  const t = version ? ganchos.texto(etapa, version, ganchos.contextoRecordatorio(datos, require('./precio').precioBanda())) : null;
+  const asunto = t ? t.asunto : asuntoRecordatorioRuleta(datos.codigos, datos.vez, datos.horasQuedan);
+  const r = await resendDetallado(asunto, htmlRecordatorioRuleta({ ...datos, email, gancho: version ? { version, previa: t && t.previa } : null }), null, email,
     require('./baja').cabeceras(email), 'masivo');
-  console.log(r.ok ? '[email] Recordatorio de la ruleta enviado: ' + email : '[email] No se pudo enviar el recordatorio de la ruleta: ' + email);
+  if (r.ok && version) ganchos.anotarEnvio(etapa, version);
+  console.log(r.ok ? '[email] Recordatorio de la ruleta enviado: ' + email + (version ? ' (gancho ' + etapa + '-' + version + ')' : '') : '[email] No se pudo enviar el recordatorio de la ruleta: ' + email);
   return r;
 }
 
@@ -1353,12 +1363,12 @@ function asuntoRescate(vez, vence, enviado = Date.now()) {
     ? `🚨🔥 Último aviso: tu ${o.desc} en la DEUS Band vence ${cuando} a las 12:00`
     : `🎁 Te guardamos ${o.corto} en tu DEUS Band (hasta ${cuando} a mediodía)`;
 }
-function htmlRescate({ codigo, vence, email, vez }, enviado = Date.now()) {
+function htmlRescate({ codigo, vence, email, vez, gancho }, enviado = Date.now()) {
   const o = ofertaRescate();
   const precio = o.precio;
   const descuento = o.monto;
   const ultimo = vez === 2;
-  const link = `${SITIO}/?premio=${encodeURIComponent(codigo)}${marca(ultimo ? 'resc2' : 'resc1')}`;
+  const link = `${SITIO}/?premio=${encodeURIComponent(codigo)}${marca(ultimo ? 'resc2' : 'resc1', gancho && gancho.version)}`;
   const fv = new Date(vence);
   const dia = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
   const cuando = dia(fv) === dia(enviado) ? 'hoy' : 'mañana';
@@ -1370,7 +1380,7 @@ function htmlRescate({ codigo, vence, email, vez }, enviado = Date.now()) {
     ? `Tu <b>${o.desc}</b> en la DEUS Band vence <b>${cuando} a las 12:00</b>. Después de esa hora el código deja de servir.`
     : `Hace unos días giraste la ruleta en deusbrand.cl y tu premio venció sin que alcanzaras a usarlo. Para que no te quedes sin nada, te dejamos un <b>${o.desc}</b> en tu DEUS Band hasta <b>${cuando} a las 12:00</b>.`;
   return `
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${ultimo ? 'Último aviso: tu ' + o.desc + ' vence ' + cuando + ' a las 12:00.' : 'Te dejamos un ' + o.desc + ' en tu DEUS Band, con envío gratis y 3 cuotas sin interés.'}</div>
+    ${gancho && gancho.previa ? require('./correos-ganchos').htmlPrevia(gancho.previa) : `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${ultimo ? 'Último aviso: tu ' + o.desc + ' vence ' + cuando + ' a las 12:00.' : 'Te dejamos un ' + o.desc + ' en tu DEUS Band, con envío gratis y 3 cuotas sin interés.'}</div>`}
     <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
       <div style="background:#fff4d6;border-bottom:1px solid #f0d58a;color:#7a5200;padding:11px 16px;text-align:center;font-size:13.5px;font-weight:bold">${aviso}</div>
       <div style="background:#080808;padding:22px 24px;text-align:center">
@@ -1408,8 +1418,15 @@ async function enviarRescate(datos) {
   const email = (datos && datos.email || '').trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, status: 0, cuerpo: 'correo inválido' };
   const vez = datos.vez === 2 ? 2 : 1;
-  const r = await resendDetallado(asuntoRescate(vez, datos.vence), htmlRescate({ ...datos, email, vez }), null, email, require('./baja').cabeceras(email), 'masivo');
-  console.log(r.ok ? `[email] Rescate ${vez} enviado: ${email}` : `[email] No se pudo enviar el rescate ${vez}: ${email}`);
+  // Los correos aprenden (25-dic-2026): el asunto y la vista previa de la versión que toca hoy.
+  const ganchos = require('./correos-ganchos');
+  const etapa = vez === 2 ? 'resc2' : 'resc1';
+  const version = await ganchos.elegir(etapa);
+  const premio = require('./ruleta').premioPorId(require('./rescate').PREMIO);
+  const t = ganchos.texto(etapa, version, ganchos.contextoRescate({ premio, vence: datos.vence }, require('./precio').precioBanda()));
+  const r = await resendDetallado(t ? t.asunto : asuntoRescate(vez, datos.vence), htmlRescate({ ...datos, email, vez, gancho: { version, previa: t && t.previa } }), null, email, require('./baja').cabeceras(email), 'masivo');
+  if (r.ok) ganchos.anotarEnvio(etapa, version);
+  console.log(r.ok ? `[email] Rescate ${vez} enviado: ${email} (gancho ${etapa}-${version})` : `[email] No se pudo enviar el rescate ${vez}: ${email}`);
   return r;
 }
 

@@ -152,6 +152,18 @@ ruleta o su texto de entrada, mirá cómo van (es lo que la prueba está midiend
 `curl -sS https://deusbrand.cl/admin/metricas/ruleta-pruebas`. Para una prueba
 nueva, agregala en `PRUEBAS` del servicio y en `PRUEBAS_RL` de `index.html`.
 
+Los correos de la ruleta también aprenden (pedido del dueño del 25-dic-2026: «un sistema de
+aprendizaje de correos para que se autoalimenten de información y aprendan solos»; tarjeta
+«📨 Los correos aprenden» en la sección Ruleta del panel, herramienta `correos_aprenden` de la IA
+DEUS). El recordatorio 1 y 2 y el rescate 1 y 2 prueban ganchos en el asunto y la vista previa
+(`services/correos-ganchos.js`; a = el asunto de antes) con el mismo motor de la ruleta, familia
+«correos» en `services/ruleta-pruebas.js`: el servidor anota cada envío, el link lleva `&g=<versión>`
+y la tienda cuenta el clic y marca la compra de las próximas 72 h. Reglas de los asuntos (del dueño):
+el gancho en las primeras 4-5 palabras (la notificación corta a ~35-40 caracteres), emoji al
+principio, el premio o el precio final temprano, la vista previa sigue al asunto sin repetirlo y
+solo promesas reales de la tienda. Cómo van: `curl -sS https://deusbrand.cl/admin/metricas/correos-aprenden`.
+Para un gancho nuevo, agrégalo en `GANCHOS` y en las `versiones` de su prueba.
+
 Nunca imprimas ni repitas la clave. Detalle en DEPLOY.md.
 
 ## Píxel de Meta: cada evento sale del navegador Y del servidor

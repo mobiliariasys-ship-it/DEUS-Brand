@@ -155,7 +155,7 @@ test('servidor: rutas, eventos aparte de la conducta y ventas por los dos camino
   // Solo lectura con la clave de métricas, y en /admin/ruleta para el panel.
   const i = SERVER.indexOf("app.get('/admin/metricas/ruleta-pruebas'");
   assert.ok(i > 0 && SERVER.slice(i, i + 200).includes('if (!claveMetricasOk(req, res)) return;'));
-  assert.ok(SERVER.includes('try { pruebas = await pruebasRuleta.resumen(); }'));
+  assert.ok(SERVER.includes("try { pruebas = await pruebasRuleta.resumen(); pruebasCorreos = await pruebasRuleta.resumen('correos'); }"));
   // Sus eventos no gastan claves de la conducta ni van al recorrido de la visita.
   assert.match(SERVER, /if \(pruebasRuleta_\.esEvento\(req\.body\?\.ev\)\) \{\n\s+pruebasRuleta\.anotarEvento\(req\.body\?\.ev, !!req\.body\?\.esOwner\)[^\n]*\n\s+return res\.sendStatus\(204\);\n\s+\}\n\s+metrics\.registrarEvento/);
   // Ventas: success.html y el aviso de Mercado Pago (las marcas viajan aparte en la metadata).

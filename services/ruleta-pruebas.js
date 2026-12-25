@@ -65,9 +65,61 @@ const PRUEBAS = {
     },
     cortos: { a: 'A (sorpresa)', b: 'B (2 giros gratis)' },
   },
+  // ── Los correos aprenden (pedido del dueño, 25-dic-2026: «un sistema de aprendizaje de correos
+  // para que se autoalimenten de información y aprendan solos»). Cada correo de la ruleta prueba
+  // ganchos distintos en su asunto y su línea de vista previa (services/correos-ganchos.js): lo
+  // que se ve en la notificación del celular. Mismo motor que la ruleta: «n» = correos enviados
+  // (los anota el servidor al mandarlos), «correos» = clics (la tienda al llegar desde el correo)
+  // y ventas = compras de quien llegó desde ese correo. a = el asunto de antes.
+  rec1: {
+    familia: 'correos', exito: 'clics',
+    nombre: 'Recordatorio 1 (5 h después de girar)',
+    prefijo: 'cr1',
+    mide: 'clics por cada 100 correos enviados',
+    quienes: 'correos enviados',
+    arranque: 150,
+    decidir: 800,
+    versiones: { a: 'El asunto de antes («Te subimos el premio… vence pronto»)', b: 'Beneficio: premio + envío gratis + 2 correas', c: 'Precio final con el premio', d: 'Sin mensualidad' },
+    cortos: { a: 'A (antes)', b: 'B (envío + correas)', c: 'C (precio final)', d: 'D ($0 al mes)' },
+  },
+  rec2: {
+    familia: 'correos', exito: 'clics',
+    nombre: 'Recordatorio 2 (6 h antes de vencer)',
+    prefijo: 'cr2',
+    mide: 'clics por cada 100 correos enviados',
+    quienes: 'correos enviados',
+    arranque: 150,
+    decidir: 800,
+    versiones: { a: 'El asunto de antes («Último aviso: tu código vence en …»)', b: 'Horas que quedan + precio final', c: 'Último aviso + envío gratis', d: 'Vence hoy + 2 correas incluidas' },
+    cortos: { a: 'A (antes)', b: 'B (horas + precio)', c: 'C (último aviso)', d: 'D (2 correas)' },
+  },
+  resc1: {
+    familia: 'correos', exito: 'clics',
+    nombre: 'Rescate 1 (al vencer el premio)',
+    prefijo: 'cs1',
+    mide: 'clics por cada 100 correos enviados',
+    quienes: 'correos enviados',
+    arranque: 150,
+    decidir: 800,
+    versiones: { a: 'El asunto de antes («Te guardamos … en tu DEUS Band»)', b: 'Sin riesgo: 10 días para probarla', c: 'Precio final hasta mañana', d: 'Envío gratis en 1 a 2 días' },
+    cortos: { a: 'A (antes)', b: 'B (10 días para probarla)', c: 'C (precio final)', d: 'D (envío gratis)' },
+  },
+  resc2: {
+    familia: 'correos', exito: 'clics',
+    nombre: 'Rescate 2 (último aviso del descuento)',
+    prefijo: 'cs2',
+    mide: 'clics por cada 100 correos enviados',
+    quienes: 'correos enviados',
+    arranque: 150,
+    decidir: 800,
+    versiones: { a: 'El asunto de antes («Último aviso: tu descuento … vence»)', b: 'Prueba social: +1.000 en Chile', c: 'Último aviso con el precio final', d: 'Batería de 20 días' },
+    cortos: { a: 'A (antes)', b: 'B (+1.000 en Chile)', c: 'C (precio final)', d: 'D (20 días de batería)' },
+  },
 };
+// Familias: «ruleta» (las dos de la página) y «correos» (las de los correos de la ruleta).
+const familiaDe = k => PRUEBAS[k].familia || 'ruleta';
 
-const EVENTO = /^accion:(rpm|rpx)-([a-z])(?:-(giro|cli))?$/;
+const EVENTO = new RegExp('^accion:(' + Object.keys(PRUEBAS).map(k => PRUEBAS[k].prefijo).join('|') + ')-([a-z])(?:-(giro|cli))?$');
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };
@@ -277,8 +329,8 @@ function configDe(st) {
 
 // Para el panel y la IA DEUS: cada prueba con sus versiones, lo que va juntando (con hoy), el
 // reparto de hoy, cuál va ganando y en palabras.
-function resumenDe(st, hoy) {
-  const pruebas = Object.keys(PRUEBAS).map(k => {
+function resumenDe(st, hoy, familia = 'ruleta') {
+  const pruebas = Object.keys(PRUEBAS).filter(k => familiaDe(k) === familia).map(k => {
     const def = PRUEBAS[k], p = st.pruebas[k], versiones = Object.keys(def.versiones);
     const t = totales(st, k, null);
     const ult = p.evaluaciones[p.evaluaciones.length - 1] || null;
@@ -292,6 +344,7 @@ function resumenDe(st, hoy) {
     const lista = versiones.map(v => ({
       version: v, nombre: def.versiones[v], corto: def.cortos[v],
       n: t[v].n, correos: t[v].correos, correosPor100: por100(t[v].correos, t[v].n),
+      ...(def.exito === 'clics' ? { enviados: t[v].n, clics: t[v].correos, clicsPor100: por100(t[v].correos, t[v].n) } : {}),
       ventas: t[v].ventas, ventasPor100: por100(t[v].ventas, t[v].n),
       probMejor: pm[v], reparto: pesos[v] || 0, frenada: !!frenadas[v],
     }));
@@ -311,13 +364,22 @@ function resumenDe(st, hoy) {
     const fr = versiones.filter(v => frenadas[v]);
     if (fr.length) texto += ' Frenada' + (fr.length > 1 ? 's' : '') + ' por dejar menos ventas: ' + fr.map(v => def.cortos[v]).join(', ') + '.';
     return {
-      clave: k, nombre: def.nombre, mide: def.mide, quienes: def.quienes, inicio: p.inicio, estado, texto,
+      clave: k, familia: familiaDe(k), nombre: def.nombre, mide: def.mide, quienes: def.quienes, inicio: p.inicio, estado, texto,
       ganador: p.ganador ? { ...p.ganador, nombre: def.versiones[p.ganador.version] } : null,
       lider: { version: lider, nombre: def.versiones[lider], seguridad: pm[lider] },
       versiones: lista,
       historial: p.evaluaciones.slice(-14).map(e => ({ fecha: e.fecha, reparto: e.pesos, lider: e.lider, seguridad: e.seguridad })),
     };
   });
+  if (familia === 'correos') {
+    return {
+      ok: true,
+      explicacion: 'Los correos de la ruleta aprenden solos (pedido del dueño, 25-dic-2026). Cada correo (recordatorio 1 y 2, rescate 1 y 2) prueba ganchos distintos en el asunto ' +
+        'y la línea de vista previa, que es lo que se ve en la notificación. Se mide en clics por cada 100 enviados; cada día el gancho que va ganando sale más (ninguno baja de 10%) ' +
+        'y con 95% de seguridad tres días seguidos queda para todos. Si uno deja claramente menos ventas que el de antes, no gana. A = el asunto de antes.',
+      pruebas,
+    };
+  }
   return {
     ok: true,
     explicacion: 'Dos pruebas de la ruleta que se ajustan solas (pedido del dueño, 23-dic-2026). A cada visitante le toca una versión de cada una. ' +
@@ -384,11 +446,11 @@ function servicio({ load, save, hoy = hoyChile, esperaGuardarMs = 5000 } = {}) {
     return st;
   }
   async function config() { return configDe(await alDia()); }
-  async function resumen() { return resumenDe(await alDia(), hoy()); }
+  async function resumen(familia) { return resumenDe(await alDia(), hoy(), familia); }
   return { leer, anotarEvento, anotarVenta, config, resumen, guardarYa };
 }
 
 module.exports = {
-  PRUEBAS, PISO, SEGURIDAD, DIAS_SEGUIDOS, ARCHIVO,
+  PRUEBAS, PISO, SEGURIDAD, DIAS_SEGUIDOS, ARCHIVO, familiaDe,
   leerEvento, esEvento, probMejor, probPeor, pesosDe, evaluar, configDe, resumenDe, totales, normalizar, vacio, servicio,
 };

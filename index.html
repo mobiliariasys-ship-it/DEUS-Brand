@@ -4209,6 +4209,20 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // códigos), rec1 (recordatorio), rec2 (último aviso), promo (correo 11:11) o
   // resc1 / resc2 (los dos correos del rescate).
   var correoUrl = /^(premio|premio2|rec1|rec2|promo|resc1|resc2)$/.test(qs.get('c') || '') ? qs.get('c') : '';
+  // Los correos aprenden (25-dic-2026): &g= es el gancho con que salió el correo (asunto y vista
+  // previa, ver services/correos-ganchos.js). El clic suma a esa versión (<prueba>-<g>-giro) y la
+  // marca <prueba>-<g>-cli va con la compra de esta visita y de las próximas 72 h, para que la
+  // venta también cuente a ese gancho.
+  var PRUEBA_CORREO = { rec1: 'cr1', rec2: 'cr2', resc1: 'cs1', resc2: 'cs2' };
+  var ganchoUrl = PRUEBA_CORREO[correoUrl] && /^[a-d]$/.test(qs.get('g') || '') ? PRUEBA_CORREO[correoUrl] + '-' + qs.get('g') : '';
+  (function () {
+    var CLAVE_G = 'deus-correo-gancho', x = null;
+    try {
+      if (ganchoUrl) localStorage.setItem(CLAVE_G, JSON.stringify({ e: ganchoUrl, t: Date.now() }));
+      x = JSON.parse(localStorage.getItem(CLAVE_G) || 'null');
+      if (x && /^(cr1|cr2|cs1|cs2)-[a-d]$/.test(x.e) && Date.now() - x.t < 72 * 3600e3) sessionStorage.setItem('deus-ev-accion:' + x.e + '-cli', '1');
+    } catch (e) {}
+  })();
   // ── Por qué no se abrió la ruleta en esta visita (pedido del dueño, 12-dic-2026) ──
   // 1 de cada 3 visitas no ve la ruleta (~330 al día) y no se sabía cuántas
   // se van antes de los 3 s y cuántas son de gente que vuelve y ya la conoce.
@@ -4247,11 +4261,12 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   if (codigoUrl) {
     var est = leer(); if (!est.estado) { est.estado = 'visto'; guardar(est); }
     // Se limpia la URL para que recargar la página no vuelva a abrir el checkout.
-    try { qs.delete('premio'); qs.delete('color'); qs.delete('c'); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash); } catch (e) {}
+    try { qs.delete('premio'); qs.delete('color'); qs.delete('c'); qs.delete('g'); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash); } catch (e) {}
     var aplicar = function () {
       setTimeout(function () {
         // Acá ya existe el anotador de eventos (se define más abajo en la página).
         if (correoUrl) evento('correo-' + correoUrl);
+        if (ganchoUrl) evento(ganchoUrl + '-giro');
         var c = (/^(negra|gris)$/.test(colorUrl || '') ? colorUrl : null);
         // El código del correo de la ruleta queda guardado como su premio (15-dic-2026):
         // la pestaña dice «Tu premio · …» y la ruleta muestra el código. Los de

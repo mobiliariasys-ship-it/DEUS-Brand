@@ -34,6 +34,8 @@ const persist = require('./services/persist');
 // la versión que junta más correos (services/ruleta-pruebas.js).
 const pruebasRuleta_ = require('./services/ruleta-pruebas');
 const pruebasRuleta = pruebasRuleta_.servicio({ load: persist.load, save: persist.save, hoy: () => diaChileStr(0) });
+// Los correos de la ruleta aprenden con el mismo motor (25-dic-2026, services/correos-ganchos.js).
+require('./services/correos-ganchos').conectar(pruebasRuleta);
 const { programarRecuperacion, marcarPagadoPorEmail } = require('./services/recovery');
 const metaCapi = require('./services/meta-capi');
 const metaAds = require('./services/meta-ads');
@@ -663,8 +665,9 @@ app.get('/admin/ruleta', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const s = ruleta_.servicio();
   let pruebas = null;
-  try { pruebas = await pruebasRuleta.resumen(); } catch (e) { console.error('[ruleta-pruebas] resumen:', e.message); }
-  res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo(), pruebas });
+  let pruebasCorreos = null;
+  try { pruebas = await pruebasRuleta.resumen(); pruebasCorreos = await pruebasRuleta.resumen('correos'); } catch (e) { console.error('[ruleta-pruebas] resumen:', e.message); }
+  res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo(), pruebas, pruebasCorreos });
 });
 
 // El reparto de las pruebas de la ruleta para la página (sin cuentas): qué versión le toca a cada
@@ -1941,6 +1944,7 @@ const asistente = asistente_.crearAsistente({
   proyeccion: () => proyeccionDeHoy(),
   // Las pruebas de la ruleta que se ajustan solas (tarjeta «🎯 La ruleta aprende», 23-dic-2026).
   pruebasRuleta: () => pruebasRuleta.resumen(),
+  correosAprenden: () => pruebasRuleta.resumen('correos'),
   // Las de la tarea (Higgsfield) o las fotos de sus anuncios en Meta, que baja
   // el servidor (distintas cada hora en «meta_otras»).
   verImagenes: (cuales, cantidad) => /^meta_/.test(cuales)
@@ -2430,6 +2434,13 @@ app.get('/admin/metricas/ruleta-pruebas', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try { res.json(await pruebasRuleta.resumen()); }
   catch (e) { res.status(500).json({ error: 'No se pudieron leer las pruebas de la ruleta: ' + e.message }); }
+});
+// Los correos aprenden (25-dic-2026): cada correo de la ruleta con sus ganchos, enviados, clics,
+// ventas, reparto y cuál va ganando (solo cuentas; services/correos-ganchos.js).
+app.get('/admin/metricas/correos-aprenden', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await pruebasRuleta.resumen('correos')); }
+  catch (e) { res.status(500).json({ error: 'No se pudieron leer las pruebas de los correos: ' + e.message }); }
 });
 
 app.get('/admin/metricas/proyeccion', async (req, res) => {

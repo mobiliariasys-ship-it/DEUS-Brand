@@ -1384,6 +1384,15 @@
         <div class="ru-gen-nota">A cada visitante le toca una versión de cada prueba y siempre ve esa. «Recibe hoy»: qué parte de las visitas nuevas le toca hoy (la que va ganando recibe más; ninguna baja de 10%). «De ser la mejor»: la probabilidad, con lo juntado hasta ahora. Con 95% tres días seguidos, la ganadora queda para todos. Si una junta más correos pero vende claramente menos que la de antes, no gana (🛑).</div>
         <div class="empty" id="ru-aprende-empty" style="display:none">Arrancó el 23-dic: las cuentas aparecen con las primeras visitas.</div>
       </div>
+      <!-- Los correos aprenden (pedido del dueño, 25-dic-2026): cada correo de la ruleta prueba
+           ganchos distintos en el asunto y la vista previa (services/correos-ganchos.js). Mismo
+           motor que «La ruleta aprende», medido en clics por cada 100 enviados. -->
+      <div class="ru-mom" id="co-aprende">
+        <div class="ru-dia-h"><span>📨 Los correos aprenden · asuntos que se ajustan solos</span><span class="pill" id="co-aprende-nota" style="display:none"></span></div>
+        <div id="co-aprende-pruebas"></div>
+        <div class="ru-gen-nota">Cada recordatorio y rescate sale con uno de sus ganchos (A = el asunto de antes). «Recibe hoy»: qué parte de los envíos le toca hoy; el que junta más clics sale más, ninguno baja de 10%, y con 95% de seguridad tres días seguidos queda para todos.</div>
+        <div class="empty" id="co-aprende-empty" style="display:none">Arrancó el 25-dic: las cuentas aparecen con los primeros correos.</div>
+      </div>
       <!-- Correos por momento (pedido del dueño, 3-dic-2026: "medir por momento"):
            qué momento abrió la ruleta en cada correo NUEVO. "La vieron" sale de
            la conducta (sesiones, una vez por sesión) y "Dejaron su correo" de la
@@ -4608,12 +4617,13 @@
   // qué parte de las visitas recibe hoy y su probabilidad de ser la mejor). `r` es el resumen de
   // services/ruleta-pruebas.js que trae /admin/ruleta.
   var RU_AP_ESTADO = { arrancando: 'Arrancando', aprendiendo: 'Aprendiendo', decidida: 'Decidida ✓' };
-  function pintarRuletaAprende(r){
-    var cont = document.getElementById('ru-aprende-pruebas'); if (!cont) return;
+  function pintarRuletaAprende(r, o){
+    o = o || { id: 'ru-aprende', unidad: 'c/100', quien: 'entraron', exito: 'correos', reparto: 'de las visitas' };
+    var cont = document.getElementById(o.id + '-pruebas'); if (!cont) return;
     var pruebas = (r && r.pruebas) || [];
     var vacia = !pruebas.length || pruebas.every(function(p){ return (p.versiones || []).every(function(v){ return !v.n; }); });
-    document.getElementById('ru-aprende-empty').style.display = vacia ? 'block' : 'none';
-    var nota = document.getElementById('ru-aprende-nota');
+    document.getElementById(o.id + '-empty').style.display = vacia ? 'block' : 'none';
+    var nota = document.getElementById(o.id + '-nota');
     var dec = pruebas.filter(function(p){ return p.estado === 'decidida'; }).length;
     nota.textContent = pruebas.length ? (dec ? dec + ' de ' + pruebas.length + ' decidida' + (dec > 1 ? 's' : '') : pruebas.length + ' pruebas aprendiendo') : '';
     nota.style.display = pruebas.length ? '' : 'none';
@@ -4629,10 +4639,10 @@
       var filas = (p.versiones || []).map(function(v){
         var top = v.version === mejor;
         var marca = v.frenada ? '<span class="ru-ap-tag fr">🛑 vende menos</span>' : top ? '<span class="ru-ap-tag">' + (p.ganador ? '✓ ganó' : '✓ va ganando') + '</span>' : '';
-        var det = num0(v.n) + ' entraron · ' + num0(v.correos) + ' correos · ' + num0(v.ventas) + (v.ventas === 1 ? ' venta' : ' ventas') +
-          (p.ganador ? '' : ' · recibe hoy ' + fmtPct((v.reparto || 0) * 100, 0) + ' de las visitas' + (arr || v.frenada ? '' : ' · ' + pct0(v.probMejor) + ' de ser la mejor'));
+        var det = num0(v.n) + ' ' + o.quien + ' · ' + num0(v.correos) + ' ' + o.exito + ' · ' + num0(v.ventas) + (v.ventas === 1 ? ' venta' : ' ventas') +
+          (p.ganador ? '' : ' · recibe hoy ' + fmtPct((v.reparto || 0) * 100, 0) + ' ' + o.reparto + (arr || v.frenada ? '' : ' · ' + pct0(v.probMejor) + ' de ser la mejor'));
         return '<div class="ru-ap-v' + (top ? ' top' : '') + (v.frenada ? ' fr' : '') + '"><div class="ru-ap-v1"><b>' + esc(v.corto) + '</b>' + marca +
-          '<span class="ru-ap-num">' + coma(v.correosPor100) + ' <small>c/100</small></span></div>' +
+          '<span class="ru-ap-num">' + coma(v.correosPor100) + ' <small>' + o.unidad + '</small></span></div>' +
           '<div class="ru-ap-barra"><i style="width:' + Math.round((v.correosPor100 || 0) / max * 100) + '%"></i></div>' +
           '<div class="ru-ap-v2">' + det + '</div></div>';
       }).join('');
@@ -4668,6 +4678,7 @@
     pintarVisitasSinRuleta();
     pintarCorreosRuleta();
     pintarRuletaAprende(ruleta.pruebas);
+    pintarRuletaAprende(ruleta.pruebasCorreos, { id: 'co-aprende', unidad: 'clics/100', quien: 'enviados', exito: 'clics', reparto: 'de los envíos' });
     // Tarjeta de arriba: correos de hoy y su variación contra ayer a esta hora.
     var ch = correosHoyVsAyer(pers), vC = document.getElementById('s-correos-hoy'), mC = document.getElementById('s-correos-hoy-m');
     correosHoyN = ch.hoy;
