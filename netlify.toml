@@ -164,6 +164,13 @@
   status = 200
   force = true
 
+# Completar los datos de un pedido pagado con solo el teléfono (routes/datos.js).
+[[redirects]]
+  from = "/pedido/*"
+  to = "https://deus-band.onrender.com/pedido/:splat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/pedidos"
   to = "https://deus-band.onrender.com/pedidos"

@@ -25,8 +25,8 @@ function funcion(nombre) {
 const regla = sel => { const m = HTML.match(new RegExp(sel.replace(/[.#*+?^${}()|[\]\\]/g, '\\$&') + '\\{([^}]*)\\}')); assert.ok(m, 'falta la regla ' + sel); return m[1]; };
 
 test('cada botón: logo en su cuadro, título y subtítulo, y el chevron', () => {
-  const wp = bloque.slice(bloque.indexOf('id="wp-btn"'), bloque.indexOf('id="mp-btn"'));
-  const mp = bloque.slice(bloque.indexOf('id="mp-btn"'), bloque.indexOf('</div>', bloque.indexOf('id="mp-btn"')));
+  const mp = bloque.slice(bloque.indexOf('id="mp-btn"'), bloque.indexOf('id="wp-btn"'));
+  const wp = bloque.slice(bloque.indexOf('id="wp-btn"'), bloque.indexOf('</div>', bloque.indexOf('id="wp-btn"')));
   assert.match(wp, /onclick="iniciarPagoFlow\(\)"/, 'la misma lógica de pago');
   assert.match(mp, /onclick="iniciarPago\(\)"/);
   assert.match(wp, /<span class="pay-tit">Pagar con Webpay<\/span><small class="pay-sub">Débito, crédito o prepago · 3 cuotas<\/small>/);
@@ -138,28 +138,17 @@ test('al volver con «atrás» desde la pasarela, los botones quedan como al pri
   assert.match(HTML, /window\.addEventListener\('pageshow', restaurarBotonesPago\);/);
 });
 
-test('en el navegador de Instagram, Facebook o TikTok, Mercado Pago va primero; en Safari y Chrome, Webpay', () => {
-  // Pedido de la IA DEUS del 7-dic-2026, aprobado por el dueño el 23-dic-2026:
-  // en esos navegadores se cae la mitad de los pagos con Webpay.
-  const re = HTML.match(/const EN_APP = (\/[^\n]+\/i)\.test\(UA_PAGO\);/);
-  assert.ok(re, 'falta EN_APP');
-  const i = HTML.indexOf('        if (EN_APP) {\n          const wpBtn');
-  assert.ok(i > 0, 'falta el cambio de orden');
-  const bloqueOrden = HTML.slice(i, HTML.indexOf('\n        }\n', i) + 10);
-  const orden = ua => {
-    const padre = { hijos: [] };
-    const wp = { id: 'wp-btn', parentNode: padre }, mp = { id: 'mp-btn', parentNode: padre };
-    padre.hijos = [wp, mp];
+test('Mercado Pago va primero para todos; si la prueba «medios» dice Webpay, se mueve el botón', () => {
+  // Pedido del dueño, 26-dic-2026: «que el sistema lo analice: cuál es el sistema de pago que menos problemas
+  // ofrece y ponerlo primero». Desde el 23-dic ya iba primero en Instagram; ahora también en Safari y Chrome.
+  assert.ok(bloque.indexOf('id="mp-btn"') < bloque.indexOf('id="wp-btn"'));
+  const i = HTML.indexOf('    medios: function (v) {'), medios = HTML.slice(i, HTML.indexOf('\n    },', i) + 6);
+  const orden = v => {
+    const padre = {}, mp = { id: 'mp-btn', parentNode: padre }, wp = { id: 'wp-btn', parentNode: padre };
+    padre.hijos = [mp, wp];
     padre.insertBefore = (a, b) => { padre.hijos = padre.hijos.filter(x => x !== a); padre.hijos.splice(padre.hijos.indexOf(b), 0, a); };
-    const ctx = vm.createContext({ document: { getElementById: id => ({ 'wp-btn': wp, 'mp-btn': mp })[id] || null }, UA_PAGO: ua });
-    vm.runInContext('const EN_APP = ' + re[1] + '.test(UA_PAGO);\n' + bloqueOrden, ctx);
+    vm.runInNewContext('({' + medios + '}).medios(' + JSON.stringify(v) + ')', { document: { getElementById: id => ({ 'wp-btn': wp, 'mp-btn': mp })[id] } });
     return padre.hijos.map(x => x.id).join(' ');
   };
-  assert.strictEqual(orden('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 Instagram 300.0'), 'mp-btn wp-btn');
-  assert.strictEqual(orden('Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile [FB_IAB/FB4A;FBAV/440.0]'), 'mp-btn wp-btn');
-  assert.strictEqual(orden('Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile musical_ly_2023'), 'mp-btn wp-btn');
-  assert.strictEqual(orden('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Version/17.0 Mobile/15E148 Safari/604.1'), 'wp-btn mp-btn');
-  assert.strictEqual(orden('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0 Safari/537.36'), 'wp-btn mp-btn');
-  // En el HTML Webpay sigue primero: el cambio es solo en esos navegadores.
-  assert.ok(bloque.indexOf('id="wp-btn"') < bloque.indexOf('id="mp-btn"'));
+  assert.deepStrictEqual([orden('a'), orden('b'), orden(null)], ['wp-btn mp-btn', 'mp-btn wp-btn', 'mp-btn wp-btn']);
 });

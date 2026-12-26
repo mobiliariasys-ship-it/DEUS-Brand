@@ -73,21 +73,22 @@ test('una compra suma una vez a cada versión que vio la persona', async () => {
 });
 
 // ── La página ──
-function pagina({ conf = null, url = '', ua = 'iPhone', nombre = '', ls = {}, ss = {} } = {}) {
+function pagina({ conf = null, url = '', app = false, ls = {}, ss = {} } = {}) {
   const i = HTML.indexOf("(function () {\n  var CLAVE = 'deus-tienda-prueba';"), j = HTML.indexOf('\n})();\n', i);
   assert.ok(i > 0 && j > i, 'falta el bloque de las pruebas de la tienda');
   const enviados = [], movido = [], relojes = [];
   let ojo = null, escribe = null, garantia = false;
   const bat = { id: 'bat' }, cero = { id: 'cero' }, join = { id: 'usuarios' };
   const specs = { children: [bat, cero], insertBefore: (x, y) => { specs.children = [x, y]; }, parentNode: { insertBefore: (x, y) => movido.push(x.id + ' sobre ' + (y === specs ? 'las cifras' : '?')) } };
-  const campo = { value: nombre, oir: null, addEventListener: (e, f) => { campo.oir = f; } };
-  const els = { specs, 'co-nombre': campo, 'checkout-overlay': { addEventListener: (e, f) => { escribe = f; } } };
+  const pagos = { hijos: ['mp-btn', 'wp-btn'].map(id => ({ id })), insertBefore: (x, y) => { pagos.hijos = pagos.hijos.filter(h => h !== x); pagos.hijos.splice(pagos.hijos.indexOf(y), 0, x); } };
+  pagos.hijos.forEach(h => { h.parentNode = pagos; });
+  const els = { specs, 'mp-btn': pagos.hijos[0], 'wp-btn': pagos.hijos[1], 'checkout-overlay': { addEventListener: (e, f) => { escribe = f; } } };
   const botones = { insertAdjacentHTML: (d, h) => { garantia = d === 'beforebegin' && h.includes('10 días para probarla'); } };
   const almacen = o => ({ getItem: k => (k in o ? o[k] : null), setItem: (k, v) => { o[k] = String(v); }, removeItem: k => { delete o[k]; } });
   const window = { deusEvento: e => enviados.push(e), IntersectionObserver: function (f) { ojo = f; this.observe = this.disconnect = () => {}; } };
   if (conf) window.deusPruebas = { then: f => { f(conf); return { catch: () => {} }; } };
   const ctx = vm.createContext({
-    window, IntersectionObserver: window.IntersectionObserver, URLSearchParams, location: { search: url }, navigator: { userAgent: ua },
+    window, IntersectionObserver: window.IntersectionObserver, URLSearchParams, location: { search: url }, EN_APP: app,
     localStorage: almacen(ls), sessionStorage: almacen(ss),
     document: { getElementById: id => els[id] || null, createElement: () => ({ style: {}, setAttribute() {} }),
       querySelector: q => (q === '.join-line' ? join : q === '.buybox' ? { insertAdjacentElement() {} } : q === '#checkout-overlay .pay-buttons' ? botones : q === '.tp-cierre' && garantia ? {} : null) },
@@ -95,11 +96,11 @@ function pagina({ conf = null, url = '', ua = 'iPhone', nombre = '', ls = {}, ss
   });
   vm.runInContext(HTML.slice(i, j + 6), ctx);
   return {
-    enviados, movido, ls, ss, campo, orden: () => specs.children.map(x => x.id),
+    enviados, movido, ls, ss, orden: () => specs.children.map(x => x.id), primero: () => pagos.hijos[0].id,
     pasan2s: () => relojes.forEach(f => f()),
     baja: () => ojo && ojo([{ isIntersecting: true, boundingClientRect: { top: 500 } }]),
     todaviaNo: () => ojo([{ isIntersecting: false, boundingClientRect: { top: 900 } }]),
-    checkout: b => window.deusTienda.checkout(b), paga: () => window.deusTienda.pagar(), garantia: () => garantia,
+    checkout: (b, conDatos) => window.deusTienda.checkout(b, conDatos), paga: () => window.deusTienda.pagar(), garantia: () => garantia,
     escribe: (id, sola) => escribe({ isTrusted: !sola, target: { id } }),
     marcas: () => Object.keys(ss).filter(k => k.endsWith('-cli')).map(k => k.slice(15, -4)).sort(),
   };
@@ -121,11 +122,11 @@ test('cada persona entra una vez a cada prueba, cuando llega a lo que cambia, y 
   p.todaviaNo(); assert.deepStrictEqual(p.enviados, [], 'todavía no baja hasta ahí');
   p.baja(); assert.deepStrictEqual(p.enviados, ['accion:to1-b', 'accion:tu1-b']);
   p.checkout(true); p.checkout(true);
-  assert.deepStrictEqual(p.enviados.slice(2), ['accion:to1-b-giro', 'accion:tu1-b-giro'], 'abrir el checkout cuenta una vez');
-  assert.deepStrictEqual(p.marcas(), ['to1-b', 'tu1-b']);
+  assert.deepStrictEqual(p.enviados.slice(2), ['accion:tf1-a', 'accion:tm1-a', 'accion:to1-b-giro', 'accion:tu1-b-giro'], 'abrir el checkout cuenta una vez');
+  assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tm1-a', 'to1-b', 'tu1-b']);
   // Otra visita, con otro reparto: ve las mismas, no vuelve a entrar y su compra sigue contando.
   const q = pagina({ conf: reparto({}), ls: p.ls });
-  assert.deepStrictEqual([q.orden(), q.movido, q.marcas()], [['cero', 'bat'], ['usuarios sobre las cifras'], ['to1-b', 'tu1-b']]);
+  assert.deepStrictEqual([q.orden(), q.movido, q.marcas()], [['cero', 'bat'], ['usuarios sobre las cifras'], ['tf1-a', 'tm1-a', 'to1-b', 'tu1-b']]);
   q.baja(); assert.deepStrictEqual(q.enviados, []);
 });
 
@@ -133,33 +134,120 @@ test('una compra de solo correas no cuenta como venta de banda (pedido del dueñ
   const p = pagina({ conf: reparto({ orden: 'b' }) });
   p.baja(); assert.deepStrictEqual(p.marcas(), ['to1-b', 'tu1-a']);
   p.checkout(false); assert.deepStrictEqual(p.marcas(), [], 'con el checkout de correas, su compra no suma');
-  p.checkout(true); assert.deepStrictEqual(p.marcas(), ['to1-b', 'tu1-a'], 'si al final compra la banda, sí');
-  assert.match(HTML, /window\.deusTienda\.checkout\(!checkoutTapones && !checkoutSoloCorreas\) === 'b'/);
+  p.checkout(true); assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tm1-a', 'to1-b', 'tu1-a'], 'si al final compra la banda, sí');
 });
 
-test('la del checkout corre solo en Android y con el nombre vacío', () => {
-  const conf = reparto({ datos: 'b' });
-  const iphone = pagina({ conf }); assert.strictEqual(iphone.checkout(true), 'a');
-  assert.deepStrictEqual(iphone.enviados, [], 'en iPhone las dos versiones serían iguales');
-  const lleno = pagina({ conf, ua: 'Android', nombre: 'x' }); assert.strictEqual(lleno.checkout(true), 'a');
-  assert.deepStrictEqual(lleno.enviados, [], 'con los datos escritos no se abre el teclado');
-  const android = pagina({ conf, ua: 'Mozilla/5.0 (Linux; Android 15)' }); assert.strictEqual(android.checkout(true), 'b');
-  android.campo.oir(); android.campo.oir();
-  assert.deepStrictEqual(android.enviados, ['accion:td1-b', 'accion:td1-b-giro']);
+test('el formulario corto: entra quien abre el checkout sin haber puesto sus datos', () => {
+  const conf = reparto({ formulario: 'b' });
+  const p = pagina({ conf }); assert.strictEqual(p.checkout(true, false), 'b');
+  assert.ok(p.enviados.includes('accion:tf1-b'));
+  p.paga(); p.paga(); assert.strictEqual(p.enviados.filter(e => e === 'accion:tf1-b-giro').length, 1);
+  assert.strictEqual(p.checkout(true, true), 'a', 'si después puso su dirección, la ve; su compra sigue siendo de la versión b');
+  assert.ok(p.marcas().includes('tf1-b'));
+  const lleno = pagina({ conf }); assert.strictEqual(lleno.checkout(true, true), 'a');
+  assert.ok(!lleno.enviados.some(e => /tf1/.test(e)), 'con sus datos ya escritos no entra: vería lo mismo');
+  const correas = pagina({ conf }); assert.strictEqual(correas.checkout(false, false), 'a', 'solo correas: todos los datos');
+});
+
+test('el medio de pago que va primero sale del reparto de su navegador', () => {
+  const conf = reparto({}); conf.medios = { pesos: { a: 1 }, pesosEn: { app: { b: 1 }, normal: { a: 1 } }, ganador: null };
+  const ig = pagina({ conf, app: true }), safari = pagina({ conf });
+  ig.checkout(true); safari.checkout(true);
+  assert.deepStrictEqual([ig.primero(), safari.primero()], ['mp-btn', 'wp-btn']);
+  assert.ok(ig.enviados.includes('accion:tm1-b') && safari.enviados.includes('accion:tm1-a'));
+  const sin = pagina({}); sin.pasan2s(); sin.checkout(true);
+  assert.deepStrictEqual([sin.primero(), sin.enviados], ['mp-btn', []], 'si el reparto no llega: Mercado Pago primero y sin contar');
+});
+
+// ── El sistema analiza qué medio de pago da menos problemas ──
+const cuentas = (mp, pagoMp, wp, pagoWp) => ({ mercadopago: { intentos: mp, pagaron: pagoMp, pct: Math.round(100 * pagoMp / mp) }, webpay: { intentos: wp, pagaron: pagoWp, pct: Math.round(100 * pagoWp / wp) } });
+
+test('va primero el que más termina pagado, por separado en Instagram y en Safari o Chrome', () => {
+  const todos = cuentas(120, 80, 220, 120);
+  const g = P.guiaMedios({ desde: '2026-12-06', todos, app: cuentas(70, 48, 130, 52), normal: cuentas(50, 25, 90, 70) });
+  assert.ok(g.app.b > 0.9 && g.normal.a > 0.9, JSON.stringify(g));
+  assert.ok(Math.max(g.app.b, g.normal.a) <= 0.95, 'nunca lo cree del todo: las ventas lo pueden dar vuelta');
+  const st = P.vacio(dia(0)); P.evaluar(st, dia(0), { medios: g });
+  const c = P.configDe(st).medios;
+  assert.ok(c.pesosEn.app.b > 0.8 && c.pesosEn.normal.a > 0.8, JSON.stringify(c));
+  for (const x of [c.pesosEn.app, c.pesosEn.normal]) assert.ok(x.a >= P.PISO && x.b >= P.PISO, 'el otro orden sigue saliendo, para comprobarlo con ventas');
+  assert.ok(!P.configDe(st).orden.pesosEn, 'las demás reparten como siempre');
+  const r = P.resumenDe(st, dia(0), 'tienda').pruebas.find(x => x.clave === 'medios');
+  assert.match(r.texto, /^Mercado Pago da menos problemas: de cada 100 personas que salen a pagar con él terminan pagando 67; con Webpay, 55 \(desde el 6-dic, el primer intento de cada una\)\./);
+  assert.match(r.texto, /En Instagram va primero Mercado Pago y en Safari o Chrome, Webpay\./);
+  assert.strictEqual(r.analisis.todos.webpay.intentos, 220);
+});
+
+test('con pocos pagos no se guía; con pocos en un navegador usa los de todos', () => {
+  assert.strictEqual(P.guiaMedios({ todos: cuentas(12, 9, 200, 100) }), null);
+  assert.strictEqual(P.guiaMedios(null), null);
+  const g = P.guiaMedios({ todos: cuentas(80, 58, 190, 97), app: cuentas(75, 54, 180, 90), normal: cuentas(5, 1, 10, 9) });
+  assert.deepStrictEqual(g.normal, g.todos);
+  const st = P.vacio(dia(0)); P.evaluar(st, dia(0), { medios: null });
+  assert.deepStrictEqual(P.configDe(st).medios, { pesos: { a: 0.5, b: 0.5 }, ganador: null });
+});
+
+test('las ventas corrigen el análisis, y solo ellas la deciden', () => {
+  const g = P.guiaMedios({ todos: cuentas(80, 60, 200, 100) });
+  const st = P.vacio(dia(0));
+  st.pruebas.medios.dias[dia(0)] = { a: { n: 1500, correos: 0, ventas: 260 }, b: { n: 1500, correos: 0, ventas: 150 } };
+  P.evaluar(st, dia(1), { medios: g });
+  assert.ok(P.configDe(st).medios.pesos.a > 0.8, 'si Webpay primero vende más, se da vuelta');
+  const poco = P.vacio(dia(0));
+  poco.pruebas.medios.dias[dia(0)] = { a: { n: 40, correos: 0, ventas: 6 }, b: { n: 260, correos: 0, ventas: 38 } };
+  for (let i = 1; i <= 5; i++) P.evaluar(poco, dia(i), { medios: g });
+  assert.strictEqual(poco.pruebas.medios.ganador, null, 'el análisis reparte, pero no la da por ganada');
+});
+
+test('las cuentas salen de los pagos de verdad: el primer intento de cada persona', async () => {
+  const M = require('../services/motivos-pago');
+  const t0 = Date.UTC(2027, 0, 20, 12), IG = 'Mozilla/5.0 (iPhone) Instagram 300.0', SAFARI = 'Mozilla/5.0 (iPhone) Safari';
+  let t = t0 - 3 * 86400000;
+  const r = M.crearRegistro({ load: async () => [], save: async () => {}, ahora: () => t });
+  const sale = async (orden, medio, ua, quien, pago) => { t += 60000; await r.inicio(Object.assign({ orden, medio, ua }, quien)); await r.resultado(orden, { estado: pago ? 'pagado' : 'rechazado' }); };
+  await sale('1', 'webpay', IG, { email: 'a@x.cl' }, false);
+  await sale('2', 'mercadopago', IG, { email: 'a@x.cl' }, true); // la misma persona: su segundo intento no cuenta
+  await sale('3', 'mercadopago', SAFARI, { telefono: '+56 9 1111 1111' }, true);
+  await sale('4', 'webpay', SAFARI, { telefono: '911111111' }, true); // la misma, sin correo: por su teléfono
+  await sale('5', 'webpay', SAFARI, { telefono: '922222222' }, true);
+  t = t0; await r.inicio({ orden: '6', medio: 'webpay', ua: SAFARI, telefono: '933333333' }); // todavía puede estar pagando
+  const c = await r.comparar();
+  assert.deepStrictEqual([c.todos.webpay, c.todos.mercadopago], [{ intentos: 2, pagaron: 1, pct: 50 }, { intentos: 1, pagaron: 1, pct: 100 }]);
+  assert.strictEqual(c.desde, '2027-01-17');
+  assert.deepStrictEqual([c.app.webpay.intentos, c.app.mercadopago.intentos, c.normal.webpay.intentos, c.normal.mercadopago.intentos], [1, 0, 1, 1]);
+  assert.match(SERVER, /guias: async \(\) => \(\{ medios: pruebasRuleta_\.guiaMedios\(await motivos_\.registro\(\)\.comparar\(\)\) \}\)/);
+});
+
+test('la guía se busca una vez al día y, si falla, la prueba reparte como las demás', async () => {
+  let veces = 0, hoy = dia(0);
+  const s = P.servicio({ load: async () => null, save: async () => {}, hoy: () => hoy, guias: async () => { veces++; if (veces > 1) throw new Error('sin datos'); return { medios: P.guiaMedios({ todos: cuentas(80, 60, 200, 100) }) }; } });
+  await s.config(); await s.config();
+  assert.strictEqual(veces, 1);
+  assert.ok((await s.config()).medios.pesosEn);
+  hoy = dia(1);
+  assert.deepStrictEqual((await s.config()).medios, { pesos: { a: 0.5, b: 0.5 }, ganador: null });
+  await s.guardarYa();
+});
+
+test('las marcas de la prueba retirada (td1) no se cuentan en ninguna parte', () => {
+  assert.ok(P.esEvento('accion:td1-b') && P.esEvento('accion:td1-a-cli'), 'no pasan como acciones de la visita');
+  assert.strictEqual(P.leerEvento('accion:td1-b'), null);
+  assert.ok(!('datos' in P.PRUEBAS));
 });
 
 test('la garantía sobre los botones: entra quien empieza a escribir, y recién ahí aparece', () => {
   const p = pagina({ conf: reparto({ cierre: 'b' }) });
-  p.checkout(true); assert.deepStrictEqual([p.garantia(), p.enviados], [false, []]);
-  p.escribe('co-email', true); assert.deepStrictEqual([p.garantia(), p.enviados], [false, []], 'el correo que deja puesto la ruleta no cuenta');
-  p.escribe('rlc-in'); assert.deepStrictEqual(p.enviados, [], 'el código tampoco es un dato');
-  p.escribe('co-nombre'); p.escribe('co-fono');
-  assert.deepStrictEqual([p.garantia(), p.enviados, p.marcas()], [true, ['accion:tp1-b'], ['tp1-b']]);
-  p.paga(); p.paga(); assert.deepStrictEqual(p.enviados.slice(1), ['accion:tp1-b-giro']);
+  const tp1 = x => x.enviados.filter(e => /tp1/.test(e));
+  p.checkout(true); assert.deepStrictEqual([p.garantia(), tp1(p)], [false, []]);
+  p.escribe('co-email', true); assert.deepStrictEqual([p.garantia(), tp1(p)], [false, []], 'el correo que deja puesto la ruleta no cuenta');
+  p.escribe('rlc-in'); assert.deepStrictEqual(tp1(p), [], 'el código tampoco es un dato');
+  p.escribe('co-fono'); p.escribe('co-nombre');
+  assert.deepStrictEqual([p.garantia(), tp1(p), p.marcas()], [true, ['accion:tp1-b'], ['tf1-a', 'tm1-a', 'tp1-b']]);
+  p.paga(); p.paga(); assert.deepStrictEqual(tp1(p).slice(1), ['accion:tp1-b-giro']);
   // Si vuelve otro día, la ve desde que abre el checkout; en la versión de antes, nunca.
   const q = pagina({ conf: reparto({}), ls: p.ls }); q.checkout(true); assert.strictEqual(q.garantia(), true);
   const a = pagina({ conf: reparto({}) }); a.checkout(true); a.escribe('co-nombre');
-  assert.deepStrictEqual([a.garantia(), a.enviados], [false, ['accion:tp1-a']]);
+  assert.deepStrictEqual([a.garantia(), tp1(a)], [false, ['accion:tp1-a']]);
   // Con solo correas en el checkout no corre.
   const c = pagina({ conf: reparto({ cierre: 'b' }) }); c.checkout(false); c.escribe('co-nombre'); assert.deepStrictEqual(c.enviados, []);
 });
@@ -195,4 +283,17 @@ test('el panel la muestra en Hoy', () => {
   assert.match(ADMIN, /<section id="sec-tienda">/);
   assert.match(ADMIN, /el\.id === 'sec-tienda' \|\|/);
   assert.match(ADMIN, /pintarRuletaAprende\(ruleta\.pruebasTienda, \{ id: 'ti-aprende'/);
+});
+
+test('Pedidos: a quién le falta la dirección, con su WhatsApp listo; y una sola tabla de recientes', () => {
+  assert.strictEqual(ADMIN.split("rows('#t-pedidos'").length, 2, 'dos pintadas de la misma tabla tapaban los botones de Starken (2 al 26-dic-2026)');
+  assert.match(ADMIN, /<div class="ped-faltan" id="ped-faltan" hidden><\/div>/);
+  assert.match(ADMIN, /pintarFaltanDatos\(d\.datosPendientes\);\n\s+pintarPedidos\(d\.pedidos\);/);
+  const panel = require('../services/pedidos-panel');
+  const base = { created_at: new Date().toISOString(), status: 'paid', total: 68990, preference_id: 'p1', color: 'negra' };
+  const [sin, con] = panel.armar([
+    Object.assign({ customer: { name: 'Persona Uno', phone: '911111111' }, shipping: { address: { region: 'Maule', commune: 'Talca', address: 'Calle 1' } } }, base),
+    Object.assign({ customer: { name: '', phone: '922222222' }, shipping: { address: {} }, claveDatos: 'x', refDatos: 'y' }, base)], []);
+  assert.deepStrictEqual([sin.falta, sin.starken, sin.nombre], ['nombre y dirección', null, '922222222']);
+  assert.ok(!con.falta && /starken\.cl/.test(con.starken));
 });

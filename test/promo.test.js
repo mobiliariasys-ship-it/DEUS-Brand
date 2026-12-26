@@ -90,7 +90,8 @@ test('los pagos empezados se guardan sin trabar nada', async () => {
   assert.deepStrictEqual(todos.map(x => x.email), ['ana@gmail.com', 'beto@gmail.com']);
   assert.strictEqual(m.datos[intentos.ARCHIVO].length, 2);
   // Las dos pasarelas lo anotan al crear el pago.
-  for (const f of ['routes/flow.js', 'routes/transbank.js']) assert.match(leer(f), /intentos_\.anotar\(\{ email: customerEmail/);
+  assert.match(leer('routes/flow.js'), /intentos_\.anotar\(\{ email: correoCliente/);
+  assert.match(leer('routes/transbank.js'), /intentos_\.anotar\(\{ email: customerEmail/);
 });
 
 test('correos pegados en el panel: entran sin fecha y sin repetirse, y el que compró no', async () => {

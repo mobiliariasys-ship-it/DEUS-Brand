@@ -588,10 +588,11 @@ const HERRAMIENTAS = [
     name: 'tienda_aprende',
     description: 'La tienda que aprende sola (pedido del dueño, 26-dic-2026; tarjeta «🛒 La tienda aprende» en Hoy): pruebas de la página que deciden con VENTAS de bandas (una compra de solo correas no cuenta): ' +
       'orden (qué va a la izquierda: a 20 días de batería, b suscripción $0), usuarios (dónde va «Únete a ' +
-      '+1.000 usuarios»: a al final, b justo bajo la compra), datos (cómo parte el checkout, solo en Android: a se abre el teclado, b se ve primero el resumen; en iPhone el teclado no se abre solo) y cierre ' +
+      '+1.000 usuarios»: a al final, b justo bajo la compra), formulario (el checkout: a todos los datos a la vista, b solo el teléfono y lo demás después de pagar; en las dos basta el teléfono para pagar), medios ' +
+      '(qué va primero, a Webpay o b Mercado Pago: cada día el sistema analiza cuál termina pagado más veces, por separado en Instagram y en Safari/Chrome, y lo pone primero; «analisis» trae las cuentas) y cierre ' +
       '(entre los que empiezan a llenar sus datos: a solo los botones de pago, b la garantía de 10 días sobre ellos). Por versión: ' +
-      'personas, el paso siguiente (abren el checkout, escriben sus datos o aprietan pagar), ventas, qué parte recibe hoy y la probabilidad de ser la mejor. Si va ganando una con buena seguridad, «impacto» dice cuántas ventas y ' +
-      'cuánta utilidad más dejaría al mes. Cada una demora de uno a dos meses (la del teclado, unos tres): antes no saques conclusiones. Úsala cuando el dueño pregunte qué funciona mejor en la página y ' +
+      'personas, el paso siguiente (abren el checkout o aprietan pagar), ventas, qué parte recibe hoy y la probabilidad de ser la mejor. Si va ganando una con buena seguridad, «impacto» dice cuántas ventas y ' +
+      'cuánta utilidad más dejaría al mes. Cada una demora de uno a dos meses (la de los medios de pago, mucho más: por eso la guía el análisis de los pagos): antes no saques conclusiones. Úsala cuando el dueño pregunte qué funciona mejor en la página y ' +
       'antes de proponer cambios a la tienda: no propongas cambiar algo que una prueba ya está midiendo; si tienes una idea nueva con un dato que la respalde, propónla como la próxima prueba.',
     input_schema: { type: 'object', properties: {}, additionalProperties: false }
   },

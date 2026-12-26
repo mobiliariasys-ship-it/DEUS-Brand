@@ -20,11 +20,11 @@ const SID_OK = /^[a-z0-9]{6,30}$/;
 const LEYENDA = 'Cada visita es anónima (un id al azar). Eventos: disp:movil/desktop · fuente:origen (instagram, facebook, tiktok, google, directo…) · ' +
   'hito:sección a la que llegó bajando (reviews, simple, sensor, app, diseno, faq, final…) · accion: girar (el 360°), carrito, funciones, resenas, mas-resenas, ruleta-cupon · ' +
   'ruleta: accion:ruleta-vista (vio la ruleta), ruleta-giro (giró), ruleta-no-<razón> (se fue sin verla: sale-0/sale-1/sale-2 = llegó sin conocerla y se fue a los 0-1, 1-2 o 2-3 s, antes de que se abriera sola; espera-b / espera-c = se fue esperando que se abriera en su versión de la prueba del momento (b: 10 s; c: reseñas o 20 s); ventana = tenía el checkout o el chat abierto; giro / visto = volvía y ya la conocía; correo = llegó del correo del premio; con -luego = volvió y la vio igual) · ' +
-  'checkout: co:1abrio (abrió el checkout), co:2datos (escribió sus datos), co:3envio (eligió envío), co:4pago (llegó a pagar), co:45redir (salió a la pasarela), ' +
+  'checkout: co:1abrio (abrió el checkout), co:2datos (escribió algún dato), co:3envio (puso su dirección; desde el 26-dic-2026 no es obligatorio: para pagar basta el teléfono), co:4falta (apretó pagar sin su teléfono), co:4pago (llegó a pagar), co:45redir (salió a la pasarela), ' +
   'co:m-flow / co:m-webpay / co:m-mp (medio de pago), co:4xerror (ERROR al pagar), co:4xenvio (falló la cotización del envío), co:4xrescate (falló el envío y no siguió), co:raspe (raspó el regalo).';
 
 const PASOS = ['co:1abrio', 'co:2datos', 'co:3envio', 'co:4pago', 'co:45redir'];
-const NOMBRE_PASO = { 'co:1abrio': 'abrió el checkout', 'co:2datos': 'escribió sus datos', 'co:3envio': 'eligió envío', 'co:4pago': 'llegó a pagar', 'co:45redir': 'salió a la pasarela' };
+const NOMBRE_PASO = { 'co:1abrio': 'abrió el checkout', 'co:2datos': 'escribió sus datos', 'co:3envio': 'puso su dirección', 'co:4pago': 'llegó a pagar', 'co:45redir': 'salió a la pasarela' };
 
 function crear({ load = async () => null, save = async () => {}, ahora = () => Date.now(), alNovedad = () => {} } = {}) {
   let sesiones = new Map();   // sid → { i: inicio, u: último, ev: [[seg desde inicio, evento]], compra, aviso }

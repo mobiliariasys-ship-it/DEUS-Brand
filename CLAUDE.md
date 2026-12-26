@@ -169,19 +169,35 @@ de aprendizaje de optimización para ventas en conjunto con los datos del dashbo
 aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, familia «tienda» en
 `services/ruleta-pruebas.js`, pero decide con VENTAS de bandas (una compra de solo correas no cuenta):
 **orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0), **usuarios** (dónde va
-«Únete a +1.000 usuarios»), **datos** (si el checkout parte abriendo el teclado o con el resumen; solo
-Android, porque en iPhone el teclado no se abre solo) y **cierre** (la garantía de 10 días sobre los botones
-de pago, entre los que empiezan a llenar sus datos: compra casi la mitad, así que ahí se aprende con menos
-gente). Cada una demora de uno a dos meses; la del teclado, unos tres. El dueño quiere que evalúe más opciones de este tipo (orden y lugar de lo que ya está
-en la página), pero descartó probar el texto del botón de compra (lo quiere blanco y con «Comprar ahora»)
-y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones
-por prueba. Antes de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
+«Únete a +1.000 usuarios»), **formulario** (el checkout con todos los datos a la vista o con solo el teléfono),
+**medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
+los que empiezan a llenar sus datos). Cada una demora de uno a dos meses. La de los medios va GUIADA (pedido del
+mismo día: «que el sistema lo analice: cuál es el sistema de pago que menos problemas ofrece y ponerlo primero»):
+decidirla solo con ventas tomaría más de un año, así que cada día mira qué medio termina pagado más veces
+(`comparar()` en `services/motivos-pago.js`, por separado en el navegador de Instagram/Facebook/TikTok y en los
+normales), lo pone primero para la mayoría y deja el otro orden a unos pocos para comprobarlo con ventas. No
+cambies el orden a mano en `index.html`. El dueño quiere que evalúe más opciones de este tipo (orden y lugar de
+lo que ya está en la página, el checkout), pero descartó probar el texto del botón de compra (lo quiere blanco y
+con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
+de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
 `curl -sS https://deusbrand.cl/admin/metricas/tienda-aprende`. Para ver una versión sin que cuente:
-`/?tienda=orden:b,usuarios:b,cierre:b`. Prueba nueva: en `PRUEBAS` del servicio y en `PRUEBAS_T` de `index.html`. Al leer el
-embudo, ojo: 6 de cada 10 checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta,
-que lo abre solo.
+`/?tienda=orden:b,usuarios:b,formulario:b,medios:a,cierre:b`. Prueba nueva: en `PRUEBAS` del servicio y en
+`PRUEBAS_T` de `index.html`; una que se retira, su prefijo a `RETIRADAS`. Al leer el embudo, ojo: 6 de cada 10
+checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta, que lo abre solo.
 
-Nunca imprimas ni repitas la clave. Detalle en DEPLOY.md.
+## Para comprar basta el teléfono
+
+Pedido del dueño del 26-dic-2026: «permite que pase la compra igual; con que tenga el número puedo pedirle los
+datos después; quiero absorber más ventas». Lo único que frena un pago es un teléfono de 8 dígitos o más, en la
+página (`validarCheckout`) y en el servidor. **No vuelvas a exigir nombre, correo ni dirección antes de pagar.**
+Lo que falte se pide después (`services/datos-envio.js`, `routes/datos.js`): en la página de pago exitoso
+(`datos.js`, que también usan `pending.html` y el link `datos.html#p=…&d=…`), en el correo del cliente si dejó
+uno, y el dueño con el WhatsApp ya escrito de su correo «⚠️ FALTAN DATOS DE ENVÍO» o de «📱 Pagaron y falta su
+dirección» en Pedidos del panel. Cuando los llena, al dueño le llega «📦 Llegaron sus datos» con el botón de
+Starken. Cada pedido incompleto lleva una clave al azar: con ella se completan los datos de ESE pedido, y nunca
+devuelve los que ya hay. Flow no abre un pago sin correo: si el cliente no dejó uno (o lo escribió mal) va uno de
+la tienda (`RESPALDOS` en `services/correo.js`), que nunca cuenta como correo del cliente (`delCliente`). La
+compra completa, con pasarelas y correos falsos, se prueba en `test/compra-solo-telefono.test.js`.
 
 ## Píxel de Meta: cada evento sale del navegador Y del servidor
 

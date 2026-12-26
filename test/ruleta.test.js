@@ -421,7 +421,7 @@ test('las tres pasarelas validan el código antes de cobrar y lo marcan usado al
   for (const archivo of [['server.js'], ['routes', 'flow.js'], ['routes', 'transbank.js']]) {
     const src = leer(...archivo);
     const n = archivo.join('/');
-    assert.ok(src.includes('if (!soloCorreas) premio = await ruleta_.servicio().premioParaCobro(codigoPremio, colorPremio, { cliente: customerEmail })'), n + ': no valida (ni reserva) el código');
+    assert.ok(src.includes('if (!soloCorreas) premio = await ruleta_.servicio().premioParaCobro(codigoPremio, colorPremio, { cliente: ' + (n === 'routes/transbank.js' ? 'customerEmail' : 'correoCliente') + ' })'), n + ': no valida (ni reserva) el código');
     assert.ok(src.includes("return res.status(400).json({ error: e.message, campo: e.campo || 'codigo' })"), n + ': un código malo no se le avisa al cliente');
     assert.ok(src.includes('.marcarUsado('), n + ': el código quedaría reutilizable');
   }

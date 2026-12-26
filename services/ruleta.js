@@ -620,6 +620,14 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
     return r;
   }
 
+  // El correo que ganó un código (solo para el servidor). Si compra sin escribir su correo (26-dic-2026), el
+  // pedido queda con este: el código sigue sirviendo solo con el correo que lo ganó.
+  async function correoDeCodigo(codigo) {
+    await cargar();
+    const reg = typeof codigo === 'string' && codigo ? buscar(codigo) : null;
+    return (reg && (reg.emailEnvio || reg.email)) || '';
+  }
+
   // Al aprobarse el pago. Idempotente: un reaviso de la pasarela no lo pisa.
   // `extra`: lo que de verdad se descontó en esa compra (descuento, en pesos,
   // el mismo de calcularMonto) y cuántas bandas llevaba (unidades). Lo usa el
@@ -890,7 +898,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir } = 
   }
   async function bajas() { await cargar(); return Object.keys(estado.bajas); }
 
-  return { girar, otroLanzamiento, validar, elegirColor, premioParaCobro, marcarUsado, gastoPorDia, resumen, lista, generar, generarUnoDeCada, darDeBaja, bajas,
+  return { girar, otroLanzamiento, validar, elegirColor, premioParaCobro, correoDeCodigo, marcarUsado, gastoPorDia, resumen, lista, generar, generarUnoDeCada, darDeBaja, bajas,
     pendientesRecordatorio, prepararRecordatorio, marcarRecordatorio, falloRecordatorio, recordatoriosHoy,
     sortearMes, resumenSorteo, sorteoPublico };
 }

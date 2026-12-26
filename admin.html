@@ -664,6 +664,12 @@
   .ped-starken:hover{filter:brightness(1.1);}
   .ped-avisar{display:inline-block;margin-left:6px;background:#fff;color:#0a7d2c;border:1px solid #0a7d2c;padding:5px 9px;border-radius:8px;font-weight:700;font-size:.76rem;text-decoration:none;white-space:nowrap;}
   .ped-avisar:hover{background:#eaf6ee;}
+  .ped-faltan{margin:0 0 14px;padding:14px;border-radius:12px;background:rgba(242,193,78,.09);border:1px solid rgba(242,193,78,.4);}
+  .ped-faltan h3{margin:0 0 4px;font-size:.98rem;}
+  .ped-faltan p{margin:0;font-size:.84rem;line-height:1.45;opacity:.85;}
+  .ped-falta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid rgba(242,193,78,.25);font-size:.9rem;line-height:1.4;}
+  .ped-falta small{display:block;opacity:.75;}
+  .ped-wa{display:inline-block;background:#25d366;color:#08140c;padding:10px 14px;border-radius:9px;font-weight:700;font-size:.84rem;text-decoration:none;white-space:nowrap;}
   #t-pedidos td{white-space:nowrap;}
   #sec-pedidos .hint a{color:#3fd9dc;}
   /* Envíos Starken (19-dic-2026): filtros como las tarjetas de su Dashboard de envíos. */
@@ -1284,7 +1290,7 @@
     <section id="sec-tienda">
       <div class="sec-h"><h2>🛒 La tienda aprende</h2><span class="pill" id="ti-aprende-nota" style="display:none"></span></div>
       <div id="ti-aprende-pruebas"></div>
-      <div class="ru-gen-nota">Cada persona ve siempre la misma versión. Gana la que vende más bandas (una compra de solo correas no cuenta): con 95% de seguridad tres días seguidos y un mínimo de ventas queda para todos. Cada una demora de uno a dos meses; la del teclado, unos tres, porque corre solo en Android (en iPhone no se abre solo). Antes de eso, la que va ganando puede cambiar.</div>
+      <div class="ru-gen-nota">Cada persona ve siempre la misma versión. Gana la que vende más bandas (una compra de solo correas no cuenta): con 95% de seguridad tres días seguidos y un mínimo de ventas queda para todos. Cada una demora de uno a dos meses. La de los medios de pago la guía el análisis de cada día: va primero el que termina pagado más veces, y el otro orden les sigue saliendo a unos pocos para comprobarlo con ventas. Antes de eso, la que va ganando puede cambiar.</div>
       <div class="empty" id="ti-aprende-empty" style="display:none">Las cuentas aparecen con las primeras visitas.</div>
     </section>
 
@@ -1770,6 +1776,8 @@
          y el marcador "DEUS → Starken" los pone en el formulario. -->
     <section id="sec-pedidos" class="plegable cerrada">
       <div class="sec-h"><h2>🚚 Pedidos recientes</h2><div class="sec-h-acc"><span class="pill" id="ped-por-enviar"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-pedidos')">Mostrar ▾</button></div></div>
+      <!-- Compraron con solo el teléfono (26-dic-2026) y todavía deben su dirección o su nombre: Webpay y Mercado Pago. -->
+      <div class="ped-faltan" id="ped-faltan" hidden></div>
       <div class="scroll"><table id="t-pedidos"><thead><tr><th>Cliente</th><th>Estado</th><th>Fecha</th><th>Comuna</th><th>Color</th><th>Total</th></tr></thead><tbody></tbody></table></div>
       <div class="empty" id="pedidos-empty" style="display:none">Sin pedidos recientes.</div>
       <p class="hint">«📦 Starken» abre Starken con los datos del pedido: ahí toca el marcador «DEUS → Starken» en cada paso, igual que desde el correo. Con varios por enviar, el botón los lleva todos: después de «Agregar al carro» toca «Crear otro envío» → «Nuevo destinatario» y el marcador sigue con el siguiente, todos en el mismo carro. ¿Primera vez, o tu marcador es de antes del 11-dic? Instálalo en <a href="/starken.html" target="_blank" rel="noopener">deusbrand.cl/starken.html</a>.</p>
@@ -2052,7 +2060,7 @@
   function irA(id, el){ marcarUso(id,'n'); var t=document.getElementById(id); if(t && t.classList.contains('cerrada')) plegar(id, true); var cambio=irAPestana(id); if(t) t.scrollIntoView({behavior:!cambio && cercaParaAnimar(t.getBoundingClientRect().top)?'smooth':'auto',block:'start'}); marcarMenu(id); if(id==='sec-chat') chatVisto(); }
   // Pestaña a la vista y lo pendiente que se marca en «Más» (ver pestana() y pintarPendientes()).
   var PEST = { actual: 'hoy', scroll: {} };
-  var PEND = { porEnviar: null, chats: null, chatNuevas: 0, htmlMas: '' };
+  var PEND = { porEnviar: null, faltan: 0, chats: null, chatNuevas: 0, htmlMas: '' };
 
   function entrar(){
     var k=document.getElementById('key').value.trim();
@@ -2330,7 +2338,7 @@
     var pasos=[
       {k:'co:1abrio',  lbl:'🛒 Abrió el checkout'},
       {k:'co:2datos',  lbl:'✍️ Empezó a llenar datos'},
-      {k:'co:3envio',  lbl:'📍 Calculó el envío'},
+      // «Calculó el envío» ya no es un paso (26-dic-2026): para pagar basta el teléfono. Sale abajo, como nota.
       {k:'co:4pago',   lbl:'💳 Apretó pagar'},
       {k:'co:45redir', lbl:'🚀 Llegó a la pasarela'},
       {k:'co:5pago',   lbl:'✅ Pagó'}
@@ -2413,11 +2421,12 @@
       .map(function(m){ return {lbl:m[1], n:conducta[m[0]]||0}; })
       .filter(function(m){ return m.n>0; });
     var h='';
-    // Apretaron pagar con algún dato vacío (desde el 26-dic-2026 se les marca cuál): antes no se contaban.
-    var falta=conducta['co:4falta']||0;
-    if(falta>0){
-      h+='<div class="co-note">✍️ <b>'+falta+'</b> apretaron pagar con algún dato vacío'+
-         '<br><small>El checkout les marca qué falta y los lleva hasta ahí. Se cuentan desde el 26-dic.</small></div>';
+    // Para pagar basta el teléfono (26-dic-2026): los demás datos se piden después.
+    var falta=conducta['co:4falta']||0, conDir=conducta['co:3envio']||0;
+    if(conDir>0 || falta>0){
+      h+='<div class="co-note">'+(conDir>0 ? '📍 <b>'+conDir+'</b> '+(conDir===1 ? 'dejó' : 'dejaron')+' su dirección antes de pagar' : '')+
+         (falta>0 ? (conDir>0 ? '<br>' : '')+'📱 <b>'+falta+'</b> '+(falta===1 ? 'apretó' : 'apretaron')+' pagar sin su teléfono' : '')+
+         '<br><small>Desde el 26-dic basta el teléfono para pagar: lo demás se pide después (en Pedidos ves a quién le falta).</small></div>';
     }
     if(datoRoto){
       h+='<div class="co-note"><b style="color:#e7cf9c">Midiendo la llegada a la pasarela…</b>'+
@@ -3346,15 +3355,31 @@
     if (b) { b.textContent = r.bajas ? r.bajas + (r.bajas === 1 ? ' se dio de baja' : ' se dieron de baja') : ''; b.style.display = r.bajas ? '' : 'none'; }
   }
 
+  // ── Pagaron con solo el teléfono y falta su dirección o su nombre (26-dic-2026) ──
+  // La tienda se los pide sola al terminar de pagar (y por correo si lo dejó). Al que no responde, el dueño
+  // le escribe con el mensaje y el link ya puestos (services/datos-envio.js).
+  function pintarFaltanDatos(r){
+    var c = document.getElementById('ped-faltan'); if (!c) return;
+    var l = (r && r.lista) || [];
+    PEND.faltan = l.length;
+    c.hidden = !l.length;
+    if (!l.length) { c.innerHTML = ''; return; }
+    var tel = function(t){ var n = String(t || '').replace(/\D/g, '').replace(/^00/, ''); return n.length === 9 ? '56' + n : n.length === 8 ? '569' + n : n; };
+    c.innerHTML = '<h3>📱 Pagaron y falta su dirección: ' + l.length + '</h3><p>La tienda ya se los está pidiendo. Si alguno se demora, escríbele: el mensaje va listo con su link.</p>' + l.map(function(p){
+      return '<div class="ped-falta"><div><b>' + esc(p.nombre || p.telefono || 'Sin nombre') + '</b> · ' + money(p.monto) + '<small>' + fecha(p.fecha) + ' · ' + esc(p.medio) + ' · falta su ' + esc(p.falta) + '</small></div>' +
+        '<a class="ped-wa" href="https://wa.me/' + encodeURIComponent(tel(p.telefono)) + '?text=' + encodeURIComponent(p.mensaje || '') + '" target="_blank" rel="noopener">💬 Pedirle los datos</a></div>';
+    }).join('');
+  }
+
   // ── Pedidos recientes con su botón a Starken (2-dic-2026) ──
   // El servidor ya dice si cada pedido está pagado o enviado y trae el link a
   // Starken solo para los pagados sin enviar (services/pedidos-panel.js).
   function pintarPedidos(lista){
     if (!document.getElementById('t-pedidos')) return;
     lista = lista || [];
-    var porEnviar = lista.filter(function(p){ return p.pagado && !p.enviado; }).length;
+    var porEnviar = lista.filter(function(p){ return p.pagado && !p.enviado && !p.falta; }).length;
     var pill = document.getElementById('ped-por-enviar');
-    if (pill) pill.textContent = porEnviar ? porEnviar + ' por enviar' : '';
+    if (pill) pill.textContent = [porEnviar ? porEnviar + ' por enviar' : '', PEND.faltan ? PEND.faltan + ' sin dirección' : ''].filter(Boolean).join(' · ');
     PEND.porEnviar = porEnviar; pintarPendientes();
     // El estado va al lado del nombre (en el celular la tabla se desliza y
     // así el botón se ve sin moverla). Un pedido por enviar muestra el botón
@@ -3366,12 +3391,12 @@
       var link = /^https:\/\//.test(String(p.starken || '')) ? String(p.starken).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
       var est = link ? '<a class="ped-starken" href="' + link + '" target="_blank" rel="noopener">📦 Starken</a>'
         : p.enStarken ? '<span class="ped-of" title="N° de seguimiento de Starken (orden de flete)' + (p.enStarken.entrega ? ', entrega estimada ' + esc(p.enStarken.entrega) : '') + '">🚚 ' + esc(p.enStarken.estado || 'Starken') + ' · <b>' + esc(p.enStarken.of || '') + '</b></span>'
-        : p.enviado ? '🚚 Enviado' : p.pagado ? '✅ Pagado' : (p.estado === 'rejected' ? '✖ Rechazado' : '⏳ Sin pagar');
+        : p.enviado ? '🚚 Enviado' : p.falta ? '📱 Pagado · falta su ' + esc(p.falta) : p.pagado ? '✅ Pagado' : (p.estado === 'rejected' ? '✖ Rechazado' : '⏳ Sin pagar');
       // «📧 Avisar al cliente» (16-dic-2026): la IA DEUS y el marcador de
       // Starken mandan a tocarlo en Pedidos. Va en los pagados que ya salieron
       // en Starken y todavía no se avisan, y en los pagados de otro courier;
       // abre aviso-envio.html (pide confirmar) con el N° de Starken ya puesto.
-      if (p.pagado && !p.avisado && !link && p.email) {
+      if (p.pagado && !p.avisado && !link && p.email && !p.falta) {
         var nom = String(p.nombre || '').trim();
         var d = btoa(unescape(encodeURIComponent(JSON.stringify({ email: p.email, nombre: nom, tracking: (p.enStarken && p.enStarken.of) || '' }))))
           .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -3972,6 +3997,7 @@
     document.getElementById('s-vent-hoy').childNodes[0].nodeValue=(d.ventas.hoy.count + mlHoy.count)+' ';
     document.getElementById('s-vent-hoy-m').textContent=money(d.ventas.hoy.monto + mlHoy.monto) + (mlHoy.count ? ' · ' + mlHoy.count + ' ML' : '');
     document.getElementById('s-tickets').textContent=d.ticketsTotal+(d.ticketsTotal===1?' ticket':' tickets');
+    pintarFaltanDatos(d.datosPendientes);
     pintarPedidos(d.pedidos);
     ULT_CONDUCTA_DIA = d.conductaPorDia || null;
     pintarVisitasSinRuleta();
@@ -4004,7 +4030,6 @@
     tickets=d.tickets||[];
     rows('#t-tickets',tickets,function(t){ return '<td><b>#'+String(t.numero||0).padStart(4,"0")+'</b></td><td>'+esc(t.nombre||'—')+'</td><td>'+esc(t.instagram||'—')+'</td><td>'+esc(t.orden)+'</td><td>'+fecha(t.fecha)+'</td>'; },'tickets-empty');
     rows('#t-ventas',d.ventas.ultimas||[],function(v){ return '<td>'+fecha(v.fecha)+'</td><td>'+esc(v.nombre||'—')+'</td><td>'+esc(v.metodo)+'</td><td>'+money(v.monto)+'</td>'; },'ventas-empty');
-    if(document.getElementById('t-pedidos')) rows('#t-pedidos',d.pedidos||[],function(p){ return '<td>'+fecha(p.fecha)+'</td><td>'+esc(p.nombre||'—')+'</td><td>'+esc(p.comuna||'—')+'</td><td>'+esc((p.color||'—'))+'</td><td>'+money(p.total)+'</td><td><span class="pill">'+esc(p.estado||'—')+'</span></td>'; },'pedidos-empty');
     var u30=d.ultimos30||[];
     var totalVistas=0; u30.forEach(function(x){ totalVistas+=x.vistas; });
     document.getElementById('chart-total').textContent=totalVistas+' vistas en 30 días';

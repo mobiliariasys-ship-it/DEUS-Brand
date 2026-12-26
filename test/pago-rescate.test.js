@@ -170,7 +170,7 @@ test('llevar el pedido a Safari/Chrome: solo lo necesario, 2 horas y 5 lecturas'
 
 test('Flow: anota el intento, pide el motivo (getStatusExtended) y sin pagar vuelve al checkout', () => {
   assert.match(FLOW, /require\('\.\.\/services\/motivos-pago'\)/);
-  assert.match(FLOW, /motivos_\.inicio\(\{ orden: commerceOrder, medio: 'webpay', ua: req\.headers\['user-agent'\], email: customerEmail \}\)/);
+  assert.match(FLOW, /motivos_\.inicio\(\{ orden: commerceOrder, medio: 'webpay', ua: req\.headers\['user-agent'\], email: correoCliente, telefono: customerPhone \}\)/);
   assert.match(FLOW, /res\.json\(\{ url: [^}]*orden: commerceOrder \}\)/);
   assert.match(FLOW, /\/payment\/getStatusExtended/);
   assert.match(FLOW, /lastError/);
@@ -199,7 +199,7 @@ test('rutas nuevas del checkout: correo, llevar el pedido y volvió sin pagar', 
   assert.match(correo, /correo_\.esUsable/);
   const volvio = SRV.slice(SRV.indexOf("app.post('/pago/volvio'"), SRV.indexOf("app.post('/pago/volvio'") + 400);
   assert.match(volvio, /deus-\\d\{10,16\}\|mp-/, 'solo órdenes con forma conocida');
-  assert.match(SRV, /pagosPerdidos,\s*\n\s*correosCheckout\n/, 'el panel los recibe en /admin/stats');
+  assert.match(SRV, /pagosPerdidos,\s*\n\s*correosCheckout,\n/, 'el panel los recibe en /admin/stats');
   const gi = leer('.gitignore');
   assert.match(gi, /^motivos-pago\.json$/m);
   assert.match(gi, /^correos-checkout\.json$/m);

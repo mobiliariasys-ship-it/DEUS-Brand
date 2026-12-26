@@ -664,6 +664,17 @@ function reclamarInstagram({ orden, instagram, nombre } = {}) {
   return { ticket, yaTenia };
 }
 
+// El nombre y el correo de una venta que se pagó con solo el teléfono, cuando el cliente los completa
+// (services/datos-envio.js).
+function completarVenta(orden, { nombre, email } = {}) {
+  const venta = buscarVenta(orden), ticket = buscarTicketPorOrden(orden);
+  if (venta && nombre) venta.nombre = String(nombre).slice(0, 90);
+  if (ticket && nombre) ticket.nombre = String(nombre).slice(0, 90);
+  if (ticket && email) ticket.email = String(email).slice(0, 120);
+  if (venta || ticket) guardar();
+  return !!venta;
+}
+
 function obtenerTickets() { return tickets; }
 function ticketsTotal() { return tickets.length; }
 
@@ -962,7 +973,7 @@ function snapshot() {
 
 module.exports = {
   init, ping, registrarVenta, ordenConfirmada, buscarVenta, snapshot, visitantesEnVivo, ventasPorDia, minutoChile,
-  asignarTicket, reclamarInstagram, obtenerTickets, ticketsTotal, buscarTicketPorOrden, ventaYaRegistrada, importarMercadoLibre,
+  asignarTicket, reclamarInstagram, completarVenta, obtenerTickets, ticketsTotal, buscarTicketPorOrden, ventaYaRegistrada, importarMercadoLibre,
   quitarMLNetasCargadasAMano, ML_PRECIO_COMPLETO_DESDE, ventasManualesDelDia, quitarVentaManual, resetTiempoPromedio, resetConducta, registrarCheckout, registrarEvento, registrarConversion,
   registrarFalloChat, ventasPorHora, alVender, resumenVentas, ventasDesde, ultimaHora, promedioDeLaHora,
   ventasPorMomento, sesionesPorDia, perfilVisitasPorHora, FUENTES_META

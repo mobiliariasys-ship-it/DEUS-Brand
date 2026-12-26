@@ -143,22 +143,38 @@ const PRUEBAS = {
     versiones: { a: 'Al final, bajo la app (como estaba)', b: 'Justo bajo la compra, arriba de batería y suscripción' },
     cortos: { a: 'A (al final)', b: 'B (bajo la compra)' },
   },
-  // Solo en Android: en iPhone el teclado no se abre solo (Apple lo permite solo dentro del mismo
-  // toque) y ya se ve primero el resumen, así que las dos versiones serían iguales. Son ~13
-  // checkouts al día: por eso sus mínimos son más bajos y demora unos tres meses.
-  datos: {
-    familia: 'tienda', exito: 'ventas', paso: 'escriben sus datos',
-    nombre: 'Cómo parte el checkout (solo Android)',
-    prefijo: 'td1', mide: 'ventas por cada 100 que abren el checkout en Android', quienes: 'personas en Android que abrieron el checkout',
-    arranque: 60, decidir: 200, ventasMin: 40,
-    versiones: { a: 'Se abre el teclado en el nombre (como estaba)', b: 'Sin teclado: se ve primero el resumen de la compra' },
-    cortos: { a: 'A (con teclado)', b: 'B (resumen primero)' },
+  // ── El checkout aprende (pedido del dueño, 26-dic-2026: «con que tenga el número puedo pedirle los datos
+  // después; quiero absorber más ventas y tener un sistema de checkout de testeo para convertir mejor»). Del 12
+  // al 25-dic abrieron el checkout 759, empezaron a llenar sus datos 214 y compraron 104. Desde ese día el
+  // teléfono es lo único obligatorio para todos (services/datos-envio.js); esto prueba cuánto mostrar.
+  // Reemplazó a la prueba del teclado de Android (td1), que alcanzó a correr unas horas.
+  formulario: {
+    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
+    nombre: 'Cuánto pide el checkout antes de pagar',
+    prefijo: 'tf1', mide: 'ventas por cada 100 que abren el checkout', quienes: 'personas que abrieron el checkout',
+    arranque: 60, decidir: 300, ventasMin: 80,
+    versiones: { a: 'Todos los datos a la vista (solo el teléfono es obligatorio)', b: 'Solo el teléfono: nombre y dirección se piden después de pagar' },
+    cortos: { a: 'A (todos los datos)', b: 'B (solo el teléfono)' },
+  },
+  // Qué medio de pago va primero («que el sistema lo analice: cuál es el sistema de pago que menos problemas
+  // ofrece y ponerlo primero»). El orden mueve poco las ventas: con ~50 checkouts al día, decidirlo solo con
+  // ellas tomaría más de un año. Por eso esta va GUIADA: cada día mira cómo terminaron de verdad los pagos de
+  // cada medio (motivos-pago.js → comparar) y pone primero al que menos falla, por separado en Instagram y en
+  // los navegadores normales. El otro orden sigue saliendo a unos pocos, para comprobarlo con ventas: quien
+  // elige Mercado Pago puede ser distinto de quien elige Webpay, y eso solo lo dice la prueba. a = como estaba.
+  medios: {
+    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar', guiada: true,
+    nombre: 'Qué medio de pago va primero',
+    prefijo: 'tm1', mide: 'ventas por cada 100 que abren el checkout', quienes: 'personas que abrieron el checkout',
+    arranque: 60, decidir: 1000, ventasMin: 200,
+    versiones: { a: 'Webpay primero (como estaba)', b: 'Mercado Pago primero' },
+    cortos: { a: 'A (Webpay primero)', b: 'B (Mercado Pago primero)' },
   },
   // El último tramo («que el checkout igual tenga un sistema de aprendizaje para absorber a los que
   // empiezan a rellenar y no terminan»). Del 12 al 25-dic-2026 empezaron a llenar sus datos 214 y
   // compraron 104: como compra casi la mitad, acá se aprende con mucha menos gente.
   cierre: {
-    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar con todo completo',
+    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
     nombre: 'Garantía sobre los botones de pago',
     prefijo: 'tp1', mide: 'ventas por cada 100 que empiezan a llenar sus datos', quienes: 'personas que empezaron a llenar sus datos',
     arranque: 40, decidir: 120, ventasMin: 100,
@@ -173,6 +189,9 @@ const familiaDe = k => PRUEBAS[k].familia || 'ruleta';
 const exitosDe = (k, x) => (PRUEBAS[k].exito === 'ventas' ? x.ventas : x.correos);
 
 const EVENTO = new RegExp('^accion:(' + Object.keys(PRUEBAS).map(k => PRUEBAS[k].prefijo).join('|') + ')-([a-z])(?:-(giro|cli))?$');
+// Pruebas que ya no corren: sus marcas (de quien quedó con la página abierta) se botan, no se cuentan como
+// una acción más de la visita.
+const RETIRADAS = /^accion:td1-/;
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };
@@ -193,7 +212,7 @@ function leerEvento(ev) {
   if (!prueba || !(m[2] in PRUEBAS[prueba].versiones)) return null;
   return { prueba, version: m[2], que: m[3] || 'entra' };
 }
-const esEvento = ev => !!leerEvento(ev);
+const esEvento = ev => !!leerEvento(ev) || RETIRADAS.test(String(ev || '').trim().toLowerCase());
 
 // ── Muestreo de Thompson ──
 // Generador con semilla (mulberry32): el reparto de un día no cambia cada vez que se pide.
@@ -316,6 +335,30 @@ function pesosDe(versiones, pm, frenadas) {
   for (const v of versiones) p[v] = r3(PISO + (frenadas[v] ? 0 : resto * (tot > 0 ? (pm[v] || 0) / tot : 1 / libres.length)));
   return p;
 }
+// ── La guía de una prueba guiada ──
+// Cuánto se cree que cada versión es la mejor antes de mirar las ventas. En «medios» sale de cómo terminaron
+// los pagos de verdad: la probabilidad de que con Mercado Pago se caigan menos que con Webpay. Nunca más de 95%
+// (son personas que eligieron, no un sorteo), así que las ventas la pueden dar vuelta. Con menos de 20 pagos
+// por medio en un tipo de navegador, usa los de todos; con menos de 20 en total, no guía.
+const CREER_MAX = 0.95;
+const GUIA_MIN = 20;
+function guiaMedios(c, semilla = 1) {
+  const creer = g => {
+    if (!g || g.mercadopago.intentos < GUIA_MIN || g.webpay.intentos < GUIA_MIN) return null;
+    const x = m => ({ exitos: g[m].pagaron, n: g[m].intentos });
+    const b = r3(Math.min(CREER_MAX, Math.max(1 - CREER_MAX, probPeor(x('webpay'), x('mercadopago'), semilla))));
+    return { a: r3(1 - b), b };
+  };
+  const todos = c && creer(c.todos);
+  if (!todos) return null;
+  return { todos, app: creer(c.app) || todos, normal: creer(c.normal) || todos, analisis: { desde: c.desde || null, todos: c.todos, app: c.app, normal: c.normal } };
+}
+// Las ventas corrigen la guía: lo que se creía por lo que dicen las ventas (con dos versiones, es Bayes).
+function conGuia(pm, creencia) {
+  const tot = Object.keys(creencia).reduce((s, v) => s + (pm[v] || 0) * creencia[v], 0), out = {};
+  for (const v of Object.keys(creencia)) out[v] = tot > 0 ? (pm[v] || 0) * creencia[v] / tot : creencia[v];
+  return out;
+}
 // Freno: versiones que dejan claramente menos ventas que la de antes (a).
 function frenadasDe(t, semilla) {
   const fr = {};
@@ -336,9 +379,15 @@ function probEntreLibres(versiones, t, frenadas, semilla, k) {
   return pm;
 }
 
+// ¿Falta la cuenta de hoy en alguna prueba guiada? Recién ahí se busca la guía.
+const faltaGuia = (st, hoy) => Object.keys(PRUEBAS).some(k => {
+  const e = st.pruebas[k].evaluaciones;
+  return PRUEBAS[k].guiada && !st.pruebas[k].ganador && !(e.length && e[e.length - 1].fecha === hoy);
+});
+
 // La cuenta del día: una vez por día y por prueba, con lo juntado hasta ayer. Devuelve true si
-// cambió algo (para guardarlo).
-function evaluar(st, hoy) {
+// cambió algo (para guardarlo). guias: { medios: guiaMedios(…) }.
+function evaluar(st, hoy, guias = {}) {
   let cambio = false;
   for (const k of Object.keys(PRUEBAS)) {
     const def = PRUEBAS[k], p = st.pruebas[k], versiones = Object.keys(def.versiones);
@@ -352,11 +401,14 @@ function evaluar(st, hoy) {
     const pm = probEntreLibres(versiones, t, frenadas, semilla, k);
     const minN = Math.min(...versiones.map(v => t[v].n));
     const arrancando = minN < def.arranque;
-    const pesos = arrancando ? pesosParejos(versiones) : pesosDe(versiones, pm, frenadas);
+    const guia = (def.guiada && guias && guias[k]) || null;
+    const pesosCon = creencia => pesosDe(versiones, conGuia(pm, creencia), frenadas);
+    const pesos = guia ? pesosCon(guia.todos) : arrancando ? pesosParejos(versiones) : pesosDe(versiones, pm, frenadas);
     const libres = versiones.filter(v => !frenadas[v]);
     const lider = libres.reduce((m, v) => (pm[v] > pm[m] ? v : m), libres[0]);
     const ev = { fecha: hoy, pMejor: pm, pesos, lider, seguridad: pm[lider], minN, arrancando };
     if (Object.keys(frenadas).length) ev.frenadas = frenadas;
+    if (guia) { ev.pesosEn = { app: pesosCon(guia.app), normal: pesosCon(guia.normal) }; ev.analisis = guia.analisis; }
     p.evaluaciones.push(ev);
     while (p.evaluaciones.length > EVALUACIONES_GUARDADAS) p.evaluaciones.shift();
     // ¿Ganó? La misma, con 95% o más, en las últimas tres cuentas, y con datos suficientes.
@@ -378,8 +430,26 @@ function configDe(st) {
     const p = st.pruebas[k], versiones = Object.keys(PRUEBAS[k].versiones);
     const ult = p.evaluaciones[p.evaluaciones.length - 1];
     out[k] = { pesos: p.ganador ? { [p.ganador.version]: 1 } : (ult ? ult.pesos : pesosParejos(versiones)), ganador: p.ganador ? p.ganador.version : null };
+    // Las guiadas: un reparto para los navegadores de Instagram, Facebook y TikTok y otro para los normales.
+    if (!p.ganador && ult && ult.pesosEn) out[k].pesosEn = ult.pesosEn;
   }
   return out;
+}
+
+// La prueba de los medios de pago en palabras: qué medio falla menos, a cuántos les sale primero y qué dicen
+// las ventas.
+function textoMedios(ev, lista, estado, pm) {
+  const t = ev.analisis.todos, mp = t.mercadopago, wp = t.webpay, primero = ev.pesos.b >= 0.5 ? 'b' : 'a';
+  const nom = { a: 'Webpay', b: 'Mercado Pago' }, otro = primero === 'a' ? 'b' : 'a';
+  const G = primero === 'b' ? mp : wp, P = primero === 'b' ? wp : mp;
+  let s = `${nom[primero]} da menos problemas: de cada 100 personas que salen a pagar con él terminan pagando ${G.pct}; con ${nom[otro]}, ${P.pct} (${ev.analisis.desde ? 'desde el ' + fechaCorta(ev.analisis.desde) + ', ' : ''}el primer intento de cada una). ` +
+    `Por eso va primero para ${pct(ev.pesos[primero])} de las visitas. El resto ve primero ${nom[otro]}, para comprobarlo con ventas.`;
+  const en = ev.pesosEn, lado = g => (en[g].b >= 0.5 ? 'b' : 'a');
+  if (lado('app') !== lado('normal')) s += ` En Instagram va primero ${nom[lado('app')]} y en Safari o Chrome, ${nom[lado('normal')]}.`;
+  const [A, B] = ['a', 'b'].map(v => lista.find(x => x.version === v));
+  s += estado === 'arrancando' ? ' Las ventas recién se están juntando.'
+    : ` Ventas por cada 100 que abren el checkout: ${coma(B.ventasPor100)} con Mercado Pago primero y ${coma(A.ventasPor100)} con Webpay primero (${pct(Math.max(pm.a, pm.b))} de seguridad).`;
+  return s;
 }
 
 // Para el panel y la IA DEUS: cada prueba con sus versiones, lo que va juntando (con hoy), el
@@ -420,11 +490,13 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
     } else {
       texto = `Va ganando ${def.cortos[lider]}: ${coma(tasa(L))} ${def.mide}, contra ${coma(tasa(A))} de la de antes. Seguridad: ${pct(pm[lider])} (para quedar hace falta ${pct(SEGURIDAD)} tres días seguidos).`;
     }
+    if (ult && ult.analisis && !p.ganador) texto = textoMedios(ult, lista, estado, pm);
     const fr = versiones.filter(v => frenadas[v]);
     if (fr.length) texto += ' Frenada' + (fr.length > 1 ? 's' : '') + ' por dejar menos ventas: ' + fr.map(v => def.cortos[v]).join(', ') + '.';
     return {
       clave: k, familia: familiaDe(k), nombre: def.nombre, mide: def.mide, quienes: def.quienes, inicio: p.inicio, estado, texto,
       ...(def.paso ? { paso: def.paso } : {}),
+      ...(ult && ult.analisis && !p.ganador ? { analisis: ult.analisis, repartoEn: ult.pesosEn } : {}),
       ganador: p.ganador ? { ...p.ganador, nombre: def.versiones[p.ganador.version] } : null,
       lider: { version: lider, nombre: def.versiones[lider], seguridad: pm[lider] },
       versiones: lista,
@@ -436,7 +508,7 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
       ok: true,
       explicacion: 'La tienda aprende sola (pedido del dueño, 26-dic-2026): ' + pruebas.length + ' pruebas a la vez en la página y el checkout. Cada persona ve siempre la misma versión de cada una y decide la VENTA de bandas (una compra de solo correas no cuenta). ' +
         'Cada día la que va ganando recibe más visitas (ninguna baja de 10%) y queda para todos con 95% de seguridad tres días seguidos y un mínimo de personas y de ventas. ' +
-        'Con ~8 ventas al día, cada una demora de uno a dos meses. La del teclado corre solo en Android (en iPhone no se abre solo y las dos versiones serían iguales) y demora unos tres. ' +
+        'Con ~8 ventas al día, cada una demora de uno a dos meses. La de los medios de pago va guiada: cada día analiza qué medio termina pagado más veces y lo pone primero, y comprueba con ventas a los que les sale el otro. ' +
         'Antes de eso el líder puede cambiar y no hay que sacar conclusiones. Si dos versiones venden lo mismo, puede quedar cualquiera de las dos. A = la página como estaba.',
       pruebas: pruebas.map(x => impactoDe(x, contexto, Object.keys(st.pruebas[x.clave].dias).length)),
     };
@@ -481,7 +553,8 @@ function impactoDe(x, contexto, dias) {
 
 // Guarda a los 5 s del último cambio (no en cada evento): si el servidor se reinicia, se pierden
 // como mucho esos segundos.
-function servicio({ load, save, hoy = hoyChile, esperaGuardarMs = 5000 } = {}) {
+// guias: función que trae las de las pruebas guiadas ({ medios }). Si falla, esa prueba reparte como las demás.
+function servicio({ load, save, hoy = hoyChile, esperaGuardarMs = 5000, guias = null } = {}) {
   let estado = null, cargando = null, timer = null;
   async function leer() {
     if (estado) return estado;
@@ -532,7 +605,9 @@ function servicio({ load, save, hoy = hoyChile, esperaGuardarMs = 5000 } = {}) {
   }
   async function alDia() {
     const st = await leer();
-    if (evaluar(st, hoy())) guardarLuego();
+    let g = {};
+    if (guias && faltaGuia(st, hoy())) try { g = (await guias()) || {}; } catch (e) { console.error('[ruleta-pruebas] guía:', e.message); }
+    if (evaluar(st, hoy(), g)) guardarLuego();
     return st;
   }
   async function config() { return configDe(await alDia()); }
@@ -542,5 +617,5 @@ function servicio({ load, save, hoy = hoyChile, esperaGuardarMs = 5000 } = {}) {
 
 module.exports = {
   PRUEBAS, PISO, SEGURIDAD, DIAS_SEGUIDOS, ARCHIVO, familiaDe, impactoDe,
-  leerEvento, esEvento, probMejor, probPeor, pesosDe, evaluar, configDe, resumenDe, totales, normalizar, vacio, servicio,
+  leerEvento, esEvento, probMejor, probPeor, pesosDe, guiaMedios, conGuia, evaluar, configDe, resumenDe, totales, normalizar, vacio, servicio,
 };

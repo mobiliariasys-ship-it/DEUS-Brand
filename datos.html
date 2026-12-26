@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<!-- Completar los datos de un pedido que se pagó con solo el teléfono (pedido del dueño, 26-dic-2026). El link
+     va en el correo del cliente y en el WhatsApp que le manda el dueño: deusbrand.cl/datos.html#p=<pedido>&d=<clave>.
+     Después del «#»: no llega al servidor ni queda en registros. Sin píxeles ni analíticas. El formulario es datos.js. -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#16212d">
+<title>Completa tu pedido — DEUS Band</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<script>
+(function () {
+  try {
+    var h = new URLSearchParams(location.hash.replace(/^#/, '')), p = h.get('p'), d = h.get('d');
+    if (p && d) window.deusDatos = { p: p, d: d };
+  } catch (e) {}
+})();
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#16212d;font-family:'DM Sans',sans-serif;color:#f3f8fc;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px 16px;}
+.card{text-align:center;width:100%;max-width:480px;padding:32px 22px;background:#1b2837;border:1px solid #273649;border-radius:20px;}
+.logo{width:150px;height:auto;margin:0 auto 20px;display:block;}
+h1{font-family:'Bebas Neue',sans-serif;font-size:2.4rem;letter-spacing:2px;line-height:1.05;margin-bottom:8px;}
+.card>p{color:#b9c6d4;font-size:.95rem;line-height:1.6;margin-bottom:24px;}
+.pie{margin:0!important;font-size:.86rem!important;}
+.pie a{color:#9fd0ef;}
+</style>
+</head>
+<body>
+<main class="card">
+  <img class="logo" src="/img/logo-email.png" alt="DEUS Brand" width="190">
+  <h1 id="d-titulo">Tu pago está listo</h1>
+  <p id="d-texto">Buscando tu pedido…</p>
+  <div id="datos-envio"></div>
+  <p class="pie">¿Alguna duda? <a href="https://wa.me/56979777870" rel="noopener">Escríbenos por WhatsApp</a></p>
+  <noscript><p>Activa JavaScript para completar tus datos, o escríbenos por WhatsApp.</p></noscript>
+</main>
+<script>
+window.deusDatosListo = function (estado) {
+  var h = document.getElementById('d-titulo'), t = document.getElementById('d-texto');
+  if (estado === 'falta') t.textContent = 'Queda un solo paso para enviarte tu pedido.';
+  if (estado === 'correo') t.textContent = 'Tu pedido está en camino.';
+  if (estado === 'listo') t.textContent = 'Gracias por tu compra.';
+  if (estado === 'completo') { h.textContent = 'Ya tenemos tus datos'; t.textContent = 'No tienes que hacer nada más. Si algo cambió, escríbenos por WhatsApp.'; }
+  if (estado === 'error') { h.textContent = 'No pudimos abrir tu pedido'; t.textContent = ''; }
+  if (estado === 'sin-pedido') { h.textContent = 'Este link está incompleto'; t.textContent = 'Ábrelo de nuevo desde tu correo o escríbenos por WhatsApp.'; }
+};
+</script>
+<script src="/datos.js" defer></script>
+</body>
+</html>

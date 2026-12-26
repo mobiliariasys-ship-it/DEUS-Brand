@@ -4,6 +4,7 @@ const https = require('https');
 const crypto = require('crypto');
 const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarPagoFallido } = require('../services/email');
 const correo_ = require('../services/correo');
+const datosEnvio = require('../services/datos-envio');
 const colores_ = require('../services/colores');
 const { decrementStock, getStock } = require('../services/stock');
 const { programarRecuperacion, marcarPagado } = require('../services/recovery');
@@ -18,6 +19,12 @@ const metaCapi = require('../services/meta-capi');
 const { precioBanda, TAPONES_PRICE, calcularMonto, nombreProducto, llevaRegaloTapones } = require('../services/precio');
 const ruleta_ = require('../services/ruleta');
 const pedidosFlow = new Map();
+// Los pedidos de Flow a los que les faltan datos se completan después de pagar (services/datos-envio.js).
+datosEnvio.fuente({
+  buscar: async orden => pedidosFlow.get(orden) || await pasarela_.registro().buscar('flow', orden),
+  guardar: (orden, pedido) => { pedidosFlow.set(orden, pedido); return pasarela_.registro().guardar('flow', orden, pedido); },
+  todos: async () => (await pasarela_.registro().todos()).filter(x => x.pasarela === 'flow').map(x => x.pedido)
+});
 
 // Producción por defecto; sandbox si FLOW_ENV=sandbox
 function flowHost() {
@@ -65,24 +72,41 @@ function flowReq(method, path, params) {
   });
 }
 
+// Flow rechaza el pago ENTERO si el correo no le parece válido (code 1620): no es que rebote el
+// comprobante, es que el cliente no puede pagar. Antes se le pedía corregirlo; desde el 26-dic-2026 el pago
+// sigue con un correo de la tienda (services/correo.js) y el del cliente se le pide después de pagar.
+const esErrorDeCorreo = b => /userEmail|\b1620\b/i.test(JSON.stringify(b || ''));
+let respaldoBueno = 0; // cuál aceptó Flow la última vez: se parte por ese
+async function crearEnFlow(params, correoCliente) {
+  const n = correo_.RESPALDOS.length;
+  const opciones = [correoCliente].concat(correo_.RESPALDOS.map((_, i) => correo_.RESPALDOS[(respaldoBueno + i) % n])).filter(Boolean);
+  let r = null;
+  for (const email of opciones) {
+    r = await flowReq('POST', '/payment/create', Object.assign({}, params, { email }));
+    if ((r.body && r.body.url) || !esErrorDeCorreo(r.body)) {
+      if (correo_.RESPALDOS.includes(email)) respaldoBueno = correo_.RESPALDOS.indexOf(email);
+      break;
+    }
+    console.warn('[flow/crear] Flow no aceptó ' + (email === correoCliente ? 'el correo del cliente' : 'el correo de la tienda n° ' + (correo_.RESPALDOS.indexOf(email) + 1)));
+  }
+  return r;
+}
+
 // Iniciar pago con Flow
 router.post('/flow/crear', async (req, res) => {
   const { customerName, customerRut, customerEmail, customerPhone, selectedColor, shippingCarrier, shippingCost, shippingAddress, cantidad, tapones, correas, soloTapones, soloCorreas, colores, codigoPremio, colorPremio } = req.body;
   // Un color por unidad. El resumen legible se arma acá, nunca en el navegador.
   const coloresPedido = (soloTapones || soloCorreas) ? [] : colores_.normalizar(colores, cantidad, selectedColor);
   const colorPedido = (soloTapones || soloCorreas) ? null : colores_.resumen(coloresPedido);
-  // Flow rechaza el pago ENTERO si el correo no le parece valido (code 1620):
-  // el cliente no puede pagar, no es que rebote el comprobante. Se corta aca
-  // con 400 y un mensaje accionable — con 500 fetchBackend reintentaria 4
-  // veces con 4s de espera y el cliente esperaria 12 segundos para leer un
-  // "no pudimos conectar" que no le dice que arreglar.
-  if (!correo_.esUsable(customerEmail)) {
-    return res.status(400).json({ error: correo_.MENSAJE, campo: 'email' });
+  // Lo único obligatorio es el teléfono (pedido del dueño, 26-dic-2026): lo demás se pide después de pagar.
+  if (!datosEnvio.telefonoUsable(customerPhone)) {
+    return res.status(400).json({ error: datosEnvio.FALTA_TELEFONO, campo: 'telefono' });
   }
+  const { correo: correoCliente, delCodigo, malEscrito } = await datosEnvio.correoDelPedido(customerEmail, soloCorreas ? '' : codigoPremio);
   // Premio de la ruleta: lo valida el servidor (vencido, usado o inventado →
   // se le dice al cliente antes de mandarlo a pagar otro monto).
   let premio = null;
-  try { if (!soloCorreas) premio = await ruleta_.servicio().premioParaCobro(codigoPremio, colorPremio, { cliente: customerEmail }); }
+  try { if (!soloCorreas) premio = await ruleta_.servicio().premioParaCobro(codigoPremio, colorPremio, { cliente: correoCliente }); }
   catch (e) { return res.status(400).json({ error: e.message, campo: e.campo || 'codigo' }); }
   try {
     // Una sola fuente para lo que se cobra: misma función que usan Mercado
@@ -101,17 +125,16 @@ router.post('/flow/crear', async (req, res) => {
       subject: nombreProducto({ qty, tapones, correas: m.correas, soloTapones, soloCorreas: m.soloCorreas, correaPremio: m.correaPremio, regaloPremio: m.regaloPremio }),
       currency: 'CLP',
       amount: String(amount),
-      email: correo_.normalizar(customerEmail),
       urlConfirmation: base + '/flow/confirmacion',
       urlReturn: base + '/flow/retorno'
     };
 
-    const r = await flowReq('POST', '/payment/create', params);
+    const r = await crearEnFlow(params, correoCliente);
     if (!r.body || !r.body.url || !r.body.token) {
       throw new Error('Flow no devolvió url/token: ' + JSON.stringify(r.body).substring(0, 180));
     }
 
-    const pedido = {
+    const pedido = datosEnvio.preparar({
       preference_id: commerceOrder,
       created_at: new Date().toISOString(),
       product: nombreProducto({ qty, tapones, correas: m.correas, soloTapones, soloCorreas: m.soloCorreas, correaPremio: m.correaPremio, regaloPremio: m.regaloPremio }),
@@ -121,8 +144,9 @@ router.post('/flow/crear', async (req, res) => {
       codigoPremio: premio ? premio.codigo : null, correaPremio: m.correaPremio, descuento: m.descuento,
       color: colorPedido,
       colores: coloresPedido,
-      customer: { name: customerName, rut: customerRut, email: customerEmail, phone: customerPhone },
-      shipping: { carrier: shippingCarrier, cost: shippingCost, address: shippingAddress },
+      customer: { name: customerName, rut: customerRut, email: correoCliente, phone: customerPhone },
+      correoDelCodigo: delCodigo, correoMalEscrito: malEscrito,
+      shipping: { carrier: shippingCarrier || 'Starken', cost: shippingCost, address: shippingAddress },
       // Datos del navegador del cliente para la Conversions API de Meta (mejoran
       // el emparejamiento). Se capturan ACÁ, cuando el cliente inicia el pago,
       // porque en el webhook la IP sería la de Flow, no la del cliente.
@@ -132,7 +156,7 @@ router.post('/flow/crear', async (req, res) => {
       // El visitante y, si siguió en Safari, el del navegador de Instagram (external_id).
       vid: metaCapi.hashListo(req.body && req.body.vid), vidOrigen: metaCapi.hashListo(req.body && req.body.vidOrigen),
       total: amount, status: 'pending', method: 'Flow'
-    };
+    }, commerceOrder);
     pedidosFlow.set(commerceOrder, pedido);
     // También al almacén durable: si Render se reinicia antes de que Flow
     // confirme, el pedido no se pierde (services/pedidos-pasarela.js).
@@ -144,7 +168,7 @@ router.post('/flow/crear', async (req, res) => {
     metaCapi.enviarAddPaymentInfo({
       eventId: req.body && req.body.apiEventId,
       valor: amount,
-      email: customerEmail, phone: customerPhone,
+      email: correoCliente, phone: customerPhone,
       nombre: customerName, rut: customerRut,
       comuna: shippingAddress && shippingAddress.commune,
       region: shippingAddress && shippingAddress.region,
@@ -156,26 +180,25 @@ router.post('/flow/crear', async (req, res) => {
     // Si en 10 min no hay pago confirmado, correo de recuperación al cliente
     programarRecuperacion(commerceOrder, pedido);
     // Guarda el pago empezado (sin esto se perdía al reiniciar): ver services/intentos.js
-    intentos_.anotar({ email: customerEmail, nombre: customerName, pasarela: 'Flow', orden: commerceOrder });
+    intentos_.anotar({ email: correoCliente, nombre: customerName, pasarela: 'Flow', orden: commerceOrder });
     // Por qué se cae cada pago (pedido #219): medio, navegador y, al volver,
     // el motivo que da Flow. Sin datos del cliente (services/motivos-pago.js).
-    motivos_.inicio({ orden: commerceOrder, medio: 'webpay', ua: req.headers['user-agent'], email: customerEmail });
+    motivos_.inicio({ orden: commerceOrder, medio: 'webpay', ua: req.headers['user-agent'], email: correoCliente, telefono: customerPhone });
 
     console.log('[flow/crear] orden=' + commerceOrder + ' monto=' + amount);
     // orden: el checkout la guarda para avisar si el cliente vuelve sin pagar.
     res.json({ url: r.body.url + '?token=' + r.body.token, orden: commerceOrder });
   } catch (e) {
     console.error('[flow/crear] Error:', e.message);
-    // Si lo que se quejo fue el correo (1620), se le dice al cliente para que
-    // lo corrija. Cubre los tipeos que no estan en la lista de arriba.
-    if (/userEmail|is not valid|\b1620\b/i.test(e.message || '')) {
+    // Flow tampoco aceptó los correos de la tienda: recién ahí se le pide el suyo, para que igual pueda pagar.
+    if (/userEmail|\b1620\b/i.test(e.message || '')) {
       return res.status(400).json({ error: correo_.MENSAJE, campo: 'email' });
     }
     // Aviso al dueño: el cliente se quedó sin poder pagar (venta rescatable)
     enviarPagoFallido({
       metodo: 'Webpay / Flow',
       error: e.message,
-      cliente: { name: customerName, rut: customerRut, email: customerEmail, phone: customerPhone },
+      cliente: { name: customerName, rut: customerRut, email: correoCliente, phone: customerPhone },
       producto: nombreProducto({ qty: 1, tapones, correas, soloTapones, soloCorreas }),
       // Los extras (tapones, correas) tambien van en el aviso: si no, el monto
       // de la venta rescatable sale menor al que el cliente iba a pagar.
@@ -222,8 +245,10 @@ router.post('/flow/confirmacion', async (req, res) => {
     // entre el Pagar y la confirmación ya no deja la venta sin cliente.
     const { pedido, origen } = await pasarela_.recuperar({
       registro: pasarela_.registro(), pasarela: 'flow', orden: st.commerceOrder,
-      memoria: pedidosFlow.get(st.commerceOrder), intentos: () => intentos_.registro().todos(), correoPasarela: st.payer
+      memoria: pedidosFlow.get(st.commerceOrder), intentos: () => intentos_.registro().todos(), correoPasarela: correo_.delCliente(st.payer)
     });
+    // El correo del cliente. Si no dejó ninguno, Flow devuelve uno de la tienda (services/correo.js): no es suyo.
+    const correoCliente = correo_.delCliente(pedido && pedido.customer && pedido.customer.email, st.payer);
     console.log('[flow/confirmacion] ' + st.commerceOrder + ' status=' + st.status + (origen && origen !== 'memoria' ? ' pedido=' + origen : ''));
     if (st.status === 2) {
       // ¿Es un reaviso del MISMO pago? Hay que preguntarlo ANTES de
@@ -239,12 +264,12 @@ router.post('/flow/confirmacion', async (req, res) => {
       marcarPagado(st.commerceOrder); // cancela el correo de recuperación
       if (!(pedido && (pedido.soloTapones || pedido.soloCorreas))) decrementStock(st.commerceOrder); // solo tapones no descuenta stock de banda
       // Registra la venta y asigna automáticamente el ticket del sorteo (1 por compra)
-      const ticketFlow = metrics.registrarVenta({ monto: st.amount, metodo: 'Flow', nombre: pedido && pedido.customer && pedido.customer.name, orden: st.commerceOrder, email: (pedido && pedido.customer && pedido.customer.email) || st.payer, unidades: pedido && pedido.cantidad, soloTapones: pedido && pedido.soloTapones, soloCorreas: pedido && pedido.soloCorreas, tapones: pedido && pedido.tapones, correas: (pedido && pedido.correas || []).length });
+      const ticketFlow = metrics.registrarVenta({ monto: st.amount, metodo: 'Flow', nombre: pedido && pedido.customer && pedido.customer.name, orden: st.commerceOrder, email: correoCliente, unidades: pedido && pedido.cantidad, soloTapones: pedido && pedido.soloTapones, soloCorreas: pedido && pedido.soloCorreas, tapones: pedido && pedido.tapones, correas: (pedido && pedido.correas || []).length });
       // Respaldo server-side del píxel (mismo event_id 'purchase-<orden>' que
       // success.html) por si el cliente no llega a disparar el píxel en el navegador.
       metaCapi.enviarPurchase({
         orden: st.commerceOrder, valor: st.amount,
-        email: (pedido && pedido.customer && pedido.customer.email) || st.payer,
+        email: correoCliente,
         phone: pedido && pedido.customer && pedido.customer.phone,
         clientIp: pedido && pedido.clientIp, clientUa: pedido && pedido.clientUa,
         fbp: pedido && pedido.fbp, fbc: pedido && pedido.fbc,
@@ -256,8 +281,10 @@ router.post('/flow/confirmacion', async (req, res) => {
         contenido: metaCapi.contenidoDe(pedido)
       })
         .catch(e => console.error('[capi]', e.message));
+      // Pagó: si dejó algo sin llenar, sus datos se completan después (services/datos-envio.js).
+      datosEnvio.pagado(st.commerceOrder, { id: st.commerceOrder, monto: st.amount }).catch(e => console.error('[datos-envio] pagado:', e.message));
       if (!reaviso) enviarPagoConfirmado({
-        payer: { email: (st.payer) || (pedido && pedido.customer && pedido.customer.email) || '(Flow)' },
+        payer: { email: correoCliente },
         transaction_amount: st.amount,
         id: st.commerceOrder
       }, pedido).catch(e => console.error('[email]', e.message));
@@ -265,13 +292,14 @@ router.post('/flow/confirmacion', async (req, res) => {
       if (pedido && pedido.codigoPremio) ruleta_.servicio().marcarUsado(pedido.codigoPremio, st.commerceOrder, { descuento: pedido.descuento, unidades: pedido.cantidad }).catch(e => console.error('[ruleta] marcar usado:', e.message));
       // Confirmación al cliente
       if (!reaviso) enviarConfirmacionCliente({
-        email: (pedido && pedido.customer && pedido.customer.email) || st.payer,
+        email: correoCliente,
         name: pedido && pedido.customer && pedido.customer.name,
         monto: st.amount,
         id: st.commerceOrder,
         color: pedido && pedido.color,
         carrier: pedido && pedido.shipping && pedido.shipping.carrier,
-        address: pedido && pedido.shipping && pedido.shipping.address,
+        // Si el correo salió del código de la ruleta y no lo escribió él, la dirección no va.
+        address: pedido && !pedido.correoDelCodigo && pedido.shipping && pedido.shipping.address,
         ticket: ticketFlow && ticketFlow.numero,
         correas: (pedido && pedido.correas) || [],
         soloCorreas: !!(pedido && pedido.soloCorreas),
@@ -279,7 +307,9 @@ router.post('/flow/confirmacion', async (req, res) => {
         correaPremio: pedido && pedido.correaPremio,
         descuento: pedido && pedido.descuento,
         codigoPremio: pedido && pedido.codigoPremio,
-        faltanDatos: !pedido || !!pedido.sinDatosEnvio
+        faltanDatos: !pedido || !!pedido.sinDatosEnvio,
+        completar: datosEnvio.faltantes(pedido).length ? datosEnvio.link(pedido) : '',
+        pide: datosEnvio.describir(datosEnvio.faltantes(pedido))
       }).catch(e => console.error('[email] Confirmación cliente:', e.message));
     } else {
       if (pedido) pedido.status = 'rejected';
@@ -299,7 +329,9 @@ async function retorno(req, res) {
       const monto = Number(r.body.amount) || '';
       const orden = encodeURIComponent(r.body.commerceOrder || '');
       motivos_.resultado(r.body.commerceOrder, { estado: 'pagado' });
-      return res.redirect(`/success.html?monto=${monto}&orden=${orden}`);
+      // Pagó con solo el teléfono: la página de gracias le pide lo que falta para despachar.
+      const x = await datosEnvio.buscar(r.body.commerceOrder).catch(() => null);
+      return res.redirect(`/success.html?monto=${monto}&orden=${orden}${x ? datosEnvio.parametros(x.pedido) : ''}`);
     }
     // No pagó (pedido #219): vuelve a la tienda, que abre el checkout con sus
     // datos, le dice que no se cobró nada y le ofrece el otro medio de pago.

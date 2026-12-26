@@ -12,9 +12,9 @@
 //   - el motivo que entrega la pasarela: el lastError de Flow
 //     (payment/getStatusExtended) o el status_detail de Mercado Pago.
 //
-// Sin datos de clientes: solo el n° de orden y una huella del correo (sha256
-// recortado) para saber si la misma persona pagó después con otro intento, sin
-// guardar el correo. El archivo igual va en .gitignore y el servidor no sirve
+// Sin datos de clientes: solo el n° de orden y una huella del correo o del teléfono
+// (sha256 recortado) para saber si la misma persona pagó después con otro intento, sin
+// guardar el dato. El archivo igual va en .gitignore y el servidor no sirve
 // ningún .json. Nada de esto puede trabar un pago: todo atrapa sus errores.
 
 const crypto = require('crypto');
@@ -47,6 +47,12 @@ function huella(email) {
   const e = String(email || '').trim().toLowerCase();
   if (!e.includes('@')) return '';
   return crypto.createHash('sha256').update('deus-intento:' + e).digest('hex').slice(0, 12);
+}
+// Quién es, sin guardar el dato: por su correo o, si compró dejando solo su teléfono (26-dic-2026), por él.
+// Los últimos 8 dígitos: con o sin el +56 9 es la misma persona.
+function huellaTelefono(tel) {
+  const n = String(tel || '').replace(/\D/g, '');
+  return n.length >= 8 ? crypto.createHash('sha256').update('deus-intento-tel:' + n.slice(-8)).digest('hex').slice(0, 12) : '';
 }
 // Lo que dice la pasarela, sin nada que parezca un dato personal (correos o
 // números largos, como un n° de tarjeta o de cuenta).
@@ -136,7 +142,7 @@ function crearRegistro({ load, save, ahora = () => Date.now() }) {
   }
 
   // El cliente salió a la pasarela.
-  function inicio({ orden, medio, ua, email } = {}) {
+  function inicio({ orden, medio, ua, email, telefono } = {}) {
     if (!orden) return Promise.resolve();
     const reg = {
       orden: String(orden).slice(0, 80),
@@ -145,7 +151,7 @@ function crearRegistro({ load, save, ahora = () => Date.now() }) {
       navegador: navegadorDe(ua),
       aparato: aparatoDe(ua),
       sistema: sistemaDe(ua),
-      persona: huella(email),
+      persona: huella(email) || huellaTelefono(telefono),
       estado: 'en-pasarela'
     };
     return cambiar(l => {
@@ -260,7 +266,33 @@ function crearRegistro({ load, save, ahora = () => Date.now() }) {
     };
   }
 
-  return { inicio, resultado, todos, resumen };
+  // Qué medio de pago da menos problemas (pedido del dueño, 26-dic-2026: «que el sistema analice cuál es el
+  // sistema de pago que menos problemas ofrece y lo ponga primero»). De cada 100 personas que salen a pagar con
+  // cada uno, cuántas terminan pagando en ese primer intento. Solo el primero de cada persona: el segundo ya
+  // viene de un problema. Por separado para los navegadores de Instagram, Facebook y TikTok («app»), donde se
+  // caen más pagos, y los normales. La usa la prueba «medios» de services/ruleta-pruebas.js.
+  async function comparar({ dias = 45 } = {}) {
+    await cola;
+    const t = ahora(), desde = t - dias * DIA_MS, vistas = new Set();
+    const vacio = () => ({ mercadopago: { intentos: 0, pagaron: 0, pct: null }, webpay: { intentos: 0, pagaron: 0, pct: null } });
+    const out = { dias, todos: vacio(), app: vacio(), normal: vacio() };
+    const l = (await cargar()).filter(x => MEDIOS.includes(x.medio) && Date.parse(x.fecha) >= desde && t - Date.parse(x.fecha) >= EN_CURSO_MS)
+      .sort((a, b) => Date.parse(a.fecha) - Date.parse(b.fecha));
+    out.desde = l.length ? new Date(l[0].fecha).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }) : null;
+    for (const x of l) {
+      if (x.persona) { if (vistas.has(x.persona)) continue; vistas.add(x.persona); }
+      for (const g of [out.todos, x.navegador === 'navegador' ? out.normal : out.app]) {
+        g[x.medio].intentos++;
+        if (x.estado === 'pagado') g[x.medio].pagaron++;
+      }
+    }
+    for (const g of [out.todos, out.app, out.normal]) for (const m of MEDIOS) {
+      if (g[m].intentos) g[m].pct = Math.round(100 * g[m].pagaron / g[m].intentos);
+    }
+    return out;
+  }
+
+  return { inicio, resultado, todos, resumen, comparar };
 }
 
 let instancia = null;
@@ -282,6 +314,6 @@ function resultado(orden, datos) {
 
 module.exports = {
   crearRegistro, registro, inicio, resultado,
-  navegadorDe, aparatoDe, sistemaDe, huella, limpioMotivo, motivoMP, estadoMP, estadoFlow,
+  navegadorDe, aparatoDe, sistemaDe, huella, huellaTelefono, limpioMotivo, motivoMP, estadoMP, estadoFlow,
   ARCHIVO, MAX
 };

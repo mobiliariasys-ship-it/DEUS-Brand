@@ -149,7 +149,7 @@ test('el resumen explica en palabras cómo va cada prueba', async () => {
 });
 
 test('servidor: rutas, eventos aparte de la conducta y ventas por los dos caminos', () => {
-  assert.match(SERVER, /const pruebasRuleta = pruebasRuleta_\.servicio\(\{ load: persist\.load, save: persist\.save, hoy: \(\) => diaChileStr\(0\) \}\);/);
+  assert.match(SERVER, /const pruebasRuleta = pruebasRuleta_\.servicio\(\{\n\s+load: persist\.load, save: persist\.save, hoy: \(\) => diaChileStr\(0\),/);
   // La página pide el reparto (sin cuentas, en caché 5 minutos).
   assert.match(SERVER, /app\.get\('\/ruleta\/pruebas', async \(req, res\) => \{\n\s+try \{ res\.set\('Cache-Control', 'public, max-age=300'\); res\.json\(await pruebasRuleta\.config\(\)\); \}/);
   // Solo lectura con la clave de métricas, y en /admin/ruleta para el panel.
@@ -161,7 +161,7 @@ test('servidor: rutas, eventos aparte de la conducta y ventas por los dos camino
   // Ventas: success.html y el aviso de Mercado Pago (las marcas viajan aparte en la metadata).
   assert.ok(SERVER.includes('metrics.registrarConversion(sinMarcasDePrueba(req.body?.acciones), req.body?.orden, !!req.body?.esOwner);'));
   assert.ok(SERVER.includes('pruebasRuleta.anotarVenta(req.body?.acciones, req.body?.orden, !!req.body?.esOwner)'));
-  assert.ok(SERVER.includes("pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(pruebasRuleta_.esEvento).join(',').slice(0, 400) : '',"));
+  assert.ok(SERVER.includes("pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(a => /-cli$/.test(a) && pruebasRuleta_.esEvento(a)).join(',').slice(0, 400) : '',"));
   assert.ok(SERVER.includes("pruebasRuleta.anotarVenta(accionesMP.concat((meta.pruebas_ruleta || '').split(',').filter(Boolean)), info.id, false)"));
   // Netlify ya pasa /ruleta/* y /track/* al servidor.
   const netlify = leer('netlify.toml');

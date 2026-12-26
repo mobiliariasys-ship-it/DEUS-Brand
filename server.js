@@ -12,6 +12,7 @@ const atletas = require('./services/atletas');
 const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, premioEnPausa, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, alFrenoGmail } = require('./services/email');
 const colores_ = require('./services/colores');
 const correo_ = require('./services/correo');
+const datosEnvio = require('./services/datos-envio');
 const ruleta_ = require('./services/ruleta');
 const promo_ = require('./services/promo');
 const intentos_ = require('./services/intentos');
@@ -33,7 +34,11 @@ const persist = require('./services/persist');
 // La ruleta aprende sola (pedido del dueño, 23-dic-2026): dos pruebas que se reparten solas hacia
 // la versión que junta más correos (services/ruleta-pruebas.js).
 const pruebasRuleta_ = require('./services/ruleta-pruebas');
-const pruebasRuleta = pruebasRuleta_.servicio({ load: persist.load, save: persist.save, hoy: () => diaChileStr(0) });
+const pruebasRuleta = pruebasRuleta_.servicio({
+  load: persist.load, save: persist.save, hoy: () => diaChileStr(0),
+  // Qué medio de pago termina pagado más veces: con eso la prueba «medios» del checkout pone uno primero.
+  guias: async () => ({ medios: pruebasRuleta_.guiaMedios(await motivos_.registro().comparar()) })
+});
 // Los correos de la ruleta aprenden con el mismo motor (25-dic-2026, services/correos-ganchos.js).
 require('./services/correos-ganchos').conectar(pruebasRuleta);
 const { programarRecuperacion, marcarPagadoPorEmail } = require('./services/recovery');
@@ -215,6 +220,7 @@ app.use(transbankRoutes);
 app.use(flowRoutes);
 app.use(equipoRoutes);
 app.use(chatRoutes);
+app.use(require('./routes/datos')); // completar los datos de un pedido pagado con solo el teléfono
 
 const client = new MercadoPagoConfig({
   accessToken: process.env.ACCESS_TOKEN,
@@ -226,22 +232,25 @@ const client = new MercadoPagoConfig({
 // ver arranque() al final del archivo.
 const pedidos = [];
 function guardarPedidos() { persist.save('pedidos.json', pedidos).catch(e => console.error('[pedidos] Error guardando:', e.message)); }
+// El pedido de un intento de Mercado Pago (viaja en la metadata del pago). Los que se pagaron con solo el
+// teléfono se completan después (services/datos-envio.js).
+const pedidoDelIntento = intento => (intento && pedidos.find(p => p.intento === intento)) || null;
+datosEnvio.fuente({ buscar: async intento => pedidoDelIntento(intento), guardar: async () => guardarPedidos(), todos: async () => pedidos });
 
 app.post('/crear-preferencia', async (req, res) => {
   const { customerName, customerRut, customerEmail, customerPhone, selectedColor, shippingCarrier, shippingCost, shippingAddress, cantidad, tapones, correas, soloTapones, soloCorreas, acciones, colores, codigoPremio, colorPremio } = req.body;
   // Un color por unidad. El resumen legible se arma acá, nunca en el navegador.
-  // MercadoPago tambien recibe el correo. Mismo corte que en Flow: si la
-  // pasarela lo va a rechazar, mejor decirselo al cliente ahora y que lo
-  // arregle, en vez de que se lleve un error generico y abandone.
-  if (!correo_.esUsable(customerEmail)) {
-    return res.status(400).json({ error: correo_.MENSAJE, campo: 'email' });
+  // Lo único obligatorio es el teléfono (pedido del dueño, 26-dic-2026): lo demás se pide después de pagar.
+  if (!datosEnvio.telefonoUsable(customerPhone)) {
+    return res.status(400).json({ error: datosEnvio.FALTA_TELEFONO, campo: 'telefono' });
   }
+  const { correo: correoCliente, delCodigo, malEscrito } = await datosEnvio.correoDelPedido(customerEmail, soloCorreas ? '' : codigoPremio);
   const coloresPedido = (soloTapones || soloCorreas) ? [] : colores_.normalizar(colores, cantidad, selectedColor);
   const colorPedido = (soloTapones || soloCorreas) ? null : colores_.resumen(coloresPedido);
   // Premio de la ruleta: lo valida el servidor (vencido, usado o inventado →
   // se le dice al cliente antes de mandarlo a pagar otro monto).
   let premio = null;
-  try { if (!soloCorreas) premio = await ruleta_.servicio().premioParaCobro(codigoPremio, colorPremio, { cliente: customerEmail }); }
+  try { if (!soloCorreas) premio = await ruleta_.servicio().premioParaCobro(codigoPremio, colorPremio, { cliente: correoCliente }); }
   catch (e) { return res.status(400).json({ error: e.message, campo: e.campo || 'codigo' }); }
 
   try {
@@ -328,6 +337,11 @@ app.post('/crear-preferencia', async (req, res) => {
     // Id propio del intento (pedido #219): viaja en la metadata del pago, así
     // el webhook sabe a qué intento corresponde un rechazo y su motivo.
     const intentoMp = 'mp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    const datosDelCliente = datosEnvio.preparar({
+      customer: { name: customerName, rut: customerRut, email: correoCliente, phone: customerPhone },
+      correoDelCodigo: delCodigo, correoMalEscrito: malEscrito,
+      shipping: { carrier: shippingCarrier || 'Starken', cost: shippingCost, address: shippingAddress }
+    }, intentoMp);
 
     const prefBody = {
       items,
@@ -336,7 +350,7 @@ app.post('/crear-preferencia', async (req, res) => {
         intento_pago: intentoMp,
         customer_name: customerName,
         customer_rut: customerRut,
-        customer_email: correo_.normalizar(customerEmail),
+        customer_email: correoCliente,
         customer_phone: customerPhone,
         selected_color: colorPedido,
         // El detalle por unidad también viaja acá: la metadata es la fuente
@@ -359,15 +373,16 @@ app.post('/crear-preferencia', async (req, res) => {
         codigo_premio: premio ? premio.codigo : '',
         correa_premio: m.correaPremio || '',
         descuento: m.descuento,
-        shipping_carrier: shippingCarrier,
+        shipping_carrier: shippingCarrier || 'Starken',
         shipping_cost: shippingCost,
         shipping_address: shippingAddress,
         // Acciones de la sesión → para atribuir la compra a la conducta aunque
         // se confirme por webhook (el cliente no vuelve a success.html).
         acciones_sesion: Array.isArray(acciones) ? sinMarcasDePrueba(acciones).join(',').slice(0, 500) : '',
         // Las marcas de las pruebas de la ruleta, aparte: en la lista de arriba, cortada a 500
-        // letras, pueden quedar fuera (services/ruleta-pruebas.js).
-        pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(pruebasRuleta_.esEvento).join(',').slice(0, 400) : '',
+        // letras, pueden quedar fuera (services/ruleta-pruebas.js). Solo las que suman la venta (-cli):
+        // con siete pruebas, todas las marcas ya no cabían en 400 letras.
+        pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(a => /-cli$/.test(a) && pruebasRuleta_.esEvento(a)).join(',').slice(0, 400) : '',
         // Datos del navegador del cliente para la Conversions API de Meta.
         // El webhook los lee de aquí (ahí la IP sería la de MercadoPago, no la del cliente).
         client_ip: (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.ip || '',
@@ -385,11 +400,12 @@ app.post('/crear-preferencia', async (req, res) => {
     if (!isLocalhost) {
       prefBody.back_urls = {
         // monto: total real (producto + envío) para que el píxel reporte el valor correcto
-        success: `${baseUrl}/success.html?monto=${totalPedido}`,
+        // y, si pagó con solo el teléfono, lo que hace falta para completar sus datos ahí mismo.
+        success: `${baseUrl}/success.html?monto=${totalPedido}${datosEnvio.parametros(datosDelCliente)}`,
         // Sin pagar vuelve a la tienda (pedido #219): el checkout se abre con
         // sus datos, dice que no se cobró nada y ofrece el otro medio de pago.
         failure: `${baseUrl}/?pago=no&medio=mercadopago`,
-        pending: `${baseUrl}/pending.html`
+        pending: `${baseUrl}/pending.html${datosEnvio.parametros(datosDelCliente).replace(/^&/, '?')}`
       };
       prefBody.auto_return = 'approved';
       prefBody.notification_url = `${baseUrl}/notificaciones`;
@@ -400,8 +416,9 @@ app.post('/crear-preferencia', async (req, res) => {
     const result = await preference.create({ body: prefBody });
 
     // Guardar pedido
-    const pedido = {
+    const pedido = Object.assign({
       preference_id: result.id,
+      intento: intentoMp,
       created_at: new Date().toISOString(),
       product: nombreProducto({ qty, tapones, correas: m.correas, soloTapones, soloCorreas: m.soloCorreas, correaPremio: m.correaPremio, regaloPremio: m.regaloPremio }),
       product_price: m.productos,
@@ -416,20 +433,9 @@ app.post('/crear-preferencia', async (req, res) => {
       descuento: m.descuento,
       color: colorPedido,
       colores: coloresPedido,
-      customer: {
-        name: customerName,
-        rut: customerRut,
-        email: correo_.normalizar(customerEmail),
-        phone: customerPhone
-      },
-      shipping: {
-        carrier: shippingCarrier,
-        cost: shippingCost,
-        address: shippingAddress
-      },
       total: totalPedido,
       status: 'pending'
-    };
+    }, datosDelCliente);
     pedidos.push(pedido);
     // AddPaymentInfo a Meta desde el SERVIDOR, con el mismo event_id que acaba
     // de emitir el píxel de index.html → Meta deduplica y cuenta uno solo.
@@ -438,7 +444,7 @@ app.post('/crear-preferencia', async (req, res) => {
     metaCapi.enviarAddPaymentInfo({
       eventId: req.body && req.body.apiEventId,
       valor: totalPedido,
-      email: customerEmail, phone: customerPhone,
+      email: correoCliente, phone: customerPhone,
       nombre: customerName, rut: customerRut,
       comuna: shippingAddress && shippingAddress.commune,
       region: shippingAddress && shippingAddress.region,
@@ -455,7 +461,7 @@ app.post('/crear-preferencia', async (req, res) => {
     // Si en 10 min no hay pago confirmado, correo de recuperación al cliente
     programarRecuperacion(result.id, pedido);
     // Por qué se cae cada pago (pedido #219), sin datos del cliente.
-    motivos_.inicio({ orden: intentoMp, medio: 'mercadopago', ua: req.headers['user-agent'], email: customerEmail });
+    motivos_.inicio({ orden: intentoMp, medio: 'mercadopago', ua: req.headers['user-agent'], email: correoCliente, telefono: customerPhone });
 
     res.json({ id: result.id, init_point: result.init_point, orden: intentoMp });
   } catch (error) {
@@ -464,7 +470,7 @@ app.post('/crear-preferencia', async (req, res) => {
     enviarPagoFallido({
       metodo: 'Mercado Pago',
       error: error.message || String(error),
-      cliente: { name: customerName, rut: customerRut, email: customerEmail, phone: customerPhone },
+      cliente: { name: customerName, rut: customerRut, email: correoCliente, phone: customerPhone },
       producto: nombreProducto({ qty: 1, tapones, correas, soloTapones, soloCorreas }),
       // Los extras (tapones, correas) tambien van en el aviso: si no, el monto
       // de la venta rescatable sale menor al que el cliente iba a pagar.
@@ -878,10 +884,12 @@ app.post('/notificaciones', async (req, res) => {
         // al de la compra. Ahora el color sale del pago real, no del primer
         // pedido que calce.
         const meta = info.metadata || {};
-        const emailCliente = meta.customer_email || info.payer?.email;
-        // Pedido en memoria (el más RECIENTE que calce) solo para completar lo
-        // que no viaje en la metadata.
-        const enMemoria = [...pedidos].reverse().find(p => (p.customer?.email || '').toLowerCase() === (emailCliente || '').toLowerCase()) || {};
+        // El pedido de ESTE intento: además trae lo que el cliente haya completado después de pagar.
+        const delIntento = pedidoDelIntento(meta.intento_pago);
+        const emailCliente = correo_.delCliente(delIntento?.customer?.email, meta.customer_email, info.payer?.email);
+        // Pedido en memoria (el del intento o, en los de antes, el más RECIENTE con ese correo) solo para
+        // completar lo que no viaje en la metadata. Sin correo no se busca: calzaría con cualquiera sin correo.
+        const enMemoria = delIntento || (emailCliente && [...pedidos].reverse().find(p => (p.customer?.email || '').toLowerCase() === emailCliente)) || {};
         const taponesPago = meta.tapones !== undefined ? (meta.tapones === true || meta.tapones === 'true') : !!enMemoria.tapones;
         const soloTaponesPago = meta.soloTapones !== undefined ? (meta.soloTapones === true || meta.soloTapones === 'true') : !!enMemoria.soloTapones;
         // Mercado Pago devuelve la metadata en snake_case.
@@ -916,9 +924,18 @@ app.post('/notificaciones', async (req, res) => {
           shipping: {
             carrier: meta.shipping_carrier || enMemoria.shipping?.carrier,
             cost: costoPago,
-            address: meta.shipping_address || enMemoria.shipping?.address
-          }
+            address: [delIntento?.shipping?.address, meta.shipping_address].find(datosEnvio.direccionCompleta) || meta.shipping_address || enMemoria.shipping?.address
+          },
+          refDatos: delIntento?.refDatos, claveDatos: delIntento?.claveDatos, correoDelCodigo: !!delIntento?.correoDelCodigo, correoMalEscrito: delIntento?.correoMalEscrito
         };
+        if (delIntento) {
+          // El correo de su cuenta de Mercado Pago sirve si no dejó otro. Y sin nombre no se puede cruzar con la
+          // venta (services/pedidos-panel.js): queda pagado acá mismo.
+          if (!delIntento.customer?.email && emailCliente) delIntento.customer = Object.assign({}, delIntento.customer, { email: emailCliente });
+          if (!pedido.customer.name && delIntento.status === 'pending') delIntento.status = 'paid';
+          guardarPedidos();
+          datosEnvio.pagado(meta.intento_pago, { id: info.id, monto: info.transaction_amount }).catch(e => console.error('[datos-envio] pagado:', e.message));
+        }
 
         // ¿Es un reaviso del MISMO pago? MercadoPago manda más de una
         // notificación por pago (payment.created, payment.updated días después
@@ -967,14 +984,17 @@ app.post('/notificaciones', async (req, res) => {
           id: info.id,
           color: pedido.color,
           carrier: pedido.shipping.carrier,
-          address: pedido.shipping.address,
+          // Si el correo salió del código de la ruleta y no lo escribió él, la dirección no va.
+          address: pedido.correoDelCodigo ? null : pedido.shipping.address,
           ticket: ticketMP && ticketMP.numero,
           correas: pedido.correas,
           soloCorreas: !!pedido.soloCorreas,
           regaloTapones: pedido.regaloTapones,
           correaPremio: pedido.correaPremio,
           descuento: pedido.descuento,
-          codigoPremio: pedido.codigoPremio
+          codigoPremio: pedido.codigoPremio,
+          completar: datosEnvio.faltantes(pedido).length ? datosEnvio.link(pedido) : '',
+          pide: datosEnvio.describir(datosEnvio.faltantes(pedido))
         }).catch(err => console.error('[email] Confirmación cliente:', err.message));
       }
     } catch (err) {
@@ -1120,9 +1140,11 @@ app.get('/admin/stats', async (req, res) => {
   const snap = metrics.snapshot();
   // Pedido #219: por qué se cae cada pago y los correos que dejaron en el
   // checkout (7 días). Si algo falla, el panel igual carga sin estos bloques.
-  const [pagosPerdidos, correosCheckout] = await Promise.all([
+  const [pagosPerdidos, correosCheckout, datosPendientes] = await Promise.all([
     motivos_.registro().resumen({ dias: 7 }).catch(() => null),
-    correosCheckout_.registro().resumen({ dias: 7, compradores: metrics.obtenerTickets().map(t => t.email).filter(Boolean) }).catch(() => null)
+    correosCheckout_.registro().resumen({ dias: 7, compradores: metrics.obtenerTickets().map(t => t.email).filter(Boolean) }).catch(() => null),
+    // Los que pagaron con solo el teléfono y todavía deben algún dato para despachar (services/datos-envio.js).
+    datosEnvio.pendientes().catch(() => null)
   ]);
   // Los últimos 15, con si están pagados y su botón a Starken (services/pedidos-panel.js).
   const pedidosRecientes = pedidosPanel.armar(pedidos, metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos)), 15, enviosStarken.filasEnMemoria());
@@ -1159,7 +1181,8 @@ app.get('/admin/stats', async (req, res) => {
     stock: getStock(),
     stockSinContar: stockSinContar(),
     pagosPerdidos,
-    correosCheckout
+    correosCheckout,
+    datosPendientes
   });
 });
 

@@ -117,11 +117,9 @@ test('el teléfono necesita al menos 8 dígitos para coordinar la entrega', () =
 });
 
 // ── El cableado, no solo las funciones ───────────────────────────────────
-test('antes de pagar se frena el TLD imposible y se revisa el teléfono', () => {
-  assert.ok(/datosQueFaltan\(\)/.test(extraer('validarCheckout')));
-  const cuerpo = extraer('datosQueFaltan');
-  assert.ok(/tldImposible\(/.test(cuerpo), 'debe frenar terminaciones inexistentes');
-  assert.ok(/telefonoUsable\(/.test(cuerpo), 'debe validar el teléfono');
+test('antes de pagar solo se revisa el teléfono: el correo mal escrito se sugiere, pero no frena (26-dic-2026)', () => {
+  const cuerpo = extraer('validarCheckout');
+  assert.ok(/telefonoUsable\(/.test(cuerpo) && !/mail/i.test(cuerpo));
 });
 
 test('el pedido viaja con el correo normalizado', () => {

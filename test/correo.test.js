@@ -68,19 +68,20 @@ test('la lista de TLD del sitio y la del backend son la misma', () => {
 });
 
 // ── El cableado en las rutas de pago ─────────────────────────────────────
-test('Flow corta antes de llamar a la pasarela y traduce el error 1620', () => {
-  const flow = fs.readFileSync(path.join(__dirname, '..', 'routes', 'flow.js'), 'utf8');
-  assert.ok(/correo_\.esUsable\(customerEmail\)/.test(flow), 'debe validar antes de llamar a Flow');
-  assert.ok(/campo: 'email'/.test(flow), 'debe marcar el campo para que el sitio sepa dónde apuntar');
-  assert.ok(/1620|userEmail/.test(flow), 'debe traducir el rechazo de Flow');
-  assert.ok(/status\(400\)/.test(flow),
-    'tiene que ser 400: con 500 fetchBackend reintenta 4 veces y el cliente espera 12s para nada');
+// Desde el 26-dic-2026 el correo ya no frena la compra (pedido del dueño): sin correo, o con uno mal escrito,
+// el pago sigue con uno de la tienda. La compra completa está en compra-solo-telefono.test.js.
+test('un correo vacío o mal escrito no es de nadie: no se guarda ni se le escribe', () => {
+  const c = require('../services/correo');
+  assert.strictEqual(c.delCliente('', 'ana@gmail.con', ' Ana@Gmail.com '), 'ana@gmail.com', 'el primero que sirve');
+  assert.strictEqual(c.delCliente('ana@gmail.con', undefined, 'sin arroba'), '');
+  assert.ok(c.RESPALDOS.length && c.RESPALDOS.every(c.esUsable));
+  for (const r of c.RESPALDOS) assert.strictEqual(c.delCliente(r), '', 'el correo de la tienda no es del cliente');
 });
 
-test('MercadoPago tiene el mismo corte', () => {
-  const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  assert.ok(/correo_\.esUsable\(customerEmail\)/.test(srv));
-  assert.ok(/correo_\.normalizar\(customerEmail\)/.test(srv));
+test('si Flow tampoco acepta los de la tienda, recién ahí se le pide el suyo (400, no 500)', () => {
+  const flow = fs.readFileSync(path.join(__dirname, '..', 'routes', 'flow.js'), 'utf8');
+  assert.match(flow, /if \(\/userEmail\|\\b1620\\b\/i\.test\(e\.message \|\| ''\)\) \{\n\s+return res\.status\(400\)\.json\(\{ error: correo_\.MENSAJE, campo: 'email' \}\);/,
+    'tiene que ser 400: con 500 fetchBackend reintenta 4 veces y el cliente espera 12s para nada');
 });
 
 test('el sitio muestra el mensaje del backend en vez del genérico', () => {

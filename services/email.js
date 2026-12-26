@@ -1,6 +1,7 @@
 const https = require('https');
 const nodemailer = require('nodemailer');
 const { CORREAS, normalizarCorreas, CORREA_PREMIO } = require('./precio');
+const datosEnvio = require('./datos-envio');
 
 const money = n => '$' + (n || 0).toLocaleString('es-CL');
 
@@ -684,9 +685,14 @@ function nombreParaSaludo(nombre) {
   return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
 }
 const hrefSeguro = url => String(url).replace(/&/g, '&amp;').replace(/"/g, '%22');
-function botonWhatsApp(telefono, mensaje, url = linkWhatsApp(telefono, mensaje)) {
-  return url ? `<p style="margin:14px 0 4px"><a href="${hrefSeguro(url)}" style="background:#25d366;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">💬 Escribirle por WhatsApp</a></p>` : '';
+function botonWhatsApp(telefono, mensaje, url = linkWhatsApp(telefono, mensaje), texto = 'Escribirle por WhatsApp') {
+  return url ? `<p style="margin:14px 0 4px"><a href="${hrefSeguro(url)}" style="background:#25d366;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">💬 ${texto}</a></p>` : '';
 }
+// Comprar con solo el teléfono (26-dic-2026, services/datos-envio.js): lo que todavía falta para despachar.
+// Solo los pedidos que se crearon así llevan clave; a los demás no les cambia nada.
+const porCompletar = pedido => (pedido?.claveDatos ? datosEnvio.faltantes(pedido) : []);
+// El correo del cliente o, si lo escribió mal, lo que puso: el dueño lo puede corregir.
+const correoVisible = (correo, pedido) => correo || (pedido?.correoMalEscrito ? pedido.correoMalEscrito + ' (mal escrito)' : '');
 // El teléfono en la tabla: tocarlo también abre el chat de WhatsApp.
 function telefonoConWhatsApp(telefono, mensaje, url = linkWhatsApp(telefono, mensaje)) {
   const texto = String(telefono || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -711,6 +717,7 @@ function botonStarken(pedido) {
 async function enviarPedidoNuevo(pedido) {
   const dir = pedido.shipping.address || {};
   const linkWa = linkWhatsAppPedido(pedido.customer?.phone, nombreParaSaludo(pedido.customer?.name));
+  const falta = porCompletar(pedido);
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #eee">
       ${filaColor(pedido)}
@@ -718,12 +725,13 @@ async function enviarPedidoNuevo(pedido) {
         <h2 style="margin:0;letter-spacing:2px">DEUS BAND — NUEVO PEDIDO</h2>
         <p style="margin:6px 0 0;color:#bbb;font-size:13px">Estado: PENDIENTE DE PAGO · ${pedido.method || 'MercadoPago'}</p>
       </div>
+      ${falta.length ? `<div style="background:#fff8e6;border-bottom:1px solid #f0d48a;color:#5c4400;padding:12px 24px;font-size:14px;line-height:1.5">📱 Va a pagar sin dejar su ${datosEnvio.describir(falta)}. Si paga, la tienda se lo pide sola y te llega otro correo con todo para despachar.</div>` : ''}
       <div style="padding:24px">
         <h3 style="margin:0 0 12px">Quien recibe</h3>
         <table style="width:100%;border-collapse:collapse;font-size:14px">
           <tr><td style="padding:6px 0;color:#888">Nombre</td><td style="text-align:right"><b>${pedido.customer?.name || '—'}</b></td></tr>
           <tr><td style="padding:6px 0;color:#888">RUT</td><td style="text-align:right"><b>${pedido.customer?.rut || '—'}</b></td></tr>
-          <tr><td style="padding:6px 0;color:#888">Correo</td><td style="text-align:right"><b>${pedido.customer?.email || '—'}</b></td></tr>
+          <tr><td style="padding:6px 0;color:#888">Correo</td><td style="text-align:right"><b>${correoVisible(pedido.customer?.email, pedido) || '—'}</b></td></tr>
           <tr><td style="padding:6px 0;color:#888">Teléfono</td><td style="text-align:right"><b>${telefonoConWhatsApp(pedido.customer?.phone, null, linkWa)}</b></td></tr>
         </table>
         ${botonWhatsApp(pedido.customer?.phone, null, linkWa)}
@@ -754,15 +762,17 @@ async function enviarPedidoNuevo(pedido) {
     </div>`;
   // Asunto único por pedido: si se repite el asunto, Gmail agrupa los correos en un solo hilo
   const refPedido = String(pedido.preference_id || Date.now()).slice(-6);
-  await enviarCorreo(`🛒 Nuevo pedido ${pedido.soloCorreas ? 'de correas solas (sin banda)' : 'DEUS Band'}${(!pedido.soloCorreas && (normalizarCorreas(pedido.correas).length || pedido.correaPremio)) ? ' + correas' : ''}${pedido.regaloTapones ? ' + 🎁 tapones' : ''} — ${pedido.customer?.name || dir.commune || 'sin nombre'} (${money(pedido.total)}) #${refPedido}`, html);
+  await enviarCorreo(`🛒 Nuevo pedido ${pedido.soloCorreas ? 'de correas solas (sin banda)' : 'DEUS Band'}${(!pedido.soloCorreas && (normalizarCorreas(pedido.correas).length || pedido.correaPremio)) ? ' + correas' : ''}${pedido.regaloTapones ? ' + 🎁 tapones' : ''} — ${pedido.customer?.name || dir.commune || pedido.customer?.phone || 'sin nombre'} (${money(pedido.total)}) #${refPedido}`, html);
 }
 
 // ── Correo: pago confirmado ──
 // pedido (opcional): trae los datos completos de despacho del comprador.
-async function enviarPagoConfirmado(payment, pedido) {
+// completos: el segundo correo de una compra que se pagó con solo el teléfono, cuando el cliente llenó lo que
+// faltaba (routes/datos.js).
+async function enviarPagoConfirmado(payment, pedido, { completos = false } = {}) {
   const c = pedido?.customer || {};
   const dir = pedido?.shipping?.address || {};
-  const correoCliente = c.email || payment.payer?.email || '—';
+  const correoCliente = correoVisible(c.email || payment.payer?.email, pedido) || '—';
   const fila = (label, val) => val
     ? `<tr><td style="padding:6px 0;color:#888">${label}</td><td style="text-align:right"><b>${val}</b></td></tr>`
     : '';
@@ -777,8 +787,17 @@ async function enviarPagoConfirmado(payment, pedido) {
   // El pedido se perdió (reinicio del servidor entre el Pagar y la
   // confirmación, ver services/pedidos-pasarela.js): la plata entró, pero no
   // hay dirección ni color. Se dice primero y con el correo para escribirle.
-  const faltanDatos = !pedido || !!pedido.sinDatosEnvio;
-  const avisoFaltan = faltanDatos ? `
+  const perdido = !pedido || !!pedido.sinDatosEnvio;
+  // Pagó con solo el teléfono: se dice qué falta y el WhatsApp va con el mensaje y el link ya escritos.
+  const falta = perdido ? [] : porCompletar(pedido);
+  const faltanDatos = perdido || falta.length > 0;
+  const pedirWa = falta.length ? datosEnvio.mensajeWhatsApp(pedido) : '';
+  const avisoFaltan = falta.length ? `
+      <div style="background:#fff8e6;border-bottom:3px solid #e0a800;color:#5c4400;padding:14px 24px;font-size:15px;line-height:1.5">
+        <b>📱 FALTA SU ${datosEnvio.describir(falta).toUpperCase()}</b><br>
+        Compró dejando solo su teléfono. La tienda ya se lo está pidiendo: si lo llena, te llega otro correo con todo para despachar. Si pasa un rato y no llega, escríbele con el botón: el mensaje va listo, con el link para completarlo.
+        ${botonWhatsApp(c.phone, pedirWa, undefined, 'Pedirle los datos')}
+      </div>` : perdido ? `
       <div style="background:#fff1f0;border-bottom:3px solid #d93025;color:#7a1712;padding:14px 24px;font-size:15px;line-height:1.5">
         <b>⚠️ FALTAN LOS DATOS DE ENVÍO</b><br>
         El pago entró, pero el pedido se perdió en un reinicio del servidor: no hay dirección, color ni teléfono.
@@ -786,9 +805,9 @@ async function enviarPagoConfirmado(payment, pedido) {
       </div>` : '';
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #eee">
-      ${faltanDatos ? avisoFaltan : filaColor(pedido)}
+      ${avisoFaltan}${perdido ? '' : filaColor(pedido)}
       <div style="background:#0a7d2c;color:#fff;padding:20px 24px">
-        <h2 style="margin:0">✅ PAGO CONFIRMADO — ${faltanDatos ? 'PEDIR DATOS DE ENVÍO' : 'DESPACHAR'}</h2>
+        <h2 style="margin:0">${completos && !faltanDatos ? '📦 LLEGARON SUS DATOS — DESPACHAR' : `✅ PAGO CONFIRMADO — ${faltanDatos ? 'PEDIR DATOS DE ENVÍO' : 'DESPACHAR'}`}</h2>
       </div>
       ${pedido?.regaloTapones ? '<div style="background:#fff4d6;border-bottom:2px solid #e0a800;color:#5c4400;padding:12px 24px;font-size:15px;font-weight:bold">🎁 REGALO: + TAPONES DE OÍDO GRATIS — INCLUIR EN EL PAQUETE</div>' : ''}
       ${incluir.length ? `<div style="background:#e8f1ff;border-bottom:2px solid #2f6fd6;color:#183a73;padding:12px 24px;font-size:15px;font-weight:bold">➕ INCLUIR EN EL PAQUETE: ${incluir.map(n => n.toUpperCase()).join(' + ')}</div>` : ''}
@@ -798,9 +817,9 @@ async function enviarPagoConfirmado(payment, pedido) {
           ${fila('Nombre', c.name)}
           ${fila('RUT', c.rut)}
           ${fila('Correo', correoCliente)}
-          ${c.phone ? fila('Teléfono', telefonoConWhatsApp(c.phone, mensajeWa)) : ''}
+          ${c.phone ? fila('Teléfono', telefonoConWhatsApp(c.phone, pedirWa || mensajeWa)) : ''}
         </table>
-        ${botonWhatsApp(c.phone, mensajeWa)}
+        ${falta.length ? '' : botonWhatsApp(c.phone, mensajeWa)}
 
         <h3 style="margin:20px 0 12px">Producto</h3>
         <table style="width:100%;border-collapse:collapse">
@@ -822,24 +841,25 @@ async function enviarPagoConfirmado(payment, pedido) {
           ${fila('Dirección', dir.address)}
           ${fila('Costo envío', (envioCosto === 0) ? 'GRATIS' : (envioCosto ? money(envioCosto) : ''))}
         </table>
-        ${botonStarken(pedido)}
+        ${falta.length ? '' : botonStarken(pedido)}
 
         <div style="margin-top:20px;padding-top:16px;border-top:2px solid #0a7d2c;display:flex;justify-content:space-between">
           <b style="font-size:16px">TOTAL PAGADO</b>
           <b style="font-size:16px">${money(payment.transaction_amount)}</b>
         </div>
         <p style="margin-top:14px;font-size:12px;color:#999">ID de pago: ${payment.id}${pedido?.method ? ' · ' + pedido.method : ''}</p>
-        <p style="margin-top:14px;color:#0a7d2c"><b>Pago aprobado — ya puedes coordinar el envío.</b></p>
+        <p style="margin-top:14px;color:#0a7d2c"><b>${falta.length ? 'Pago aprobado — espera sus datos para despachar.' : 'Pago aprobado — ya puedes coordinar el envío.'}</b></p>
       </div>
     </div>`;
   // Asunto único por pago para que Gmail no junte pagos distintos en un mismo hilo
   const refPago = String(payment.id || Date.now()).slice(-8);
-  const nombre = c.name ? ` — ${c.name}` : '';
-  await enviarCorreo(`${faltanDatos ? '⚠️ FALTAN DATOS DE ENVÍO · ' : ''}✅ Pago confirmado DEUS Band${incluir.length ? ' + ➕ CORREAS' : ''}${pedido?.regaloTapones ? ' + 🎁 TAPONES GRATIS' : ''}${nombre} (${money(payment.transaction_amount)}) #${refPago}`, html);
+  const nombre = c.name ? ` — ${c.name}` : (falta.length && c.phone ? ` — ${c.phone}` : '');
+  await enviarCorreo(`${faltanDatos ? '⚠️ FALTAN DATOS DE ENVÍO · ' : (completos ? '📦 Llegaron sus datos, a despachar · ' : '')}✅ Pago confirmado DEUS Band${incluir.length ? ' + ➕ CORREAS' : ''}${pedido?.regaloTapones ? ' + 🎁 TAPONES GRATIS' : ''}${nombre} (${money(payment.transaction_amount)}) #${refPago}`, html);
 }
 
 // ── Correo AL CLIENTE: su compra fue recibida ──
 // datos: { email, name, monto, id, color, carrier, address }
+// completar: el link para dejar lo que falta (compró con solo el teléfono); pide: qué falta, en palabras.
 async function enviarConfirmacionCliente(datos) {
   const email = (datos.email || '').trim();
   // Sin correo válido no hay a quién escribir (ej: Webpay no entrega el email del comprador)
@@ -847,7 +867,7 @@ async function enviarConfirmacionCliente(datos) {
     console.log('[email] Cliente sin correo válido, no se envía confirmación:', email || '(vacío)');
     return false;
   }
-  const nombre = (datos.name || '').trim().split(' ')[0] || 'Hola';
+  const nombre = (datos.name || '').trim().split(' ')[0]; // vacío si compró dejando solo su teléfono
   const dir = datos.address || {};
   const lugar = [dir.address, dir.commune, dir.region].filter(Boolean).join(', ');
   const correas = normalizarCorreas(datos.correas);
@@ -860,8 +880,12 @@ async function enviarConfirmacionCliente(datos) {
       <div style="padding:32px 28px;color:#222;font-size:15px;line-height:1.6">
         <div style="text-align:center;font-size:40px;margin-bottom:8px">✅</div>
         <h2 style="text-align:center;margin:0 0 20px;font-size:20px;color:#0a7d2c">¡Tu compra fue recibida!</h2>
-        <p>Hola <b>${nombre}</b>,</p>
-        <p>Recibimos tu compra correctamente y ya estamos preparando ${datos.soloCorreas ? 'tus <b>correas DEUS</b>' : 'tu <b>DEUS Band</b>' + (correas.length ? ' con tus <b>correas extra</b>' : '')}${datos.regaloTapones ? ' y tus <b>tapones de oído de regalo</b>' : ''}. <b>Pronto haremos tu envío</b>.</p>
+        <p>Hola${nombre ? ` <b>${nombre}</b>` : ''},</p>
+        <p>Recibimos tu compra correctamente y ${datos.completar ? 'en cuanto tengamos tus datos preparamos' : 'ya estamos preparando'} ${datos.soloCorreas ? 'tus <b>correas DEUS</b>' : 'tu <b>DEUS Band</b>' + (correas.length ? ' con tus <b>correas extra</b>' : '')}${datos.regaloTapones ? ' y tus <b>tapones de oído de regalo</b>' : ''}. <b>Pronto haremos tu envío</b>.</p>
+        ${datos.completar ? `<div style="margin:18px 0 0;background:#fff8e6;border:1px solid #f0d48a;border-radius:10px;padding:18px 16px;color:#5c4400;text-align:center">
+          <b style="font-size:16px">Solo falta tu ${datos.pide || 'dirección'} para enviártelo</b><br>Si ya lo completaste al terminar tu compra, no tienes que hacer nada.
+          <p style="margin:14px 0 0"><a href="${hrefSeguro(datos.completar)}" style="display:inline-block;background:#1b2837;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:bold;font-size:15px">Completar mis datos</a></p>
+        </div>` : ''}
         ${datos.faltanDatos ? `<div style="margin:18px 0 0;background:#fff8e6;border:1px solid #f0d48a;border-radius:10px;padding:14px 16px;color:#5c4400">
           <b>Para despacharte necesitamos confirmar tus datos.</b><br>Responde este correo con tu dirección (calle, número, comuna y región), tu teléfono y el color de tu DEUS Band. Apenas los tengamos, sale tu envío.
         </div>` : ''}
@@ -889,7 +913,8 @@ async function enviarConfirmacionCliente(datos) {
         DEUS Band · deusbrand.cl${datos.id ? ' · Pedido ' + String(datos.id).slice(-8) : ''}
       </div>
     </div>`;
-  const ok = await enviarCorreo(`✅ Recibimos tu compra — DEUS Band${datos.regaloTapones ? ' + tapones de oído gratis' : ''}`, html, null, email);
+  const ok = await enviarCorreo(datos.completar ? `📦 Falta tu ${datos.pide || 'dirección'} para enviarte tu ${datos.soloCorreas ? 'pedido' : 'DEUS Band'}`
+    : `✅ Recibimos tu compra — DEUS Band${datos.regaloTapones ? ' + tapones de oído gratis' : ''}`, html, null, email);
   console.log(ok ? '[email] Confirmación enviada al cliente: ' + email : '[email] No se pudo enviar confirmación al cliente: ' + email);
   return ok;
 }

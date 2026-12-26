@@ -43,4 +43,15 @@ function esUsable(email) {
 // el pago" lo manda a reintentar el mismo error hasta que se aburre y se va.
 const MENSAJE = 'Revisa tu correo: la pasarela de pago no lo acepta. ¿Escribiste bien la terminación (.com)?';
 
-module.exports = { TLD_IMPOSIBLES, normalizar, tieneForma, tldImposible, esUsable, MENSAJE };
+// ── Comprar sin dejar correo (26-dic-2026) ──
+// Flow no abre el pago sin un correo que le parezca válido. Si el cliente no dejó uno, o lo escribió mal, va
+// uno de la tienda: la compra pasa y lo que falta se pide después de pagar (services/datos-envio.js). Son dos
+// por si Flow no acepta el primero (rechaza dominios donde no llegan correos): el segundo es el Gmail del
+// dueño con «+compras», que llega a su misma bandeja. No son de ningún cliente: delCliente() los descarta,
+// para que nunca se guarden ni se les escriba.
+const gmailDelDueno = [process.env.GMAIL_USER, process.env.MAIL_TO].map(normalizar).find(e => /@gmail\.com$/.test(e));
+const RESPALDOS = [process.env.CORREO_SIN_CORREO || 'compras@deusbrand.cl', gmailDelDueno && gmailDelDueno.replace(/(\+[^@]*)?@/, '+compras@')]
+  .map(normalizar).filter(esUsable);
+const delCliente = (...lista) => lista.map(normalizar).find(e => esUsable(e) && !RESPALDOS.includes(e)) || '';
+
+module.exports = { TLD_IMPOSIBLES, normalizar, tieneForma, tldImposible, esUsable, MENSAJE, RESPALDOS, delCliente };

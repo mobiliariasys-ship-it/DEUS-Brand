@@ -68,7 +68,8 @@ const ETIQUETAS = {
   'accion:mas-resenas': 'Tocó "Ver más reseñas"',
   'disp:movil': 'Móvil', 'disp:desktop': 'Escritorio'
 };
-const ORDEN_CHECKOUT = ['co:1abrio', 'co:2datos', 'co:3envio', 'co:4pago', 'co:45redir', 'co:5pago'];
+// Sin «Calculó el envío»: desde el 26-dic-2026 se paga con solo el teléfono y la dirección se pide después.
+const ORDEN_CHECKOUT = ['co:1abrio', 'co:2datos', 'co:4pago', 'co:45redir', 'co:5pago'];
 function etiqueta(k) {
   return ETIQUETAS[k] || k.replace(/^(accion|hito|co|disp|fuente):/, '').replace(/[_-]+/g, ' ');
 }
@@ -255,7 +256,7 @@ function armarResumen({ snap, utilidad, personas, ruleta, campañas, stock, stoc
   const cpd = s.conductaPorDia || {};
   const co7 = sumarDias(cpd, ult7, 'co:'), coPrev = sumarDias(cpd, prev7, 'co:');
   resumen.checkout = {
-    pasos: 'Abrió el checkout → Empezó a llenar datos → Calculó el envío → Apretó pagar → Llegó a la pasarela → Pagó',
+    pasos: 'Abrió el checkout → Empezó a llenar datos → Apretó pagar → Llegó a la pasarela → Pagó (desde el 26-dic-2026 para pagar basta el teléfono; nombre y dirección se piden después de pagar)',
     ultimos7DiasCompletos: conEtiquetas(co7, ORDEN_CHECKOUT),
     los7Anteriores: conEtiquetas(coPrev, ORDEN_CHECKOUT)
   };
