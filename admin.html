@@ -1278,6 +1278,16 @@
       <div id="proy-cuerpo" aria-live="polite"><p class="hint">Calculando la proyección…</p></div>
     </section>
 
+    <!-- La tienda aprende (pedido del dueño, 26-dic-2026: «que la página completa se arme un sistema de
+         aprendizaje de optimización para ventas en conjunto con los datos del dashboard»). Mismo motor que
+         la ruleta y los correos, pero decide con ventas (services/ruleta-pruebas.js, familia «tienda»). -->
+    <section id="sec-tienda">
+      <div class="sec-h"><h2>🛒 La tienda aprende</h2><span class="pill" id="ti-aprende-nota" style="display:none"></span></div>
+      <div id="ti-aprende-pruebas"></div>
+      <div class="ru-gen-nota">Cada persona ve siempre la misma versión. Gana la que vende más bandas (una compra de solo correas no cuenta): con 95% de seguridad tres días seguidos y un mínimo de ventas queda para todos. Las de la página demoran de uno a dos meses; la del checkout, unos tres, porque corre solo en Android (en iPhone el teclado no se abre solo). Antes de eso, la que va ganando puede cambiar.</div>
+      <div class="empty" id="ti-aprende-empty" style="display:none">Las cuentas aparecen con las primeras visitas.</div>
+    </section>
+
     <!-- Filtro de periodo: aplica a la conducta y las ventas del periodo (el checkout tiene el suyo).
          Sirve para medir si un cambio funcionó, comparando con el acumulado. -->
     <div class="rango-bar">
@@ -4635,20 +4645,22 @@
     cont.innerHTML = pruebas.map(function(p){
       var arr = p.estado === 'arrancando';
       var mejor = p.ganador ? p.ganador.version : (!arr && p.lider ? p.lider.version : null);
-      var max = Math.max.apply(null, (p.versiones || []).map(function(v){ return v.correosPor100 || 0; }).concat([0.0001]));
+      // Lo que decide: correos o clics por cada 100; en la tienda, ventas.
+      var tasa = function(v){ return o.ventas ? v.ventasPor100 : v.correosPor100; };
+      var max = Math.max.apply(null, (p.versiones || []).map(function(v){ return tasa(v) || 0; }).concat([0.0001]));
       var filas = (p.versiones || []).map(function(v){
         var top = v.version === mejor;
         var marca = v.frenada ? '<span class="ru-ap-tag fr">🛑 vende menos</span>' : top ? '<span class="ru-ap-tag">' + (p.ganador ? '✓ ganó' : '✓ va ganando') + '</span>' : '';
-        var det = num0(v.n) + ' ' + o.quien + ' · ' + num0(v.correos) + ' ' + o.exito + ' · ' + num0(v.ventas) + (v.ventas === 1 ? ' venta' : ' ventas') +
+        var det = num0(v.n) + ' ' + o.quien + ' · ' + num0(v.correos) + ' ' + (p.paso ? esc(p.paso) : o.exito) + ' · ' + num0(v.ventas) + (v.ventas === 1 ? ' venta' : ' ventas') +
           (p.ganador ? '' : ' · recibe hoy ' + fmtPct((v.reparto || 0) * 100, 0) + ' ' + o.reparto + (arr || v.frenada ? '' : ' · ' + pct0(v.probMejor) + ' de ser la mejor'));
         return '<div class="ru-ap-v' + (top ? ' top' : '') + (v.frenada ? ' fr' : '') + '"><div class="ru-ap-v1"><b>' + esc(v.corto) + '</b>' + marca +
-          '<span class="ru-ap-num">' + coma(v.correosPor100) + ' <small>' + o.unidad + '</small></span></div>' +
-          '<div class="ru-ap-barra"><i style="width:' + Math.round((v.correosPor100 || 0) / max * 100) + '%"></i></div>' +
+          '<span class="ru-ap-num">' + coma(tasa(v)) + ' <small>' + o.unidad + '</small></span></div>' +
+          '<div class="ru-ap-barra"><i style="width:' + Math.round((tasa(v) || 0) / max * 100) + '%"></i></div>' +
           '<div class="ru-ap-v2">' + det + '</div></div>';
       }).join('');
       return '<div class="ru-ap"><div class="ru-ap-h">' + esc(p.nombre) + ' <span class="ru-ap-est ' + esc(p.estado) + '">' + esc(RU_AP_ESTADO[p.estado] || p.estado) + '</span></div>' +
         '<div class="ru-ap-mide">Se mide en ' + esc(p.mide) + '</div>' +
-        '<div class="ru-mejor">' + esc(p.texto) + '</div>' + filas + '</div>';
+        '<div class="ru-mejor">' + esc(p.texto) + (p.impacto ? ' ' + esc(p.impacto.texto) : '') + '</div>' + filas + '</div>';
     }).join('');
   }
   function pintarRuleta(){
@@ -4679,6 +4691,7 @@
     pintarCorreosRuleta();
     pintarRuletaAprende(ruleta.pruebas);
     pintarRuletaAprende(ruleta.pruebasCorreos, { id: 'co-aprende', unidad: 'clics/100', quien: 'enviados', exito: 'clics', reparto: 'de los envíos' });
+    pintarRuletaAprende(ruleta.pruebasTienda, { id: 'ti-aprende', unidad: 'ventas/100', quien: 'personas', ventas: true, reparto: 'de las visitas' });
     // Tarjeta de arriba: correos de hoy y su variación contra ayer a esta hora.
     var ch = correosHoyVsAyer(pers), vC = document.getElementById('s-correos-hoy'), mC = document.getElementById('s-correos-hoy-m');
     correosHoyN = ch.hoy;
@@ -7544,7 +7557,7 @@
     var nav=navUso(), o={};
     for(var id in nav){ var b=nav[id], ico=b.querySelector('.ico'), txt=b.textContent.replace(ico?ico.textContent:'','').replace(/\s+/g,' ').trim().slice(0,30); if(txt) o[id]=txt; }
     o.mas='Más';
-    o['sec-proy']='Proyección';
+    o['sec-proy']='Proyección'; o['sec-tienda']='La tienda aprende';
     return o;
   }
   function navUso(){
@@ -7746,7 +7759,7 @@
     Array.prototype.forEach.call(main.children, function(el){
       if (el.hasAttribute('data-pest') || el.tagName === 'HEADER' || el.id === 'alertas' || el.id === 'atajos' || el.classList.contains('vm-fondo')) return;
       var p = 'mas';
-      if (el.id === 'alertas-hoy' || el.id === 'sec-proy' || el.classList.contains('bento') || el.classList.contains('rango-bar')) p = 'hoy';
+      if (el.id === 'alertas-hoy' || el.id === 'sec-proy' || el.id === 'sec-tienda' || el.classList.contains('bento') || el.classList.contains('rango-bar')) p = 'hoy';
       else if (PEST_DE[el.id]) p = PEST_DE[el.id];
       else if (el.classList.contains('grupo-h')) { var sig = el.nextElementSibling; while (sig && !sig.id) sig = sig.nextElementSibling; p = (sig && PEST_DE[sig.id]) || 'mas'; }
       el.setAttribute('data-pest', p);

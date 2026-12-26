@@ -115,15 +115,57 @@ const PRUEBAS = {
     versiones: { a: 'El asunto de antes («Último aviso: tu descuento … vence»)', b: 'Prueba social: +1.000 en Chile', c: 'Último aviso con el precio final', d: 'Batería de 20 días' },
     cortos: { a: 'A (antes)', b: 'B (+1.000 en Chile)', c: 'C (precio final)', d: 'D (20 días de batería)' },
   },
+  // ── La tienda aprende (pedido del dueño, 26-dic-2026: «que la página completa se arme un sistema
+  // de aprendizaje de optimización para ventas en conjunto con los datos del dashboard»). Todas a la
+  // vez: cada persona ve su versión de cada una, y como se sortean por separado no se estorban. Acá
+  // el éxito son las VENTAS de bandas: «n» = quienes entraron, «correos» = los que dieron el paso
+  // siguiente (def.paso, que solo se muestra) y ventas = sus compras. Una compra de solo correas no
+  // cuenta (pedido del dueño; lo cuida PRUEBAS_T en index.html). a = la página como estaba. Pocas
+  // versiones por prueba a propósito: con ~8 ventas al día, cuatro no se deciden ni en dos meses.
+  // Los mínimos salen de simular el motor con el tráfico de diciembre (26-dic-2026): con ellos quedó
+  // una versión peor en 0 a 2% de los casos. Para una prueba nueva: acá y en PRUEBAS_T de index.html.
+  // Las dos primeras las pidió el dueño como ejemplo («cuál es mejor que esté a la izquierda, el $0
+  // o los 20 días de batería»; «el únete a más de 1.000 usuarios quizás podría quedar mejor arriba
+  // de lo de batería y suscripción, abajo del botón de comprar»). Entra quien baja hasta ahí.
+  orden: {
+    familia: 'tienda', exito: 'ventas', paso: 'abren el checkout',
+    nombre: 'Qué va a la izquierda: 20 días o $0',
+    prefijo: 'to1', mide: 'ventas por cada 100 que bajan hasta ahí', quienes: 'personas que bajaron hasta ahí',
+    arranque: 200, decidir: 1500, ventasMin: 100,
+    versiones: { a: '20 días de batería a la izquierda (como estaba)', b: 'Suscripción $0 a la izquierda' },
+    cortos: { a: 'A (20 días primero)', b: 'B ($0 primero)' },
+  },
+  usuarios: {
+    familia: 'tienda', exito: 'ventas', paso: 'abren el checkout',
+    nombre: 'Dónde va «Únete a +1.000 usuarios»',
+    prefijo: 'tu1', mide: 'ventas por cada 100 que bajan hasta ahí', quienes: 'personas que bajaron hasta ahí',
+    arranque: 200, decidir: 1500, ventasMin: 100,
+    versiones: { a: 'Al final, bajo la app (como estaba)', b: 'Justo bajo la compra, arriba de batería y suscripción' },
+    cortos: { a: 'A (al final)', b: 'B (bajo la compra)' },
+  },
+  // Solo en Android: en iPhone el teclado no se abre solo (Apple lo permite solo dentro del mismo
+  // toque) y ya se ve primero el resumen, así que las dos versiones serían iguales. Son ~13
+  // checkouts al día: por eso sus mínimos son más bajos y demora unos tres meses.
+  datos: {
+    familia: 'tienda', exito: 'ventas', paso: 'escriben sus datos',
+    nombre: 'Cómo parte el checkout (solo Android)',
+    prefijo: 'td1', mide: 'ventas por cada 100 que abren el checkout en Android', quienes: 'personas en Android que abrieron el checkout',
+    arranque: 60, decidir: 200, ventasMin: 40,
+    versiones: { a: 'Se abre el teclado en el nombre (como estaba)', b: 'Sin teclado: se ve primero el resumen de la compra' },
+    cortos: { a: 'A (con teclado)', b: 'B (resumen primero)' },
+  },
 };
-// Familias: «ruleta» (las dos de la página) y «correos» (las de los correos de la ruleta).
+// Familias: «ruleta» (las dos de la página), «correos» (las de los correos de la ruleta) y
+// «tienda» (las de la página de la tienda, que deciden con ventas).
 const familiaDe = k => PRUEBAS[k].familia || 'ruleta';
+// Lo que cuenta como éxito para decidir: ventas en las de la tienda; en las demás, correos o clics.
+const exitosDe = (k, x) => (PRUEBAS[k].exito === 'ventas' ? x.ventas : x.correos);
 
 const EVENTO = new RegExp('^accion:(' + Object.keys(PRUEBAS).map(k => PRUEBAS[k].prefijo).join('|') + ')-([a-z])(?:-(giro|cli))?$');
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };
-const por100 = (x, n) => (n > 0 ? Math.round(1000 * x / n) / 10 : null);
+const por100 = (x, n, dec = 1) => (n > 0 ? Math.round(100 * x / n * 10 ** dec) / 10 ** dec : null);
 const coma = x => (x == null ? '—' : String(x).replace('.', ','));
 // Nunca dice 100%: con datos reales siempre queda algo de duda.
 const pct = x => Math.min(99, Math.round(100 * x)) + '%';
@@ -276,9 +318,9 @@ function frenadasDe(t, semilla) {
 }
 
 // Probabilidad de ser la mejor entre las que pueden ganar (las frenadas quedan en 0).
-function probEntreLibres(versiones, t, frenadas, semilla) {
+function probEntreLibres(versiones, t, frenadas, semilla, k) {
   const libres = versiones.filter(v => !frenadas[v]);
-  const pm = probMejor(libres.map(v => ({ v, exitos: t[v].correos, n: t[v].n })), semilla);
+  const pm = probMejor(libres.map(v => ({ v, exitos: k ? exitosDe(k, t[v]) : t[v].correos, n: t[v].n })), semilla);
   for (const v of versiones) if (!(v in pm)) pm[v] = 0;
   return pm;
 }
@@ -294,8 +336,9 @@ function evaluar(st, hoy) {
     if (ult && ult.fecha === hoy) continue;
     const t = totales(st, k, hoy);
     const semilla = semillaDe(k + hoy);
-    const frenadas = frenadasDe(t, semilla);
-    const pm = probEntreLibres(versiones, t, frenadas, semilla);
+    // Las de la tienda ya deciden con ventas: no necesitan freno.
+    const frenadas = def.exito === 'ventas' ? {} : frenadasDe(t, semilla);
+    const pm = probEntreLibres(versiones, t, frenadas, semilla, k);
     const minN = Math.min(...versiones.map(v => t[v].n));
     const arrancando = minN < def.arranque;
     const pesos = arrancando ? pesosParejos(versiones) : pesosDe(versiones, pm, frenadas);
@@ -307,7 +350,8 @@ function evaluar(st, hoy) {
     while (p.evaluaciones.length > EVALUACIONES_GUARDADAS) p.evaluaciones.shift();
     // ¿Ganó? La misma, con 95% o más, en las últimas tres cuentas, y con datos suficientes.
     const ultimas = p.evaluaciones.slice(-DIAS_SEGUIDOS);
-    if (!arrancando && minN >= def.decidir && ultimas.length === DIAS_SEGUIDOS &&
+    const ventas = versiones.reduce((s, v) => s + t[v].ventas, 0);
+    if (!arrancando && minN >= def.decidir && ventas >= (def.ventasMin || 0) && ultimas.length === DIAS_SEGUIDOS &&
         ultimas.every(e => e.lider === lider && e.seguridad >= SEGURIDAD && !e.arrancando)) {
       p.ganador = { version: lider, fecha: hoy, seguridad: pm[lider] };
     }
@@ -329,7 +373,7 @@ function configDe(st) {
 
 // Para el panel y la IA DEUS: cada prueba con sus versiones, lo que va juntando (con hoy), el
 // reparto de hoy, cuál va ganando y en palabras.
-function resumenDe(st, hoy, familia = 'ruleta') {
+function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
   const pruebas = Object.keys(PRUEBAS).filter(k => familiaDe(k) === familia).map(k => {
     const def = PRUEBAS[k], p = st.pruebas[k], versiones = Object.keys(def.versiones);
     const t = totales(st, k, null);
@@ -338,39 +382,54 @@ function resumenDe(st, hoy, familia = 'ruleta') {
     // La probabilidad de ser la mejor con todo lo de hoy incluido (la del reparto usa hasta ayer),
     // entre las que pueden ganar.
     const frenadas = (ult && ult.frenadas) || {};
-    const pm = probEntreLibres(versiones, t, frenadas, semillaDe('ahora' + k + hoy));
+    const pm = probEntreLibres(versiones, t, frenadas, semillaDe('ahora' + k + hoy), k);
     const minN = Math.min(...versiones.map(v => t[v].n));
     const estado = p.ganador ? 'decidida' : minN < def.arranque ? 'arrancando' : 'aprendiendo';
     const lista = versiones.map(v => ({
       version: v, nombre: def.versiones[v], corto: def.cortos[v],
       n: t[v].n, correos: t[v].correos, correosPor100: por100(t[v].correos, t[v].n),
       ...(def.exito === 'clics' ? { enviados: t[v].n, clics: t[v].correos, clicsPor100: por100(t[v].correos, t[v].n) } : {}),
-      ventas: t[v].ventas, ventasPor100: por100(t[v].ventas, t[v].n),
+      ...(def.exito === 'ventas' ? { visitantes: t[v].n, pasos: t[v].correos, pasosPor100: por100(t[v].correos, t[v].n) } : {}),
+      // En la tienda van con dos decimales: ahí se compara 1,27 con 1,41.
+      ventas: t[v].ventas, ventasPor100: por100(t[v].ventas, t[v].n, def.exito === 'ventas' ? 2 : 1),
       probMejor: pm[v], reparto: pesos[v] || 0, frenada: !!frenadas[v],
     }));
     const libres = versiones.filter(v => !frenadas[v]);
     const lider = libres.reduce((m, v) => (pm[v] > pm[m] ? v : m), libres[0]);
     const L = lista.find(x => x.version === lider), A = lista.find(x => x.version === 'a');
+    // La tasa que decide: ventas en las de la tienda, correos o clics en las demás.
+    const tasa = x => (def.exito === 'ventas' ? x.ventasPor100 : x.correosPor100);
     let texto;
     if (p.ganador) {
       texto = `Ganó ${def.cortos[p.ganador.version]} el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora la ven todos (${def.versiones[p.ganador.version]}).`;
     } else if (estado === 'arrancando') {
       texto = `Arrancó el ${fechaCorta(p.inicio)}. Reparte parejo hasta que cada versión tenga ${def.arranque} ${def.quienes} (la que menos lleva va en ${minN}).`;
     } else if (lider === 'a') {
-      texto = `Por ahora gana la de antes: ${coma(A.correosPor100)} ${def.mide}. Seguridad: ${pct(pm.a)} (para quedar hace falta ${pct(SEGURIDAD)} tres días seguidos).`;
+      texto = `Por ahora gana la de antes: ${coma(tasa(A))} ${def.mide}. Seguridad: ${pct(pm.a)} (para quedar hace falta ${pct(SEGURIDAD)} tres días seguidos).`;
     } else {
-      texto = `Va ganando ${def.cortos[lider]}: ${coma(L.correosPor100)} ${def.mide}, contra ${coma(A.correosPor100)} de la de antes. Seguridad: ${pct(pm[lider])} (para quedar hace falta ${pct(SEGURIDAD)} tres días seguidos).`;
+      texto = `Va ganando ${def.cortos[lider]}: ${coma(tasa(L))} ${def.mide}, contra ${coma(tasa(A))} de la de antes. Seguridad: ${pct(pm[lider])} (para quedar hace falta ${pct(SEGURIDAD)} tres días seguidos).`;
     }
     const fr = versiones.filter(v => frenadas[v]);
     if (fr.length) texto += ' Frenada' + (fr.length > 1 ? 's' : '') + ' por dejar menos ventas: ' + fr.map(v => def.cortos[v]).join(', ') + '.';
     return {
       clave: k, familia: familiaDe(k), nombre: def.nombre, mide: def.mide, quienes: def.quienes, inicio: p.inicio, estado, texto,
+      ...(def.paso ? { paso: def.paso } : {}),
       ganador: p.ganador ? { ...p.ganador, nombre: def.versiones[p.ganador.version] } : null,
       lider: { version: lider, nombre: def.versiones[lider], seguridad: pm[lider] },
       versiones: lista,
       historial: p.evaluaciones.slice(-14).map(e => ({ fecha: e.fecha, reparto: e.pesos, lider: e.lider, seguridad: e.seguridad })),
     };
   });
+  if (familia === 'tienda') {
+    return {
+      ok: true,
+      explicacion: 'La tienda aprende sola (pedido del dueño, 26-dic-2026): ' + pruebas.length + ' pruebas a la vez en la página y el checkout. Cada persona ve siempre la misma versión de cada una y decide la VENTA de bandas (una compra de solo correas no cuenta). ' +
+        'Cada día la que va ganando recibe más visitas (ninguna baja de 10%) y queda para todos con 95% de seguridad tres días seguidos y un mínimo de personas y de ventas. ' +
+        'Con ~8 ventas al día, las de la página demoran de uno a dos meses. La del checkout corre solo en Android (en iPhone el teclado no se abre solo y las dos versiones serían iguales) y demora unos tres meses. ' +
+        'Antes de eso el líder puede cambiar y no hay que sacar conclusiones. Si dos versiones venden lo mismo, puede quedar cualquiera de las dos. A = la página como estaba.',
+      pruebas: pruebas.map(x => impactoDe(x, contexto, Object.keys(st.pruebas[x.clave].dias).length)),
+    };
+  }
   if (familia === 'correos') {
     return {
       ok: true,
@@ -387,6 +446,26 @@ function resumenDe(st, hoy, familia = 'ruleta') {
       'Si una deja claramente menos ventas que la de antes, no gana. «Seguridad» = probabilidad de que sea la mejor con lo juntado hasta ahora.',
     pruebas,
   };
+}
+
+// Con lo que deja una venta en el panel (antes de publicidad): cuánto más dejaría al mes la que va
+// ganando si la vieran todos los que pasan por esa prueba. Con pocas ventas, buena parte de la
+// diferencia es suerte: se achica según cuánto se sabe (como si lo normal fuera que un cambio así
+// mueva las ventas ±15%). Solo con 80% de seguridad, 60 ventas y una semana: antes es ruido.
+const MUEVE_NORMAL = 0.15;
+function impactoDe(x, contexto, dias) {
+  const utilidad = contexto && contexto.utilidadPorVenta;
+  const L = x.versiones.find(v => v.version === (x.ganador ? x.ganador.version : x.lider.version));
+  const A = x.versiones.find(v => v.version === 'a');
+  const n = x.versiones.reduce((s, v) => s + v.n, 0), ventas = x.versiones.reduce((s, v) => s + v.ventas, 0);
+  if (!(utilidad > 0) || !(dias >= 7) || L.version === 'a' || !L.n || !A.n || ventas < 60 || !(L.probMejor >= 0.8)) return x;
+  const tasa = (L.ventas + A.ventas) / (L.n + A.n);
+  const normal = (MUEVE_NORMAL * tasa) ** 2, suerte = tasa * (1 - tasa) * (1 / L.n + 1 / A.n);
+  const extra = Math.round((L.ventas / L.n - A.ventas / A.n) * normal / (normal + suerte) * n / dias * 30);
+  if (extra <= 0) return x;
+  const plata = Math.round(extra * utilidad / 1000) * 1000;
+  return { ...x, impacto: { ventasMes: extra, utilidadMes: plata,
+    texto: `Si ${L.corto} la vieran todos: unas ${extra} ventas más al mes (~$${plata.toLocaleString('es-CL')} de utilidad antes de publicidad). Es un cálculo prudente: descuenta lo que puede ser suerte.` } };
 }
 
 // Guarda a los 5 s del último cambio (no en cada evento): si el servidor se reinicia, se pierden
@@ -446,11 +525,11 @@ function servicio({ load, save, hoy = hoyChile, esperaGuardarMs = 5000 } = {}) {
     return st;
   }
   async function config() { return configDe(await alDia()); }
-  async function resumen(familia) { return resumenDe(await alDia(), hoy(), familia); }
+  async function resumen(familia, contexto) { return resumenDe(await alDia(), hoy(), familia, contexto); }
   return { leer, anotarEvento, anotarVenta, config, resumen, guardarYa };
 }
 
 module.exports = {
-  PRUEBAS, PISO, SEGURIDAD, DIAS_SEGUIDOS, ARCHIVO, familiaDe,
+  PRUEBAS, PISO, SEGURIDAD, DIAS_SEGUIDOS, ARCHIVO, familiaDe, impactoDe,
   leerEvento, esEvento, probMejor, probPeor, pesosDe, evaluar, configDe, resumenDe, totales, normalizar, vacio, servicio,
 };

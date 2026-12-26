@@ -164,6 +164,22 @@ principio, el premio o el precio final temprano, la vista previa sigue al asunto
 solo promesas reales de la tienda. Cómo van: `curl -sS https://deusbrand.cl/admin/metricas/correos-aprenden`.
 Para un gancho nuevo, agrégalo en `GANCHOS` y en las `versiones` de su prueba.
 
+La tienda también aprende (pedido del dueño del 26-dic-2026: «que la página completa se arme un sistema
+de aprendizaje de optimización para ventas en conjunto con los datos del dashboard»; tarjeta «🛒 La tienda
+aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, familia «tienda» en
+`services/ruleta-pruebas.js`, pero decide con VENTAS de bandas (una compra de solo correas no cuenta):
+**orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0), **usuarios** (dónde va
+«Únete a +1.000 usuarios») y **datos** (si el checkout parte abriendo el teclado o con el resumen; solo
+Android, porque en iPhone el teclado no se abre solo). Las de la página demoran de uno a dos meses; la del
+checkout, unos tres. El dueño quiere que evalúe más opciones de este tipo (orden y lugar de lo que ya está
+en la página), pero descartó probar el texto del botón de compra (lo quiere blanco y con «Comprar ahora»)
+y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones
+por prueba. Antes de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
+`curl -sS https://deusbrand.cl/admin/metricas/tienda-aprende`. Para ver una versión sin que cuente:
+`/?tienda=orden:b,usuarios:b`. Prueba nueva: en `PRUEBAS` del servicio y en `PRUEBAS_T` de `index.html`. Al leer el
+embudo, ojo: 6 de cada 10 checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta,
+que lo abre solo.
+
 Nunca imprimas ni repitas la clave. Detalle en DEPLOY.md.
 
 ## Píxel de Meta: cada evento sale del navegador Y del servidor

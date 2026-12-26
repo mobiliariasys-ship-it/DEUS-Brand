@@ -364,10 +364,10 @@ app.post('/crear-preferencia', async (req, res) => {
         shipping_address: shippingAddress,
         // Acciones de la sesión → para atribuir la compra a la conducta aunque
         // se confirme por webhook (el cliente no vuelve a success.html).
-        acciones_sesion: Array.isArray(acciones) ? acciones.join(',').slice(0, 500) : '',
+        acciones_sesion: Array.isArray(acciones) ? sinMarcasDePrueba(acciones).join(',').slice(0, 500) : '',
         // Las marcas de las pruebas de la ruleta, aparte: en la lista de arriba, cortada a 500
         // letras, pueden quedar fuera (services/ruleta-pruebas.js).
-        pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(pruebasRuleta_.esEvento).join(',').slice(0, 200) : '',
+        pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(pruebasRuleta_.esEvento).join(',').slice(0, 400) : '',
         // Datos del navegador del cliente para la Conversions API de Meta.
         // El webhook los lee de aquí (ahí la IP sería la de MercadoPago, no la del cliente).
         client_ip: (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.ip || '',
@@ -665,10 +665,17 @@ app.get('/admin/ruleta', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const s = ruleta_.servicio();
   let pruebas = null;
-  let pruebasCorreos = null;
-  try { pruebas = await pruebasRuleta.resumen(); pruebasCorreos = await pruebasRuleta.resumen('correos'); } catch (e) { console.error('[ruleta-pruebas] resumen:', e.message); }
-  res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo(), pruebas, pruebasCorreos });
+  let pruebasCorreos = null, pruebasTienda = null;
+  try { pruebas = await pruebasRuleta.resumen(); pruebasCorreos = await pruebasRuleta.resumen('correos'); pruebasTienda = await tiendaAprende(); } catch (e) { console.error('[ruleta-pruebas] resumen:', e.message); }
+  res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo(), pruebas, pruebasCorreos, pruebasTienda });
 });
+// La tienda aprende (26-dic-2026), con los datos del panel: lo que deja una venta de la web en los
+// últimos 30 días antes de publicidad, para decir cuánto más dejaría la versión que va ganando.
+function tiendaAprende() {
+  const t = (metrics.snapshot().ventas30 || []).reduce((x, d) => ({ n: x.n + d.ventas - (d.ventasML || 0), monto: x.monto + d.monto - (d.montoML || 0) }), { n: 0, monto: 0 });
+  const utilidadPorVenta = t.n > 0 ? Math.round(t.monto / t.n * (1 - utilidad_.TASA_PASARELA) - utilidad_.COSTO_BANDA - utilidad_.COSTO_ENVIO) : 0;
+  return pruebasRuleta.resumen('tienda', { utilidadPorVenta });
+}
 
 // El reparto de las pruebas de la ruleta para la página (sin cuentas): qué versión le toca a cada
 // visitante nuevo y, si ya hay, la que ganó (services/ruleta-pruebas.js).
@@ -1945,6 +1952,7 @@ const asistente = asistente_.crearAsistente({
   // Las pruebas de la ruleta que se ajustan solas (tarjeta «🎯 La ruleta aprende», 23-dic-2026).
   pruebasRuleta: () => pruebasRuleta.resumen(),
   correosAprenden: () => pruebasRuleta.resumen('correos'),
+  tiendaAprende: () => tiendaAprende(),
   // Las de la tarea (Higgsfield) o las fotos de sus anuncios en Meta, que baja
   // el servidor (distintas cada hora en «meta_otras»).
   verImagenes: (cuales, cantidad) => /^meta_/.test(cuales)
@@ -2441,6 +2449,14 @@ app.get('/admin/metricas/correos-aprenden', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try { res.json(await pruebasRuleta.resumen('correos')); }
   catch (e) { res.status(500).json({ error: 'No se pudieron leer las pruebas de los correos: ' + e.message }); }
+});
+
+// La tienda aprende (26-dic-2026): las pruebas de la página y del checkout, que deciden con ventas
+// (solo cuentas; services/ruleta-pruebas.js, familia «tienda»).
+app.get('/admin/metricas/tienda-aprende', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await tiendaAprende()); }
+  catch (e) { res.status(500).json({ error: 'No se pudieron leer las pruebas de la tienda: ' + e.message }); }
 });
 
 app.get('/admin/metricas/proyeccion', async (req, res) => {

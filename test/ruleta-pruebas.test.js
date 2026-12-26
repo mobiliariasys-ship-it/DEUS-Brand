@@ -155,13 +155,13 @@ test('servidor: rutas, eventos aparte de la conducta y ventas por los dos camino
   // Solo lectura con la clave de métricas, y en /admin/ruleta para el panel.
   const i = SERVER.indexOf("app.get('/admin/metricas/ruleta-pruebas'");
   assert.ok(i > 0 && SERVER.slice(i, i + 200).includes('if (!claveMetricasOk(req, res)) return;'));
-  assert.ok(SERVER.includes("try { pruebas = await pruebasRuleta.resumen(); pruebasCorreos = await pruebasRuleta.resumen('correos'); }"));
+  assert.ok(SERVER.includes("try { pruebas = await pruebasRuleta.resumen(); pruebasCorreos = await pruebasRuleta.resumen('correos'); pruebasTienda = await tiendaAprende(); }"));
   // Sus eventos no gastan claves de la conducta ni van al recorrido de la visita.
   assert.match(SERVER, /if \(pruebasRuleta_\.esEvento\(req\.body\?\.ev\)\) \{\n\s+pruebasRuleta\.anotarEvento\(req\.body\?\.ev, !!req\.body\?\.esOwner\)[^\n]*\n\s+return res\.sendStatus\(204\);\n\s+\}\n\s+metrics\.registrarEvento/);
   // Ventas: success.html y el aviso de Mercado Pago (las marcas viajan aparte en la metadata).
   assert.ok(SERVER.includes('metrics.registrarConversion(sinMarcasDePrueba(req.body?.acciones), req.body?.orden, !!req.body?.esOwner);'));
   assert.ok(SERVER.includes('pruebasRuleta.anotarVenta(req.body?.acciones, req.body?.orden, !!req.body?.esOwner)'));
-  assert.ok(SERVER.includes("pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(pruebasRuleta_.esEvento).join(',').slice(0, 200) : '',"));
+  assert.ok(SERVER.includes("pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(pruebasRuleta_.esEvento).join(',').slice(0, 400) : '',"));
   assert.ok(SERVER.includes("pruebasRuleta.anotarVenta(accionesMP.concat((meta.pruebas_ruleta || '').split(',').filter(Boolean)), info.id, false)"));
   // Netlify ya pasa /ruleta/* y /track/* al servidor.
   const netlify = leer('netlify.toml');
@@ -176,7 +176,7 @@ function tienda({ guardado = null, conf = null, otro = true, sesion = {} } = {})
   const ls = guardado ? { 'deus-ruleta-prueba': JSON.stringify(guardado) } : {};
   const ss = Object.assign({}, sesion), enviados = [], pedidos = [];
   const ctx = vm.createContext({
-    ls, ss, enviados, pedidos, base: '', OTRO_LANZAMIENTO: otro, ESPERA_MS: 3000,
+    window: {}, ls, ss, enviados, pedidos, base: '', OTRO_LANZAMIENTO: otro, ESPERA_MS: 3000,
     localStorage: { getItem: k => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); } },
     sessionStorage: { getItem: k => (k in ss ? ss[k] : null), setItem: (k, v) => { ss[k] = String(v); } },
     fetch: url => { pedidos.push(url); return { then: f => { const r = f({ ok: !!conf, json: () => conf }); return { then: g => { g(conf); return { catch: () => {} }; }, catch: () => {} }; } }; },

@@ -1928,7 +1928,10 @@ body.sb-on .wa-float{bottom:82px;}
 .ship-line{display:flex;align-items:center;gap:7px;font-size:.7rem;letter-spacing:1.2px;
   color:#8aca9f;font-weight:700;margin:0 0 16px;}
 .ship-line:empty{display:none;}
+.ship-correas{margin-top:-7px;}
+html.promo .beneficios .ship-correas{margin-top:8px;}
 .ship-line svg{width:15px;height:15px;stroke:#8aca9f;fill:none;stroke-width:1.9;flex-shrink:0;}
+.ship-line.ship-correas svg{height:16px;stroke-width:3;}
 /* Medios de pago: en una línea y pegados al botón */
 .pay-trust{flex-direction:row;justify-content:center;gap:13px;margin:12px auto 0;}
 .pay-trust .pt-lbl{font-size:.56rem;letter-spacing:1.8px;color:#5b6579;}
@@ -2309,7 +2312,7 @@ header{background:rgba(32,44,60,.78) !important;border-color:rgba(150,180,215,.2
 .cuota-monto{color:#f3f8fc !important;}
 .ship-line{color:#6fdc9b !important;}
 .ship-line svg *{stroke:#6fdc9b !important;}
-.btn-p,.sb-btn{background:#f3f8fc !important;color:#16202d !important;box-shadow:0 8px 24px -10px rgba(124,200,240,.5) !important;border:0 !important;}
+.btn-p,.sb-btn[data-buy]{background:#f3f8fc !important;color:#16202d !important;box-shadow:0 8px 24px -10px rgba(124,200,240,.5) !important;border:0 !important;}
 .btn-p::before,.sb-btn::before{display:none !important;}
 .btn-cart{background:#2c3b4f !important;border-color:rgba(150,180,215,.22) !important;color:#f3f8fc !important;}
 .btn-cart svg *{stroke:#f3f8fc !important;}
@@ -3120,7 +3123,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     // El reparto guardado la última vez (de menos de 2 días) mientras llega el de hoy.
     if (x.conf && x.confEn && Date.now() - x.confEn < 2 * 86400000) confPrueba = x.conf;
     try {
-      fetch(base + '/ruleta/pruebas').then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
+      // La misma respuesta la usan las pruebas de la tienda (PRUEBAS_T, al final de la página).
+      window.deusPruebas = fetch(base + '/ruleta/pruebas').then(function (r) { return r.ok ? r.json() : null; });
+      window.deusPruebas.then(function (c) {
         if (!c || typeof c !== 'object' || !c.momento) return;
         confPrueba = c;
         var y = leerPrueba(); y.conf = c; y.confEn = Date.now(); guardarPrueba(y);
@@ -4638,6 +4643,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         <div class="beneficios">
           <div class="benef-head solo-promo">Tu compra incluye</div>
           <div class="ship-line" id="ship-line"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="13" height="11" rx="1.5"/><path d="M14 9h4l3 3v4h-7z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/></svg>ENVÍO GRATIS A TODO CHILE</div>
+          <!-- Las 2 correas que trae: opción 2 de 4, elegida por el dueño (26-dic-2026). El dibujo
+               son las dos: la de silicona con el dispositivo y la de nylon. -->
+          <div class="ship-line ship-correas"><svg viewBox="0 0 43 40" aria-hidden="true"><rect x="5" y="2" width="10" height="36" rx="4.5"/><rect x="3" y="14" width="14" height="12" rx="2.5"/><rect x="28" y="2" width="10" height="36" rx="3.5"/><path d="M30.5 10h5M30.5 16h5M30.5 22h5M30.5 28h5"/></svg>2 CORREAS INCLUIDAS</div>
           <div class="gift-line solo-promo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v9h14v-9"/><path d="M12 8C10.5 4.5 6 4.5 6 7c0 1.2 1.6 1 6 1zM12 8c1.5-3.5 6-3.5 6-1 0 1.2-1.6 1-6 1z"/></svg>+ TAPONES DE OÍDO GRATIS</div>
         </div>
         <div class="stock-note" id="stock-note" style="display:none;"></div>
@@ -5798,15 +5806,18 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           if (window.deusTrackCheckout) window.deusTrackCheckout();
           // Embudo del checkout — paso 1: abrió el checkout.
           if (window.deusEvento) window.deusEvento('co:1abrio');
+          // La tienda aprende: si compra la banda (y no solo correas o tapones), y con qué versión parte.
+          var sinTeclado = window.deusTienda ? window.deusTienda.checkout(!checkoutTapones && !checkoutSoloCorreas) === 'b' : false;
           // El 38% abre el checkout y no escribe NADA. Dejamos el cursor en el
           // primer campo (tras la animación del modal) para que el siguiente
-          // paso sea obvio y en el celular se abra el teclado solo.
+          // paso sea obvio y en Android se abra el teclado solo (en iPhone no se
+          // abre: Apple solo lo permite dentro del mismo toque).
           // preventScroll evita el salto de layout en iOS. No falsea la
           // métrica: co:2datos se dispara con oninput, no con el foco.
           setTimeout(function () {
             try {
               var n = document.getElementById('co-nombre');
-              if (n && !n.value) n.focus({ preventScroll: true });
+              if (n && !n.value && !sinTeclado) n.focus({ preventScroll: true });
             } catch (e) {}
           }, 350);
         }
@@ -10004,6 +10015,118 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     <button class="sb-btn" style="background:transparent;border:1px solid var(--border);" onclick="agregarAlCarrito()">🛒</button>
   </div>
 </div>
+<script>
+// ── La tienda aprende (pedido del dueño, 26-dic-2026) ──
+// Pruebas que deciden con VENTAS de bandas (services/ruleta-pruebas.js, familia «tienda»). El
+// servidor manda el reparto de cada día en /ruleta/pruebas; cada persona ve siempre su versión.
+//  - orden (to1): b = el $0 de suscripción a la izquierda y los 20 días de batería a la derecha.
+//  - usuarios (tu1): b = «Únete a +1.000 usuarios» justo bajo la compra. A estas dos entra quien
+//    baja hasta ahí: antes, las dos versiones son iguales.
+//  - datos (td1): b = el checkout parte sin abrir el teclado. Entra al abrir el checkout, solo en
+//    Android y con el nombre vacío: en iPhone el teclado no se abre solo y serían iguales.
+// Se cuenta una vez por persona: <p>-<v> al entrar, <p>-<v>-giro al dar el paso siguiente y
+// <p>-<v>-cli entre las acciones de la sesión, para sumar su compra. Si el reparto no llega en 2 s,
+// esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
+// /?tienda=orden:b,usuarios:b
+(function () {
+  var CLAVE = 'deus-tienda-prueba';
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, datos: { p: 'td1', v: ['a', 'b'] } };
+  var conf = null, ver = null, lista = false, banda = true;
+  try {
+    var q = new URLSearchParams(location.search).get('tienda');
+    if (q) { ver = {}; q.split(',').forEach(function (x) { var y = x.split(':'); if (PRUEBAS_T[y[0]] && valida(y[0], y[1])) ver[y[0]] = y[1]; }); }
+  } catch (e) {}
+  function valida(t, v) { return PRUEBAS_T[t].v.indexOf(v) >= 0; }
+  function leer() { var x = null; try { x = JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) {} x = x && typeof x === 'object' ? x : {}; x.v = x.v || {}; x.en = x.en || {}; x.g = x.g || {}; return x; }
+  function guardar(x) { try { localStorage.setItem(CLAVE, JSON.stringify(x)); return !!localStorage.getItem(CLAVE); } catch (e) { return false; } }
+  function evento(n) { if (window.deusEvento) window.deusEvento('accion:' + n); }
+  function ganador(t) { var g = conf && conf[t] && conf[t].ganador; return valida(t, g) ? g : null; }
+  // La marca que lleva la compra a su versión. Una compra de solo correas (o solo tapones) no es
+  // venta de banda (pedido del dueño): con ese checkout abierto no hay marcas.
+  function marcar() {
+    var x = leer();
+    for (var t in PRUEBAS_T) PRUEBAS_T[t].v.forEach(function (v) {
+      var k = 'deus-ev-accion:' + PRUEBAS_T[t].p + '-' + v + '-cli';
+      try { if (banda && x.en[t] && x.v[t] === v && !ganador(t)) sessionStorage.setItem(k, '1'); else sessionStorage.removeItem(k); } catch (e) {}
+    });
+  }
+  // La versión que le toca: la ganadora, la suya o una al azar con el reparto de hoy.
+  function version(t) {
+    if (ver) return ver[t] || 'a';
+    if (ganador(t)) return ganador(t);
+    var x = leer(); if (valida(t, x.v[t])) return x.v[t];
+    var pesos = conf && conf[t] && conf[t].pesos; if (!pesos) return 'a';
+    var vs = PRUEBAS_T[t].v, tot = 0, i, peso = function (v) { var n = Number(pesos[v]); return n > 0 ? n : 0; };
+    for (i = 0; i < vs.length; i++) tot += peso(vs[i]);
+    if (!tot) return 'a';
+    var r = Math.random() * tot, sale = vs[vs.length - 1];
+    for (i = 0; i < vs.length; i++) { r -= peso(vs[i]); if (r < 0) { sale = vs[i]; break; } }
+    x.v[t] = sale;
+    // Sin donde guardarla no entra: en la próxima visita podría ver otra.
+    return guardar(x) ? sale : 'a';
+  }
+  function entrar(t) {
+    var x = leer(); if (ver || ganador(t) || !valida(t, x.v[t])) return;
+    if (!x.en[t]) { x.en[t] = Date.now(); guardar(x); evento(PRUEBAS_T[t].p + '-' + x.v[t]); }
+    marcar();
+  }
+  function paso(t) {
+    var x = leer(); if (ver || ganador(t) || !x.en[t] || x.g[t] || !valida(t, x.v[t])) return;
+    x.g[t] = Date.now(); guardar(x); evento(PRUEBAS_T[t].p + '-' + x.v[t] + '-giro');
+  }
+  var PINTAR = {
+    orden: function (v) {
+      var c = document.getElementById('specs');
+      if (v === 'b' && c && c.children.length === 2) c.insertBefore(c.children[1], c.children[0]);
+    },
+    usuarios: function (v) {
+      var c = document.getElementById('specs'), u = document.querySelector('.join-line');
+      if (v === 'b' && c && u) c.parentNode.insertBefore(u, c);
+    }
+  };
+  function partir() {
+    if (lista) return; lista = true;
+    for (var t in PINTAR) { try { PINTAR[t](version(t)); } catch (e) {} }
+    if (ver) return;
+    marcar(); // si ya estaba en alguna, su compra de esta visita también cuenta
+    // Una raya invisible bajo el recuadro de compra: al asomarse (sobre la barra fija) o quedar
+    // arriba, la persona ya bajó hasta donde cambian el orden y los usuarios.
+    var caja = document.querySelector('.buybox');
+    if (!caja || !window.IntersectionObserver) return;
+    var raya = document.createElement('div');
+    raya.setAttribute('aria-hidden', 'true'); raya.style.cssText = 'height:1px;margin-bottom:-1px';
+    caja.insertAdjacentElement('afterend', raya);
+    var ojo = new IntersectionObserver(function (es) {
+      var e = es[es.length - 1];
+      if (!e.isIntersecting && e.boundingClientRect.top >= 0) return;
+      ojo.disconnect(); entrar('orden'); entrar('usuarios');
+    }, { rootMargin: '0px 0px -120px 0px' });
+    ojo.observe(raya);
+  }
+  var nombre = document.getElementById('co-nombre');
+  function abreTeclado() { return /android/i.test(navigator.userAgent) && !!nombre && !nombre.value; }
+  if (nombre) nombre.addEventListener('input', function () { try { paso('datos'); } catch (e) {} });
+  window.deusTienda = {
+    // Se abrió el checkout, de la banda o de otra cosa: con qué versión parte.
+    checkout: function (esBanda) {
+      try {
+        banda = !!esBanda;
+        if (!banda) { if (!ver) marcar(); return 'a'; }
+        var solo = abreTeclado(), v = solo ? version('datos') : 'a';
+        if (solo) entrar('datos');
+        ['orden', 'usuarios'].forEach(paso);
+        if (!ver) marcar();
+        return v;
+      } catch (e) { return 'a'; }
+    }
+  };
+  if (ver) partir();
+  else {
+    if (window.deusPruebas) window.deusPruebas.then(function (c) { if (!lista && c && c.orden) conf = c; partir(); }).catch(partir);
+    setTimeout(partir, 2000);
+  }
+})();
+</script>
 <script>
 (function(){
   var bar=document.getElementById('stickyBuy');

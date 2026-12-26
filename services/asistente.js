@@ -585,6 +585,16 @@ const HERRAMIENTAS = [
     input_schema: { type: 'object', properties: {}, additionalProperties: false }
   },
   {
+    name: 'tienda_aprende',
+    description: 'La tienda que aprende sola (pedido del dueño, 26-dic-2026; tarjeta «🛒 La tienda aprende» en Hoy): pruebas de la página que deciden con VENTAS de bandas (una compra de solo correas no cuenta): ' +
+      'orden (qué va a la izquierda: a 20 días de batería, b suscripción $0), usuarios (dónde va «Únete a ' +
+      '+1.000 usuarios»: a al final, b justo bajo la compra) y datos (cómo parte el checkout, solo en Android: a se abre el teclado, b se ve primero el resumen; en iPhone el teclado no se abre solo). Por versión: ' +
+      'personas, el paso siguiente (abren el checkout o escriben sus datos), ventas, qué parte recibe hoy y la probabilidad de ser la mejor. Si va ganando una con buena seguridad, «impacto» dice cuántas ventas y ' +
+      'cuánta utilidad más dejaría al mes. Las de la página demoran de uno a dos meses y la del checkout unos tres: antes no saques conclusiones. Úsala cuando el dueño pregunte qué funciona mejor en la página y ' +
+      'antes de proponer cambios a la tienda: no propongas cambiar algo que una prueba ya está midiendo; si tienes una idea nueva con un dato que la respalde, propónla como la próxima prueba.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false }
+  },
+  {
     name: 'ideas_anuncios',
     description: 'Las ideas de anuncios que llegan solas 3 veces al día: una tarea programada de Claude mira los anuncios de Meta (fotos y resultados), escribe ideas nuevas y genera sus imágenes en la cuenta de Higgsfield del dueño (tope de 1.000 créditos por semana, del que sale también el video del día). Te da las últimas tandas: el análisis de los anuncios, cada idea (título, por qué, en qué anuncio se basa, texto y titular propuestos, formato, cuántas imágenes) y los créditos gastados en 7 días; además, «calificaciones»: cómo calificó el dueño las imágenes (estrellas según cómo quedó puesta la banda en la muñeca, me gusta / no me gusta, posiciones que salen bien y mal, cuántas faltan por calificar). Una idea puede ser un carrusel (carrusel: true, con el texto de cada lámina). En «videos»: los últimos videos del día (1 al día, de deporte, hechos con imágenes bien calificadas y con los textos montados), su guion, su calificación y los videos pedidos que faltan. Las imágenes y los videos los ve el dueño en el panel, en «🎨 Ideas de anuncios», y las imágenes en tu chat para calificarlas. Nada se publica solo en Meta: el dueño elige cuáles sube.',
     input_schema: { type: 'object', properties: {}, additionalProperties: false }
@@ -963,6 +973,7 @@ function crearAsistente({
   proyeccion = async () => null,
   pruebasRuleta = async () => null,
   correosAprenden = async () => null,
+  tiendaAprende = async () => null,
   verImagenes = async () => [],
   pedirImagenes = async () => { throw new Error('Los pedidos de imágenes no están disponibles.'); },
   web = WEB_ACTIVA, maxBusquedas = MAX_BUSQUEDAS_DIA, horaLectura = HORA_LECTURA, diasLectura = DIAS_LECTURA,
@@ -1176,6 +1187,11 @@ function crearAsistente({
       const r = await correosAprenden();
       if (!r) return { nota: 'Las pruebas de los correos no están disponibles ahora.' };
       return Object.assign({}, r, { nota: 'Cuentas por gancho desde que arrancó cada prueba, con hoy. Con pocos envíos (menos de 150 por versión) reparte parejo: las diferencias todavía pueden ser suerte.' });
+    }
+    if (nombre === 'tienda_aprende') {
+      const r = await tiendaAprende();
+      if (!r) return { nota: 'Las pruebas de la tienda no están disponibles ahora.' };
+      return Object.assign({}, r, { nota: 'Cuentas por versión desde que arrancó cada prueba, con hoy. «pasos» son personas que dieron el paso siguiente, no ventas. Con pocas ventas las diferencias pueden ser suerte.' });
     }
     if (nombre === 'ruleta_aprende') {
       const r = await pruebasRuleta();
