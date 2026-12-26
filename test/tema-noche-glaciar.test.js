@@ -13,13 +13,13 @@ const path = require('path');
 
 const index = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
-test('la paleta del sitio es Noche glaciar, suavizada', () => {
-  // Mezcla entre Noche glaciar y el gris humo (el dueño la encontró "muy azul"):
-  // los grises azulados al 90 por ciento de su saturación (entre la mezcla con
-  // el gris humo y Noche glaciar).
-  assert.match(index, /:root \{\s*--black:#262a33; --dark:#2b303a; --card:#2d323d;\s*--border:#3d4350; --white:#f4f4f4;/);
-  assert.match(index, /\.checkout-modal\{--card:#323844;--border:#414857;--silver:#aab0bd;--dark:#2e333e;/);
-  assert.match(index, /<meta name="theme-color" content="#1f2229">/, 'la barra del navegador del celular calza con la barra de arriba');
+test('la paleta del sitio es Glaciar (26-dic-2026, estilo sistema integrado de Apple)', () => {
+  // Antes «Noche glaciar, suavizada» (grises azulados #262a33…). Desde el 26-dic-2026 los
+  // fondos y tarjetas van en un solo azul pizarra, el del fondo de la foto principal.
+  assert.match(index, /:root \{\s*--black:#16212d; --dark:#1a2634; --card:#1b2837;\s*--border:#273649; --white:#f4f4f4;/);
+  assert.match(index, /\.checkout-modal\{--card:#1e2d3e;--border:#2b3b4f;--silver:#aab0bd;--dark:#1c2838;/);
+  assert.match(index, /<style id="paleta-glaciar">/, 'los acentos de la paleta van en su propio bloque');
+  assert.match(index, /<meta name="theme-color" content="#121a25">/, 'la barra del navegador del celular calza con la barra de arriba');
 });
 
 test('el botón IA DEUS va en gris mate (pedido del dueño, 23-nov-2026; antes azul hielo)', () => {
