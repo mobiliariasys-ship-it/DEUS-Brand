@@ -1008,25 +1008,6 @@ main{max-width:1280px;margin:0 auto;padding:48px 24px 100px;}
 .qty-dialog-actions .cancel{background:transparent;border:1px solid var(--border);color:var(--white);}
 .btn-p:hover{background:#fff;transform:translateY(-2px);box-shadow:0 14px 30px -10px rgba(255,255,255,.5),inset 0 -2px 0 rgba(0,0,0,.06);}
 @keyframes pulseBtn{0%{box-shadow:0 0 0 0 rgba(255,255,255,.4);}70%{box-shadow:0 0 0 14px rgba(255,255,255,0);}100%{box-shadow:0 0 0 0 rgba(255,255,255,0);}}
-/* Botón de compra «Filo celeste» (opción 2 de 3, elegida por el dueño el 23-dic-2026: «que sean
-   colores de la página, como ese celeste del ritmo cardíaco»). Blanco como siempre, con una luz
-   celeste que da vueltas por el borde, como la línea del pulso del encabezado (#9dd7f4 y su
-   celeste intenso #5ebeee), y su mismo resplandor. Va en los tres botones de compra (arriba,
-   abajo y la barra fija). Reemplaza el borde dorado de Navidad. El borde es un ::before con
-   máscara (como los bordes de las tarjetas): sin máscaras queda solo el resplandor; sin
-   @property la luz queda quieta; con «reducir movimiento», también. */
-@property --filo-a{syntax:'<angle>';inherits:false;initial-value:0deg}
-@keyframes filoGira{to{--filo-a:360deg}}
-.btn-p,.sb-btn[data-buy]{position:relative;isolation:isolate;box-shadow:0 12px 30px -10px rgba(94,190,238,.7),0 0 20px -6px rgba(157,215,244,.6),inset 0 -2px 0 rgba(0,0,0,.08);}
-.btn-p:hover{box-shadow:0 14px 32px -10px rgba(94,190,238,.8),0 0 24px -6px rgba(157,215,244,.7),inset 0 -2px 0 rgba(0,0,0,.06);}
-@supports ((-webkit-mask-composite:xor) or (mask-composite:exclude)){
-  .btn-p::before,.sb-btn[data-buy]::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;
-    background:conic-gradient(from var(--filo-a),rgba(157,215,244,.35),#9dd7f4 18%,#5ebeee 26%,#ffffff 30%,#5ebeee 34%,#9dd7f4 42%,rgba(157,215,244,.35) 60%,rgba(157,215,244,.35));
-    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
-    mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
-    animation:filoGira 3.2s linear infinite;}
-}
-@media (prefers-reduced-motion:reduce){.btn-p::before,.sb-btn[data-buy]::before{animation:none;}}
 .btn-s{
   background:transparent;border:1px solid var(--border);color:var(--silver);
   padding:14px 18px;font-size:1rem;cursor:pointer;transition:all .2s;
@@ -2246,6 +2227,7 @@ window.NAVIDAD = { fin: '2026-12-26T03:00:00Z', llegaHasta: '2026-12-21T03:00:00
 /* Sin nieve cayendo (pedido del dueño, 15-dic-2026): queda solo la nieve de los bordes. */
 .nv-mono{position:absolute;z-index:6;width:86px;height:86px;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35));}
 .nv-mono svg{width:100%;height:100%;display:block;}
+html.nav .btn-p{box-shadow:0 12px 28px -12px rgba(255,214,130,.55),0 0 0 1.5px rgba(226,183,102,.75),inset 0 -2px 0 rgba(0,0,0,.08);}
 @media (max-width:699px){html.nav-llega .ab-rl-si,html.nav-llega .ab-rl-ya{display:none;}}
 /* Página de vidrio con toques dorados */
 html.nvp-vidrio body{background:radial-gradient(1200px 700px at 50% -10%,#2f3d52 0%,#262a33 55%) fixed;}
