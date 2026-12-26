@@ -154,6 +154,17 @@ const PRUEBAS = {
     versiones: { a: 'Se abre el teclado en el nombre (como estaba)', b: 'Sin teclado: se ve primero el resumen de la compra' },
     cortos: { a: 'A (con teclado)', b: 'B (resumen primero)' },
   },
+  // El último tramo («que el checkout igual tenga un sistema de aprendizaje para absorber a los que
+  // empiezan a rellenar y no terminan»). Del 12 al 25-dic-2026 empezaron a llenar sus datos 214 y
+  // compraron 104: como compra casi la mitad, acá se aprende con mucha menos gente.
+  cierre: {
+    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar con todo completo',
+    nombre: 'Garantía sobre los botones de pago',
+    prefijo: 'tp1', mide: 'ventas por cada 100 que empiezan a llenar sus datos', quienes: 'personas que empezaron a llenar sus datos',
+    arranque: 40, decidir: 120, ventasMin: 100,
+    versiones: { a: 'Solo los botones (como estaba)', b: '«10 días para probarla. Si no es para ti, te devolvemos tu dinero»' },
+    cortos: { a: 'A (solo botones)', b: 'B (con garantía)' },
+  },
 };
 // Familias: «ruleta» (las dos de la página), «correos» (las de los correos de la ruleta) y
 // «tienda» (las de la página de la tienda, que deciden con ventas).
@@ -425,7 +436,7 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
       ok: true,
       explicacion: 'La tienda aprende sola (pedido del dueño, 26-dic-2026): ' + pruebas.length + ' pruebas a la vez en la página y el checkout. Cada persona ve siempre la misma versión de cada una y decide la VENTA de bandas (una compra de solo correas no cuenta). ' +
         'Cada día la que va ganando recibe más visitas (ninguna baja de 10%) y queda para todos con 95% de seguridad tres días seguidos y un mínimo de personas y de ventas. ' +
-        'Con ~8 ventas al día, las de la página demoran de uno a dos meses. La del checkout corre solo en Android (en iPhone el teclado no se abre solo y las dos versiones serían iguales) y demora unos tres meses. ' +
+        'Con ~8 ventas al día, cada una demora de uno a dos meses. La del teclado corre solo en Android (en iPhone no se abre solo y las dos versiones serían iguales) y demora unos tres. ' +
         'Antes de eso el líder puede cambiar y no hay que sacar conclusiones. Si dos versiones venden lo mismo, puede quedar cualquiera de las dos. A = la página como estaba.',
       pruebas: pruebas.map(x => impactoDe(x, contexto, Object.keys(st.pruebas[x.clave].dias).length)),
     };

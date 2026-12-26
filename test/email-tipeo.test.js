@@ -117,8 +117,9 @@ test('el teléfono necesita al menos 8 dígitos para coordinar la entrega', () =
 });
 
 // ── El cableado, no solo las funciones ───────────────────────────────────
-test('validarCheckout frena el TLD imposible y revisa el teléfono', () => {
-  const cuerpo = extraer('validarCheckout');
+test('antes de pagar se frena el TLD imposible y se revisa el teléfono', () => {
+  assert.ok(/datosQueFaltan\(\)/.test(extraer('validarCheckout')));
+  const cuerpo = extraer('datosQueFaltan');
   assert.ok(/tldImposible\(/.test(cuerpo), 'debe frenar terminaciones inexistentes');
   assert.ok(/telefonoUsable\(/.test(cuerpo), 'debe validar el teléfono');
 });

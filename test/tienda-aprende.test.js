@@ -77,11 +77,12 @@ function pagina({ conf = null, url = '', ua = 'iPhone', nombre = '', ls = {}, ss
   const i = HTML.indexOf("(function () {\n  var CLAVE = 'deus-tienda-prueba';"), j = HTML.indexOf('\n})();\n', i);
   assert.ok(i > 0 && j > i, 'falta el bloque de las pruebas de la tienda');
   const enviados = [], movido = [], relojes = [];
-  let ojo = null;
+  let ojo = null, escribe = null, garantia = false;
   const bat = { id: 'bat' }, cero = { id: 'cero' }, join = { id: 'usuarios' };
   const specs = { children: [bat, cero], insertBefore: (x, y) => { specs.children = [x, y]; }, parentNode: { insertBefore: (x, y) => movido.push(x.id + ' sobre ' + (y === specs ? 'las cifras' : '?')) } };
   const campo = { value: nombre, oir: null, addEventListener: (e, f) => { campo.oir = f; } };
-  const els = { specs, 'co-nombre': campo };
+  const els = { specs, 'co-nombre': campo, 'checkout-overlay': { addEventListener: (e, f) => { escribe = f; } } };
+  const botones = { insertAdjacentHTML: (d, h) => { garantia = d === 'beforebegin' && h.includes('10 días para probarla'); } };
   const almacen = o => ({ getItem: k => (k in o ? o[k] : null), setItem: (k, v) => { o[k] = String(v); }, removeItem: k => { delete o[k]; } });
   const window = { deusEvento: e => enviados.push(e), IntersectionObserver: function (f) { ojo = f; this.observe = this.disconnect = () => {}; } };
   if (conf) window.deusPruebas = { then: f => { f(conf); return { catch: () => {} }; } };
@@ -89,7 +90,7 @@ function pagina({ conf = null, url = '', ua = 'iPhone', nombre = '', ls = {}, ss
     window, IntersectionObserver: window.IntersectionObserver, URLSearchParams, location: { search: url }, navigator: { userAgent: ua },
     localStorage: almacen(ls), sessionStorage: almacen(ss),
     document: { getElementById: id => els[id] || null, createElement: () => ({ style: {}, setAttribute() {} }),
-      querySelector: q => (q === '.join-line' ? join : q === '.buybox' ? { insertAdjacentElement() {} } : null) },
+      querySelector: q => (q === '.join-line' ? join : q === '.buybox' ? { insertAdjacentElement() {} } : q === '#checkout-overlay .pay-buttons' ? botones : q === '.tp-cierre' && garantia ? {} : null) },
     setTimeout: f => { relojes.push(f); },
   });
   vm.runInContext(HTML.slice(i, j + 6), ctx);
@@ -98,7 +99,8 @@ function pagina({ conf = null, url = '', ua = 'iPhone', nombre = '', ls = {}, ss
     pasan2s: () => relojes.forEach(f => f()),
     baja: () => ojo && ojo([{ isIntersecting: true, boundingClientRect: { top: 500 } }]),
     todaviaNo: () => ojo([{ isIntersecting: false, boundingClientRect: { top: 900 } }]),
-    checkout: b => window.deusTienda.checkout(b),
+    checkout: b => window.deusTienda.checkout(b), paga: () => window.deusTienda.pagar(), garantia: () => garantia,
+    escribe: (id, sola) => escribe({ isTrusted: !sola, target: { id } }),
     marcas: () => Object.keys(ss).filter(k => k.endsWith('-cli')).map(k => k.slice(15, -4)).sort(),
   };
 }
@@ -144,6 +146,22 @@ test('la del checkout corre solo en Android y con el nombre vacío', () => {
   const android = pagina({ conf, ua: 'Mozilla/5.0 (Linux; Android 15)' }); assert.strictEqual(android.checkout(true), 'b');
   android.campo.oir(); android.campo.oir();
   assert.deepStrictEqual(android.enviados, ['accion:td1-b', 'accion:td1-b-giro']);
+});
+
+test('la garantía sobre los botones: entra quien empieza a escribir, y recién ahí aparece', () => {
+  const p = pagina({ conf: reparto({ cierre: 'b' }) });
+  p.checkout(true); assert.deepStrictEqual([p.garantia(), p.enviados], [false, []]);
+  p.escribe('co-email', true); assert.deepStrictEqual([p.garantia(), p.enviados], [false, []], 'el correo que deja puesto la ruleta no cuenta');
+  p.escribe('rlc-in'); assert.deepStrictEqual(p.enviados, [], 'el código tampoco es un dato');
+  p.escribe('co-nombre'); p.escribe('co-fono');
+  assert.deepStrictEqual([p.garantia(), p.enviados, p.marcas()], [true, ['accion:tp1-b'], ['tp1-b']]);
+  p.paga(); p.paga(); assert.deepStrictEqual(p.enviados.slice(1), ['accion:tp1-b-giro']);
+  // Si vuelve otro día, la ve desde que abre el checkout; en la versión de antes, nunca.
+  const q = pagina({ conf: reparto({}), ls: p.ls }); q.checkout(true); assert.strictEqual(q.garantia(), true);
+  const a = pagina({ conf: reparto({}) }); a.checkout(true); a.escribe('co-nombre');
+  assert.deepStrictEqual([a.garantia(), a.enviados], [false, ['accion:tp1-a']]);
+  // Con solo correas en el checkout no corre.
+  const c = pagina({ conf: reparto({ cierre: 'b' }) }); c.checkout(false); c.escribe('co-nombre'); assert.deepStrictEqual(c.enviados, []);
 });
 
 test('con ganadora la ven todos sin contar; sin reparto a tiempo, la página de siempre', () => {

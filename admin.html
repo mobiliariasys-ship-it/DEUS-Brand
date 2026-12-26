@@ -1284,7 +1284,7 @@
     <section id="sec-tienda">
       <div class="sec-h"><h2>🛒 La tienda aprende</h2><span class="pill" id="ti-aprende-nota" style="display:none"></span></div>
       <div id="ti-aprende-pruebas"></div>
-      <div class="ru-gen-nota">Cada persona ve siempre la misma versión. Gana la que vende más bandas (una compra de solo correas no cuenta): con 95% de seguridad tres días seguidos y un mínimo de ventas queda para todos. Las de la página demoran de uno a dos meses; la del checkout, unos tres, porque corre solo en Android (en iPhone el teclado no se abre solo). Antes de eso, la que va ganando puede cambiar.</div>
+      <div class="ru-gen-nota">Cada persona ve siempre la misma versión. Gana la que vende más bandas (una compra de solo correas no cuenta): con 95% de seguridad tres días seguidos y un mínimo de ventas queda para todos. Cada una demora de uno a dos meses; la del teclado, unos tres, porque corre solo en Android (en iPhone no se abre solo). Antes de eso, la que va ganando puede cambiar.</div>
       <div class="empty" id="ti-aprende-empty" style="display:none">Las cuentas aparecen con las primeras visitas.</div>
     </section>
 
@@ -2413,6 +2413,12 @@
       .map(function(m){ return {lbl:m[1], n:conducta[m[0]]||0}; })
       .filter(function(m){ return m.n>0; });
     var h='';
+    // Apretaron pagar con algún dato vacío (desde el 26-dic-2026 se les marca cuál): antes no se contaban.
+    var falta=conducta['co:4falta']||0;
+    if(falta>0){
+      h+='<div class="co-note">✍️ <b>'+falta+'</b> apretaron pagar con algún dato vacío'+
+         '<br><small>El checkout les marca qué falta y los lleva hasta ahí. Se cuentan desde el 26-dic.</small></div>';
+    }
     if(datoRoto){
       h+='<div class="co-note"><b style="color:#e7cf9c">Midiendo la llegada a la pasarela…</b>'+
          '<br><small>Pagaron '+pagaron+' pero solo se registraron '+llego+' llegadas: faltan eventos. '+

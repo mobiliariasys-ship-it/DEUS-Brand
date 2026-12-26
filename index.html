@@ -1803,6 +1803,14 @@ body.sb-on .wa-float{bottom:82px;}
    oscuros que la pizarra. */
 .checkout-modal .shipping-input,
 .checkout-modal .ac-list{background:#1c2838;border-color:#2b3b4f;}
+/* Lo que falta para pagar: los campos vacíos marcados y el aviso sobre el primero (datosQueFaltan). */
+.checkout-modal .shipping-input.falta{border-color:#ff9d8c;box-shadow:0 0 0 1px #ff9d8c;}
+.co-falta{grid-column:1/-1;padding:10px 12px;border-radius:10px;background:rgba(255,157,140,.1);border:1px solid rgba(255,157,140,.4);color:#ffc9bf;font-size:.84rem;line-height:1.4;}
+/* Prueba «cierre» de la tienda (PRUEBAS_T): la garantía, sobre los botones de pago. */
+.tp-cierre{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(150,180,215,.2);font-size:.82rem;line-height:1.4;color:#cfdae6;}
+.tp-cierre b{color:#f3f8fc;}
+.tp-cierre svg{flex-shrink:0;}
+#checkout-overlay.tapones .tp-cierre,#checkout-overlay.solo-correas .tp-cierre{display:none;}
 .checkout-modal .co-prod img{background:#1e2d3e;border-color:#2b3b4f;}
 .checkout-modal .rescue-bar{background:#132a1b;border-color:#285838;}
 @keyframes slideUp{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
@@ -5156,7 +5164,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
                 <svg class="pay-chev" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5l6 6-6 6"/></svg>
               </button>
               </div>
-              <p id="mp-msg" style="font-size:.6rem;color:#535c6f;letter-spacing:2px;margin-top:10px;display:none;text-align:center;">Preparando pago seguro...</p>
+              <p id="mp-msg" style="font-size:.84rem;color:#c3cedb;line-height:1.45;margin-top:12px;display:none;text-align:center;">Preparando pago seguro...</p>
 
               <div class="secure-badges">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6fbe89" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -5744,6 +5752,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           sincronizarColores();
           pintarColoresCheckout();
           actualizarResumenColor();
+          pintarFaltan([]); // sin los avisos de un intento anterior
           // El aviso de envío gratis se muestra de entrada, antes de calcular
           // nada, para que el cliente sepa al tiro que no paga despacho.
           mostrarAvisoEnvioGratis();
@@ -6800,7 +6809,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             msg.textContent = 'Completa tu dirección de envío (región, comuna y calle).';
             return false;
           }
-          msg.style.color = '#666';
+          msg.style.color = '#c3cedb';
           msg.textContent = 'Confirmando tu dirección...';
           // No se espera la cotización para siempre: fetchBackend reintenta 4
           // veces con 25 s de timeout, así que con el backend dormido el
@@ -7032,7 +7041,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             const m2 = document.getElementById('rlc-msg');
             if (m2) { m2.className = 'rlc-msg mal'; m2.textContent = data.error || 'Tu código ya no sirve.'; }
             msg.style.display = 'block';
-            msg.style.color = '#c0392b';
+            msg.style.color = '#ffb0a3';
             msg.textContent = (data.error || 'Tu código ya no sirve.') + ' Revisa el total antes de pagar.';
             const caja = document.getElementById('rl-codigo');
             if (caja) caja.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -7040,7 +7049,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           }
           if (!data || data.campo !== 'email') return false;
           msg.style.display = 'block';
-          msg.style.color = '#c0392b';
+          msg.style.color = '#ffb0a3';
           msg.textContent = data.error || 'Revisa tu correo antes de pagar.';
           const input = document.getElementById('co-email');
           if (input) {
@@ -7051,38 +7060,75 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           return true;
         }
 
-        // Valida nombre, teléfono y envío antes de pagar
-        function validarCheckout(msg) {
-          const d = datosPedido();
-          msg.style.display = 'block';
-          msg.style.color = '#c0392b';
-          if (!d.customerName) { msg.textContent = 'Ingresa el nombre de quien recibe.'; return false; }
-          // RUT opcional: pedirlo como obligatorio antes de pagar frenaba
-          // compras (fricción alta en Chile). Se recibe si lo escriben, pero no
-          // bloquea el pago.
-          if (!d.customerEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.customerEmail)) { msg.textContent = 'Ingresa un correo válido.'; return false; }
-          // Terminación inexistente (.con, .cmo...): se frena y se ofrece la
-          // corrección, porque ese correo va a rebotar seguro.
-          if (tldImposible(d.customerEmail)) {
-            revisarEmail();
+        // ── Lo que falta para pagar (26-dic-2026, pedido del dueño: que no se pierdan los que
+        // empiezan a llenar sus datos y no llegan a pagar) ──
+        // Antes se avisaba de a un dato, en letra de 10 px y debajo de los botones: parecía que
+        // «Pagar» no hacía nada. Ahora dice todo lo que falta sobre el primer campo vacío, los
+        // marca y lleva hasta ahí. El RUT es opcional: exigirlo frenaba compras. El envío no se
+        // exige cotizado (no hay botón para forzarlo): de eso se encarga asegurarEnvio().
+        function datosQueFaltan() {
+          const d = datosPedido(), dir = direccionActual(), f = [];
+          if (!d.customerName) f.push({ id: 'co-nombre', dice: 'el nombre de quien recibe' });
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.customerEmail || '')) {
+            f.push({ id: 'co-email', dice: d.customerEmail ? 'un correo válido' : 'tu correo' });
+          } else if (tldImposible(d.customerEmail)) {
+            // Terminación inexistente (.con, .cmo...): se frena y se ofrece la corrección,
+            // porque ese correo va a rebotar seguro.
             const sug = sugerenciaEmail(d.customerEmail);
-            msg.textContent = sug
-              ? 'Revisa tu correo: ¿quisiste decir ' + sug + '?'
-              : 'Revisa la terminación de tu correo (¿.com?).';
+            f.push({ id: 'co-email', dice: 'corregir tu correo ' + (sug ? '(¿quisiste decir ' + sug + '?)' : '(¿termina en .com?)') });
+          }
+          if (!telefonoUsable(d.customerPhone)) f.push({ id: 'co-fono', dice: d.customerPhone ? 'un teléfono con al menos 8 dígitos' : 'tu teléfono' });
+          if (!dir.region) f.push({ id: 'sh-region', dice: 'la región' });
+          if (!dir.commune) f.push({ id: 'sh-commune', dice: 'la comuna' });
+          if (!dir.address) f.push({ id: 'sh-address', dice: 'tu dirección' });
+          return f;
+        }
+        function textoFalta(f) {
+          const l = f.map(x => x.dice), n = l.length;
+          return n === 1 ? 'Para pagar falta ' + l[0] + '.' : 'Para pagar faltan ' + n + ' datos: ' + l.slice(0, -1).join(', ') + ' y ' + l[n - 1] + '.';
+        }
+        function pintarFaltan(f) {
+          const ids = f.map(x => x.id);
+          document.querySelectorAll('#checkout-overlay .shipping-input').forEach(e => {
+            const falta = ids.includes(e.id);
+            e.classList.toggle('falta', falta);
+            if (falta) e.setAttribute('aria-invalid', 'true'); else e.removeAttribute('aria-invalid');
+          });
+          const nota = document.getElementById('co-falta');
+          if (nota) { if (f.length) nota.textContent = textoFalta(f); else nota.remove(); }
+          const msg = document.getElementById('mp-msg');
+          if (msg) { msg.style.color = '#ffb0a3'; msg.textContent = f.length ? textoFalta(f) : ''; msg.style.display = f.length ? 'block' : 'none'; }
+        }
+        function llevarAlQueFalta(f) {
+          const campo = document.getElementById(f[0].id);
+          // La comuna va al lado de la región: el aviso, sobre la fila de las dos.
+          const fila = (f[0].id === 'sh-commune' ? document.getElementById('sh-region') : campo).closest('.ac-wrap') || campo;
+          const nota = document.getElementById('co-falta') || document.createElement('div');
+          nota.id = 'co-falta'; nota.className = 'co-falta'; nota.setAttribute('role', 'alert');
+          fila.before(nota);
+          pintarFaltan(f);
+          // Dentro del mismo toque, para que el iPhone abra el teclado de una.
+          try { campo.focus({ preventScroll: true }); } catch (e) {}
+          nota.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+        // Mientras los completa, se desmarca lo que ya está y el aviso dice lo que queda.
+        ['input', 'focusout'].forEach(ev => document.getElementById('checkout-overlay').addEventListener(ev, () => {
+          if (document.getElementById('co-falta')) pintarFaltan(datosQueFaltan());
+        }));
+
+        // Revisa los datos antes de pagar.
+        function validarCheckout(msg) {
+          const f = datosQueFaltan();
+          if (f.length) {
+            if (window.deusEvento) window.deusEvento('co:4falta');
+            llevarAlQueFalta(f);
             return false;
           }
-          if (!d.customerPhone) { msg.textContent = 'Ingresa un teléfono de contacto.'; return false; }
-          if (!telefonoUsable(d.customerPhone)) {
-            msg.textContent = 'Ingresa un teléfono con al menos 8 dígitos — lo usamos para coordinar la entrega.'; return false;
-          }
-          // Ya no se exige el envío COTIZADO acá (no hay botón para forzarlo):
-          // solo que la dirección esté completa. De cotizarlo se encarga
-          // asegurarEnvio() justo antes de pagar.
-          if (!direccionCompleta()) {
-            msg.textContent = 'Completa tu dirección de envío (región, comuna y calle).'; return false;
-          }
+          pintarFaltan([]);
+          msg.style.display = 'block';
           // Embudo del checkout — paso 4: datos completos y apretó pagar.
           if (window.deusEvento) window.deusEvento('co:4pago');
+          if (window.deusTienda) window.deusTienda.pagar();
           return true;
         }
 
@@ -7110,7 +7156,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           botonAbriendo(wp, true, 'Webpay');
           // Cotiza el envío si aún no lo estaba (ya no hay botón para forzarlo).
           if (!await asegurarEnvio(msg)) { pagoEnCurso = false; botonAbriendo(wp, false); return; }
-          msg.style.color = '#666';
+          msg.style.color = '#c3cedb';
           msg.textContent = 'Conectando con Webpay...';
           actualizarPixelMatching(datosPedido());
           if (window.fbq) fbq('track', 'AddPaymentInfo', { value: calcularTotalCarrito() + (selectedShipping?.price || 0), currency: 'CLP' }, { eventID: apiEventId });
@@ -7140,7 +7186,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             pagoEnCurso = false;
             botonAbriendo(wp, false);
             msg.textContent = 'No pudimos conectar. Espera 30 segundos y vuelve a intentar.';
-            msg.style.color = '#c0392b';
+            msg.style.color = '#ffb0a3';
           }
         }
 
@@ -7154,7 +7200,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           if (!await asegurarEnvio(msg)) { pagoEnCurso = false; return; }
           const wp = document.getElementById('wp-btn');
           botonAbriendo(wp, true, 'Webpay');
-          msg.style.color = '#666';
+          msg.style.color = '#c3cedb';
           msg.textContent = 'Conectando con Webpay...';
           actualizarPixelMatching(datosPedido());
           if (window.fbq) fbq('track', 'AddPaymentInfo', { value: calcularTotalCarrito() + (selectedShipping?.price || 0), currency: 'CLP' }, { eventID: apiEventId });
@@ -7193,7 +7239,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             pagoEnCurso = false;
             botonAbriendo(wp, false);
             msg.textContent = 'Error al conectar con Webpay. Intenta nuevamente.';
-            msg.style.color = '#c0392b';
+            msg.style.color = '#ffb0a3';
           }
         }
 
@@ -7208,7 +7254,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           botonAbriendo(btn, true, 'Mercado Pago');
           if (!await asegurarEnvio(msg)) { pagoEnCurso = false; botonAbriendo(btn, false); return; }
 
-          msg.style.color = '#666';
+          msg.style.color = '#c3cedb';
           msg.textContent = 'Preparando pago seguro...';
           actualizarPixelMatching(datosPedido());
           if (window.fbq) fbq('track', 'AddPaymentInfo', { value: calcularTotalCarrito() + (selectedShipping?.price || 0), currency: 'CLP' }, { eventID: apiEventId });
@@ -7237,7 +7283,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             pagoEnCurso = false;
             botonAbriendo(btn, false);
             msg.textContent = 'No pudimos conectar. Espera 30 segundos y vuelve a intentar.';
-            msg.style.color = '#c0392b';
+            msg.style.color = '#ffb0a3';
           }
         }
 
@@ -7400,7 +7446,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           if (window.deusEvento) window.deusEvento(estado === 'seguir' ? 'co:seguir' : 'co:rescate');
         }
         // Paga con el medio sugerido desde el aviso de arriba. Si falta un dato,
-        // el mensaje sale junto a los botones de abajo: se lleva hasta allá.
+        // validarCheckout() ya lleva al campo; con otro problema el mensaje sale
+        // junto a los botones de abajo y se lleva hasta allá.
         async function pagarDesdeRescate(medio, boton) {
           const m = MEDIOS_PAGO[medio];
           if (!m || pagoEnCurso) return;
@@ -7410,7 +7457,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           if (!pagoEnCurso) {
             botonAbriendo(boton, false);
             const msg = document.getElementById('mp-msg');
-            if (msg && msg.style.display !== 'none' && msg.textContent) msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            if (msg && msg.style.display !== 'none' && msg.textContent && !document.getElementById('co-falta')) msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
           }
         }
 
@@ -10024,13 +10071,15 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //    baja hasta ahí: antes, las dos versiones son iguales.
 //  - datos (td1): b = el checkout parte sin abrir el teclado. Entra al abrir el checkout, solo en
 //    Android y con el nombre vacío: en iPhone el teclado no se abre solo y serían iguales.
+//  - cierre (tp1): b = la garantía de 10 días sobre los botones de pago. Entra quien empieza a
+//    escribir sus datos (no cuenta el correo que deja puesto la ruleta) y recién ahí aparece.
 // Se cuenta una vez por persona: <p>-<v> al entrar, <p>-<v>-giro al dar el paso siguiente y
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
-// /?tienda=orden:b,usuarios:b
+// /?tienda=orden:b,usuarios:b,cierre:b
 (function () {
   var CLAVE = 'deus-tienda-prueba';
-  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, datos: { p: 'td1', v: ['a', 'b'] } };
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, datos: { p: 'td1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] } };
   var conf = null, ver = null, lista = false, banda = true;
   try {
     var q = new URLSearchParams(location.search).get('tienda');
@@ -10082,11 +10131,16 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     usuarios: function (v) {
       var c = document.getElementById('specs'), u = document.querySelector('.join-line');
       if (v === 'b' && c && u) c.parentNode.insertBefore(u, c);
+    },
+    cierre: function (v) {
+      var b = document.querySelector('#checkout-overlay .pay-buttons');
+      if (v !== 'b' || !b || document.querySelector('.tp-cierre')) return;
+      b.insertAdjacentHTML('beforebegin', '<div class="tp-cierre"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#81c798" stroke-width="1.6" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span><b>10 días para probarla.</b> Si no es para ti, te devolvemos tu dinero.</span></div>');
     }
   };
   function partir() {
     if (lista) return; lista = true;
-    for (var t in PINTAR) { try { PINTAR[t](version(t)); } catch (e) {} }
+    ['orden', 'usuarios'].forEach(function (t) { try { PINTAR[t](version(t)); } catch (e) {} });
     if (ver) return;
     marcar(); // si ya estaba en alguna, su compra de esta visita también cuenta
     // Una raya invisible bajo el recuadro de compra: al asomarse (sobre la barra fija) o quedar
@@ -10106,6 +10160,12 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   var nombre = document.getElementById('co-nombre');
   function abreTeclado() { return /android/i.test(navigator.userAgent) && !!nombre && !nombre.value; }
   if (nombre) nombre.addEventListener('input', function () { try { paso('datos'); } catch (e) {} });
+  var modal = document.getElementById('checkout-overlay'), empezo = false;
+  if (modal) modal.addEventListener('input', function (e) {
+    if (empezo || !banda || !e.isTrusted || !/^(co-(nombre|rut|email|fono)|sh-(region|commune|address))$/.test(e.target.id)) return;
+    empezo = true;
+    try { PINTAR.cierre(version('cierre')); entrar('cierre'); } catch (x) {}
+  });
   window.deusTienda = {
     // Se abrió el checkout, de la banda o de otra cosa: con qué versión parte.
     checkout: function (esBanda) {
@@ -10115,10 +10175,13 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
         var solo = abreTeclado(), v = solo ? version('datos') : 'a';
         if (solo) entrar('datos');
         ['orden', 'usuarios'].forEach(paso);
+        if (ver || ganador('cierre') || leer().en.cierre) PINTAR.cierre(version('cierre'));
         if (!ver) marcar();
         return v;
       } catch (e) { return 'a'; }
-    }
+    },
+    // Apretó pagar con todos los datos.
+    pagar: function () { try { paso('cierre'); } catch (e) {} }
   };
   if (ver) partir();
   else {
