@@ -5,8 +5,8 @@ los dos colores en su propio color»).
 
 La rosada pasó a grafito rosado (scripts/portada-rosada-gold.py). Este script
 hace lo mismo con las otras dos, por capas:
-  - fondo: grafito negro para la negra y grafito gris para la gris, con un
-    brillo suave detrás de las bandas para que se despeguen del fondo (desde el
+  - fondo: grafito negro para la negra y el azul de la página para la gris, con
+    un brillo suave detrás de las bandas para que se despeguen del fondo (desde el
     23-dic-2026 la negra lleva una luz celeste glaciar amplia: en el celular la
     banda negra se perdía en el grafito casi negro);
   - textos e íconos: los de la foto original, pintados claros;
@@ -50,10 +50,14 @@ VARIANTES = {
     'negra': dict(izq=(22, 27, 35), der=(40, 50, 64), halo=(157, 215, 244), halo_k=0.70,
                   halo_x=0.79, halo_y=0.45, halo_rx=0.36, halo_ry=0.85, halo_caida=1.3,
                   texto=(242, 244, 248), sombra=(4, 5, 8), sombra_a=0.45, luces=0),
-    # Grafito gris: un gris acero más claro que la negra, sin llegar al gris
-    # del nylon (si no, la banda gris se perdería en el fondo).
-    'gris': dict(izq=(54, 57, 63), der=(80, 84, 92), halo=(126, 131, 140), halo_k=0.30,
-                 texto=(244, 246, 249), sombra=(4, 5, 8), sombra_a=0.45, luces=0),
+    # Azul de la página (26-dic-2026, opción 2 de 3 que eligió el dueño: con la paleta Glaciar «ese fondo
+    # gris queda raro»). El lado de los textos es el mismo azul de las tarjetas (#1c2735), así la foto se
+    # funde con la página, y detrás de las bandas va un resplandor azul acero: ni tan oscuro que se pierda
+    # la banda negra ni tan claro que se pierda el nylon gris.
+    # Antes (22-dic): izq=(54, 57, 63), der=(80, 84, 92), halo=(126, 131, 140), halo_k=0.30.
+    'gris': dict(izq=(28, 39, 53), der=(35, 49, 66), halo=(112, 136, 160), halo_k=0.66,
+                 halo_x=0.77, halo_y=0.45, halo_rx=0.33, halo_ry=0.80, halo_caida=1.3,
+                 texto=(244, 247, 251), sombra=(4, 5, 8), sombra_a=0.45, luces=0),
 }
 THUMB = (177, 193)
 
