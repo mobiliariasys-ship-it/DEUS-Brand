@@ -161,7 +161,9 @@ que cuente: `/?ruleta=correo:c`. A cada visitante le toca una versión de cada u
 ve esa (`deus-ruleta-prueba` en su navegador); cada día la que va ganando recibe
 más visitas, ninguna baja de 10%, y con 95% de seguridad tres días seguidos (y
 800 por versión) queda para todos. Si una junta más correos pero vende
-claramente menos que la de antes, no gana. Antes de cambiar cuándo se abre la
+claramente menos que la de antes, no gana. Cuando se abre sola por primera vez se prende como un
+neón (clase `estreno`; opción 3 del dueño, 27-dic-2026: «solo la primera vez; si pinchan, que se abra normal como antes»):
+la luz anima solo la opacidad, para que no se pegue en celulares lentos. Antes de cambiar cuándo se abre la
 ruleta o su texto de entrada, mirá cómo van (es lo que la prueba está midiendo):
 `curl -sS https://deusbrand.cl/admin/metricas/ruleta-pruebas`. Para una prueba
 nueva, agregala en `PRUEBAS` del servicio y en `PRUEBAS_RL` de `index.html`.

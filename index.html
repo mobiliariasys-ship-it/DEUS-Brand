@@ -3089,6 +3089,22 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 @keyframes rlFlash{0%{opacity:0}10%{opacity:1}100%{opacity:0}}
 .rl-ganador{animation:rlGanador 1.3s ease-out both;}
 @keyframes rlGanador{0%{opacity:0}12%{opacity:1}30%{opacity:.5}50%{opacity:1}100%{opacity:.9}}
+/* La ruleta se prende la primera vez que se abre sola (el dueño, 27-dic-2026: «que sea más llamativo cuando se abre
+   la primera vez, con un fondo o unos bordes fluorescentes que combinen»; opción 3 de 3): primero parpadea el aro, como un
+   letrero de neón, y después se ilumina el borde. Menos de 2 s y queda suave. La luz son capas quietas a las que solo les
+   cambia la opacidad: animar la sombra misma se pega en los celulares lentos. El botón va por encima: sigue blanco. */
+.rl-marco{position:relative;display:flex;width:100%;max-width:370px;isolation:isolate;}
+.rl-halo{display:none;}
+.rl-card.estreno + .rl-halo{display:block;position:absolute;inset:0;z-index:-1;border-radius:20px;pointer-events:none;will-change:opacity;box-shadow:0 0 0 1.5px rgba(255,196,222,.85),0 0 16px 1px rgba(255,79,160,.62),0 0 54px 3px rgba(255,63,152,.36),0 0 150px 26px rgba(150,20,85,.34);animation:rlNeonBorde 1.7s ease-out both;}
+.rl-halo::after,.rl-card.estreno .rl-aro::before,.rl-card.estreno .rl-aro::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;will-change:opacity;}
+.rl-halo::after{opacity:0;box-shadow:0 0 0 2px #fff0f7,0 0 26px 4px rgba(255,79,160,.95),0 0 84px 12px rgba(255,63,152,.6);animation:rlNeonGolpe 1.7s ease-out .48s both;}
+.rl-card.estreno .rl-aro::after{box-shadow:0 0 0 2px #ffd3e6,0 0 9px 4px #ff5fa9,0 0 34px 8px rgba(255,63,152,.75),0 0 64px 14px rgba(255,63,152,.3);animation:rlNeonAro 1.7s linear both;}
+.rl-card.estreno .rl-aro::before{opacity:0;box-shadow:0 0 0 3px #fff,0 0 16px 7px #ff7bb9,0 0 60px 16px rgba(255,63,152,.9);animation:rlNeonGolpe 1.7s ease-out both;}
+.rl-card.estreno .rl-form{position:relative;z-index:1;}
+@keyframes rlNeonAro{0%,8%{opacity:0}9%,15%{opacity:1}17%,24%{opacity:.1}29%,100%{opacity:1}}
+@keyframes rlNeonGolpe{0%,24%{opacity:0}30%{opacity:1}72%,100%{opacity:0}}
+@keyframes rlNeonBorde{0%,34%{opacity:0}58%,100%{opacity:1}}
+@media (prefers-reduced-motion: reduce){.rl-card.estreno + .rl-halo,.rl-halo::after,.rl-card.estreno .rl-aro::before,.rl-card.estreno .rl-aro::after{animation:none;}}
 @media (prefers-reduced-motion: reduce){.rl-capa,.rl-card{transition:none;}.rl-rueda.golpe .rl-giro,.rl-card.temblor,.rl-ganador{animation:none;}.rl-flash{display:none;}}
 </style>
 
@@ -3768,8 +3784,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       document.addEventListener('keydown', teclaEsc);
       requestAnimationFrame(function () { if (capa) capa.classList.add('abierta'); });
     }
-    capa.innerHTML = '<div class="rl-card" id="rl-card">' + html + '</div>';
-    var card = capa.firstChild;
+    // El marco mide lo mismo que la tarjeta: lleva la luz de la primera vez (.rl-halo) detrás de ella.
+    capa.innerHTML = '<div class="rl-marco"><div class="rl-card" id="rl-card">' + html + '</div><div class="rl-halo" aria-hidden="true"></div></div>';
+    var card = document.getElementById('rl-card');
     card.querySelector('.rl-x').addEventListener('click', cerrarRuleta);
     prepararLienzo(card);
     card.addEventListener('pointermove', rayoAlPuntero);
@@ -3793,6 +3810,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // sinPrueba: vuelve a girar porque se le venció el premio. Ve la casilla donde la vio antes, pero no
   // cuenta de nuevo en la prueba del correo.
   // conCorreo: en la c no se pudo girar sin correo (se cortó la conexión): lo pide antes, como en la a.
+  var estrenada = false;
   function pantallaInicio(segunda, sinPrueba, conCorreo) {
     gajoApagado = -1;
     var previo = leer();
@@ -3826,6 +3844,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     card.classList.toggle('cd-abajo', abajoCd);
     card.classList.toggle('cd-chapa', chapa);
     card.classList.add('inicio');
+    // Se prende solo cuando se abre sola por primera vez. Si la pincha (la pestaña, la barra de arriba, la de abajo o el
+    // cupón) se abre normal, como antes (el dueño, el mismo día); tampoco al volver ni al repetir la pantalla por un error.
+    if (origenRuleta === 'inicio' && !previo.estado && !estrenada) { estrenada = true; card.classList.add('estreno'); }
     if (!relojSorteo) relojSorteo = setInterval(moverCuentaSorteo, 1000);
     card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
     // Despierta el servidor mientras la persona escribe su correo (si estaba
