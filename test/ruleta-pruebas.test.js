@@ -1,8 +1,9 @@
 'use strict';
 // La ruleta aprende sola (pedido del dueño, 23-dic-2026: «que se retroalimente para darme mejores
 // resultados en absorción de datos»; aprobó las dos pruebas el mismo día: «dale hacelo»).
-// Dos pruebas: cuándo se abre al entrar (a 3 s, b 10 s, c reseñas o 20 s) y si se anuncia el giro
-// de regalo (a sorpresa, b «🎁 2 giros gratis»). Cada día la que va ganando recibe más visitas,
+// Dos pruebas: cuándo se abre al entrar (a 3 s, b 10 s, c reseñas o 20 s) y, desde el 27-dic-2026,
+// dónde va la casilla del correo (a abajo de la ruleta, b arriba). La de anunciar los 2 giros (rpx)
+// se retiró ese día: quedó un solo giro. Cada día la que va ganando recibe más visitas,
 // ninguna baja de 10%, y con 95% de seguridad tres días seguidos queda para todos. La que junte
 // más correos pero venda claramente menos que la de antes no gana.
 const test = require('node:test');
@@ -32,7 +33,7 @@ async function sumar(s, ev, n) { for (let i = 0; i < n; i++) await s.anotarEvent
 // Un día de visitas repartidas como dice la config, con la tasa real de cada versión.
 async function dia(h, tasas, visitas) {
   const conf = await h.s.config();
-  for (const [prueba, pref] of [['momento', 'rpm'], ['mensaje', 'rpx']]) {
+  for (const [prueba, pref] of [['momento', 'rpm'], ['correo', 'rpc']]) {
     for (const [v, tasa] of Object.entries(tasas[prueba] || {})) {
       const n = Math.round(visitas * (conf[prueba].pesos[v] || 0));
       await sumar(h.s, pref + '-' + v, n);
@@ -42,35 +43,37 @@ async function dia(h, tasas, visitas) {
   h.reloj.dia = sig(h.reloj.dia);
 }
 
-test('lee solo sus eventos: rpm-<a|b|c> y rpx-<a|b>, con -giro o -cli', () => {
+test('lee solo sus eventos: rpm-<a|b|c> y rpc-<a|b>, con -giro o -cli', () => {
   assert.deepStrictEqual(RP.leerEvento('accion:rpm-c'), { prueba: 'momento', version: 'c', que: 'entra' });
   assert.deepStrictEqual(RP.leerEvento('accion:rpm-b-giro'), { prueba: 'momento', version: 'b', que: 'giro' });
-  assert.deepStrictEqual(RP.leerEvento('accion:rpx-b-cli'), { prueba: 'mensaje', version: 'b', que: 'cli' });
-  for (const x of ['accion:rpx-c', 'accion:rpm-z-giro', 'accion:ruleta-giro', 'hito:precio', 'rpm-a', '', null]) assert.strictEqual(RP.esEvento(x), false, String(x));
+  assert.deepStrictEqual(RP.leerEvento('accion:rpc-b-cli'), { prueba: 'correo', version: 'b', que: 'cli' });
+  // La retirada se bota: ni cuenta en una prueba ni como otra acción de la visita.
+  assert.deepStrictEqual([RP.leerEvento('accion:rpx-b'), RP.esEvento('accion:rpx-b-giro')], [null, true]);
+  for (const x of ['accion:rpc-c', 'accion:rpm-z-giro', 'accion:ruleta-giro', 'hito:precio', 'rpm-a', '', null]) assert.strictEqual(RP.esEvento(x), false, String(x));
 });
 
 test('cuenta por día y versión: entradas y correos; el dueño y las marcas -cli no suman', async () => {
   const h = nuevo();
-  await sumar(h.s, 'rpm-b', 3); await sumar(h.s, 'rpm-b-giro', 1); await sumar(h.s, 'rpx-a', 2);
+  await sumar(h.s, 'rpm-b', 3); await sumar(h.s, 'rpm-b-giro', 1); await sumar(h.s, 'rpc-a', 2);
   assert.strictEqual(await h.s.anotarEvento('accion:rpm-b', true), true, 'es de la prueba aunque no se cuente');
   assert.strictEqual(await h.s.anotarEvento('accion:rpm-b-cli', false), true);
   assert.strictEqual(await h.s.anotarEvento('accion:ruleta-giro', false), false, 'los demás siguen a la conducta');
   await h.s.guardarYa();
   const d = h.datos[RP.ARCHIVO].pruebas;
   assert.deepStrictEqual(d.momento.dias['2026-12-23'].b, { n: 3, correos: 1, ventas: 0 });
-  assert.deepStrictEqual(d.mensaje.dias['2026-12-23'].a, { n: 2, correos: 0, ventas: 0 });
+  assert.deepStrictEqual(d.correo.dias['2026-12-23'].a, { n: 2, correos: 0, ventas: 0 });
 });
 
 test('una venta suma a la versión de cada prueba que trae la visita, una vez por orden', async () => {
   const h = nuevo();
-  assert.strictEqual(await h.s.anotarVenta(['hito:precio', 'accion:rpm-c-cli', 'accion:rpx-b-cli', 'accion:rpm-c-cli'], 'ORD-1', false), true);
+  assert.strictEqual(await h.s.anotarVenta(['hito:precio', 'accion:rpm-c-cli', 'accion:rpc-b-cli', 'accion:rpm-c-cli'], 'ORD-1', false), true);
   assert.strictEqual(await h.s.anotarVenta(['accion:rpm-c-cli'], 'ORD-1', false), false, 'la misma orden por success.html y por el aviso del pago');
   assert.strictEqual(await h.s.anotarVenta(['accion:rpm-a-cli'], 'ORD-2', true), false, 'el dueño no cuenta');
   assert.strictEqual(await h.s.anotarVenta(['hito:precio', 'accion:ruleta-giro'], 'ORD-3', false), false, 'sin prueba no hay nada que sumar');
   await h.s.guardarYa();
   const d = h.datos[RP.ARCHIVO].pruebas;
   assert.strictEqual(d.momento.dias['2026-12-23'].c.ventas, 1);
-  assert.strictEqual(d.mensaje.dias['2026-12-23'].b.ventas, 1);
+  assert.strictEqual(d.correo.dias['2026-12-23'].b.ventas, 1);
   assert.deepStrictEqual(h.datos[RP.ARCHIVO].ordenes, ['ORD-1']);
 });
 
@@ -78,7 +81,7 @@ test('reparte parejo al principio, carga visitas a la que va ganando y nunca baj
   const h = nuevo();
   const c0 = await h.s.config();
   assert.deepStrictEqual(c0.momento, { pesos: { a: 0.333, b: 0.333, c: 0.333 }, ganador: null });
-  assert.deepStrictEqual(c0.mensaje, { pesos: { a: 0.5, b: 0.5 }, ganador: null });
+  assert.deepStrictEqual(c0.correo, { pesos: { a: 0.5, b: 0.5 }, ganador: null });
   // Un día flojo (menos de 150 por versión): sigue parejo aunque una vaya adelante.
   await dia(h, { momento: { a: 0.11, b: 0.11, c: 0.2 } }, 300);
   assert.deepStrictEqual((await h.s.config()).momento.pesos, { a: 0.333, b: 0.333, c: 0.333 });
@@ -96,14 +99,14 @@ test('declara ganadora con 95% tres días seguidos y datos suficientes: desde ah
   const h = nuevo();
   let ganoEl = null;
   for (let i = 0; i < 25 && !ganoEl; i++) {
-    await dia(h, { momento: { a: 0.11, b: 0.11, c: 0.15 }, mensaje: { a: 0.16, b: 0.16 } }, 500);
+    await dia(h, { momento: { a: 0.11, b: 0.11, c: 0.15 }, correo: { a: 0.16, b: 0.16 } }, 500);
     const c = await h.s.config();
     if (c.momento.ganador) ganoEl = h.reloj.dia;
   }
   const c = await h.s.config();
   assert.strictEqual(c.momento.ganador, 'c');
   assert.deepStrictEqual(c.momento.pesos, { c: 1 });
-  assert.strictEqual(c.mensaje.ganador, null, 'iguales: no gana ninguna');
+  assert.strictEqual(c.correo.ganador, null, 'iguales: no gana ninguna');
   const r = await h.s.resumen();
   const m = r.pruebas.find(x => x.clave === 'momento');
   assert.strictEqual(m.estado, 'decidida');
@@ -117,33 +120,33 @@ test('declara ganadora con 95% tres días seguidos y datos suficientes: desde ah
 
 test('freno: la que junta más correos pero vende claramente menos que la de antes no gana', async () => {
   // Ya con datos: b junta más correos, pero de 600 visitas vende 3 y la a vende 30.
-  const datos = { pruebas: { mensaje: { inicio: '2026-12-01', dias: { '2026-12-20': { a: { n: 600, correos: 90, ventas: 30 }, b: { n: 600, correos: 130, ventas: 3 } } }, evaluaciones: [] } } };
+  const datos = { pruebas: { correo: { inicio: '2026-12-01', dias: { '2026-12-20': { a: { n: 600, correos: 90, ventas: 30 }, b: { n: 600, correos: 130, ventas: 3 } } }, evaluaciones: [] } } };
   const s = RP.servicio({ load: async () => datos, save: async () => {}, hoy: () => '2026-12-23', esperaGuardarMs: 1 });
   const c = await s.config();
-  assert.strictEqual(c.mensaje.pesos.b, 0.1, 'queda en el piso');
-  const r = (await s.resumen()).pruebas.find(x => x.clave === 'mensaje');
+  assert.strictEqual(c.correo.pesos.b, 0.1, 'queda en el piso');
+  const r = (await s.resumen()).pruebas.find(x => x.clave === 'correo');
   assert.strictEqual(r.versiones.find(v => v.version === 'b').frenada, true);
   assert.strictEqual(r.lider.version, 'a', 'la frenada no puede ir ganando');
-  assert.match(r.texto, /Frenada por dejar menos ventas: B \(2 giros gratis\)\./);
+  assert.match(r.texto, /Frenada por dejar menos ventas: B \(arriba\)\./);
   assert.strictEqual(r.versiones.find(v => v.version === 'b').probMejor, 0, 'no compite');
   // Con pocas ventas no frena: la suerte no puede dejar fuera a una versión buena.
-  const pocas = { pruebas: { mensaje: { inicio: '2026-12-01', dias: { '2026-12-20': { a: { n: 600, correos: 90, ventas: 6 }, b: { n: 600, correos: 130, ventas: 0 } } }, evaluaciones: [] } } };
+  const pocas = { pruebas: { correo: { inicio: '2026-12-01', dias: { '2026-12-20': { a: { n: 600, correos: 90, ventas: 6 }, b: { n: 600, correos: 130, ventas: 0 } } }, evaluaciones: [] } } };
   const s2 = RP.servicio({ load: async () => pocas, save: async () => {}, hoy: () => '2026-12-23', esperaGuardarMs: 1 });
-  assert.ok((await s2.config()).mensaje.pesos.b > 0.5, 'con 6 ventas en la de antes todavía no se frena');
+  assert.ok((await s2.config()).correo.pesos.b > 0.5, 'con 6 ventas en la de antes todavía no se frena');
 });
 
 test('el resumen explica en palabras cómo va cada prueba', async () => {
   const h = nuevo();
   const r0 = await h.s.resumen();
   assert.strictEqual(r0.ok, true);
-  assert.deepStrictEqual(r0.pruebas.map(p => p.clave), ['momento', 'mensaje']);
+  assert.deepStrictEqual(r0.pruebas.map(p => p.clave), ['momento', 'correo']);
   assert.match(r0.pruebas[0].texto, /^Arrancó el 23-dic\. Reparte parejo hasta que cada versión tenga 150 visitantes nuevos \(la que menos lleva va en 0\)\.$/);
   assert.match(r0.pruebas[1].texto, /^Arrancó el 23-dic\. Reparte parejo hasta que cada versión tenga 150 personas que vieron la ruleta /);
   assert.match(r0.pruebas[1].mide, /correos por cada 100 que ven la ruleta/);
-  for (let i = 0; i < 2; i++) await dia(h, { mensaje: { a: 0.16, b: 0.19 } }, 600);
-  const m = (await h.s.resumen()).pruebas.find(p => p.clave === 'mensaje');
+  for (let i = 0; i < 2; i++) await dia(h, { correo: { a: 0.16, b: 0.19 } }, 600);
+  const m = (await h.s.resumen()).pruebas.find(p => p.clave === 'correo');
   assert.strictEqual(m.estado, 'aprendiendo');
-  assert.match(m.texto, /^Va ganando B \(2 giros gratis\): [\d,]+ correos por cada 100 que ven la ruleta, contra [\d,]+ de la de antes\. Seguridad: \d+%/);
+  assert.match(m.texto, /^Va ganando B \(arriba\): [\d,]+ correos por cada 100 que ven la ruleta, contra [\d,]+ de la de antes\. Seguridad: \d+%/);
   const b = m.versiones.find(v => v.version === 'b');
   assert.ok(b.correosPor100 > 15 && b.reparto > 0.5 && b.probMejor > 0.5, JSON.stringify(b));
 });
@@ -169,14 +172,14 @@ test('servidor: rutas, eventos aparte de la conducta y ventas por los dos camino
 });
 
 // ── La tienda ──
-function tienda({ guardado = null, conf = null, otro = true, sesion = {} } = {}) {
+function tienda({ guardado = null, conf = null, busca = '', sesion = {} } = {}) {
   const i = HTML.indexOf('  // ── La ruleta aprende sola (pedido del dueño, 23-dic-2026) ──');
   const j = HTML.indexOf('\n  })();\n', i);
   assert.ok(i > 0 && j > i, 'falta el bloque de las pruebas');
   const ls = guardado ? { 'deus-ruleta-prueba': JSON.stringify(guardado) } : {};
   const ss = Object.assign({}, sesion), enviados = [], pedidos = [];
   const ctx = vm.createContext({
-    window: {}, ls, ss, enviados, pedidos, base: '', OTRO_LANZAMIENTO: otro, ESPERA_MS: 3000,
+    window: {}, ls, ss, enviados, pedidos, base: '', ESPERA_MS: 3000, URLSearchParams, location: { search: busca },
     localStorage: { getItem: k => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); } },
     sessionStorage: { getItem: k => (k in ss ? ss[k] : null), setItem: (k, v) => { ss[k] = String(v); } },
     fetch: url => { pedidos.push(url); return { then: f => { const r = f({ ok: !!conf, json: () => conf }); return { then: g => { g(conf); return { catch: () => {} }; }, catch: () => {} }; } }; },
@@ -188,36 +191,47 @@ function tienda({ guardado = null, conf = null, otro = true, sesion = {} } = {})
 }
 
 test('tienda: le toca una versión con el reparto de hoy, siempre la misma, y entra una sola vez', () => {
-  const t = tienda({ conf: { momento: { pesos: { a: 0, b: 0, c: 1 }, ganador: null }, mensaje: { pesos: { a: 1, b: 0 }, ganador: null } } });
+  const t = tienda({ conf: { momento: { pesos: { a: 0, b: 0, c: 1 }, ganador: null }, correo: { pesos: { a: 1, b: 0 }, ganador: null } } });
   assert.deepStrictEqual(t.pedidos, ['/ruleta/pruebas']);
   assert.strictEqual(t.run("entrarPrueba('momento')"), 'c');
   assert.strictEqual(t.run("entrarPrueba('momento')"), 'c');
-  assert.strictEqual(t.run("entrarPrueba('mensaje')"), 'a');
-  assert.deepStrictEqual(t.enviados, ['rpm-c', 'rpx-a'], 'una vez por persona');
+  assert.strictEqual(t.run("entrarPrueba('correo')"), 'a');
+  assert.deepStrictEqual(t.enviados, ['rpm-c', 'rpc-a'], 'una vez por persona');
   assert.strictEqual(t.ss['deus-ev-accion:rpm-c-cli'], '1', 'la marca para que su compra cuente');
-  assert.strictEqual(t.ss['deus-ev-accion:rpx-a-cli'], '1');
+  assert.strictEqual(t.ss['deus-ev-accion:rpc-a-cli'], '1');
   // Si cambia el reparto, quien ya estaba sigue viendo la suya.
-  t.run("confPrueba = { momento: { pesos: { a: 1, b: 0, c: 0 } }, mensaje: { pesos: { a: 0, b: 1 } } }");
+  t.run("confPrueba = { momento: { pesos: { a: 1, b: 0, c: 0 } }, correo: { pesos: { a: 0, b: 1 } } }");
   assert.strictEqual(t.run("entrarPrueba('momento')"), 'c');
-  assert.strictEqual(t.run("versionPrueba('mensaje')"), 'a');
+  assert.strictEqual(t.run("versionPrueba('correo')"), 'a');
   // Dejó su correo: suma a su versión en las dos pruebas, una sola vez.
   t.run('giroPrueba(); giroPrueba();');
-  assert.deepStrictEqual(t.enviados, ['rpm-c', 'rpx-a', 'rpm-c-giro', 'rpx-a-giro']);
+  assert.deepStrictEqual(t.enviados, ['rpm-c', 'rpc-a', 'rpm-c-giro', 'rpc-a-giro']);
 });
 
 test('tienda: en otra visita pone la marca de sus pruebas; con ganadora, la ven todos y no se cuenta', () => {
   const t = tienda({ guardado: { v: { momento: 'b' }, en: { momento: 1 } } });
   assert.strictEqual(t.ss['deus-ev-accion:rpm-b-cli'], '1');
-  assert.ok(!('deus-ev-accion:rpx-a-cli' in t.ss) && !('deus-ev-accion:rpx-b-cli' in t.ss), 'no entró a la del mensaje');
-  assert.strictEqual(t.run("versionPrueba('mensaje')"), null, 'sin entrar ve la de antes');
-  const g = tienda({ guardado: { v: { momento: 'b' }, en: { momento: 1 } }, conf: { momento: { pesos: { c: 1 }, ganador: 'c' }, mensaje: { pesos: { a: 0.5, b: 0.5 }, ganador: null } } });
+  assert.ok(!('deus-ev-accion:rpc-a-cli' in t.ss) && !('deus-ev-accion:rpc-b-cli' in t.ss), 'no entró a la del correo');
+  assert.strictEqual(t.run("versionPrueba('correo')"), null, 'sin entrar ve la de antes');
+  const g = tienda({ guardado: { v: { momento: 'b' }, en: { momento: 1 } }, conf: { momento: { pesos: { c: 1 }, ganador: 'c' }, correo: { pesos: { a: 0.5, b: 0.5 }, ganador: null } } });
   assert.strictEqual(g.run("entrarPrueba('momento')"), 'c', 'la ganadora, aunque antes le tocara otra');
   g.run('giroPrueba()');
   assert.deepStrictEqual(g.enviados, [], 'decidida: ya no cuenta');
-  // Sin respuesta del servidor: reparto parejo (y sin giro de regalo no corre la del mensaje).
-  const sinConf = tienda({ otro: false });
+  // Sin respuesta del servidor: reparto parejo.
+  const sinConf = tienda();
   assert.ok(['a', 'b', 'c'].includes(sinConf.run("entrarPrueba('momento')")));
-  assert.strictEqual(sinConf.run("entrarPrueba('mensaje')"), null);
+  assert.ok(['a', 'b'].includes(sinConf.run("entrarPrueba('correo')")));
+  // Quien traía guardada la prueba retirada entra a la nueva sin arrastrar nada.
+  const viejo = tienda({ guardado: { v: { momento: 'b', mensaje: 'b' }, en: { momento: 1, mensaje: 1 } }, conf: { momento: { pesos: { b: 1 }, ganador: null }, correo: { pesos: { a: 1 }, ganador: null } } });
+  assert.strictEqual(viejo.run("entrarPrueba('correo')"), 'a');
+  viejo.run('giroPrueba()');
+  assert.deepStrictEqual(viejo.enviados, ['rpc-a', 'rpm-b-giro', 'rpc-a-giro']);
+  // Para mirar una versión sin que cuente: /?ruleta=correo:b.
+  const mira = tienda({ busca: '?ruleta=correo:b,momento:z' });
+  assert.strictEqual(mira.run("entrarPrueba('correo')"), 'b');
+  mira.run('giroPrueba()');
+  assert.deepStrictEqual(mira.enviados, []);
+  assert.strictEqual(mira.run("ganadorPrueba('momento')"), null, 'una versión que no existe no hace nada');
 });
 
 test('tienda: se abre sola a los 3 s (a), 10 s (b) o al bajar a las reseñas o a los 20 s (c)', () => {
@@ -237,15 +251,17 @@ test('tienda: se abre sola a los 3 s (a), 10 s (b) o al bajar a las reseñas o a
   assert.ok(HTML.includes("      if (!vMomento) vMomento = entrarPrueba('momento') || 'a';\n      if (!tocaAbrirSola(esperaVisible, vMomento)) return;"));
 });
 
-test('tienda: la versión b del mensaje anuncia los 2 giros antes de pedir el correo', () => {
+test('tienda: en la versión b la casilla del correo va arriba, bajo el título, y la ruleta gira debajo', () => {
   const i = HTML.indexOf('  function pantallaInicio(segunda, sinPrueba) {');
   const fn = HTML.slice(i, HTML.indexOf('\n  }\n', i));
-  assert.ok(fn.includes("var dosGiros = !sinPrueba && entrarPrueba('mensaje') === 'b';"));
-  assert.ok(fn.includes("(segunda === true ? '🎁 Otra oportunidad' : dosGiros ? '🎁 2 giros gratis' : '🎁 Un premio por visitarnos')"));
-  // Mismo alto que la de antes (2 líneas): así la prueba compara el mensaje, no dónde queda el correo.
-  assert.ok(fn.includes("' y te quedas con el mejor premio. Además participas en el sorteo.'"));
-  // La de antes queda igual.
-  assert.ok(fn.includes("'<b>Premio seguro</b> en cada giro y quedas participando en el sorteo. Solo con tu correo.'"));
+  // Quien vuelve a girar porque se le venció el premio ve la misma, sin contar de nuevo.
+  assert.ok(fn.includes("var arriba = (sinPrueba ? versionPrueba('correo') : entrarPrueba('correo')) === 'b';"));
+  // Cambia solo el lugar: los textos, la cuenta del sorteo, la ruleta y el botón son los mismos.
+  assert.ok(fn.includes("(arriba ? texto + form + cuenta + rueda(rot) : cuenta + texto + rueda(rot) + form) +"));
+  assert.strictEqual(fn.split('id="rl-email"').length, 2, 'una sola casilla');
+  assert.ok(fn.includes("card.classList.toggle('arriba', arriba);"));
+  // Al girar se baja el teclado: con la casilla arriba taparía la ruleta.
+  assert.ok(HTML.includes("inp.readOnly = true;\n    inp.blur();"));
   // Un correo nuevo suma a su versión.
   assert.ok(HTML.includes('      if (!d.yaGiro) giroPrueba();'));
 });
@@ -267,14 +283,14 @@ test('panel: «🎯 La ruleta aprende» muestra cada prueba con sus versiones', 
   const ctx = vm.createContext({ els, document: { getElementById: id => (els[id] = els[id] || { id, style: {}, textContent: '', innerHTML: '' }) } });
   vm.runInContext(PANEL.match(/var RU_AP_ESTADO = \{[^}]+\};/)[0] + '\n' + ['esc', 'num0', 'fmtPct', 'pintarRuletaAprende'].map(extraer).join('\n'), ctx);
   const h = nuevo();
-  for (let i = 0; i < 2; i++) await dia(h, { momento: { a: 0.11, b: 0.11, c: 0.15 }, mensaje: { a: 0.16, b: 0.19 } }, 900);
+  for (let i = 0; i < 2; i++) await dia(h, { momento: { a: 0.11, b: 0.11, c: 0.15 }, correo: { a: 0.16, b: 0.19 } }, 900);
   ctx.r = await h.s.resumen();
   vm.runInContext('pintarRuletaAprende(r)', ctx);
   const html = els['ru-aprende-pruebas'].innerHTML;
   assert.strictEqual((html.match(/class="ru-ap"/g) || []).length, 2);
   assert.strictEqual((html.match(/class="ru-ap-v[ "]/g) || []).length, 5, 'una fila por versión: 3 + 2');
   assert.ok(html.includes('Cuándo se abre la ruleta al entrar') && html.includes('Aprendiendo'));
-  assert.ok(html.includes('<b>C (reseñas o 20 s)</b>') && html.includes('<b>B (2 giros gratis)</b>'));
+  assert.ok(html.includes('<b>C (reseñas o 20 s)</b>') && html.includes('<b>B (arriba)</b>'));
   assert.match(html, /<span class="ru-ap-num">[\d,]+ <small>c\/100<\/small><\/span>/);
   assert.match(html, /entraron · [\d.]+ correos · [\d.]+ ventas? · recibe hoy \d+% de las visitas · \d+% de ser la mejor/);
   assert.ok(html.includes('✓ va ganando'));
@@ -310,6 +326,6 @@ test('IA DEUS: lee las pruebas con ruleta_aprende', async () => {
   await asis.esperar();
   assert.ok(llamadas[0].tools.some(t => t.name === 'ruleta_aprende'));
   const res = JSON.parse(llamadas[1].messages.at(-1).content[0].content);
-  assert.deepStrictEqual(res.pruebas.map(p => p.clave), ['momento', 'mensaje']);
+  assert.deepStrictEqual(res.pruebas.map(p => p.clave), ['momento', 'correo']);
   assert.match(res.nota, /Con menos de 150 por versión todavía es suerte/);
 });

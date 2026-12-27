@@ -34,10 +34,10 @@ test('con pocas ventas no decide, aunque la diferencia parezca enorme', () => {
 
 test('las de la ruleta y los correos siguen decidiendo con correos y clics', () => {
   const st = P.vacio(dia(0));
-  st.pruebas.mensaje.dias[dia(0)] = { a: { n: 2000, correos: 200, ventas: 9 }, b: { n: 2000, correos: 400, ventas: 9 } };
+  st.pruebas.correo.dias[dia(0)] = { a: { n: 2000, correos: 200, ventas: 9 }, b: { n: 2000, correos: 400, ventas: 9 } };
   for (let i = 1; i <= 3; i++) P.evaluar(st, dia(i));
-  assert.strictEqual(st.pruebas.mensaje.ganador.version, 'b');
-  assert.deepStrictEqual(P.resumenDe(st, dia(3)).pruebas.map(x => x.clave), ['momento', 'mensaje']);
+  assert.strictEqual(st.pruebas.correo.ganador.version, 'b');
+  assert.deepStrictEqual(P.resumenDe(st, dia(3)).pruebas.map(x => x.clave), ['momento', 'correo']);
   assert.deepStrictEqual(P.resumenDe(st, dia(3), 'tienda').pruebas.map(x => x.clave), TIENDA);
 });
 

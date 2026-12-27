@@ -9,8 +9,11 @@
 //    está en la primera pantalla) o a los 20 s. Se mide en correos por cada 100 visitantes nuevos
 //    (los que todavía no la han visto y se quedan al menos 3 s): si se abre más tarde la ven menos
 //    personas, y lo que importa son los correos en total.
-//  - mensaje: a = el giro de regalo es sorpresa (la de antes), b = se anuncia antes de pedir el
-//    correo («🎁 2 giros gratis»). Se mide en correos por cada 100 que ven la ruleta.
+//  - correo (desde el 27-dic-2026; el dueño: «la posición donde va el correo, en la parte de arriba,
+//    como sistema, e identificar cuál le va mejor»): a = la casilla bajo la ruleta (la de antes),
+//    b = arriba, bajo el título, y la ruleta gira debajo. Se mide en correos por cada 100 que ven la
+//    ruleta. Reemplazó a la del mensaje (rpx: anunciar los «2 giros gratis»), que se retiró ese día
+//    porque el dueño dejó un solo giro; iba pareja: 134 correos de 751 personas contra 97 de 575.
 //
 // Cada día reparte las visitas nuevas según la probabilidad de que cada versión sea la mejor
 // (muestreo de Thompson con lo juntado hasta ayer), sin bajar ninguna de 10%. Antes de tener 150
@@ -22,7 +25,7 @@
 //
 // La página cuenta en /track/event, una vez por persona: rpm-<v> (entró a la prueba del momento) y
 // rpm-<v>-giro (dejó su correo); en cada visita de alguien de la prueba, rpm-<v>-cli, para que su
-// compra lo lleve entre sus acciones. Lo mismo con rpx- para la del mensaje. Solo cuentas: nada
+// compra lo lleve entre sus acciones. Lo mismo con rpc- para la del correo. Solo cuentas: nada
 // de clientes.
 
 const ARCHIVO = 'ruleta-pruebas.json';
@@ -53,18 +56,18 @@ const PRUEBAS = {
     },
     cortos: { a: 'A (3 s)', b: 'B (10 s)', c: 'C (reseñas o 20 s)' },
   },
-  mensaje: {
-    nombre: 'Anunciar el giro de regalo antes de pedir el correo',
-    prefijo: 'rpx',
+  correo: {
+    nombre: 'Dónde va la casilla del correo en la ruleta',
+    prefijo: 'rpc',
     mide: 'correos por cada 100 que ven la ruleta',
     quienes: 'personas que vieron la ruleta',
     arranque: 150,
     decidir: 800,
     versiones: {
-      a: 'Sorpresa después del primer giro (la de antes)',
-      b: '«🎁 2 giros gratis» desde el principio',
+      a: 'Abajo de la ruleta (la de antes)',
+      b: 'Arriba, bajo el título: la ruleta gira debajo',
     },
-    cortos: { a: 'A (sorpresa)', b: 'B (2 giros gratis)' },
+    cortos: { a: 'A (abajo)', b: 'B (arriba)' },
   },
   // ── Los correos aprenden (pedido del dueño, 25-dic-2026: «un sistema de aprendizaje de correos
   // para que se autoalimenten de información y aprendan solos»). Cada correo de la ruleta prueba
@@ -208,7 +211,7 @@ const IG_MIN = 30;      // personas de Instagram por versión para que su opini�
 const IG_PARTE = 0.75;  // con esta parte de los mínimos (personas y ventas), Instagram decide solo
 // Pruebas que ya no corren: sus marcas (de quien quedó con la página abierta) se botan, no se cuentan como
 // una acción más de la visita.
-const RETIRADAS = /^accion:td1-/;
+const RETIRADAS = /^accion:(td1|rpx)-/;
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };

@@ -2936,6 +2936,11 @@ html.nvr-oro .rl-cdb-barra i{background:linear-gradient(90deg,#c88e3a,#f6e2a8);}
    achica un poco más y se juntan los textos, para que «Girar y participar» se
    vea entero aunque esté la línea del último ganador. */
 @media (max-height:600px){.rl-card.inicio .rl-rueda{transform:scale(.64);margin:-43px auto -31px;}.rl-card.inicio .rl-tit{margin:8px 0 4px;}.rl-card.inicio .rl-sub{margin-bottom:10px;}}
+/* Prueba «correo» (la ruleta aprende, 27-dic-2026): con la casilla arriba, la ruleta gira debajo. Un poco de aire
+   para que el puntero no tope la cuenta; en pantallas bajas, todo más junto para que la ruleta se vea entera. */
+.rl-card.arriba .rl-sub{margin:5px auto 12px;}
+.rl-card.arriba .rl-cdreloj{margin-bottom:16px;}
+@media (max-height:600px){.rl-card.arriba .rl-sub{margin:3px auto 8px;}.rl-card.arriba .rl-form{gap:7px;margin-bottom:9px;}.rl-card.arriba .rl-cdr .rl-kick{margin-bottom:4px;}.rl-card.arriba .rl-cdreloj{margin-bottom:8px;}}
 .rl-premio{font-family:'Bebas Neue',sans-serif;font-size:48px;line-height:.95;letter-spacing:1px;color:#f0c3ca;margin:8px 0 2px;}
 .rl-envio{font-size:13px;color:#a9a9b0;}
 .rl-texto{font-size:13px;color:#a9a9b0;line-height:1.45;margin:4px auto 12px;max-width:300px;}
@@ -2949,7 +2954,8 @@ html.nvr-oro .rl-cdb-barra i{background:linear-gradient(90deg,#c88e3a,#f6e2a8);}
 .rl-precio s{color:#7a7a83;font-size:15px;}
 .rl-precio b{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:1px;color:#f2f2f2;font-weight:400;}
 .rl-reloj{font-size:11.5px;color:#a9a9b0;margin-top:10px;}
-/* Giro de regalo apenas termina el primero (pedido del dueño, 23-dic-2026). */
+/* Giro de regalo apenas termina el primero (pedido del dueño, 23-dic-2026). Apagado desde el 27-dic-2026 («deja
+   solo un giro, no dos»): se prende con OTRO_LANZAMIENTO. */
 .rl-regalo{margin:6px 0 12px;padding:10px 12px 12px;border-radius:12px;border:1px dashed rgba(255,143,191,.6);background:rgba(255,143,191,.08);}
 .rl-regalo .t{font-weight:800;font-size:14.5px;letter-spacing:.2px;color:#fff;}
 .rl-regalo .t b{color:#ff8fbf;}
@@ -3137,22 +3143,29 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   //  - momento (rpm): cuándo se abre sola al entrar. a = a los 3 s (la de antes), b = a los 10 s,
   //    c = al bajar a las reseñas (el precio ya se ve al entrar) o a los 20 s. Entra a la prueba
   //    quien no la conoce y se queda 3 s: hasta ahí las tres versiones son iguales.
-  //  - mensaje (rpx): a = el giro de regalo es sorpresa (la de antes), b = se anuncia antes de
-  //    pedir el correo («🎁 2 giros gratis»). Entra quien ve la pantalla del correo.
+  //  - correo (rpc): dónde va la casilla del correo (pedido del dueño, 27-dic-2026: «la posición donde va
+  //    el correo, en la parte de arriba, como sistema, e identificar cuál le va mejor»). a = bajo la
+  //    ruleta (la de antes), b = arriba, bajo el título. Entra quien ve la pantalla del correo.
+  // La del mensaje (rpx, anunciar los «2 giros gratis») se retiró ese día junto con el giro de regalo.
   // Se cuenta una vez por persona: rp?-<v> al entrar y rp?-<v>-giro al dejar su correo. En cada
   // visita de alguien que está en una prueba queda rp?-<v>-cli entre las acciones de la sesión
   // (sin mandarse): así su compra suma a su versión, y la que junte correos pero venda menos no
   // gana.
   var CLAVE_PRUEBA = 'deus-ruleta-prueba';
-  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'b', 'c'] }, mensaje: { p: 'rpx', v: ['a', 'b'] } };
+  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'b', 'c'] }, correo: { p: 'rpc', v: ['a', 'b'] } };
   var ESPERA_PRUEBA = { a: 3000, b: 10000, c: 20000 };
   var confPrueba = null;
   function leerPrueba() { try { var x = JSON.parse(localStorage.getItem(CLAVE_PRUEBA) || 'null'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
   function guardarPrueba(x) { try { localStorage.setItem(CLAVE_PRUEBA, JSON.stringify(x)); } catch (e) {} }
   function marcaPrueba(t, v) { try { sessionStorage.setItem('deus-ev-accion:' + PRUEBAS_RL[t].p + '-' + v + '-cli', '1'); } catch (e) {} }
-  function ganadorPrueba(t) { var c = confPrueba && confPrueba[t]; return c && PRUEBAS_RL[t].v.indexOf(c.ganador) >= 0 ? c.ganador : null; }
-  // La del mensaje anuncia el giro de regalo: sin giro de regalo no corre.
-  function correPrueba(t) { return t !== 'mensaje' || OTRO_LANZAMIENTO; }
+  // Para mirar una versión sin que cuente: /?ruleta=correo:b (o momento:c). Se porta como la ganadora.
+  var miraPrueba = {};
+  try {
+    String(new URLSearchParams(location.search).get('ruleta') || '').split(',').forEach(function (x) {
+      var p = x.split(':'); if (PRUEBAS_RL[p[0]] && PRUEBAS_RL[p[0]].v.indexOf(p[1]) >= 0) miraPrueba[p[0]] = p[1];
+    });
+  } catch (e) {}
+  function ganadorPrueba(t) { if (miraPrueba[t]) return miraPrueba[t]; var c = confPrueba && confPrueba[t]; return c && PRUEBAS_RL[t].v.indexOf(c.ganador) >= 0 ? c.ganador : null; }
   // Con el reparto de hoy (parejo mientras no llega).
   function sortearVersion(t) {
     var vs = PRUEBAS_RL[t].v, pesos = (confPrueba && confPrueba[t] && confPrueba[t].pesos) || {}, tot = 0, i;
@@ -3164,14 +3177,12 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   }
   // La versión que ve en la prueba t, sin sortear: la ganadora, la suya o null (la de antes).
   function versionPrueba(t) {
-    if (!correPrueba(t)) return null;
     var g = ganadorPrueba(t); if (g) return g;
     var v = (leerPrueba().v || {})[t];
     return PRUEBAS_RL[t].v.indexOf(v) >= 0 ? v : null;
   }
   // Entra a la prueba t: le toca su versión (si no tenía) y se anota una sola vez por persona.
   function entrarPrueba(t) {
-    if (!correPrueba(t)) return null;
     var g = ganadorPrueba(t); if (g) return g;
     var x = leerPrueba(); x.v = x.v || {}; x.en = x.en || {};
     if (PRUEBAS_RL[t].v.indexOf(x.v[t]) < 0) x.v[t] = sortearVersion(t);
@@ -3701,29 +3712,28 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // descuentos», con el monto en dorado. El mismo día se sacó «· 1 ganador»
   // del aviso del sorteo («desmotiva», dijo el dueño): queda «Sorteo de
   // diciembre» y las bases siguen explicando cómo se elige al ganador.
-  // sinPrueba: vuelve a girar porque se le venció el premio (ya usó su giro de regalo: no se le
-  // anuncia y no entra a la prueba del mensaje).
+  // sinPrueba: vuelve a girar porque se le venció el premio. Ve la casilla donde la vio antes, pero no
+  // cuenta de nuevo en la prueba del correo.
   function pantallaInicio(segunda, sinPrueba) {
     gajoApagado = -1;
-    // Prueba del mensaje (la ruleta aprende): la versión b anuncia el giro de regalo desde acá.
-    var dosGiros = !sinPrueba && entrarPrueba('mensaje') === 'b';
+    // Prueba del correo (la ruleta aprende): en la b, la casilla va arriba y la ruleta gira debajo.
+    var arriba = (sinPrueba ? versionPrueba('correo') : entrarPrueba('correo')) === 'b';
+    var cuenta = htmlCuentaSorteo() +
+      '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>';
+    var texto = '<p class="rl-sub">' + (segunda === true
+        ? 'Tienes otra oportunidad: <b>premio seguro</b> para usar ahora en tu compra y quedas participando en el sorteo.'
+        : '<b>Premio seguro</b> y quedas participando en el sorteo. Solo con tu correo.') + '</p>';
+    var form = '<form class="rl-form" id="rl-form" novalidate><input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Tu correo electrónico">' +
+      '<div class="rl-err" id="rl-err" role="alert"></div>' +
+      htmlBotonGiro() + '</form>';
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
-      '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad' : dosGiros ? '🎁 2 giros gratis' : '🎁 Un premio por visitarnos') + '</span>' +
+      '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad' : '🎁 Un premio por visitarnos') + '</span>' +
       '<div class="rl-tit rl-tit-dos"><span class="rl-tit2"><span>Gana una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp" width="33" height="52" alt="" aria-hidden="true" decoding="async"></span>' +
       '<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +
-      htmlCuentaSorteo() +
-      '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>' +
-      '<p class="rl-sub">' + (dosGiros
-        ? (segunda === true ? 'Tienes otra oportunidad: <b>gira 2 veces</b>' : '<b>Gira 2 veces</b>') + ' y te quedas con el mejor premio. Además participas en el sorteo.'
-        : segunda === true
-        ? 'Tienes otra oportunidad: <b>premio seguro</b> para usar ahora en tu compra y quedas participando en el sorteo.'
-        : '<b>Premio seguro</b> en cada giro y quedas participando en el sorteo. Solo con tu correo.') + '</p>' +
-      rueda(rot) +
-      '<form class="rl-form" id="rl-form" novalidate><input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Tu correo electrónico">' +
-      '<div class="rl-err" id="rl-err" role="alert"></div>' +
-      htmlBotonGiro() + '</form>' +
+      (arriba ? texto + form + cuenta + rueda(rot) : cuenta + texto + rueda(rot) + form) +
       '<button type="button" class="rl-no" id="rl-no">No, gracias</button>' +
-      '<div class="rl-fino">Todos los gajos son premio · 1 giro + 1 de regalo por persona · ' + BASES + '</div>');
+      '<div class="rl-fino">Todos los gajos son premio · 1 giro por persona · ' + BASES + '</div>');
+    card.classList.toggle('arriba', arriba);
     card.classList.add('inicio');
     if (!relojSorteo) relojSorteo = setInterval(moverCuentaSorteo, 1000);
     card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
@@ -3779,6 +3789,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     correoUsado = correo;
     var btnAntes = btn.innerHTML;
     btn.disabled = true; btn.textContent = 'Girando…'; inp.readOnly = true;
+    inp.blur();   // baja el teclado: la ruleta gira a la vista, esté arriba o abajo de la casilla
     evento('ruleta-giro');
     evento('ruleta-giro-' + (origenRuleta || 'pestana'));
     // Con las cookies del anuncio y el id del visitante: el servidor manda el
@@ -3871,7 +3882,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     // nuevo al tiro por otro (15-dic-2026, ver VIGENCIA_MS en services/ruleta.js).
     // Antes había que esperar 24 h más y «Girar de nuevo» volvía a esta pantalla.
     var vencidoSinUsar = vencido && !e.usado;
-    // Giro de regalo (23-dic-2026): con un solo premio vigente y sin usar, se le regala otro giro.
+    // Giro de regalo (apagado, ver OTRO_LANZAMIENTO): con un solo premio vigente y sin usar, otro giro.
     var regalo = !dos && !e.usado && !vencido && !!e.codigo && puedeOtroLanzamiento(e);
     if (e.usado) {
       medio = '<p class="rl-texto">Con este correo ya ganaste y usaste tu premio. ¡Gracias por tu compra!</p>';
@@ -4104,7 +4115,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // mejorar la conversión y los que quieran comprar puedan elegir entre dos premios». Va en la
   // pantalla del premio (🎁 Te regalamos 1 giro más); si no lo usa ahí, la reaparición de siempre
   // se lo ofrece una vez más. Sigue siendo un premio por compra: usar uno anula el otro.
-  var OTRO_LANZAMIENTO = true;
+  // El 27-dic-2026 volvió a pedir uno solo: «deja solo un giro, no dos». Los pares que ya existían siguen
+  // sirviendo. Se prende y se apaga acá y con RULETA_OTRO en el servidor.
+  var OTRO_LANZAMIENTO = false;
   function puedeOtroLanzamiento(e) {
     if (!OTRO_LANZAMIENTO) return false;
     if (!e.codigo || !e.email || e.codigo !== codigoVivo || e.usado || e.otro) return false;

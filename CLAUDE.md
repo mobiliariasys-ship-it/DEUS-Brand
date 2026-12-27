@@ -141,9 +141,14 @@ retroalimente para darme mejores resultados en absorción de datos»; tarjeta
 `ruleta_aprende` de la IA DEUS, modelo en `services/ruleta-pruebas.js`). Corren
 dos pruebas: **momento** (cuándo se abre sola al entrar: a = 3 s, la de antes;
 b = 10 s; c = al bajar a las reseñas o a los 20 s; se mide en correos por cada
-100 visitantes nuevos que se quedan 3 s) y **mensaje** (a = el giro de regalo es
-sorpresa; b = «🎁 2 giros gratis» antes de pedir el correo; correos por cada 100
-que ven la ruleta). A cada visitante le toca una versión de cada una y siempre
+100 visitantes nuevos que se quedan 3 s) y **correo** (dónde va la casilla del
+correo; el dueño, 27-dic-2026: «la posición donde va el correo, en la parte de
+arriba, como sistema, e identificar cuál le va mejor»; a = bajo la ruleta, la de
+antes; b = arriba, bajo el título; correos por cada 100 que ven la ruleta). Desde
+ese día es **un solo giro por persona** («deja solo un giro, no dos»): no hay giro
+de regalo ni se anuncia (`OTRO_LANZAMIENTO` en `index.html` y `RULETA_OTRO` en el
+servidor); los pares que ya existían siguen sirviendo. Para mirar una versión sin
+que cuente: `/?ruleta=correo:b`. A cada visitante le toca una versión de cada una y siempre
 ve esa (`deus-ruleta-prueba` en su navegador); cada día la que va ganando recibe
 más visitas, ninguna baja de 10%, y con 95% de seguridad tres días seguidos (y
 800 por versión) queda para todos. Si una junta más correos pero vende

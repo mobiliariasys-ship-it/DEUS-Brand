@@ -621,10 +621,10 @@ app.post('/ruleta/otra', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const email = req.body && typeof req.body.email === 'string' ? req.body.email : '';
   const codigo = req.body && typeof req.body.codigo === 'string' ? req.body.codigo : '';
-  // Del 15 al 23-dic-2026 fue un solo premio por correo. Desde el 23-dic (pedido del dueño) vuelve
-  // como giro de regalo apenas termina el primero; usar un premio anula el otro.
-  // RULETA_OTRO=no lo apaga.
-  if (process.env.RULETA_OTRO === 'no') return res.status(410).json({ error: 'Es un solo premio por correo.', tipo: 'sin-otro' });
+  // Un solo giro por persona desde el 27-dic-2026 (pedido del dueño: «deja solo un giro, no dos»). Del 23
+  // al 27-dic hubo un giro de regalo apenas terminaba el primero; quien ya tiene sus dos premios los
+  // conserva (usar uno anula el otro). RULETA_OTRO=si lo vuelve a prender, junto con OTRO_LANZAMIENTO en index.html.
+  if (process.env.RULETA_OTRO !== 'si') return res.status(410).json({ error: 'Es un solo giro por persona. Usa el premio que ya ganaste.', tipo: 'sin-otro' });
   if (!correo_.esUsable(email) || !codigo) return res.status(400).json({ error: 'Primero gira la ruleta con tu correo.' });
   const ip = ipCliente(req);
   if (giroPedidoIp.lleno(ip)) return res.status(429).json({ error: MUCHOS });

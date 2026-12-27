@@ -26,6 +26,8 @@ const { precioBanda, descuentoPremio } = require('./precio');
 //  - Segundo lanzamiento (20-nov-2026, ver otroLanzamiento): quien giró y
 //    no ha usado su premio lanza UNA vez más y le llegan los dos códigos para
 //    que elija uno. Usar uno anula el otro, así que sigue siendo un premio.
+//    Apagado desde el 27-dic-2026 (el dueño: «deja solo un giro, no dos»):
+//    los pares que ya existían siguen sirviendo.
 //
 // Probabilidades (decisión del dueño, 4-nov-2026; el 6-nov bajó los tapones
 // a 0,2% y el 10% OFF a 0,5%, y lo que se liberó pasó al $3.000). El
@@ -71,9 +73,9 @@ const { precioBanda, descuentoPremio } = require('./precio');
 // OFF por cada vez que sale (le basta 8,3% más para dejar la misma plata) y
 // los premios chicos un tercio menos. Los 25 puntos salen de esos chicos: el
 // 7% 15% → 3%, el $3.000 11,8% → 3%, la correa 5% → 1,5% y el 5% 1% → 0,3%;
-// el 10%, el $7.000 y los tapones quedan igual. Con el giro de regalo (el 2º
-// nunca repite el premio del 1º) y si 7 de cada 10 lo usan, terminan con el
-// $10.000 unos 77 de cada 100 que giran. El descuento promedio por giro sube
+// el 10%, el $7.000 y los tapones quedan igual. Con un solo giro (desde el
+// 27-dic-2026) el $10.000 le sale a 50 de cada 100; con el giro de regalo de
+// esos días terminaban con él unos 77. El descuento promedio por giro sube
 // de ≈ $6.513 a ≈ $8.145 y el dueño aceptó ese tope (test/ruleta.test.js).
 const PREMIOS = [
   { id: 'd3000',   etiqueta: '$3.000 OFF',     tipo: 'descuento', monto: 3000, prob: 0.03,  prefijo: 'DEUS3K' },
