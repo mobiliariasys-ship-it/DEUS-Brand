@@ -147,7 +147,7 @@ arriba, como sistema, e identificar cuál le va mejor»; a = bajo la ruleta, la 
 antes; b = arriba, bajo el título; c = primero gira, ve lo que ganó y ahí deja su
 correo para guardarlo («dale la 1, hagámoslo como sistema para ver cuál es mejor»);
 correos por cada 100 que ven la ruleta, y en la c además `giraron`). Con «Participar» del
-aviso de abajo, la c gira sola (`girarSola`, pedido del dueño); la a y la b no, porque piden el correo antes. En la c el
+aviso de abajo o la pestaña dorada, la c gira sola (`girarSola`, pedido del dueño); la a y la b no, porque piden el correo antes. En la c el
 premio lo sortea `POST /ruleta/tirar`, con las mismas probabilidades, y viaja en un
 boleto firmado que dura 24 h y sirve una vez (`tirar` en `services/ruleta.js`): quien
 giró y no dejó su correo queda en estado `gano` en su navegador, no gira de nuevo, y la
