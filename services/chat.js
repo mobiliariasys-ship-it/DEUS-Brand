@@ -68,7 +68,18 @@ function getCliente() {
 // El prompt se arma con los datos EN VIVO del backend. `precio` y `stock` los
 // inyecta server.js desde precioBanda() y getStock(), que son las mismas
 // funciones con las que se cobra.
-function construirPrompt({ precio, stock }) {
+// El sorteo del mes, según la fecha: desde enero de 2027 las compras participan solas y un cliente gana 3 (services/ruleta.js).
+function textoSorteo(ahora = Date.now()) {
+  const { mesChile, nombreMes, SORTEO_CLIENTES_DESDE, BANDAS_CLIENTE } = require('./ruleta');
+  const mes = mesChile(ahora), conClientes = mes >= SORTEO_CLIENTES_DESDE;
+  return `Estamos en el sorteo de ${nombreMes(mes)}. El premio es ${conClientes ? `1 DEUS Band con envío gratis, y si el ganador es cliente se lleva ${BANDAS_CLIENTE}` : '1 DEUS Band con envío gratis, sea quien sea el ganador'}.
+Participa gratis quien deje su correo en la ruleta de la página durante el mes: no hace falta comprar.
+${conClientes ? `Toda compra pagada en deusbrand.cl también participa, sola, en el sorteo del mes en que se paga. Es cliente quien
+tenga una compra pagada en deusbrand.cl antes de que termine el mes, aunque sea antigua, que no se haya devuelto.` : `Desde el sorteo de enero, toda compra pagada ese mes participa sola y, si el ganador es cliente, se lleva ${BANDAS_CLIENTE}. En el de este mes no: no las ofrezcas.`}
+Comprar no aumenta la probabilidad de ganar: no lo insinúes. El ganador sale al azar los primeros días hábiles del mes
+siguiente y se le avisa por correo, o por teléfono si compró sin dejarlo. Bases: deusbrand.cl/bases-sorteo.html`;
+}
+function construirPrompt({ precio, stock, ahora }) {
   const miles = n => n.toLocaleString('es-CL');
   return `Eres el asistente de DEUS Band, una tienda chilena que vende una smartband de salud y recuperación. Atiendes a clientes que están mirando la página, en español de Chile. Tuteas, eres cercano pero directo.
 
@@ -160,9 +171,7 @@ checkout de la banda.
 No los ofrezcas por tu cuenta; solo respondes si preguntan.
 
 ## Sorteo mensual
-Cada mes se sortea una DEUS Band + unos Tapones de oído entre quienes compraron.
-El ticket se asigna solo al confirmarse el pago y llega en el correo de la compra;
-el sorteo es 1 vez al mes y se avisa por Instagram. No prometas fechas exactas.
+${textoSorteo(ahora)}
 
 ## Ficha técnica
 - **Muñeca:** abarca contornos de 13,5 cm a 22,5 cm. Como vienen DOS correas de
@@ -442,4 +451,5 @@ async function responder({ historial, precio, stock, ip, envio }) {
 }
 
 module.exports = {
+  construirPrompt,
   esCompleja, responder, WHATSAPP };

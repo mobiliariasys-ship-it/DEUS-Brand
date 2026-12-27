@@ -236,9 +236,10 @@ lo que ya está en la página, el checkout), pero descartó probar el texto del 
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
 `curl -sS https://deusbrand.cl/admin/metricas/tienda-aprende`. Para ver una versión sin que cuente:
-`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,premio:b,vuelve:b`. **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
+`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,premio:b,vuelve:b,triple:b`. **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
 compra de la banda, no fue a pagar y vuelve (de 3 minutos a 7 días) ve abajo «Tu DEUS Band negra te espera», con su precio
-y su premio, y «Seguir» lo deja donde quedó (`porEsperar` y `recordarCompra` en `index.html`). Prueba nueva: en `PRUEBAS` del servicio y en
+y su premio, y «Seguir» lo deja donde quedó (`porEsperar` y `recordarCompra` en `index.html`). **triple** (idea del dueño, parte sola el 1-ene-2027 a las
+00:00 de Chile): decir o no que, si ganas el sorteo y eres cliente, te llevas 3 DEUS Band. Prueba nueva: en `PRUEBAS` del servicio y en
 `PRUEBAS_T` de `index.html`; una que se retira, su prefijo a `RETIRADAS`. Al leer el embudo, ojo: 6 de cada 10
 checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta, que lo abre solo.
 
@@ -266,6 +267,15 @@ Ahora 1,7 s, y el nombre, el precio y el botón, 1,2. Cómo se mantiene:
 - Las fotos de portada se guardan en WebP a calidad 78 (800 px, menos de 62 KB) y 80 (1200 px).
 - **El teléfono guarda las fotos 7 días, y las letras y lo que lleva `?v=` un año** (`guardarPor`). Una foto que cambia va con
   otro nombre o sube su `?v=`: nunca encima de una publicada, o la gente sigue viendo la antigua.
+
+## El sorteo: desde enero de 2027, 3 bandas si gana un cliente
+
+Idea del dueño del 27-dic-2026 («si el ganador es uno de nuestros compradores o clientes, se lleva 3 DEUS Band»). Hasta el
+sorteo de diciembre el premio es 1. Desde el de enero (`SORTEO_CLIENTES_DESDE` en `services/ruleta.js`): toda compra pagada
+en la web participa sola en su mes (sale de los tickets de `metrics.js`, uno por compra; sin correo participa con su n° de
+orden y se le avisa por teléfono) y, si el ganador compró antes de que terminara el mes, se lleva 3. Comprar no da más
+probabilidades. Las reglas van en `bases-sorteo.html`: se cambian ahí **antes** de que parta el mes, nunca a mitad. El chat
+las dice según la fecha (`textoSorteo`). El sorteo antiguo «una banda y tapones entre los compradores» ya no existe.
 
 ## Estrellas doradas y limpias
 

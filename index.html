@@ -2915,6 +2915,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 .rl-sorteo-ico{font-size:22px;line-height:1;flex:none;}
 .rl-sorteo b{display:block;font-size:13px;font-weight:800;letter-spacing:.2px;}
 .rl-sorteo b em{font-style:normal;color:#f0c3ca;}
+.rl-sorteo small em{font-style:normal;font-weight:600;color:#ffa3cc;}
 .rl-sorteo small{display:block;font-size:11px;color:#a9a9b0;margin-top:2px;line-height:1.35;}
 button.rl-sorteo{cursor:pointer;}
 button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
@@ -3036,6 +3037,27 @@ html.nvr-oro .rl-cdb-barra i{background:linear-gradient(90deg,#c88e3a,#f6e2a8);}
 html.nvr-oro .rl-regalo{border-color:rgba(241,207,124,.65);background:rgba(226,183,102,.09);}
 html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 .rl-no.rl-usar-ya{margin-top:8px;}
+/* «Si ganas, te llevas 3» (idea del dueño, desde el sorteo de enero de 2027): el mismo rosado del sorteo, en la página,
+   en la ruleta al ganar y arriba en la compra. Es la prueba «triple» de la tienda (deusTienda.triple). */
+.s3{display:flex;align-items:center;gap:13px;padding:9px 12px;border-radius:14px;border:1px solid rgba(255,125,184,.6);background:linear-gradient(120deg,rgba(255,95,169,.16),rgba(255,95,169,.05));text-align:left;font-family:'DM Sans',sans-serif;}
+.s3[hidden]{display:none;}
+.s3-f{position:relative;flex:none;width:66px;height:44px;}
+.s3-f img{position:absolute;top:50%;width:auto;height:39px;filter:drop-shadow(0 0 1px rgba(255,255,255,.55)) drop-shadow(0 0 7px rgba(255,143,191,.6));}
+.s3-f img:nth-child(1){left:0;transform:translateY(-50%) rotate(-26deg);}
+.s3-f img:nth-child(2){left:36px;transform:translateY(-50%) rotate(14deg);}
+.s3-f img:nth-child(3){left:18px;height:44px;transform:translateY(-50%) rotate(-6deg);}
+.s3-t{flex:1;min-width:0;line-height:1.28;}
+.s3-t b{display:block;font-size:15px;font-weight:600;color:#fff;letter-spacing:0;}
+.s3-t em{font-style:normal;font-weight:600;color:#ffa3cc;white-space:nowrap;}
+.s3-t small{display:block;margin-top:2px;font-size:13px;line-height:1.35;color:#d3dbe5;letter-spacing:0;text-transform:none;}
+.s3-t a{color:inherit;text-decoration:underline;text-underline-offset:2px;}
+.s3-pag{margin:14px 0 0;}
+.rl-card.guardar .s3{margin-top:10px;padding:7px 11px;}
+.rl-card.guardar .s3-t b{font-size:14px;}
+.rl-card.guardar .s3-f{height:34px;width:56px;} .rl-card.guardar .s3-f img{height:30px;} .rl-card.guardar .s3-f img:nth-child(2){left:31px;} .rl-card.guardar .s3-f img:nth-child(3){left:15px;height:34px;}
+@media (max-width:350px){.s3{gap:9px;padding:9px;}.s3-t em{white-space:normal;}}
+@media (max-height:640px){.rl-card.guardar .s3{display:none;}} /* en pantallas bajas no cabe: lo ve en la compra */
+.checkout-body .s3{margin:0 0 14px;}
 /* «Usarlo ahora» (prueba «usar», 27-dic-2026): segundo botón, dorado y sin relleno, para que «Guardar mi premio» siga mandando. */
 .rl-ya{display:block;width:100%;margin-top:9px;padding:12px 14px;border-radius:12px;border:1px solid rgba(226,183,102,.7);background:rgba(226,183,102,.08);color:#f3dcae;font:600 .92rem 'DM Sans',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 .rl-ya b{color:#ffe3a1;font-weight:700;}
@@ -3951,6 +3973,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
       '<button class="rl-btn" id="rl-btn" type="submit">Guardar mi premio</button></form>' +
       (ya ? '<button type="button" class="rl-ya" id="rl-ya">' + (pr.tipo === 'descuento' ? 'Usarlo ahora: queda en <b>' + clp(precio() - ahorroDe(pr)) + '</b>' : 'Usarlo ahora en mi compra') + '</button>' : '') +
+      (window.deusTienda && window.deusTienda.triple && window.deusTienda.triple() ? window.deusTira3('Si la compras y ganas el sorteo, <em>te llevas 3 DEUS Band</em>', '') : '') +
       '<button type="button" class="rl-no" id="rl-no">No, gracias</button>' +
       '<div class="rl-fino">Dura 24 horas y quedas participando en el sorteo de ' + nombreMes(mesActual()) + ' · ' + BASES + '</div>');
     card.classList.add('gano', 'guardar');
@@ -4291,7 +4314,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     var mes = mesActual();
     if (e.sorteo === mes) {
       return '<div class="rl-sorteo ok"><span class="rl-sorteo-ico" aria-hidden="true">🎁</span><div><b>Participas por una <em>DEUS Band gratis</em></b>' +
-        '<small>Sorteo de ' + nombreMes(mes) + ' · si ganas, te avisamos a tu correo · ' + BASES + '</small></div></div>';
+        '<small>Sorteo de ' + nombreMes(mes) + ' · ' + (window.deusTienda && window.deusTienda.triple && window.deusTienda.triple() ? 'si compras y ganas, <em>te llevas 3</em>' : 'si ganas, te avisamos a tu correo') + ' · ' + BASES + '</small></div></div>';
     }
     if (!e.email) return '';
     return '<button type="button" class="rl-sorteo" id="rl-participar"><span class="rl-sorteo-ico" aria-hidden="true">🎁</span><div><b>Participa por una <em>DEUS Band gratis</em></b>' +
@@ -5579,6 +5602,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           </div>
 
           <div class="checkout-body">
+            <!-- Desde enero de 2027: arriba, porque la mayoría se va sin escribir nada (184 de 264 en 7 días). -->
+            <div id="co-triple" hidden></div>
             <!-- Envío gratis ARRIBA DEL TODO, antes de pedir ningún dato.
                  Estaba debajo del botón de calcular (y=644) y con el teclado
                  abierto no se veía nunca: el cliente solo alcanzaba a leer
@@ -10602,14 +10627,17 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //    banda con su precio rebajado (pantallaBanda). Entra al tocarlo: hasta ahí las dos son iguales.
 //  - vuelve (te1): quien abrió la compra, no compró y vuelve. b = abajo le sale «Tu DEUS Band negra te espera»
 //    con «Seguir» (porEsperar, en la ruleta). Entra cuando le tocaría verlo; el paso es abrir la compra de nuevo.
+//  - triple (ts3): desde el 1-ene-2027 a las 00:00 de Chile, el premio del sorteo es 3 para clientes. b = se lo dice
+//    bajo la compra, al ganar en la ruleta y arriba en el checkout; a = no se lo dice (el premio vale igual para
+//    todos). Entra al llegar a cualquiera de esos tres lugares.
 // Se cuenta una vez por persona: <p>-<v> al entrar, <p>-<v>-giro al dar el paso siguiente y
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
 // llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
-// /?tienda=orden:b,usuarios:b,formulario:b,medios:a,cierre:b,premio:b,vuelve:b (formulario también tiene la c)
+// /?tienda=orden:b,usuarios:b,formulario:b,medios:a,cierre:b,premio:b,vuelve:b,triple:b (formulario también tiene la c)
 (function () {
   var CLAVE = 'deus-tienda-prueba';
-  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'b', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, premio: { p: 'tg1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] } };
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'b', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, premio: { p: 'tg1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] } };
   var conf = null, ver = null, lista = false, banda = true;
   try {
     var q = new URLSearchParams(location.search).get('tienda');
@@ -10664,7 +10692,20 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     var x = leer(); if (ver || ganador(t) || !x.en[t] || x.g[t] || !valida(t, x.v[t])) return;
     x.g[t] = Date.now(); guardar(x); evento(PRUEBAS_T[t].p + '-' + x.v[t] + '-giro' + ig(x, t));
   }
+  // El mensaje de las 3 bandas: tres fotos de la banda del sorteo en abanico, un título y, si cabe, una línea chica.
+  var TRIPLE_DESDE = Date.UTC(2027, 0, 1, 3); // las 00:00 del 1-ene-2027 en Chile
+  function tira3(tit, sub) {
+    var f = '<img src="img/sorteo-banda.webp" width="28" height="44" alt="" loading="lazy" decoding="async">';
+    return '<div class="s3"><span class="s3-f" aria-hidden="true">' + f + f + f + '</span><span class="s3-t"><b>' + tit + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></div>';
+  }
+  window.deusTira3 = tira3;
+  function hayTriple() { return ver ? !!ver.triple : Date.now() >= TRIPLE_DESDE; }
+  function verTriple() { try { if (!hayTriple()) return false; var v = version('triple'); entrar('triple'); return v === 'b'; } catch (e) { return false; } }
   var PINTAR = {
+    triple: function (v) {
+      var c = document.querySelector('.buybox');
+      if (v === 'b' && c && !document.querySelector('.s3-pag')) c.insertAdjacentHTML('afterend', '<div class="s3-pag">' + tira3('Cómprala hoy: si ganas el sorteo, <em>te llevas 3</em>', 'Sin comprar también participas, por 1. <a href="/bases-sorteo.html" target="_blank" rel="noopener">Bases</a>') + '</div>');
+    },
     orden: function (v) {
       var c = document.getElementById('specs');
       if (v === 'b' && c && c.children.length === 2) c.insertBefore(c.children[1], c.children[0]);
@@ -10686,7 +10727,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   };
   function partir() {
     if (lista) return; lista = true;
-    ['orden', 'usuarios'].forEach(function (t) { try { PINTAR[t](version(t)); } catch (e) {} });
+    ['orden', 'usuarios'].concat(hayTriple() ? 'triple' : []).forEach(function (t) { try { PINTAR[t](version(t)); } catch (e) {} });
     if (ver) return;
     var yo = leer(); if (!yo.deIG && porInstagram(yo)) guardar(yo);
     marcar(); // si ya estaba en alguna, su compra de esta visita también cuenta
@@ -10700,7 +10741,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     var ojo = new IntersectionObserver(function (es) {
       var e = es[es.length - 1];
       if (!e.isIntersecting && e.boundingClientRect.top >= 0) return;
-      ojo.disconnect(); entrar('orden'); entrar('usuarios');
+      ojo.disconnect(); entrar('orden'); entrar('usuarios'); if (hayTriple()) entrar('triple');
     }, { rootMargin: '0px 0px -120px 0px' });
     ojo.observe(raya);
   }
@@ -10716,6 +10757,8 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     checkout: function (esBanda, conDatos) {
       try {
         banda = !!esBanda;
+        var co3 = document.getElementById('co-triple'), con3 = banda && verTriple();
+        if (co3) { co3.hidden = !con3; if (con3 && !co3.firstChild) co3.innerHTML = tira3('Con tu compra ya participas', 'Si ganas el sorteo, <em>te llevas 3 DEUS Band</em>'); }
         if (!banda) { if (!ver) marcar(); return 'a'; }
         var v = conDatos ? 'a' : version('formulario') || 'a';
         if (!conDatos) entrar('formulario');
@@ -10730,8 +10773,10 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     premio: function () { try { var v = version('premio') || 'a'; entrar('premio'); return v; } catch (e) { return 'a'; } },
     // Abrió la compra otro día (o hace un rato), no compró y volvió: 'b' = le sale «Tu DEUS Band negra te espera».
     vuelve: function () { try { var v = version('vuelve'); if (v) entrar('vuelve'); return v; } catch (e) { return null; } },
+    // Desde enero de 2027: ¿se le dice que, si compra y gana el sorteo, se lleva 3? (prueba «triple»)
+    triple: verTriple,
     // Apretó pagar (con cómo contactarlo).
-    pagar: function () { ['formulario', 'medios', 'cierre', 'premio'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
+    pagar: function () { ['formulario', 'medios', 'cierre', 'premio', 'triple'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
   };
   if (ver) partir();
   else {

@@ -1506,7 +1506,7 @@ async function enviarRescate(datos) {
 // tienda): así se confirma que el correo es suyo antes de despachar. Al dueño
 // le llega una copia para tener el registro.
 async function enviarGanadorSorteo(datos) {
-  const email = (datos && datos.email || '').trim();
+  const email = (datos && datos.email || '').trim(), n = Number(datos && datos.bandas) || 1, varias = n > 1;
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return false;
   const { nombreMes } = require('./ruleta');
   const mes = nombreMes(datos.mes);
@@ -1520,32 +1520,32 @@ async function enviarGanadorSorteo(datos) {
       </div>
       <div style="padding:28px 24px 24px;text-align:center;color:#222">
         <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b0812f;font-weight:bold">Sorteo de ${mes}</div>
-        <h1 style="font-size:25px;line-height:1.2;margin:8px 0 6px;color:#111">¡Ganaste una DEUS Band!</h1>
-        <p style="font-size:14.5px;color:#555;line-height:1.5;margin:0 0 18px">Saliste sorteado entre todas las personas que dejaron su correo en la ruleta de deusbrand.cl en ${mes}. La banda es gratis y te la mandamos con envío gratis.</p>
+        <h1 style="font-size:25px;line-height:1.2;margin:8px 0 6px;color:#111">¡Ganaste ${varias ? n + ' DEUS Band' : 'una DEUS Band'}!</h1>
+        <p style="font-size:14.5px;color:#555;line-height:1.5;margin:0 0 18px">${varias ? `Saliste en el sorteo de ${mes} y, como eres cliente, te llevas <b>${n} DEUS Band</b> en vez de una: para ti y para regalar. Van gratis y con envío gratis.` : `Saliste sorteado entre todas las personas que participaron en deusbrand.cl en ${mes}. La banda es gratis y te la mandamos con envío gratis.`}</p>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eeeeee;border-radius:10px;margin:0 0 18px"><tr>
           <td style="padding:10px;width:88px"><img src="${SITIO}/img/thumb-negra.webp" alt="DEUS Band" width="78" height="78" style="width:78px;height:78px;border-radius:8px;display:block;border:0"></td>
-          <td style="padding:10px 10px 10px 4px;text-align:left"><b style="font-size:15px;color:#111">DEUS Band</b><br><b style="font-size:20px;color:#0a7d2c">GRATIS</b><br><span style="font-size:12px;color:#0a7d2c;font-weight:bold">Envío gratis a todo Chile</span></td>
+          <td style="padding:10px 10px 10px 4px;text-align:left"><b style="font-size:15px;color:#111">${varias ? n + ' DEUS Band' : 'DEUS Band'}</b><br><b style="font-size:20px;color:#0a7d2c">GRATIS</b><br><span style="font-size:12px;color:#0a7d2c;font-weight:bold">Envío gratis a todo Chile</span></td>
         </tr></table>
         <div style="background:#f7f7f7;border-radius:10px;padding:14px 16px;margin:0 0 16px;text-align:left">
-          <div style="font-size:14px;color:#111;font-weight:bold;margin-bottom:4px">Para mandártela, responde este correo con:</div>
+          <div style="font-size:14px;color:#111;font-weight:bold;margin-bottom:4px">Para mandárte${varias ? 'las' : 'la'}, responde este correo con:</div>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
             ${dato('Tu nombre y apellido')}
             ${dato('Tu RUT')}
             ${dato('Dirección de despacho: calle, número, depto, comuna y región')}
             ${dato('Un teléfono de contacto')}
-            ${dato('El color de banda que quieres')}
+            ${dato(varias ? `El color de cada una de tus ${n} bandas` : 'El color de banda que quieres')}
           </table>
         </div>
         <p style="font-size:13px;color:#555;line-height:1.5;margin:0">Tienes hasta el <b>${plazo}</b> para responder. Si no alcanzas, sorteamos otro ganador.</p>
       </div>
       <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
-        Recibiste este correo porque dejaste tu correo en la ruleta de deusbrand.cl en ${mes}.<br>Bases del sorteo: ${SITIO}/bases-sorteo.html<br>DEUS Brand · Santiago, Chile
+        Recibiste este correo porque ${varias ? 'eres cliente de deusbrand.cl y participaste en su sorteo de' : 'dejaste tu correo en la ruleta de deusbrand.cl en'} ${mes}.<br>Bases del sorteo: ${SITIO}/bases-sorteo.html<br>DEUS Brand · Santiago, Chile
       </div>
     </div>`;
-  const ok = await enviarCorreo(`🎁 ¡Ganaste una DEUS Band en el sorteo de ${mes}!`, html, null, email);
+  const ok = await enviarCorreo(`🎁 ¡Ganaste ${varias ? n + ' DEUS Band' : 'una DEUS Band'} en el sorteo de ${mes}!`, html, null, email);
   console.log(ok ? '[email] Ganador del sorteo avisado: ' + email : '[email] No se pudo avisar al ganador del sorteo: ' + email);
   // Copia para el dueño (va a su correo de siempre).
-  enviarCorreo(`🎁 Ganador del sorteo de ${mes}: ${email}`, `<p style="font-family:Arial,sans-serif;font-size:14px">Ganador del sorteo de <b>${mes}</b>: <b>${email.replace(/</g, '&lt;')}</b>.<br>${ok ? 'Ya le llegó el correo para reclamar' : '⚠️ El correo al ganador NO salió: escríbele a mano'}. Tiene hasta el ${plazo} para responder.</p>` + html)
+  enviarCorreo(`🎁 Ganador del sorteo de ${mes}: ${email}`, `<p style="font-family:Arial,sans-serif;font-size:14px">Ganador del sorteo de <b>${mes}</b>: <b>${email.replace(/</g, '&lt;')}</b>.<br>${varias ? `Es cliente (compra ${String(datos.orden || '').replace(/[^\w-]/g, '')}): se lleva <b>${n} DEUS Band</b>.<br>` : ''}${ok ? 'Ya le llegó el correo para reclamar' : '⚠️ El correo al ganador NO salió: escríbele a mano'}. Tiene hasta el ${plazo} para responder.</p>` + html)
     .catch(e => console.error('[email] copia del ganador del sorteo:', e.message));
   return ok;
 }

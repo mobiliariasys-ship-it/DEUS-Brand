@@ -786,7 +786,7 @@ app.post('/admin/ruleta/sortear', async (req, res) => {
     const s = ruleta_.servicio();
     const r = await s.sortearMes(mes, { anular, motivo });
     if (r.nuevo) {
-      enviarGanadorSorteo({ email: r.ganador.email, mes: r.mes, plazo: r.ganador.plazo })
+      enviarGanadorSorteo({ email: r.ganador.email, mes: r.mes, plazo: r.ganador.plazo, bandas: r.ganador.bandas, orden: r.ganador.orden })
         .catch(e => console.error('[sorteo] correo al ganador:', e.message));
     }
     res.json({ ...r, sorteo: await s.resumenSorteo() });

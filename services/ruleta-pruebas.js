@@ -257,6 +257,18 @@ const PRUEBAS = {
     versiones: { a: 'Sin aviso (como estaba)', b: 'Abajo, su banda con su color y su precio, y «Seguir»' },
     cortos: { a: 'A (sin aviso)', b: 'B (te espera)' },
   },
+  // Idea del dueño (27-dic-2026: «si el ganador es uno de nuestros compradores o clientes, se lleva 3 DEUS Band»), desde el
+  // sorteo de enero de 2027. El premio vale para todos los clientes (services/ruleta.js, SORTEO_CLIENTES_DESDE): lo que
+  // se prueba es decirlo. En diciembre dejaron su correo unas 2.500 personas y compraron cerca de 200: quizás parte
+  // espera a ver si se la gana. Empieza a contar sola el 1-ene-2027.
+  triple: {
+    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
+    nombre: '«Si ganas el sorteo, te llevas 3» (desde el 1 de enero)',
+    prefijo: 'ts3', desde: '2027-01-01', mide: 'ventas por cada 100 que llegan a la compra', quienes: 'personas que llegaron a la compra o ganaron en la ruleta',
+    arranque: 200, decidir: 1500, ventasMin: 100,
+    versiones: { a: 'Sin decirlo', b: 'Se lo dice bajo la compra, al ganar en la ruleta y arriba en el checkout' },
+    cortos: { a: 'A (sin decirlo)', b: 'B (te llevas 3)' },
+  },
 };
 // Familias: «ruleta» (las dos de la página), «correos» (las de los correos de la ruleta) y
 // «tienda» (las de la página de la tienda, que deciden con ventas).
@@ -370,7 +382,8 @@ function probPeor(x, a, semilla) {
 // ── Estado ──
 function vacio(hoy) {
   const pruebas = {};
-  for (const k of Object.keys(PRUEBAS)) pruebas[k] = { inicio: hoy, dias: {}, evaluaciones: [], ganador: null };
+  // desde: la que parte sola un día fijo.
+  for (const k of Object.keys(PRUEBAS)) pruebas[k] = { inicio: PRUEBAS[k].desde > hoy ? PRUEBAS[k].desde : hoy, dias: {}, evaluaciones: [], ganador: null };
   return { pruebas, ordenes: [] };
 }
 function normalizar(g, hoy) {
@@ -641,6 +654,8 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
     let texto;
     if (p.ganador) {
       texto = `Ganó ${def.cortos[p.ganador.version]} el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora la ven todos (${def.versiones[p.ganador.version]}).`;
+    } else if (def.desde > hoy) {
+      texto = `Parte sola el ${fechaCorta(def.desde)}.`;
     } else if (estado === 'arrancando') {
       texto = `Arrancó el ${fechaCorta(p.inicio)}. Reparte parejo hasta que cada versión tenga ${def.arranque} ${def.quienes} (la que menos lleva va en ${minN}).`;
     } else if (def.exito === 'ventas' && pm[lider] < SEGURO_PARA_DECIR) {
