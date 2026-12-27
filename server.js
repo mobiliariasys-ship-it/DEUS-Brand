@@ -383,7 +383,7 @@ app.post('/crear-preferencia', async (req, res) => {
         // Las marcas de las pruebas de la ruleta, aparte: en la lista de arriba, cortada a 500
         // letras, pueden quedar fuera (services/ruleta-pruebas.js). Solo las que suman la venta (-cli):
         // con siete pruebas, todas las marcas ya no cabían en 400 letras.
-        pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(a => /-cli$/.test(a) && pruebasRuleta_.esEvento(a)).join(',').slice(0, 400) : '',
+        pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(a => /-cli(-ig)?$/.test(a) && pruebasRuleta_.esEvento(a)).join(',').slice(0, 400) : '',
         // Datos del navegador del cliente para la Conversions API de Meta.
         // El webhook los lee de aquí (ahí la IP sería la de MercadoPago, no la del cliente).
         client_ip: (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.ip || '',

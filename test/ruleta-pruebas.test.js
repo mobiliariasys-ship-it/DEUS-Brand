@@ -161,7 +161,7 @@ test('servidor: rutas, eventos aparte de la conducta y ventas por los dos camino
   // Ventas: success.html y el aviso de Mercado Pago (las marcas viajan aparte en la metadata).
   assert.ok(SERVER.includes('metrics.registrarConversion(sinMarcasDePrueba(req.body?.acciones), req.body?.orden, !!req.body?.esOwner);'));
   assert.ok(SERVER.includes('pruebasRuleta.anotarVenta(req.body?.acciones, req.body?.orden, !!req.body?.esOwner)'));
-  assert.ok(SERVER.includes("pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(a => /-cli$/.test(a) && pruebasRuleta_.esEvento(a)).join(',').slice(0, 400) : '',"));
+  assert.ok(SERVER.includes("pruebas_ruleta: Array.isArray(acciones) ? acciones.filter(a => /-cli(-ig)?$/.test(a) && pruebasRuleta_.esEvento(a)).join(',').slice(0, 400) : '',"));
   assert.ok(SERVER.includes("pruebasRuleta.anotarVenta(accionesMP.concat((meta.pruebas_ruleta || '').split(',').filter(Boolean)), info.id, false)"));
   // Netlify ya pasa /ruleta/* y /track/* al servidor.
   const netlify = leer('netlify.toml');

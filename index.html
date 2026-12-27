@@ -10166,7 +10166,8 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //  - cierre (tp1): b = la garantía de 10 días sobre los botones de pago. Entra quien empieza a
 //    escribir sus datos (no cuenta el correo que deja puesto la ruleta) y recién ahí aparece.
 // Se cuenta una vez por persona: <p>-<v> al entrar, <p>-<v>-giro al dar el paso siguiente y
-// <p>-<v>-cli entre las acciones de la sesión, para sumar su compra. Si el reparto no llega en 2 s,
+// <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
+// llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
 // /?tienda=orden:b,usuarios:b,formulario:b,medios:a,cierre:b (formulario también tiene la c)
 (function () {
@@ -10178,18 +10179,27 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     if (q) { ver = {}; q.split(',').forEach(function (x) { var y = x.split(':'); if (PRUEBAS_T[y[0]] && valida(y[0], y[1])) ver[y[0]] = y[1]; }); }
   } catch (e) {}
   function valida(t, v) { return PRUEBAS_T[t].v.indexOf(v) >= 0; }
-  function leer() { var x = null; try { x = JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) {} x = x && typeof x === 'object' ? x : {}; x.v = x.v || {}; x.en = x.en || {}; x.g = x.g || {}; return x; }
+  function leer() { var x = null; try { x = JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) {} x = x && typeof x === 'object' ? x : {}; x.v = x.v || {}; x.en = x.en || {}; x.g = x.g || {}; x.i = x.i || {}; return x; }
   function guardar(x) { try { localStorage.setItem(CLAVE, JSON.stringify(x)); return !!localStorage.getItem(CLAVE); } catch (e) { return false; } }
   function evento(n) { if (window.deusEvento) window.deusEvento('accion:' + n); }
   function ganador(t) { var g = conf && conf[t] && conf[t].ganador; return valida(t, g) ? g : null; }
+  // ¿Llegó por Instagram, ahora o en otra visita? Es de donde viene la mayoría de la gente y de las ventas, y
+  // por eso manda en las pruebas del checkout (el dueño, 27-dic-2026). Queda anotado en cada prueba al entrar
+  // (x.i): su compra suma siempre al mismo grupo. En la de los medios de pago el grupo es el navegador (el de
+  // Instagram, Facebook o TikTok): cada uno tiene su reparto y se compara solo con los suyos.
+  function porInstagram(x) {
+    try { if (/Instagram/i.test(navigator.userAgent) || /^(ig|instagram)$/i.test(new URLSearchParams(location.search).get('utm_source') || '') || /instagram|ig\.me/i.test(document.referrer || '')) x.deIG = 1; } catch (e) {}
+    return !!x.deIG;
+  }
+  function ig(x, t) { return x.i[t] ? '-ig' : ''; }
   // La marca que lleva la compra a su versión. Una compra de solo correas (o solo tapones) no es
   // venta de banda (pedido del dueño): con ese checkout abierto no hay marcas.
   function marcar() {
     var x = leer();
-    for (var t in PRUEBAS_T) PRUEBAS_T[t].v.forEach(function (v) {
-      var k = 'deus-ev-accion:' + PRUEBAS_T[t].p + '-' + v + '-cli';
-      try { if (banda && x.en[t] && x.v[t] === v && !ganador(t)) sessionStorage.setItem(k, '1'); else sessionStorage.removeItem(k); } catch (e) {}
-    });
+    for (var t in PRUEBAS_T) PRUEBAS_T[t].v.forEach(function (v) { ['', '-ig'].forEach(function (s) {
+      var k = 'deus-ev-accion:' + PRUEBAS_T[t].p + '-' + v + '-cli' + s;
+      try { if (banda && x.en[t] && x.v[t] === v && ig(x, t) === s && !ganador(t)) sessionStorage.setItem(k, '1'); else sessionStorage.removeItem(k); } catch (e) {}
+    }); });
   }
   // La versión que le toca: la ganadora, la suya o una al azar con el reparto de hoy. null si no
   // hay reparto (o no hay dónde guardarla): ve la página tal cual.
@@ -10210,12 +10220,12 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   }
   function entrar(t) {
     var x = leer(); if (ver || ganador(t) || !valida(t, x.v[t])) return;
-    if (!x.en[t]) { x.en[t] = Date.now(); guardar(x); evento(PRUEBAS_T[t].p + '-' + x.v[t]); }
+    if (!x.en[t]) { x.en[t] = Date.now(); if (t === 'medios' ? typeof EN_APP !== 'undefined' && EN_APP : porInstagram(x)) x.i[t] = 1; guardar(x); evento(PRUEBAS_T[t].p + '-' + x.v[t] + ig(x, t)); }
     marcar();
   }
   function paso(t) {
     var x = leer(); if (ver || ganador(t) || !x.en[t] || x.g[t] || !valida(t, x.v[t])) return;
-    x.g[t] = Date.now(); guardar(x); evento(PRUEBAS_T[t].p + '-' + x.v[t] + '-giro');
+    x.g[t] = Date.now(); guardar(x); evento(PRUEBAS_T[t].p + '-' + x.v[t] + '-giro' + ig(x, t));
   }
   var PINTAR = {
     orden: function (v) {
@@ -10241,6 +10251,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     if (lista) return; lista = true;
     ['orden', 'usuarios'].forEach(function (t) { try { PINTAR[t](version(t)); } catch (e) {} });
     if (ver) return;
+    var yo = leer(); if (!yo.deIG && porInstagram(yo)) guardar(yo);
     marcar(); // si ya estaba en alguna, su compra de esta visita también cuenta
     // Una raya invisible bajo el recuadro de compra: al asomarse (sobre la barra fija) o quedar
     // arriba, la persona ya bajó hasta donde cambian el orden y los usuarios.

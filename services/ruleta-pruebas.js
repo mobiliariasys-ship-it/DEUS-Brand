@@ -171,7 +171,7 @@ const PRUEBAS = {
     familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar', guiada: true,
     nombre: 'Qué medio de pago va primero',
     prefijo: 'tm1', mide: 'ventas por cada 100 que abren el checkout', quienes: 'personas que abrieron el checkout',
-    arranque: 60, decidir: 1000, ventasMin: 200,
+    arranque: 60, decidir: Infinity, // no queda fija: se revisa todos los días
     versiones: { a: 'Webpay primero (como estaba)', b: 'Mercado Pago primero' },
     cortos: { a: 'A (Webpay primero)', b: 'B (Mercado Pago primero)' },
     checkout: { parte: 'Qué medio de pago va primero', a: 'con Webpay primero', b: 'con Mercado Pago primero' },
@@ -195,7 +195,17 @@ const familiaDe = k => PRUEBAS[k].familia || 'ruleta';
 // Lo que cuenta como éxito para decidir: ventas en las de la tienda; en las demás, correos o clics.
 const exitosDe = (k, x) => (PRUEBAS[k].exito === 'ventas' ? x.ventas : x.correos);
 
-const EVENTO = new RegExp('^accion:(' + Object.keys(PRUEBAS).map(k => PRUEBAS[k].prefijo).join('|') + ')-([a-z])(?:-(giro|cli))?$');
+const EVENTO = new RegExp('^accion:(' + Object.keys(PRUEBAS).map(k => PRUEBAS[k].prefijo).join('|') + ')-([a-z])(?:-(giro|cli))?(-ig)?$');
+// ── Instagram manda en el checkout ── (el dueño, 27-dic-2026: «por gente, donde más llega: por Instagram llegan más
+// y tiene la mayoría de las ventas; tómalo como referencia para el sistema del checkout, solo si es aplicable y
+// conveniente»). Llegan por ahí 8 de cada 10 visitas y 469 de las 758 compras registradas. En las pruebas del
+// checkout cuentan todas las personas y, si los de Instagram dicen otra cosa, mandan ellos. Simulado (31
+// checkouts al día, 100 días): decide bien más seguido que mirando a todos juntos (62 contra 56 de cada 100 veces
+// si todos se comportan igual; 49 contra 12 si Instagram es distinto) y más rápido que mirando solo a Instagram.
+// La de los medios de pago no: esa va por separado en cada navegador (ver evaluar).
+const mandaIG = k => !!PRUEBAS[k].checkout && !PRUEBAS[k].guiada;
+const IG_MIN = 30;      // personas de Instagram por versión para que su opinión cuente
+const IG_PARTE = 0.75;  // con esta parte de los mínimos (personas y ventas), Instagram decide solo
 // Pruebas que ya no corren: sus marcas (de quien quedó con la página abierta) se botan, no se cuentan como
 // una acción más de la visita.
 const RETIRADAS = /^accion:td1-/;
@@ -204,6 +214,7 @@ const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'o
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };
 const por100 = (x, n, dec = 1) => (n > 0 ? Math.round(100 * x / n * 10 ** dec) / 10 ** dec : null);
 const coma = x => (x == null ? '—' : String(x).replace('.', ','));
+const deCuantos = (x, n) => `${x.toLocaleString('es-CL')} de ${n.toLocaleString('es-CL')}`;
 // Nunca dice 100%: con datos reales siempre queda algo de duda.
 const pct = x => Math.min(99, Math.round(100 * x)) + '%';
 
@@ -217,7 +228,7 @@ function leerEvento(ev) {
   if (!m) return null;
   const prueba = Object.keys(PRUEBAS).find(k => PRUEBAS[k].prefijo === m[1]);
   if (!prueba || !(m[2] in PRUEBAS[prueba].versiones)) return null;
-  return { prueba, version: m[2], que: m[3] || 'entra' };
+  return { prueba, version: m[2], que: m[3] || 'entra', ...(m[4] ? { ig: true } : {}) };
 }
 const esEvento = ev => !!leerEvento(ev) || RETIRADAS.test(String(ev || '').trim().toLowerCase());
 
@@ -313,16 +324,23 @@ function cuenta(st, prueba, version, fecha) {
   }
   return dias[fecha][version] || (dias[fecha][version] = { n: 0, correos: 0, ventas: 0 });
 }
-// Lo juntado por versión: todo, o solo los días antes de `hasta` (ayer y antes).
+// Suma uno; `ig`, si la persona llegó por Instagram: va en el total y también aparte.
+function sumar(c, que, ig) {
+  c[que]++;
+  if (!ig) return;
+  if (!c.ig) c.ig = { n: 0, correos: 0, ventas: 0 };
+  c.ig[que]++;
+}
+// Lo juntado por versión: todo, o solo los días antes de `hasta` (ayer y antes). En `ig`, los de Instagram.
 function totales(st, prueba, hasta) {
   const t = {};
-  for (const v of Object.keys(PRUEBAS[prueba].versiones)) t[v] = { n: 0, correos: 0, ventas: 0 };
+  for (const v of Object.keys(PRUEBAS[prueba].versiones)) t[v] = { n: 0, correos: 0, ventas: 0, ig: { n: 0, correos: 0, ventas: 0 } };
   for (const [f, d] of Object.entries(st.pruebas[prueba].dias || {})) {
     if (hasta && f >= hasta) continue;
     for (const v of Object.keys(t)) {
       const x = d && d[v];
       if (!x) continue;
-      t[v].n += Number(x.n) || 0; t[v].correos += Number(x.correos) || 0; t[v].ventas += Number(x.ventas) || 0;
+      for (const c of ['n', 'correos', 'ventas']) { t[v][c] += Number(x[c]) || 0; t[v].ig[c] += Number(x.ig && x.ig[c]) || 0; }
     }
   }
   return t;
@@ -366,7 +384,7 @@ function guiaMedios(c, semilla = 1) {
   };
   const todos = c && creer(c.todos);
   if (!todos) return null;
-  return { todos, app: creer(c.app) || todos, normal: creer(c.normal) || todos, analisis: { desde: c.desde || null, conUso: true, todos: c.todos, app: c.app, normal: c.normal } };
+  return { todos, app: creer(c.app) || todos, normal: creer(c.normal) || todos, analisis: { desde: c.desde || null, conUso: true, todos: c.todos, app: c.app || c.todos, normal: c.normal || c.todos } };
 }
 // Las ventas corrigen la guía: lo que se creía por lo que dicen las ventas (con dos versiones, es Bayes).
 function conGuia(pm, creencia) {
@@ -392,6 +410,27 @@ function probEntreLibres(versiones, t, frenadas, semilla, k) {
   const pm = probMejor(libres.map(v => ({ v, exitos: k ? exitosDe(k, t[v]) : t[v].correos, n: t[v].n })), semilla);
   for (const v of versiones) if (!(v in pm)) pm[v] = 0;
   return pm;
+}
+
+// Lo que dicen los que llegan por Instagram: null si en alguna versión todavía son muy pocos.
+function segunIG(k, versiones, t, semilla) {
+  if (!mandaIG(k)) return null;
+  const de = {};
+  for (const v of versiones) de[v] = t[v].ig;
+  const minN = Math.min(...versiones.map(v => de[v].n));
+  if (minN < IG_MIN) return null;
+  const pm = probEntreLibres(versiones, de, {}, semilla + 3, k), lider = versiones.reduce((m, v) => (pm[v] > pm[m] ? v : m), versiones[0]);
+  return { pMejor: pm, lider, seguridad: pm[lider], minN };
+}
+
+// En la de los medios de pago el grupo aparte (`ig`) son los navegadores de Instagram, Facebook y TikTok; el resto,
+// Safari, Chrome y los demás.
+const deNavegador = (t, app) => Object.fromEntries(Object.entries(t).map(([v, x]) => [v, app ? x.ig : { n: x.n - x.ig.n, correos: x.correos - x.ig.correos, ventas: x.ventas - x.ig.ventas }]));
+// El reparto de todas las visitas juntas: el de cada navegador, según cuánta gente trae.
+function mezclar(en, analisis) {
+  const g = gente(analisis.app) / Math.max(1, gente(analisis.app) + gente(analisis.normal)), out = {};
+  for (const v of Object.keys(en.app)) out[v] = r3(g * en.app[v] + (1 - g) * en.normal[v]);
+  return out;
 }
 
 // ¿Está hecha la cuenta de hoy? Se rehace si entró una versión nueva (para que reciba gente desde ya) o si el
@@ -421,22 +460,28 @@ function evaluar(st, hoy, guias = {}) {
     const minN = Math.min(...versiones.map(v => t[v].n));
     const arrancando = minN < def.arranque;
     const guia = (def.guiada && guias && guias[k]) || null;
-    const pesosCon = creencia => pesosDe(versiones, conGuia(pm, creencia), frenadas);
-    const pesos = guia ? pesosCon(guia.todos) : arrancando ? pesosParejos(versiones) : pesosDe(versiones, pm, frenadas);
+    // La guiada: cada navegador con su guía y SUS ventas. Cada uno tiene su reparto, así que juntar las ventas
+    // compararía a la gente de Instagram con la de Safari, y no un orden con el otro.
+    const pesosCon = (creencia, app) => pesosDe(versiones, conGuia(probEntreLibres(versiones, deNavegador(t, app), {}, semilla, k), creencia), {});
+    const enCada = guia && { app: pesosCon(guia.app, true), normal: pesosCon(guia.normal, false) };
     const libres = versiones.filter(v => !frenadas[v]);
     const lider = libres.reduce((m, v) => (pm[v] > pm[m] ? v : m), libres[0]);
+    const ig = segunIG(k, versiones, t, semilla), otra = ig && ig.lider !== lider;
+    const pesos = guia ? mezclar(enCada, guia.analisis) : arrancando ? pesosParejos(versiones) : pesosDe(versiones, otra ? ig.pMejor : pm, frenadas);
     const ev = { fecha: hoy, pMejor: pm, pesos, lider, seguridad: pm[lider], minN, arrancando };
     if (Object.keys(frenadas).length) ev.frenadas = frenadas;
-    if (guia) { ev.pesosEn = { app: pesosCon(guia.app), normal: pesosCon(guia.normal) }; ev.analisis = guia.analisis; }
+    if (guia) { ev.pesosEn = enCada; ev.analisis = guia.analisis; }
+    if (ig) ev.ig = ig;
     p.evaluaciones.push(ev);
     while (p.evaluaciones.length > EVALUACIONES_GUARDADAS) p.evaluaciones.shift();
-    // ¿Ganó? La misma, con 95% o más, en las últimas tres cuentas, y con datos suficientes.
-    const ultimas = p.evaluaciones.slice(-DIAS_SEGUIDOS);
-    const ventas = versiones.reduce((s, v) => s + t[v].ventas, 0);
-    if (!arrancando && minN >= def.decidir && ventas >= (def.ventasMin || 0) && ultimas.length === DIAS_SEGUIDOS &&
-        ultimas.every(e => e.lider === lider && e.seguridad >= SEGURIDAD && !e.arrancando)) {
-      p.ganador = { version: lider, fecha: hoy, seguridad: pm[lider] };
-    }
+    // ¿Ganó? La misma, con 95% o más, en las últimas tres cuentas, y con datos suficientes. Con todos, si Instagram
+    // no dice otra cosa; o con los de Instagram solos.
+    const ultimas = p.evaluaciones.slice(-DIAS_SEGUIDOS), tres = f => ultimas.length === DIAS_SEGUIDOS && ultimas.every(f);
+    const suma = f => versiones.reduce((x, v) => x + f(t[v]), 0), min = def.ventasMin || 0;
+    const conTodos = !otra && !arrancando && minN >= def.decidir && suma(x => x.ventas) >= min && tres(e => e.lider === lider && e.seguridad >= SEGURIDAD && !e.arrancando);
+    const conIG = !!ig && ig.minN >= def.decidir * IG_PARTE && suma(x => x.ig.ventas) >= min * IG_PARTE && tres(e => e.ig && e.ig.lider === ig.lider && e.ig.seguridad >= SEGURIDAD);
+    // El orden de los medios de pago no queda fijo: se revisa todos los días, por si uno empieza a fallar.
+    if ((conTodos || conIG) && !def.guiada) p.ganador = conTodos ? { version: lider, fecha: hoy, seguridad: pm[lider] } : { version: ig.lider, fecha: hoy, seguridad: ig.seguridad, porInstagram: true };
     cambio = true;
   }
   return cambio;
@@ -474,11 +519,15 @@ function gruposDe(analisis, en, pesos) {
   l[0].donde += ', donde llega más gente,';
   return l;
 }
-function textoMedios(ev, lista, estado, pm) {
-  const s = gruposDe(ev.analisis, ev.pesosEn, ev.pesos).map(x => `${x.donde} va primero ${NOM_MEDIO[ladoDe(x.p)]}: ${porQueVa(x.g, ladoDe(x.p))}.`).join(' ');
-  const [A, B] = ['a', 'b'].map(v => lista.find(x => x.version === v));
-  return s + ' A unos pocos les sale el otro orden, para comprobarlo con ventas.' + (estado === 'arrancando' ? ' Las ventas recién se están juntando.'
-    : ` Ventas por cada 100 que abren el checkout: ${coma(B.ventasPor100)} con Mercado Pago primero y ${coma(A.ventasPor100)} con Webpay primero (${pct(Math.max(pm.a, pm.b))} de seguridad).`);
+function textoMedios(ev, t) {
+  const l = gruposDe(ev.analisis, ev.pesosEn, ev.pesos);
+  const s = l.map(x => `${x.donde} va primero ${NOM_MEDIO[ladoDe(x.p)]}: ${porQueVa(x.g, ladoDe(x.p))}.`).join(' ');
+  // Con 30 personas en cada orden ya se puede mirar si las ventas dicen lo mismo.
+  const ventas = [[true, 'En Instagram'], [false, 'En Safari o Chrome']].map(([app, donde]) => {
+    const x = deNavegador(t, app);
+    return Math.min(x.a.n, x.b.n) < IG_MIN ? '' : ` ${donde} han comprado ${deCuantos(x.b.ventas, x.b.n)} personas con Mercado Pago primero y ${deCuantos(x.a.ventas, x.a.n)} con Webpay primero.`;
+  }).join('');
+  return s + ' A unos pocos les sale el otro orden, para comprobarlo con ventas.' + (ventas || ' Las ventas recién se están juntando.');
 }
 
 // Para el panel y la IA DEUS: cada prueba con sus versiones, lo que va juntando (con hoy), el
@@ -492,9 +541,12 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
     // La probabilidad de ser la mejor con todo lo de hoy incluido (la del reparto usa hasta ayer),
     // entre las que pueden ganar.
     const frenadas = (ult && ult.frenadas) || {};
-    const pm = probEntreLibres(versiones, t, frenadas, semillaDe('ahora' + k + hoy), k);
+    const deTodos = probEntreLibres(versiones, t, frenadas, semillaDe('ahora' + k + hoy), k);
+    const mayor = q => versiones.filter(v => !frenadas[v]).reduce((m, v) => (m == null || q[v] > q[m] ? v : m), null);
+    // Si los que llegan por Instagram dicen otra cosa, manda lo de ellos.
+    const ig = segunIG(k, versiones, t, semillaDe('ahora' + k + hoy)), otra = !!ig && ig.lider !== mayor(deTodos), pm = otra ? ig.pMejor : deTodos;
     const minN = Math.min(...versiones.map(v => t[v].n));
-    const estado = p.ganador ? 'decidida' : minN < def.arranque ? 'arrancando' : 'aprendiendo';
+    const estado = p.ganador ? 'decidida' : minN < def.arranque && !(ult && ult.analisis) ? 'arrancando' : 'aprendiendo';
     const lista = versiones.map(v => ({
       version: v, nombre: def.versiones[v], corto: def.cortos[v],
       n: t[v].n, correos: t[v].correos, correosPor100: por100(t[v].correos, t[v].n),
@@ -503,30 +555,34 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
       // En la tienda van con dos decimales: ahí se compara 1,27 con 1,41.
       ventas: t[v].ventas, ventasPor100: por100(t[v].ventas, t[v].n, def.exito === 'ventas' ? 2 : 1),
       probMejor: pm[v], reparto: pesos[v] || 0, frenada: !!frenadas[v],
+      ...(mandaIG(k) ? { instagram: { personas: t[v].ig.n, pasos: t[v].ig.correos, ventas: t[v].ig.ventas } } : {}),
     }));
-    const libres = versiones.filter(v => !frenadas[v]);
-    const lider = libres.reduce((m, v) => (pm[v] > pm[m] ? v : m), libres[0]);
+    const lider = mayor(pm);
     const L = lista.find(x => x.version === lider), A = lista.find(x => x.version === 'a');
-    // La tasa que decide: ventas en las de la tienda, correos o clics en las demás.
-    const tasa = x => (def.exito === 'ventas' ? x.ventasPor100 : x.correosPor100);
+    // Lo que decide: ventas en las de la tienda, correos o clics en las demás. Las de la tienda se dicen en personas
+    // (el dueño: «no por %, por gente»).
+    const tasa = x => x.correosPor100, seguro = q => `Seguridad: ${pct(q)} (para quedar hace falta ${pct(SEGURIDAD)} tres días seguidos).`;
+    const enIG = x => (ig ? ` De los que llegan por Instagram, ${deCuantos(x.instagram.ventas, x.instagram.personas)}` + (x === A ? '' : `; con la de antes, ${deCuantos(A.instagram.ventas, A.instagram.personas)}`) + (otra ? ': manda Instagram, que es por donde llega más gente.' : '.') : '');
     let texto;
     if (p.ganador) {
       texto = `Ganó ${def.cortos[p.ganador.version]} el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora la ven todos (${def.versiones[p.ganador.version]}).`;
     } else if (estado === 'arrancando') {
       texto = `Arrancó el ${fechaCorta(p.inicio)}. Reparte parejo hasta que cada versión tenga ${def.arranque} ${def.quienes} (la que menos lleva va en ${minN}).`;
     } else if (def.exito === 'ventas' && pm[lider] < SEGURO_PARA_DECIR) {
-      texto = `Van parejos: ${lista.map(x => `${x.corto}, ${coma(x.ventasPor100)}`).join('; ')} ${def.mide}. Con tan poca diferencia todavía puede ser suerte.`;
+      texto = 'Van parejos: con tan poca diferencia todavía puede ser suerte.'; // las cuentas van en cada versión
+    } else if (def.exito === 'ventas') {
+      texto = (lider === 'a' ? `Por ahora gana la de antes: compraron ${deCuantos(A.ventas, A.n)} personas.` : `Va ganando ${def.cortos[lider]}: compraron ${deCuantos(L.ventas, L.n)} personas; con la de antes, ${deCuantos(A.ventas, A.n)}.`) + enIG(L) + ' ' + seguro(pm[lider]);
     } else if (lider === 'a') {
-      texto = `Por ahora gana la de antes: ${coma(tasa(A))} ${def.mide}. Seguridad: ${pct(pm.a)} (para quedar hace falta ${pct(SEGURIDAD)} tres días seguidos).`;
+      texto = `Por ahora gana la de antes: ${coma(tasa(A))} ${def.mide}. ${seguro(pm.a)}`;
     } else {
-      texto = `Va ganando ${def.cortos[lider]}: ${coma(tasa(L))} ${def.mide}, contra ${coma(tasa(A))} de la de antes. Seguridad: ${pct(pm[lider])} (para quedar hace falta ${pct(SEGURIDAD)} tres días seguidos).`;
+      texto = `Va ganando ${def.cortos[lider]}: ${coma(tasa(L))} ${def.mide}, contra ${coma(tasa(A))} de la de antes. ${seguro(pm[lider])}`;
     }
-    if (ult && ult.analisis && !p.ganador) texto = textoMedios(ult, lista, estado, pm);
+    if (ult && ult.analisis && !p.ganador) texto = textoMedios(ult, t);
     const fr = versiones.filter(v => frenadas[v]);
     if (fr.length) texto += ' Frenada' + (fr.length > 1 ? 's' : '') + ' por dejar menos ventas: ' + fr.map(v => def.cortos[v]).join(', ') + '.';
     return {
       clave: k, familia: familiaDe(k), nombre: def.nombre, mide: def.mide, quienes: def.quienes, inicio: p.inicio, estado, texto,
-      ...(def.paso ? { paso: def.paso } : {}),
+      ...(def.paso ? { paso: def.paso } : {}), ...(otra ? { mandaInstagram: true } : {}),
       ...(ult && ult.analisis && !p.ganador ? { analisis: ult.analisis, repartoEn: ult.pesosEn } : {}),
       ganador: p.ganador ? { ...p.ganador, nombre: def.versiones[p.ganador.version] } : null,
       lider: { version: lider, nombre: def.versiones[lider], seguridad: pm[lider] },
@@ -539,7 +595,8 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
       ok: true,
       explicacion: 'La tienda aprende sola (pedido del dueño, 26-dic-2026): ' + pruebas.length + ' pruebas a la vez en la página y el checkout. Cada persona ve siempre la misma versión de cada una y decide la VENTA de bandas (una compra de solo correas no cuenta). ' +
         'Cada día la que va ganando recibe más visitas (ninguna baja de 10%) y queda para todos con 95% de seguridad tres días seguidos y un mínimo de personas y de ventas. ' +
-        'Con ~8 ventas al día, cada una demora de uno a dos meses. La de los medios de pago va guiada: cada día mira cuál se usa más y cuál falla menos y lo pone primero, y comprueba con ventas a los que les sale el otro. ' +
+        'En las del checkout cuentan todas las personas y, si no coinciden, manda Instagram, que es por donde llega la mayoría de la gente y de las ventas (`instagram` en cada versión). Al dueño se lo cuentas en personas, no en porcentajes. ' +
+        'Con ~8 ventas al día, cada una demora de uno a dos meses. La de los medios de pago va guiada: cada día mira cuál se usa más y cuál falla menos y lo pone primero, por separado en Instagram y en Safari o Chrome, y comprueba con ventas a los que les sale el otro; no queda fija, se revisa todos los días. ' +
         'Antes de eso el líder puede cambiar y no hay que sacar conclusiones. Si dos versiones venden lo mismo, puede quedar cualquiera de las dos. A = la página como estaba.',
       mejorCheckout: mejorCheckout(pruebas),
       pruebas: pruebas.map(x => Object.assign({ delCheckout: !!PRUEBAS[x.clave].checkout }, impactoDe(x, contexto, Object.keys(st.pruebas[x.clave].dias).length))),
@@ -569,7 +626,7 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
 // que va ganando en cada parte. Con menos de 75% de seguridad dice que van parejos: no nombra un mejor a la suerte.
 function mejorCheckout(pruebas) {
   const partes = pruebas.filter(p => PRUEBAS[p.clave].checkout).map(p => {
-    const def = PRUEBAS[p.clave], v = x => p.versiones.find(y => y.version === x), t = x => coma(por100(v(x).ventas, v(x).n));
+    const def = PRUEBAS[p.clave], v = x => p.versiones.find(y => y.version === x), t = x => (p.mandaInstagram ? deCuantos(v(x).instagram.ventas, v(x).instagram.personas) : deCuantos(v(x).ventas, v(x).n));
     let gana = null, dice = null, estado = 'comparando', detalle;
     if (p.ganador) {
       gana = p.ganador.version; estado = 'decidida';
@@ -583,11 +640,9 @@ function mejorCheckout(pruebas) {
       detalle = `Recién comparando: van ${Math.min(...p.versiones.map(x => x.n))} de ${def.arranque} personas en la versión con menos gente.`;
     } else if (p.lider.seguridad >= SEGURO_PARA_DECIR) {
       gana = p.lider.version; estado = 'va-ganando';
-      const resto = p.versiones.filter(x => x.version !== gana);
-      detalle = `Vende ${t(gana)} de cada 100; ${resto.length > 1 ? resto.map(x => `${x.corto}, ${t(x.version)}`).join('; ') : 'la otra, ' + t(resto[0].version)}. Lleva ${pct(p.lider.seguridad)} de seguridad: queda fijo con ${pct(SEGURIDAD)} tres días seguidos y ventas suficientes.`;
+      detalle = `${p.mandaInstagram ? 'De los que llegan por Instagram compraron' : 'Compraron'} ${t(gana)} personas; ${p.versiones.filter(x => x.version !== gana).map(x => `con ${x.corto}, ${t(x.version)}`).join('; ')}. Lleva ${pct(p.lider.seguridad)} de seguridad: queda fijo con ${pct(SEGURIDAD)} tres días seguidos y ventas suficientes.`;
     } else {
-      const l = p.versiones.map(x => t(x.version));
-      detalle = `Van parejos: ${l.slice(0, -1).join(', ')} y ${l[l.length - 1]} ventas de cada 100.`;
+      detalle = `Van parejos. Compraron ${p.versiones.map((x, i) => `${t(x.version)}${i ? '' : ' personas'} con ${x.corto}`).join('; ')}.`;
     }
     return { clave: p.clave, parte: def.checkout.parte, version: gana, dice: dice || (gana ? def.checkout[gana] : null), estado, detalle };
   });
@@ -646,7 +701,7 @@ function servicio({ load, save, hoy = hoyChile, esperaGuardarMs = 5000, guias = 
     if (esOwner || x.que === 'cli') return true;
     const st = await leer();
     const c = cuenta(st, x.prueba, x.version, hoy());
-    if (x.que === 'entra') c.n++; else c.correos++;
+    sumar(c, x.que === 'entra' ? 'n' : 'correos', x.ig);
     guardarLuego();
     return true;
   }
@@ -667,7 +722,7 @@ function servicio({ load, save, hoy = hoyChile, esperaGuardarMs = 5000, guias = 
     for (const m of marcas) {
       if (vistas.has(m.prueba + m.version)) continue;
       vistas.add(m.prueba + m.version);
-      cuenta(st, m.prueba, m.version, hoy()).ventas++;
+      sumar(cuenta(st, m.prueba, m.version, hoy()), 'ventas', m.ig);
     }
     guardarLuego();
     return true;

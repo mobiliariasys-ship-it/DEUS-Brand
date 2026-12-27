@@ -12,6 +12,8 @@ const HTML = leer('index.html'), ADMIN = leer('admin.html'), SERVER = leer('serv
 const TIENDA = Object.keys(P.PRUEBAS).filter(k => P.familiaDe(k) === 'tienda');
 const dia = n => new Date(Date.UTC(2027, 0, 1 + n)).toISOString().slice(0, 10);
 const plano = x => JSON.parse(JSON.stringify(x));
+// Personas y ventas de una versión; y de esas, las del grupo aparte (Instagram).
+const dato = (n, ventas, nIg, ventasIg) => ({ n, correos: 0, ventas, ig: { n: nIg, correos: 0, ventas: ventasIg } });
 
 // ── El motor ──
 test('decide la venta: gana la que vende más aunque menos gente abra el checkout', () => {
@@ -73,7 +75,7 @@ test('una compra suma una vez a cada versión que vio la persona', async () => {
 });
 
 // ── La página ──
-function pagina({ conf = null, url = '', app = false, ls = {}, ss = {} } = {}) {
+function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '', referrer = '' } = {}) {
   const i = HTML.indexOf("(function () {\n  var CLAVE = 'deus-tienda-prueba';"), j = HTML.indexOf('\n})();\n', i);
   assert.ok(i > 0 && j > i, 'falta el bloque de las pruebas de la tienda');
   const enviados = [], movido = [], relojes = [];
@@ -88,9 +90,9 @@ function pagina({ conf = null, url = '', app = false, ls = {}, ss = {} } = {}) {
   const window = { deusEvento: e => enviados.push(e), IntersectionObserver: function (f) { ojo = f; this.observe = this.disconnect = () => {}; } };
   if (conf) window.deusPruebas = { then: f => { f(conf); return { catch: () => {} }; } };
   const ctx = vm.createContext({
-    window, IntersectionObserver: window.IntersectionObserver, URLSearchParams, location: { search: url }, EN_APP: app,
+    window, IntersectionObserver: window.IntersectionObserver, URLSearchParams, location: { search: url }, navigator: { userAgent: ua }, EN_APP: app,
     localStorage: almacen(ls), sessionStorage: almacen(ss),
-    document: { getElementById: id => els[id] || null, createElement: () => ({ style: {}, setAttribute() {} }),
+    document: { referrer, getElementById: id => els[id] || null, createElement: () => ({ style: {}, setAttribute() {} }),
       querySelector: q => (q === '.join-line' ? join : q === '.buybox' ? { insertAdjacentElement() {} } : q === '#checkout-overlay .pay-buttons' ? botones : q === '.tp-cierre' && garantia ? {} : null) },
     setTimeout: f => { relojes.push(f); },
   });
@@ -102,7 +104,7 @@ function pagina({ conf = null, url = '', app = false, ls = {}, ss = {} } = {}) {
     todaviaNo: () => ojo([{ isIntersecting: false, boundingClientRect: { top: 900 } }]),
     checkout: (b, conDatos) => window.deusTienda.checkout(b, conDatos), paga: () => window.deusTienda.pagar(), garantia: () => garantia,
     escribe: (id, sola) => escribe({ isTrusted: !sola, target: { id } }),
-    marcas: () => Object.keys(ss).filter(k => k.endsWith('-cli')).map(k => k.slice(15, -4)).sort(),
+    marcas: () => Object.keys(ss).filter(k => /-cli(-ig)?$/.test(k)).map(k => k.slice(15).replace('-cli', '')).sort(),
   };
 }
 const reparto = v => Object.fromEntries(TIENDA.map(k => [k, { pesos: { [v[k] || 'a']: 1 }, ganador: null }]));
@@ -153,6 +155,64 @@ test('el formulario corto: entra quien abre el checkout sin haber puesto sus dat
   assert.strictEqual(pagina({ url: '?tienda=formulario:c' }).checkout(true, false), 'c', 'para mirarla sin que cuente');
 });
 
+// ── Instagram manda en el checkout ── (el dueño, 27-dic-2026: «por Instagram llegan más y tiene la mayoría de las
+// ventas; tómalo como referencia para el sistema del checkout, solo si es aplicable y conveniente»)
+test('cuentan todos y, si no coinciden, manda Instagram: recibe más gente la que gana ahí y ella puede quedar', () => {
+  // B vende más en total, pero a los que llegan por Instagram les vende más C.
+  const dias = { a: dato(400, 56, 280, 28), b: dato(400, 88, 280, 34), c: dato(400, 80, 280, 66) };
+  const st = P.vacio(dia(0)); st.pruebas.formulario.dias[dia(0)] = dias;
+  P.evaluar(st, dia(1));
+  assert.strictEqual(st.pruebas.formulario.evaluaciones[0].lider, 'b');
+  assert.ok(P.configDe(st).formulario.pesos.c > 0.7, 'reparte según Instagram');
+  const r = P.resumenDe(st, dia(1), 'tienda'), f = r.pruebas.find(x => x.clave === 'formulario');
+  assert.match(f.texto, /^Va ganando C \(nombre y correo\): compraron 80 de 400 personas; con la de antes, 56 de 400\. De los que llegan por Instagram, 66 de 280; con la de antes, 28 de 280: manda Instagram, que es por donde llega más gente\./);
+  assert.match(r.mejorCheckout.partes[0].detalle, /^De los que llegan por Instagram compraron 66 de 280 personas; con A \(todos los datos\), 28 de 280; con B/);
+  assert.deepStrictEqual(f.versiones[2].instagram, { personas: 280, pasos: 0, ventas: 66 });
+  P.evaluar(st, dia(2)); P.evaluar(st, dia(3));
+  assert.deepStrictEqual([st.pruebas.formulario.ganador.version, st.pruebas.formulario.ganador.porInstagram], ['c', true]);
+  // La que gana en total no queda si en Instagram va ganando otra, aunque Instagram todavía no alcance a decidir.
+  const duda = P.vacio(dia(0)); duda.pruebas.formulario.dias[dia(0)] = { a: dato(400, 40, 100, 9), b: dato(400, 100, 100, 9), c: dato(400, 40, 100, 14) };
+  for (let i = 1; i <= 4; i++) P.evaluar(duda, dia(i));
+  assert.strictEqual(duda.pruebas.formulario.ganador, null);
+});
+
+test('si coinciden decide con todos; sin gente de Instagram marcada, también', () => {
+  for (const ig of [[280, 28, 60, 30], [0, 0, 0, 0]]) {
+    const st = P.vacio(dia(0)); st.pruebas.formulario.dias[dia(0)] = { a: dato(400, 44, ig[0], ig[1]), b: dato(400, 92, ig[0], ig[2]), c: dato(400, 44, ig[0], ig[3]) };
+    for (let i = 1; i <= 3; i++) P.evaluar(st, dia(i));
+    assert.deepStrictEqual([st.pruebas.formulario.ganador.version, st.pruebas.formulario.ganador.porInstagram], ['b', undefined]);
+  }
+  // Solo en el checkout: las otras de la tienda siguen con todos.
+  const st = P.vacio(dia(0)); st.pruebas.orden.dias[dia(0)] = { a: dato(5000, 50, 2500, 45), b: dato(5000, 110, 2500, 20) };
+  for (let i = 1; i <= 3; i++) P.evaluar(st, dia(i));
+  assert.strictEqual(st.pruebas.orden.ganador.version, 'b');
+});
+
+test('la página marca a quien llegó por Instagram, y su compra suma al mismo grupo aunque vuelva por otro lado', async () => {
+  const conf = reparto({ formulario: 'c' }), marca = p => p.enviados.filter(e => /tf1/.test(e));
+  const p = pagina({ conf, url: '?utm_source=ig&utm_medium=paid' }); p.checkout(true); p.paga();
+  assert.deepStrictEqual(marca(p), ['accion:tf1-c-ig', 'accion:tf1-c-giro-ig']);
+  assert.ok('deus-ev-accion:tf1-c-cli-ig' in p.ss && !('deus-ev-accion:tf1-c-cli' in p.ss));
+  const q = pagina({ conf, ls: p.ls }); // vuelve otro día, directo
+  assert.ok('deus-ev-accion:tf1-c-cli-ig' in q.ss, 'sigue siendo de Instagram');
+  for (const x of [{ ua: 'Mozilla/5.0 (iPhone) Instagram 350.0' }, { referrer: 'https://l.instagram.com/' }]) { const y = pagina(Object.assign({ conf }, x)); y.checkout(true); assert.deepStrictEqual(marca(y), ['accion:tf1-c-ig']); }
+  // En la de los medios de pago el grupo es el navegador: el de la app o uno normal, aunque venga de Instagram.
+  const med = x => { const y = pagina(Object.assign({ conf, url: '?utm_source=ig' }, x)); y.checkout(true); return y.enviados.filter(e => /tm1/.test(e))[0]; };
+  assert.deepStrictEqual([med({ app: true }), med({})], ['accion:tm1-a-ig', 'accion:tm1-a']);
+  const directo = pagina({ conf }); directo.checkout(true);
+  assert.deepStrictEqual(marca(directo), ['accion:tf1-c']);
+  // Entró a la prueba por otro lado y después llegó por Instagram: no se cambia de grupo.
+  const r = pagina({ conf, ls: directo.ls, url: '?utm_source=instagram' }); r.checkout(true); r.paga();
+  assert.deepStrictEqual(marca(r), ['accion:tf1-c-giro']);
+  // En el servidor: suma en el total y aparte, una vez por orden.
+  const s = P.servicio({ load: async () => null, save: async () => {}, hoy: () => dia(0) });
+  for (const e of ['accion:tf1-c-ig', 'accion:tf1-c-giro-ig', 'accion:tf1-c']) assert.strictEqual(await s.anotarEvento(e, false), true);
+  await s.anotarVenta(['accion:tf1-c-cli-ig', 'co:4pago'], 'o1', false); await s.anotarVenta(['accion:tf1-c-cli-ig'], 'o1', false);
+  const f = (await s.resumen('tienda')).pruebas.find(x => x.clave === 'formulario').versiones[2];
+  assert.deepStrictEqual([f.n, f.ventas, f.instagram], [2, 1, { personas: 1, pasos: 1, ventas: 1 }]);
+  await s.guardarYa();
+});
+
 test('una versión nueva recibe gente desde el mismo día en que entra', () => {
   const st = P.vacio(dia(0));
   // La prueba venía corriendo con dos versiones y ya tenía la cuenta de hoy.
@@ -171,7 +231,7 @@ test('el medio de pago que va primero sale del reparto de su navegador', () => {
   const ig = pagina({ conf, app: true }), safari = pagina({ conf });
   ig.checkout(true); safari.checkout(true);
   assert.deepStrictEqual([ig.primero(), safari.primero()], ['mp-btn', 'wp-btn']);
-  assert.ok(ig.enviados.includes('accion:tm1-b') && safari.enviados.includes('accion:tm1-a'));
+  assert.ok(ig.enviados.includes('accion:tm1-b-ig') && safari.enviados.includes('accion:tm1-a'));
   for (const [app, va] of [[true, 'mp-btn'], [false, 'wp-btn']]) {
     const sin = pagina({ app }); sin.pasan2s(); sin.checkout(true);
     assert.deepStrictEqual([sin.primero(), sin.enviados], [va, []], 'si el reparto no llega: el que menos falla en ese navegador, y sin contar');
@@ -218,7 +278,7 @@ test('va primero el que más se usa y menos falla: si fallan parecido manda el u
   // Fallan parecido, en palabras; y si las ventas lo dan vuelta, también se dice por qué.
   const texto = (c, ventas) => { const e = P.vacio(dia(0)); if (ventas) e.pruebas.medios.dias[dia(0)] = ventas; P.evaluar(e, dia(1), { medios: P.guiaMedios({ todos: c }) }); return P.resumenDe(e, dia(1), 'tienda').pruebas.find(y => y.clave === 'medios').texto; };
   assert.match(texto(usan(cuentas(100, 66, 200, 131), 35)), /^En todos los navegadores va primero Webpay: es el que más se usa y fallan parecido\./);
-  assert.match(texto(usan(cuentas(100, 66, 200, 131), 35), { a: { n: 1500, correos: 0, ventas: 150 }, b: { n: 1500, correos: 0, ventas: 260 } }), /^En todos los navegadores va primero Mercado Pago: (Webpay se usa más, pero falla más|con él primero se cierran más ventas)\./);
+  assert.match(texto(usan(cuentas(100, 66, 200, 131), 35), { a: dato(1500, 150, 750, 75), b: dato(1500, 260, 750, 130) }), /^En todos los navegadores va primero Mercado Pago: (Webpay se usa más, pero falla más|con él primero se cierran más ventas)\./);
 });
 
 test('si la cuenta de hoy se hizo antes de mirar el uso, se rehace una vez', async () => {
@@ -241,16 +301,18 @@ test('con pocos pagos no se guía; con pocos en un navegador usa los de todos', 
   assert.deepStrictEqual(P.configDe(st).medios, { pesos: { a: 0.5, b: 0.5 }, ganador: null });
 });
 
-test('las ventas corrigen el análisis, y solo ellas la deciden', () => {
-  const g = P.guiaMedios({ todos: cuentas(80, 60, 200, 100) });
-  const st = P.vacio(dia(0));
-  st.pruebas.medios.dias[dia(0)] = { a: { n: 1500, correos: 0, ventas: 260 }, b: { n: 1500, correos: 0, ventas: 150 } };
-  P.evaluar(st, dia(1), { medios: g });
-  assert.ok(P.configDe(st).medios.pesos.a > 0.8, 'si Webpay primero vende más, se da vuelta');
-  const poco = P.vacio(dia(0));
-  poco.pruebas.medios.dias[dia(0)] = { a: { n: 40, correos: 0, ventas: 6 }, b: { n: 260, correos: 0, ventas: 38 } };
-  for (let i = 1; i <= 5; i++) P.evaluar(poco, dia(i), { medios: g });
-  assert.strictEqual(poco.pruebas.medios.ganador, null, 'el análisis reparte, pero no la da por ganada');
+test('las ventas corrigen el análisis, cada navegador con las suyas; y el orden no queda fijo', () => {
+  const g = P.guiaMedios({ todos: cuentas(80, 60, 200, 100) }), con = dias => { const st = P.vacio(dia(0)); st.pruebas.medios.dias[dia(0)] = dias; for (let i = 1; i <= 4; i++) P.evaluar(st, dia(i), { medios: g }); return st; };
+  // Todos juntos, Webpay primero vende más (260 de 1.500 contra 150). Pero es porque lo ve la gente de Safari, que
+  // compra más: dentro de Instagram gana Mercado Pago primero, y en Safari, Webpay.
+  const st = con({ a: dato(1500, 260, 300, 15), b: dato(1500, 150, 1200, 120) }), en = P.configDe(st).medios.pesosEn;
+  assert.ok(en.app.b > 0.8, JSON.stringify(en));
+  const vuelta = P.configDe(con({ a: dato(1500, 260, 300, 15), b: dato(1500, 135, 1200, 120) })).medios.pesosEn;
+  assert.ok(vuelta.app.b > 0.8 && vuelta.normal.a > 0.8, 'si en Safari vende más Webpay primero, se da vuelta solo ahí');
+  assert.strictEqual(st.pruebas.medios.ganador, null, 'se revisa todos los días, por si uno empieza a fallar');
+  const x = P.resumenDe(st, dia(4), 'tienda').pruebas.find(y => y.clave === 'medios');
+  assert.match(x.texto, / En Instagram han comprado 120 de 1\.200 personas con Mercado Pago primero y 15 de 300 con Webpay primero\. En Safari o Chrome han comprado 30 de 300 personas con Mercado Pago primero y 245 de 1\.200 con Webpay primero\.$/);
+  assert.strictEqual(x.estado, 'aprendiendo');
 });
 
 test('las cuentas salen de los pagos de verdad: el primer intento de cada persona', async () => {
@@ -383,13 +445,13 @@ test('el mejor checkout hasta ahora: junta lo que va ganando en cada parte, sin 
   st.pruebas.cierre.dias[dia(0)] = { a: { n: 60, correos: 40, ventas: 28 }, b: { n: 60, correos: 41, ventas: 29 } };
   P.evaluar(st, dia(1), g); m = de(st, dia(1));
   assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con solo nombre y teléfono en una pantalla, y con Mercado Pago primero. Una parte se sigue comparando.');
-  assert.match(m.partes[0].detalle, /^Vende 20 de cada 100; A \(todos los datos\), 12; C \(nombre y correo\), 10\. Lleva \d\d% de seguridad/);
-  assert.match(m.partes[2].detalle, /^Van parejos: /);
+  assert.match(m.partes[0].detalle, /^Compraron 30 de 150 personas; con A \(todos los datos\), 18 de 150; con C \(nombre y correo\), 15 de 150\. Lleva \d\d% de seguridad/, 'en personas: así lo pidió');
+  assert.match(m.partes[2].detalle, /^Van parejos\. /);
   assert.match(P.resumenDe(st, dia(1), 'tienda').pruebas.find(x => x.clave === 'cierre').texto, /^Van parejos: /);
   // Si la que va adelante es la del correo, o si las tres van parejas, también se entiende.
   const con = (b, c) => { const x = P.vacio(dia(0)); x.pruebas.formulario.dias[dia(0)] = { a: { n: 150, correos: 40, ventas: 18 }, b: { n: 150, correos: 60, ventas: b }, c: { n: 150, correos: 60, ventas: c } }; P.evaluar(x, dia(1), g); return de(x, dia(1)); };
   assert.match(con(18, 33).texto, /^Hasta ahora, el mejor va con solo nombre y correo en una pantalla, y con Mercado Pago primero\./);
-  assert.strictEqual(con(19, 18).partes[0].detalle, 'Van parejos: 12, 12,7 y 12 ventas de cada 100.');
+  assert.strictEqual(con(19, 18).partes[0].detalle, 'Van parejos. Compraron 18 de 150 personas con A (todos los datos); 19 de 150 con B (nombre y teléfono); 18 de 150 con C (nombre y correo).');
   // Todo decidido.
   for (const [k, v] of [['formulario', 'b'], ['medios', 'a'], ['cierre', 'b']]) st.pruebas[k].ganador = { version: v, fecha: dia(40), seguridad: 0.97 };
   m = de(st, dia(41));
@@ -410,7 +472,7 @@ test('el panel lo muestra en personas y partiendo por donde llega más gente (el
   const alReves = { analisis: Object.assign({}, p.analisis, { app: d(5, 3, 8, 3, 34) }), repartoEn: p.repartoEn };
   assert.strictEqual(filas(alReves)[0], 'Safari o Chrome · 79 personas', 'arriba, donde llega más gente');
   assert.strictEqual(tabla({ analisis: { app: cuentas(45, 31, 88, 30), normal: cuentas(25, 16, 54, 42) }, repartoEn: p.repartoEn }), '', 'sin el uso medido, no hay tabla');
-  assert.match(ADMIN, /\(p\.analisis \? tablaMedios\(p\) : ''\)/);
+  assert.match(ADMIN, /\(p\.analisis && tablaMedios\(p\) \|\| filas\)/);
 });
 
 test('el checkout tiene su propia tarjeta en Hoy, con el mejor arriba', () => {

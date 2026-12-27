@@ -1304,7 +1304,7 @@
       <div class="sec-h"><h2>💳 El checkout aprende</h2><span class="pill" id="ch-aprende-nota" style="display:none"></span></div>
       <div class="ti-mejor" id="ti-mejor" hidden></div>
       <div id="ch-aprende-pruebas"></div>
-      <div class="ru-gen-nota">Cada persona ve siempre el mismo checkout y se queda el que vende más bandas (una compra de solo correas no cuenta): con 95% de seguridad tres días seguidos y un mínimo de ventas. Cada parte demora de uno a dos meses. El orden de los medios de pago tardaría mucho más: por eso cada día se mira cuál se usa más y cuál falla menos, y ese va primero; el otro orden les sigue saliendo a unos pocos, para comprobarlo con ventas.</div>
+      <div class="ru-gen-nota">Cada persona ve siempre el mismo checkout y se queda el que vende más bandas (una compra de solo correas no cuenta): con 95% de seguridad tres días seguidos y un mínimo de ventas. Cuentan todas las personas y, si no coinciden, manda Instagram, que es por donde llega la mayoría. Cada parte demora de uno a dos meses. El orden de los medios de pago no queda fijo: cada día se mira cuál se usa más y cuál falla menos, y ese va primero; el otro orden les sigue saliendo a unos pocos, para comprobarlo con ventas.</div>
       <div class="empty" id="ch-aprende-empty" style="display:none">Las cuentas aparecen con los primeros checkouts.</div>
     </section>
 
@@ -4733,16 +4733,18 @@
       var filas = (p.versiones || []).map(function(v){
         var top = v.version === mejor;
         var marca = v.frenada ? '<span class="ru-ap-tag fr">🛑 vende menos</span>' : top ? '<span class="ru-ap-tag">' + (p.ganador ? '✓ ganó' : '✓ va ganando') + '</span>' : '';
-        var det = num0(v.n) + ' ' + o.quien + ' · ' + num0(v.correos) + ' ' + (p.paso ? esc(p.paso) : o.exito) + ' · ' + num0(v.ventas) + (v.ventas === 1 ? ' venta' : ' ventas') +
+        // En la tienda, en personas (el dueño, 27-dic-2026: «no por %, por gente») y con los de Instagram aparte.
+        var ig = v.instagram && v.instagram.personas ? 'Por Instagram, ' + num0(v.instagram.ventas) + ' de ' + num0(v.instagram.personas) + ' · ' : '';
+        var det = (o.ventas ? ig : num0(v.n) + ' ' + o.quien + ' · ') + num0(v.correos) + ' ' + (p.paso ? esc(p.paso) : o.exito) + (o.ventas ? '' : ' · ' + num0(v.ventas) + (v.ventas === 1 ? ' venta' : ' ventas')) +
           (p.ganador ? '' : ' · recibe hoy ' + fmtPct((v.reparto || 0) * 100, 0) + ' ' + o.reparto + (arr || v.frenada ? '' : ' · ' + pct0(v.probMejor) + ' de ser la mejor'));
         return '<div class="ru-ap-v' + (top ? ' top' : '') + (v.frenada ? ' fr' : '') + '"><div class="ru-ap-v1"><b>' + esc(v.corto) + '</b>' + marca +
-          '<span class="ru-ap-num">' + coma(tasa(v)) + ' <small>' + o.unidad + '</small></span></div>' +
+          '<span class="ru-ap-num">' + (o.ventas ? num0(v.ventas) + ' <small>de ' + num0(v.n) + (v.ventas === 1 ? ' compró' : ' compraron') + '</small>' : coma(tasa(v)) + ' <small>' + o.unidad + '</small>') + '</span></div>' +
           '<div class="ru-ap-barra"><i style="width:' + Math.round((tasa(v) || 0) / max * 100) + '%"></i></div>' +
           '<div class="ru-ap-v2">' + det + '</div></div>';
       }).join('');
       return '<div class="ru-ap"><div class="ru-ap-h">' + esc(p.nombre) + ' <span class="ru-ap-est ' + esc(p.estado) + '">' + esc(RU_AP_ESTADO[p.estado] || p.estado) + '</span></div>' +
-        '<div class="ru-ap-mide">Se mide en ' + esc(p.mide) + '</div>' +
-        '<div class="ru-mejor">' + esc(p.texto) + (p.impacto ? ' ' + esc(p.impacto.texto) : '') + '</div>' + (p.analisis ? tablaMedios(p) : '') + filas + '</div>';
+        (p.analisis ? '' : '<div class="ru-ap-mide">' + (o.ventas ? 'Cuántas compran, de las ' + esc(p.quienes) : 'Se mide en ' + esc(p.mide)) + '</div>') +
+        '<div class="ru-mejor">' + esc(p.texto) + (p.impacto ? ' ' + esc(p.impacto.texto) : '') + '</div>' + (p.analisis && tablaMedios(p) || filas) + '</div>'; // los medios de pago, con su tabla: juntar navegadores engaña
     }).join('');
   }
   function pintarRuleta(){

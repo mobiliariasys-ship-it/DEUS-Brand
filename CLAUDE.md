@@ -187,7 +187,15 @@ cada pago anota qué medio iba arriba (`medioPrimero`) y el uso se mide en los d
 personas, no en porcentajes, y partiendo por Instagram** (el dueño: «no por %, por gente; por Instagram llegan más y
 tiene la mayoría de las ventas»). Del 6 al 26-dic-2026 salieron a pagar 133 personas en Instagram: con Mercado Pago
 pagaron 31 de 45 y con Webpay 30 de 88 (va primero Mercado Pago); y 79 en Safari o Chrome: con Webpay 42 de 54 y con
-Mercado Pago 16 de 25 (va primero Webpay). No cambies el orden a mano en `index.html`. El dueño quiere que evalúe más opciones de este tipo (orden y lugar de
+Mercado Pago 16 de 25 (va primero Webpay). No cambies el orden a mano en `index.html`.
+Cada navegador se compara solo con su gente (`deNavegador`): como cada uno recibe un reparto distinto, juntar las
+ventas compararía a la gente de Instagram con la de Safari y no un orden con el otro. Y no queda fija: se revisa todos
+los días, por si uno empieza a fallar.
+**Instagram es la referencia del checkout** (el dueño, mismo día: «por Instagram llegan más y tiene la mayoría de las
+ventas, tómalo como referencia para el sistema del checkout, solo si es aplicable y conveniente»; 469 de las 758
+compras registradas llegaron por ahí): en **formulario** y **cierre** cuentan todas las personas y, si los de Instagram
+dicen otra cosa, mandan ellos (`segunIG`). Simulado antes de aplicarlo: decide bien más seguido que mirando a todos
+juntos y más rápido que mirando solo a Instagram. La página marca con `-ig` a quien llegó por ahí. El dueño quiere que evalúe más opciones de este tipo (orden y lugar de
 lo que ya está en la página, el checkout), pero descartó probar el texto del botón de compra (lo quiere blanco y
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
