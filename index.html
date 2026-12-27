@@ -3901,6 +3901,13 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       var err = document.getElementById('rl-err'); if (err) err.textContent = 'No pudimos girar. Escribe tu correo e intenta de nuevo.';
     });
   }
+  // «Participar» en el aviso de abajo: si le tocó la versión que gira sin pedir el correo, la ruleta parte sola apenas se
+  // abre (pedido del dueño, 27-dic-2026). En las otras dos el botón es de un formulario: hace falta su correo.
+  function girarSola() {
+    var btn = document.getElementById('rl-btn');
+    if (!btn || btn.form) return;
+    setTimeout(function () { if (capa && document.getElementById('rl-btn') === btn && !btn.disabled) girarPrimero(); }, 650);
+  }
   // Ya sabe lo que ganó: con su correo le llega el código. No abre el teclado sola: que alcance a ver el premio.
   function pantallaGuardar() {
     gajoApagado = -1;
@@ -4310,6 +4317,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       origenRuleta = typeof origen === 'string' && origen ? origen : 'pestana';
       pantallaInicio();
       evento('ruleta-vista-' + origenRuleta);
+      if (origenRuleta === 'abajo') girarSola();
     }
     evento('ruleta-vista');
   };

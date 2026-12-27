@@ -96,3 +96,11 @@ test('la página: gira sin correo, guarda lo que salió y, si se corta la conexi
   assert.ok(f.includes("if (guardando && e && e.tipo === 'boleto') {"));
   assert.ok(f.includes('delete e.boleto; delete e.hasta;'));
 });
+
+test('«Participar» en el aviso de abajo: gira sola, y solo en la versión que no pide el correo antes (el dueño, 27-dic-2026)', () => {
+  const f = /function girarSola\(\) \{[\s\S]*?\n  \}/.exec(HTML)[0];
+  assert.match(f, /if \(!btn \|\| btn\.form\) return;/, 'en la a y la b el botón es del formulario del correo: no gira sola');
+  assert.match(f, /if \(capa && document\.getElementById\('rl-btn'\) === btn && !btn\.disabled\) girarPrimero\(\);/, 'si la cerró o ya pinchó, no gira otra vez');
+  assert.ok(HTML.includes("if (origenRuleta === 'abajo') girarSola();"));
+  assert.strictEqual(HTML.match(/girarSola\(\)/g).length, 2, 'desde los otros lados se abre como siempre');
+});
