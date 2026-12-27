@@ -567,9 +567,10 @@ const HERRAMIENTAS = [
   },
   {
     name: 'ruleta_aprende',
-    description: 'Las dos pruebas de la ruleta que se ajustan solas (tarjeta «🎯 La ruleta aprende» del panel, pedida por el dueño el 23-dic-2026): ' +
+    description: 'Las tres pruebas de la ruleta que se ajustan solas (tarjeta «🎯 La ruleta aprende» del panel, pedida por el dueño el 23-dic-2026): ' +
       'momento = cuándo se abre sola al entrar (a: 3 s, la de antes; b: 10 s; c: al bajar a las reseñas o a los 20 s), medida en correos por cada 100 visitantes nuevos que se quedan 3 s; ' +
-      'correo = cómo pide el correo (a: antes de girar, con la casilla abajo de la ruleta, la de antes; b: antes de girar, con la casilla arriba; c: primero gira, ve lo que ganó y deja su correo para guardarlo; en la c «giraron» es cuántas giraron, aunque no hayan dejado su correo), medida en correos por cada 100 que ven la ruleta. ' +
+      'correo = cómo pide el correo (a: antes de girar, con la casilla abajo de la ruleta, la de antes; b: antes de girar, con la casilla arriba; c: primero gira, ve lo que ganó y deja su correo para guardarlo; en la c «giraron» es cuántas giraron, aunque no hayan dejado su correo), medida en correos por cada 100 que ven la ruleta; ' +
+      'reloj = dónde va el contador del sorteo (a: sobre la ruleta, como estaba; b: abajo de todo; c: en la etiqueta de arriba, en una línea, con la ruleta más grande), medida igual. ' +
       'Desde el 27-dic-2026 es un solo giro por persona (lo pidió el dueño): ya no hay giro de regalo. ' +
       'Por versión: cuántos entraron, correos, ventas, qué parte de las visitas recibe hoy, la probabilidad de ser la mejor y si quedó frenada por vender menos que la de antes. ' +
       'Cada día la que va ganando recibe más (ninguna baja de 10%) y con 95% de seguridad tres días seguidos queda para todos. Úsala cuando el dueño pregunte por la ruleta, sus correos o las pruebas, y antes de proponer cambios a la ruleta: no propongas cambiar algo que la prueba ya está midiendo.',

@@ -31,7 +31,7 @@ const publicidadML_ = require('./services/publicidad-ml');
 const { getStock, decrementStock, setStock, fijarStock, marcarSinContar, sinContar: stockSinContar } = require('./services/stock');
 const metrics = require('./services/metrics');
 const persist = require('./services/persist');
-// La ruleta aprende sola (pedido del dueño, 23-dic-2026): dos pruebas que se reparten solas hacia
+// La ruleta aprende sola (pedido del dueño, 23-dic-2026): tres pruebas que se reparten solas hacia
 // la versión que junta más correos (services/ruleta-pruebas.js).
 const pruebasRuleta_ = require('./services/ruleta-pruebas');
 const pruebasRuleta = pruebasRuleta_.servicio({

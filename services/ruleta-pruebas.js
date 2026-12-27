@@ -2,7 +2,7 @@
 // La ruleta aprende sola (pedido del dueño, 23-dic-2026: «que se retroalimente para darme mejores
 // resultados en absorción de datos»; las dos pruebas las aprobó ese mismo día: «dale hacelo»).
 //
-// Corren dos pruebas a la vez. A cada visitante le toca al azar una versión de cada una y siempre
+// Corren tres pruebas a la vez. A cada visitante le toca al azar una versión de cada una y siempre
 // ve esa misma (la página la guarda en su navegador):
 //  - momento: cuándo se abre sola la ruleta al entrar. a = a los 3 s (la de antes), b = a los
 //    10 s, c = al bajar a las reseñas (la primera sección que no se ve al entrar: el precio ya
@@ -15,6 +15,8 @@
 //    guardar lo que ganó (el dueño, el mismo día: «dale la 1, hagámoslo como sistema para ver cuál es
 //    mejor»). Se mide en correos por cada 100 que ven la ruleta. Reemplazó a la del mensaje (rpx: anunciar los «2 giros gratis»), que se retiró ese día
 //    porque el dueño dejó un solo giro; iba pareja: 134 correos de 751 personas contra 97 de 575.
+//  - reloj (desde el 27-dic-2026): dónde va el contador del sorteo. a = sobre la ruleta (como estaba), b = abajo de todo,
+//    c = en la etiqueta de arriba, en una línea. También en correos por cada 100 que ven la ruleta.
 //
 // Cada día reparte las visitas nuevas según la probabilidad de que cada versión sea la mejor
 // (muestreo de Thompson con lo juntado hasta ayer), sin bajar ninguna de 10%. Antes de tener 150
@@ -26,7 +28,7 @@
 //
 // La página cuenta en /track/event, una vez por persona: rpm-<v> (entró a la prueba del momento) y
 // rpm-<v>-giro (dejó su correo); en cada visita de alguien de la prueba, rpm-<v>-cli, para que su
-// compra lo lleve entre sus acciones. Lo mismo con rpc- para la del correo; en la c, además,
+// compra lo lleve entre sus acciones. Lo mismo con rpr- para la del contador y rpc- para la del correo; en la c, además,
 // rpc-c-tira cuando gira (antes de dejar su correo). Solo cuentas: nada de clientes.
 
 const ARCHIVO = 'ruleta-pruebas.json';
@@ -71,6 +73,23 @@ const PRUEBAS = {
       c: 'Después de girar: ve lo que ganó y deja su correo para guardarlo',
     },
     cortos: { a: 'A (abajo)', b: 'B (arriba)', c: 'C (gira primero)' },
+  },
+  // Idea del dueño (27-dic-2026, con una captura): «quizás el contador podría quedar abajo de la ruleta, hazlo como otra
+  // opción, juega con opciones válidas y con coherencia». El reloj del sorteo empujaba el botón hacia abajo: en un iPhone
+  // chico, con la casilla bajo la ruleta, «Girar y participar» no se veía. En la b y la c, sí.
+  reloj: {
+    nombre: 'Dónde va el contador del sorteo',
+    prefijo: 'rpr',
+    mide: 'correos por cada 100 que ven la ruleta',
+    quienes: 'personas que vieron la ruleta',
+    arranque: 150,
+    decidir: 800,
+    versiones: {
+      a: 'Sobre la ruleta (como estaba)',
+      b: 'Abajo de todo, antes de «No, gracias»',
+      c: 'En la etiqueta de arriba, en una línea: la ruleta se ve más grande',
+    },
+    cortos: { a: 'A (sobre la ruleta)', b: 'B (abajo)', c: 'C (en la etiqueta)' },
   },
   // ── Los correos aprenden (pedido del dueño, 25-dic-2026: «un sistema de aprendizaje de correos
   // para que se autoalimenten de información y aprendan solos»). Cada correo de la ruleta prueba
@@ -635,7 +654,7 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
   }
   return {
     ok: true,
-    explicacion: 'Dos pruebas de la ruleta que se ajustan solas (pedido del dueño, 23-dic-2026). A cada visitante le toca una versión de cada una. ' +
+    explicacion: 'Tres pruebas de la ruleta que se ajustan solas (pedido del dueño, 23-dic-2026). A cada visitante le toca una versión de cada una. ' +
       'Cada día la que va ganando recibe más visitas (ninguna baja de 10%); cuando una es la mejor con 95% de seguridad tres días seguidos y con datos suficientes, queda para todos. ' +
       'Si una deja claramente menos ventas que la de antes, no gana. «Seguridad» = probabilidad de que sea la mejor con lo juntado hasta ahora. ' +
       'En la versión C del correo la persona gira primero y deja su correo después: `giraron` es cuántas giraron, y `correos` cuántas lo dejaron.',

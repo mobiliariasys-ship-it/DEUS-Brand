@@ -33,7 +33,7 @@ async function sumar(s, ev, n) { for (let i = 0; i < n; i++) await s.anotarEvent
 // Un día de visitas repartidas como dice la config, con la tasa real de cada versión.
 async function dia(h, tasas, visitas) {
   const conf = await h.s.config();
-  for (const [prueba, pref] of [['momento', 'rpm'], ['correo', 'rpc']]) {
+  for (const [prueba, pref] of [['momento', 'rpm'], ['correo', 'rpc'], ['reloj', 'rpr']]) {
     for (const [v, tasa] of Object.entries(tasas[prueba] || {})) {
       const n = Math.round(visitas * (conf[prueba].pesos[v] || 0));
       await sumar(h.s, pref + '-' + v, n);
@@ -141,7 +141,7 @@ test('el resumen explica en palabras cómo va cada prueba', async () => {
   const h = nuevo();
   const r0 = await h.s.resumen();
   assert.strictEqual(r0.ok, true);
-  assert.deepStrictEqual(r0.pruebas.map(p => p.clave), ['momento', 'correo']);
+  assert.deepStrictEqual(r0.pruebas.map(p => p.clave), ['momento', 'correo', 'reloj']);
   assert.match(r0.pruebas[0].texto, /^Arrancó el 23-dic\. Reparte parejo hasta que cada versión tenga 150 visitantes nuevos \(la que menos lleva va en 0\)\.$/);
   assert.match(r0.pruebas[1].texto, /^Arrancó el 23-dic\. Reparte parejo hasta que cada versión tenga 150 personas que vieron la ruleta /);
   assert.match(r0.pruebas[1].mide, /correos por cada 100 que ven la ruleta/);
@@ -297,7 +297,7 @@ test('tienda: en la versión b la casilla del correo va arriba, bajo el título,
   assert.ok(g.includes('¿A qué correo te lo mandamos?') && g.includes('Guardar mi premio') && g.includes('No, gracias'));
   assert.ok(!/\.focus\(/.test(g), 'no abre el teclado sola: que alcance a ver lo que ganó');
   // Cambia solo el lugar: los textos, la cuenta del sorteo, la ruleta y el botón son los mismos.
-  assert.ok(fn.includes("(arriba ? texto + form + cuenta + rueda(rot) : cuenta + texto + rueda(rot) + form) +"));
+  assert.ok(fn.includes(": arriba ? texto + form + cuenta + rueda(rot) : cuenta + texto + rueda(rot) + form) +"));
   assert.strictEqual(fn.split('id="rl-email"').length, 2, 'una sola casilla');
   assert.ok(fn.includes("card.classList.toggle('arriba', arriba);"));
   // Al girar se baja el teclado: con la casilla arriba taparía la ruleta.
@@ -328,12 +328,13 @@ test('panel: «🎯 La ruleta aprende» muestra cada prueba con sus versiones', 
   ctx.r = await h.s.resumen();
   vm.runInContext('pintarRuletaAprende(r)', ctx);
   const html = els['ru-aprende-pruebas'].innerHTML;
-  assert.strictEqual((html.match(/class="ru-ap"/g) || []).length, 2);
-  assert.strictEqual((html.match(/class="ru-ap-v[ "]/g) || []).length, 6, 'una fila por versión: 3 + 3');
+  assert.strictEqual((html.match(/class="ru-ap"/g) || []).length, 3);
+  assert.strictEqual((html.match(/class="ru-ap-v[ "]/g) || []).length, 9, 'una fila por versión: 3 + 3 + 3');
   assert.match(html, /<b>C \(gira primero\)<\/b>/);
   assert.strictEqual((html.match(/entraron · 700 giraron · [\d.]+ correos/g) || []).length, 1, 'cuántos giran, solo en la que gira primero');
   assert.ok(html.includes('Cuándo se abre la ruleta al entrar') && html.includes('Aprendiendo'));
   assert.ok(html.includes('<b>C (reseñas o 20 s)</b>') && html.includes('<b>B (arriba)</b>'));
+  assert.ok(html.includes('Dónde va el contador del sorteo') && html.includes('<b>C (en la etiqueta)</b>'));
   assert.match(html, /<span class="ru-ap-num">[\d,]+ <small>c\/100<\/small><\/span>/);
   assert.match(html, /entraron · [\d.]+ correos · [\d.]+ ventas? · recibe hoy \d+% de las visitas · \d+% de ser la mejor/);
   assert.ok(html.includes('✓ va ganando'));
@@ -369,6 +370,6 @@ test('IA DEUS: lee las pruebas con ruleta_aprende', async () => {
   await asis.esperar();
   assert.ok(llamadas[0].tools.some(t => t.name === 'ruleta_aprende'));
   const res = JSON.parse(llamadas[1].messages.at(-1).content[0].content);
-  assert.deepStrictEqual(res.pruebas.map(p => p.clave), ['momento', 'correo']);
+  assert.deepStrictEqual(res.pruebas.map(p => p.clave), ['momento', 'correo', 'reloj']);
   assert.match(res.nota, /Con menos de 150 por versión todavía es suerte/);
 });

@@ -2963,6 +2963,19 @@ html.nvr-oro .rl-cdb-barra i{background:linear-gradient(90deg,#c88e3a,#f6e2a8);}
 .rl-card.arriba .rl-sub{margin:5px auto 12px;}
 .rl-card.arriba .rl-cdreloj{margin-bottom:16px;}
 @media (max-height:600px){.rl-card.arriba .rl-sub{margin:3px auto 8px;}.rl-card.arriba .rl-form{gap:7px;margin-bottom:9px;}.rl-card.arriba .rl-cdr .rl-kick{margin-bottom:4px;}.rl-card.arriba .rl-cdreloj{margin-bottom:8px;}}
+/* Prueba «reloj» (27-dic-2026): b = el reloj abajo de todo; c = la cuenta en la etiqueta de arriba y la ruleta más grande. */
+.rl-card.cd-abajo .rl-cdr{margin-top:14px;}
+.rl-card.arriba.cd-abajo .rl-form,.rl-card.arriba.cd-chapa .rl-form{margin-bottom:27px;}
+.rl-card.cd-abajo:not(.arriba) .rl-sub,.rl-card.cd-chapa:not(.arriba) .rl-sub{margin-bottom:20px;}
+.rl-card.cd-abajo.arriba .rl-cdr{margin-top:12px;}
+.rl-card.cd-abajo .rl-cdreloj{margin-bottom:6px;}
+.rl-tag-cd{letter-spacing:1px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.rl-tag-cd b{color:#fff;font-weight:700;letter-spacing:.6px;}
+.rl-tag-cd.ultimo{color:#ffc2cc;border-color:rgba(255,77,109,.7);background:rgba(255,77,109,.12);}
+.rl-card.cd-chapa .rl-tit{margin-top:12px;}
+@media (max-height:799px){.rl-card.inicio.cd-chapa .rl-rueda{transform:scale(.96);margin:-2px auto 6px;}}
+@media (max-height:600px){.rl-card.inicio.cd-chapa .rl-rueda{transform:scale(.76);margin:-27px auto -17px;}.rl-card.arriba.cd-abajo .rl-form,.rl-card.arriba.cd-chapa .rl-form{margin-bottom:21px;}.rl-card.cd-abajo:not(.arriba) .rl-sub,.rl-card.cd-chapa:not(.arriba) .rl-sub{margin-bottom:15px;}}
+@media (max-width:359px){.rl-tag-cd{font-size:9.5px;letter-spacing:.6px;}}
 .rl-premio{font-family:'Bebas Neue',sans-serif;font-size:48px;line-height:.95;letter-spacing:1px;color:#f0c3ca;margin:8px 0 2px;}
 .rl-envio{font-size:13px;color:#a9a9b0;}
 .rl-texto{font-size:13px;color:#a9a9b0;line-height:1.45;margin:4px auto 12px;max-width:300px;}
@@ -3199,7 +3212,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // (sin mandarse): así su compra suma a su versión, y la que junte correos pero venda menos no
   // gana.
   var CLAVE_PRUEBA = 'deus-ruleta-prueba';
-  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'b', 'c'] }, correo: { p: 'rpc', v: ['a', 'b', 'c'] } };
+  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'b', 'c'] }, correo: { p: 'rpc', v: ['a', 'b', 'c'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'] } };
   var ESPERA_PRUEBA = { a: 3000, b: 10000, c: 20000 };
   var confPrueba = null;
   function leerPrueba() { try { var x = JSON.parse(localStorage.getItem(CLAVE_PRUEBA) || 'null'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
@@ -3352,6 +3365,11 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   }
   function textoBarra(c) { return '<span class="ql">quedan </span><b>' + (c.d ? c.d + (c.d === 1 ? ' día' : ' días') + ' · ' : '') + dosCifras(c.h) + ':' + dosCifras(c.m) + ':' + dosCifras(c.s) + '</b>'; }
   function textoBoton(c) { return (c.d ? '⏳ El sorteo cierra en <b>' + c.d + 'd ' : '⏳ Último día: cierra en <b>') + dosCifras(c.h) + 'h ' + dosCifras(c.m) + 'm ' + dosCifras(c.s) + 's</b>'; }
+  // Dónde va la cuenta: prueba «reloj» (el dueño, 27-dic-2026: «quizás el contador podría quedar abajo de la ruleta,
+  // hazlo como otra opción»). a = el reloj sobre la ruleta (como estaba); b = el mismo reloj abajo de todo, justo antes de
+  // «No, gracias»; c = en la etiqueta de arriba, en una línea, y con ese espacio la ruleta crece.
+  function textoChapa(c) { return (c.d ? '⏳ El sorteo cierra en ' : '⏳ Último día: cierra en ') + '<b>' + (c.d ? c.d + 'd ' : '') + dosCifras(c.h) + ':' + dosCifras(c.m) + ':' + dosCifras(c.s) + '</b>'; }
+  function htmlChapaSorteo() { var c = cuentaSorteo(Date.now()); return '<span class="rl-tag rl-tag-cd' + (c.d ? '' : ' ultimo') + '" id="rl-cd" role="timer">' + textoChapa(c) + '</span>'; }
   function htmlCuentaSorteo() {
     var c = cuentaSorteo(Date.now()), ult = !c.d, tit = (ult ? 'Último día · sorteo de ' : 'Sorteo de ') + c.mes;
     if (formaCd === 'boton') return '<div class="rl-kick rl-cdw' + (ult ? ' ultimo' : '') + '" data-ult="' + ult + '">' + tit + '</div>';
@@ -3374,6 +3392,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     var el = document.getElementById('rl-cd');
     if (!el) { clearInterval(relojSorteo); relojSorteo = 0; return; }
     var c = cuentaSorteo(Date.now());
+    if (el.classList.contains('rl-tag-cd')) { el.innerHTML = textoChapa(c); el.classList.toggle('ultimo', !c.d); return; }
     if (formaCd === 'boton') { el.innerHTML = textoBoton(c); return; }
     var caja = el.parentNode;
     while (caja && !(caja.classList && caja.classList.contains('rl-cdw'))) caja = caja.parentNode;
@@ -3782,7 +3801,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     // Prueba del correo (la ruleta aprende): en la b, la casilla va arriba y la ruleta gira debajo; en la c,
     // primero gira y después deja su correo (pantallaGuardar).
     var suya = sinPrueba ? versionPrueba('correo') : entrarPrueba('correo'), arriba = suya === 'b', despues = suya === 'c' && !conCorreo;
-    var cuenta = htmlCuentaSorteo() +
+    // Prueba del contador: dónde va la cuenta del sorteo.
+    var lugar = segunda === true ? 'a' : (sinPrueba ? versionPrueba('reloj') : entrarPrueba('reloj')), abajoCd = lugar === 'b', chapa = lugar === 'c' && formaCd === 'reloj';
+    var cuenta = (chapa ? '' : htmlCuentaSorteo()) +
       '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>';
     var texto = '<p class="rl-sub">' + (despues
         ? '<b>Premio seguro.</b> Gira, mira qué ganaste y guárdalo con tu correo.'
@@ -3794,13 +3815,16 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
       htmlBotonGiro() + '</form>';
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
-      '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad' : '🎁 Un premio por visitarnos') + '</span>' +
+      (chapa ? htmlChapaSorteo() : '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad' : '🎁 Un premio por visitarnos') + '</span>') +
       '<div class="rl-tit rl-tit-dos"><span class="rl-tit2"><span>Gana una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp" width="33" height="52" alt="" aria-hidden="true" decoding="async"></span>' +
       '<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +
-      (arriba ? texto + form + cuenta + rueda(rot) : cuenta + texto + rueda(rot) + form) +
+      (abajoCd ? (arriba ? texto + form + rueda(rot) : texto + rueda(rot) + form) + cuenta
+        : arriba ? texto + form + cuenta + rueda(rot) : cuenta + texto + rueda(rot) + form) +
       '<button type="button" class="rl-no" id="rl-no">No, gracias</button>' +
       '<div class="rl-fino">Todos los gajos son premio · 1 giro por persona · ' + BASES + '</div>');
     card.classList.toggle('arriba', arriba);
+    card.classList.toggle('cd-abajo', abajoCd);
+    card.classList.toggle('cd-chapa', chapa);
     card.classList.add('inicio');
     if (!relojSorteo) relojSorteo = setInterval(moverCuentaSorteo, 1000);
     card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);

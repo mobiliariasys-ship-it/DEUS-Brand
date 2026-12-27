@@ -139,7 +139,7 @@ La ruleta también aprende sola (pedido del dueño del 23-dic-2026: «que se
 retroalimente para darme mejores resultados en absorción de datos»; tarjeta
 «🎯 La ruleta aprende» en la sección Ruleta del panel, herramienta
 `ruleta_aprende` de la IA DEUS, modelo en `services/ruleta-pruebas.js`). Corren
-dos pruebas: **momento** (cuándo se abre sola al entrar: a = 3 s, la de antes;
+tres pruebas: **momento** (cuándo se abre sola al entrar: a = 3 s, la de antes;
 b = 10 s; c = al bajar a las reseñas o a los 20 s; se mide en correos por cada
 100 visitantes nuevos que se quedan 3 s) y **correo** (cómo pide el correo; el
 dueño, 27-dic-2026: «la posición donde va el correo, en la parte de
@@ -150,7 +150,10 @@ correos por cada 100 que ven la ruleta, y en la c además `giraron`). En la c el
 premio lo sortea `POST /ruleta/tirar`, con las mismas probabilidades, y viaja en un
 boleto firmado que dura 24 h y sirve una vez (`tirar` en `services/ruleta.js`): quien
 giró y no dejó su correo queda en estado `gano` en su navegador, no gira de nuevo, y la
-barra de abajo y la pestaña le recuerdan qué premio le espera. Desde
+barra de abajo y la pestaña le recuerdan qué premio le espera. La tercera, **reloj**, es dónde va el contador del
+sorteo (el dueño, 27-dic-2026: «quizás el contador podría quedar abajo de la ruleta, hazlo como otra opción»; a = sobre
+la ruleta, como estaba; b = abajo de todo, antes de «No, gracias»; c = en la etiqueta de arriba, en una línea, y la ruleta
+más grande; se mira con `/?ruleta=reloj:b`). Desde
 ese día es **un solo giro por persona** («deja solo un giro, no dos»): no hay giro
 de regalo ni se anuncia (`OTRO_LANZAMIENTO` en `index.html` y `RULETA_OTRO` en el
 servidor); los pares que ya existían siguen sirviendo. Para mirar una versión sin
