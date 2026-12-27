@@ -7060,6 +7060,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         // no vuelva a success.html.
         function accionesSesion() {
           var a = [];
+          if (window.deusEsDueno && window.deusEsDueno()) return a; // las compras de prueba del dueño no suman en las pruebas
           try { for (var i=0;i<sessionStorage.length;i++){ var k=sessionStorage.key(i); if(k && k.indexOf('deus-ev-')===0) a.push(k.slice(8)); } } catch(e){}
           return a;
         }
