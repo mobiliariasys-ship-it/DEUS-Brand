@@ -203,7 +203,7 @@ function pintarJugadores(p) {
     </div>`).join('');
 
   $('vacio').textContent = js.length ? '' :
-    'Todavía no hay jugadores. Agregá el primero abajo y pasale su enlace para que sincronice la banda.';
+    'Todavía no hay jugadores. Agrega el primero abajo y pásale su enlace para que sincronice la banda.';
 
   $('sel-jugador').innerHTML = js.map(j => `<option value="${j.id}">${j.nombre}</option>`).join('');
 
@@ -266,11 +266,11 @@ $('btn-recargar').onclick = cargar;
 
 $('btn-agregar').onclick = async () => {
   const nombre = $('in-nombre').value.trim();
-  if (!nombre) { aviso('msg-agregar', 'Escribí el nombre.', false); return; }
+  if (!nombre) { aviso('msg-agregar', 'Escribe el nombre.', false); return; }
   try {
     const a = await api('/equipo/atleta', { method: 'POST', body: JSON.stringify({ nombre }) });
     const url = location.origin + a.enlaceSync;
-    aviso('msg-agregar', `<b>${a.nombre}</b> agregado. Pasale este enlace para que sincronice su banda:`
+    aviso('msg-agregar', `<b>${a.nombre}</b> agregado. Pásale este enlace para que sincronice su banda:`
       + `<div class="enlace">${url}</div>Es personal: con él solo puede subir sus propios datos.`, true);
     $('in-nombre').value = '';
     cargar();
@@ -286,8 +286,8 @@ $('btn-manual').onclick = async () => {
     hrv: $('man-hrv').value === '' ? undefined : Number($('man-hrv').value),
     carga: $('man-carga').value === '' ? undefined : Number($('man-carga').value)
   };
-  if (!atleta) { aviso('msg-manual', 'Elegí un jugador.', false); return; }
-  if (!dia.fecha) { aviso('msg-manual', 'Elegí la fecha.', false); return; }
+  if (!atleta) { aviso('msg-manual', 'Elige un jugador.', false); return; }
+  if (!dia.fecha) { aviso('msg-manual', 'Elige la fecha.', false); return; }
   try {
     const r = await api('/equipo/dia-manual', { method: 'POST', body: JSON.stringify({ atleta, dia }) });
     aviso('msg-manual', `Guardado. ${r.evaluacion && r.evaluacion.puntaje !== null

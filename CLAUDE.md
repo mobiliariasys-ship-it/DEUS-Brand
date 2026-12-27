@@ -238,6 +238,20 @@ revisa que en un iPhone dentro de Instagram (390 × 672) se vean sin bajar la fo
 el botón (`test/primera-pantalla.test.js`). Desde ese día `hito:precio` cuenta quién bajó hasta la caja de compra, no
 quién vio el precio.
 
+## Velocidad: la foto principal en menos de 2 segundos
+
+Pedido del dueño del 27-dic-2026: «arregla la velocidad a 1, 2 segundos con la señal lenta o con wifi, a veces igual pasa».
+Con señal lenta (1,6 Mbps) la foto tardaba 3,4 s: esperaba a que bajara todo el HTML y después competía con los píxeles.
+Ahora 1,7 s, y el nombre, el precio y el botón, 1,2. Cómo se mantiene:
+- `index.html` se edita igual que siempre, con sus comentarios. Lo que sale en «/» es una copia sin comentarios ni espacios,
+  comprimida al máximo, que `services/pagina.js` arma sola al partir el servidor (en otro proceso, para no gastarle
+  memoria). Si algo falla, sale `index.html` normal. `test/pagina-liviana.test.js` avisa si pasa de 125 KB.
+- Google, Meta y TikTok van dentro de `deusTrasFoto(...)`: parten cuando la foto terminó de bajar (o a los 2,5 s). Un script
+  externo nuevo también va ahí, nunca suelto en el `<head>`.
+- Las fotos de portada se guardan en WebP a calidad 78 (800 px, menos de 62 KB) y 80 (1200 px).
+- **El teléfono guarda las fotos 7 días, y las letras y lo que lleva `?v=` un año** (`guardarPor`). Una foto que cambia va con
+  otro nombre o sube su `?v=`: nunca encima de una publicada, o la gente sigue viendo la antigua.
+
 ## La reseña se pide cuando la banda ya llegó
 
 Pedido del dueño del 27-dic-2026: «pedirle su reseña a cada comprador… pero solo cuando le llegue la banda a su casa,

@@ -24,11 +24,19 @@ html.reserva:not(.reserva-ready) .sb-price,
 html.reserva:not(.reserva-ready) .fc-price,
 html.reserva:not(.reserva-ready) .btn-p{visibility:hidden;}
 </style>
+<!-- La foto primero (el dueño, 27-dic-2026: «arregla la velocidad a 1, 2 segundos con la señal lenta»). Los scripts de
+     Google, Meta y TikTok pesan ~330 KB y le peleaban la señal a la foto principal. Ahora se piden apenas la foto termina
+     de bajar (o a los 2,5 s, si no llega): lo que se registra antes queda en la cola de cada uno y no se pierde. -->
+<script>(function(){var cola=[],ya=false;
+function va(){if(ya)return;ya=true;for(var i=0;i<cola.length;i++)cola[i]();cola=[];}
+function foto(e){var t=e.target;if(t&&t.classList&&t.classList.contains('slide')){document.removeEventListener('load',foto,true);document.removeEventListener('error',foto,true);va();}}
+window.deusTrasFoto=function(f){if(ya)f();else cola.push(f);};
+document.addEventListener('load',foto,true);document.addEventListener('error',foto,true);setTimeout(va,2500);})();</script>
 <!-- Google Tag Manager -->
 <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
 j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;deusTrasFoto(function(){f.parentNode.insertBefore(j,f);});
 })(window,document,'script','dataLayer','GTM-53HZPXLL');</script>
 <!-- End Google Tag Manager -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -37,7 +45,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
      en 4G no espere a que baje todo el HTML. Mismos srcset/sizes que la <img>.
      sizes 68vw en celular: con pantallas de 3x elige la de 800 px (77 KB) y no
      la de 1200 (136 KB); a ~340 px de ancho se ve igual de nítida (10-nov-2026). -->
-<link rel="preload" as="image" fetchpriority="high" imagesrcset="img/portada/negra-800.webp?v=17 800w, img/portada/negra-1200.webp?v=17 1200w" imagesizes="(max-width:900px) 68vw, 600px">
+<link rel="preload" as="image" fetchpriority="high" imagesrcset="img/portada/negra-800.webp?v=18 800w, img/portada/negra-1200.webp?v=18 1200w" imagesizes="(max-width:900px) 68vw, 600px">
 <title>DEUS Band Chile — Smartband y Pulsera Inteligente | Sueño, Ritmo Cardíaco y Fitness</title>
 <meta name="description" content="DEUS Band: smartband chilena con monitor de sueño, ritmo cardíaco, HRV y hasta 20 días de batería. Pulsera inteligente sin pantalla para entrenar, dormir y recuperarte mejor. $68.990 con envío a todo Chile en 1-3 días. 3 cuotas sin interés.">
 <meta name="keywords" content="deus band, deusband, smartband chile, smartband sin pantalla, smartwatch sin pantalla, pulsera inteligente, banda inteligente, pulsera de actividad, fitness tracker chile, monitor de sueño, ritmo cardíaco, HRV, banda de recuperación, alternativa whoop, alternativa oura, banda sin suscripción, wearable chile, DEUS Band Chile">
@@ -52,7 +60,7 @@ n.callMethod.apply(n,arguments):n.queue.push(arguments)};
 if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
 n.queue=[];t=b.createElement(e);t.async=!0;
 t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window, document,'script',
+deusTrasFoto(function(){s.parentNode.insertBefore(t,s)})}(window, document,'script',
 'https://connect.facebook.net/en_US/fbevents.js');
 // Coincidencias avanzadas manuales: si este visitante ya inició una compra
 // antes, inicializamos el píxel con sus datos desde el primer PageView, no
@@ -221,7 +229,7 @@ src="https://www.facebook.com/tr?id=2086346891978245&ev=PageView&noscript=1"
 !function (w, d, t) {
   w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(
 var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=document.createElement("script")
-;n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};
+;n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];deusTrasFoto(function(){e.parentNode.insertBefore(n,e)})};
 
 
   ttq.load('DBOC1FRC77UFJFNQK47G');
@@ -270,12 +278,13 @@ var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n
 @font-face{font-family:'Bebas Neue';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/bebas-neue-400-lat.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
 @font-face{font-family:'DM Sans';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/dm-sans-400-ext.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;}
 @font-face{font-family:'DM Sans';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/dm-sans-400-lat.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
-@font-face{font-family:'DM Sans';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/dm-sans-600-ext.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;}
-@font-face{font-family:'DM Sans';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/dm-sans-600-lat.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face{font-family:'DM Sans';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/dm-sans-400-ext.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'DM Sans';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/dm-sans-400-lat.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
 /* Michroma (licencia OFL, ver fonts/OFL-Michroma.txt): la alternativa libre más
    parecida a Eurostile Bold Extended, la letra de la marca. Eurostile es de
-   pago y no se puede servir sin licencia. Se usa en "DEUS BAND" de la tabla. */
-@font-face{font-family:'Michroma';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/michroma-400-lat.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+   pago y no se puede servir sin licencia. Se usa en "DEUS BAND" de la tabla. El archivo trae solo
+   mayúsculas y números (6 KB en vez de 18), y la 400 y la 600 de DM Sans son el mismo archivo. */
+@font-face{font-family:'Michroma';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/michroma-400-may.woff2) format('woff2');unicode-range:U+0020,U+0030-0039,U+0041-005A;}
 </style>
 
 <!-- Datos estructurados para Google (producto con precio, stock, reseñas y valoración) -->
@@ -1697,7 +1706,10 @@ body.sb-on .wa-float{bottom:82px;}
 @media(max-width:600px){.offer-banner{padding:14px 20px;}.offer-inner{justify-content:center;gap:16px;}.offer-text{align-items:center;text-align:center;}.cd-unit{min-width:46px;padding:6px 10px;}.cd-unit span{font-size:1.4rem;}}
 
 .gal-slider{position:relative;width:100%;min-width:0;height:auto;aspect-ratio:1200/1306;align-self:start;background:#2c313c;border-radius:9px;overflow:hidden;will-change:transform;}
-@media(min-width:861px){.detail{align-items:center;}.gal-slider{align-self:center;}}
+/* Computador: la foto parte arriba y entera (el dueño, 27-dic-2026: «en el computador la foto sale cortada»).
+   Se achica hasta que quepa bajo el menú, sin pasar del ancho de su columna. */
+@media(min-width:861px){main{padding-top:18px;}.detail{align-items:start;}.info{padding-top:26px;}
+.gal-slider{align-self:start;justify-self:center;width:min(100%,max(420px,calc((100vh - 178px) * 1200 / 1306)));}}
 .slide{cursor:zoom-in;}
 .lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:3000;align-items:center;justify-content:center;}
 .lightbox.show{display:flex;}
@@ -4876,9 +4888,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
              igual que la foto; las bandas se mecen como péndulos al cambiar
              de color o al tocarlas (ver bandasHero). Se arma al terminar la
              página: no compite con la foto principal. -->
-        <div class="slide-w"><img class="slide" loading="eager" fetchpriority="high" width="600" height="600" sizes="(max-width:900px) 68vw, 600px" srcset="img/portada/negra-800.webp?v=17 800w, img/portada/negra-1200.webp?v=17 1200w" src="img/portada/negra-800.webp?v=17" data-color="negra" alt="DEUS Band negra — smartband de salud color negro"><div class="sl-arte" data-color="negra" aria-hidden="true"></div></div>
-        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/gris-800.webp?v=17 800w, img/portada/gris-1200.webp?v=17 1200w" data-src="img/portada/gris-800.webp?v=17" data-color="gris" alt="DEUS Band gris"><div class="sl-arte" data-color="gris" aria-hidden="true"></div></div>
-        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/rosada-800.webp?v=17 800w, img/portada/rosada-1200.webp?v=17 1178w" data-src="img/portada/rosada-800.webp?v=17" data-color="rosada" alt="DEUS Band rosada con el dispositivo oro rosa (Gold Rose)"><div class="sl-arte" data-color="rosada" aria-hidden="true"></div></div>
+        <div class="slide-w"><img class="slide" loading="eager" fetchpriority="high" width="600" height="600" sizes="(max-width:900px) 68vw, 600px" srcset="img/portada/negra-800.webp?v=18 800w, img/portada/negra-1200.webp?v=18 1200w" src="img/portada/negra-800.webp?v=18" data-color="negra" alt="DEUS Band negra — smartband de salud color negro"><div class="sl-arte" data-color="negra" aria-hidden="true"></div></div>
+        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/gris-800.webp?v=18 800w, img/portada/gris-1200.webp?v=18 1200w" data-src="img/portada/gris-800.webp?v=18" data-color="gris" alt="DEUS Band gris"><div class="sl-arte" data-color="gris" aria-hidden="true"></div></div>
+        <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/rosada-800.webp?v=18 800w, img/portada/rosada-1200.webp?v=18 1178w" data-src="img/portada/rosada-800.webp?v=18" data-color="rosada" alt="DEUS Band rosada con el dispositivo oro rosa (Gold Rose)"><div class="sl-arte" data-color="rosada" aria-hidden="true"></div></div>
       </div>
       <div class="slider-dots">
         <span class="sdot active" onclick="goSlide(0,true)"></span>
@@ -5977,7 +5989,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             // decide qué color se cobra.
             const colorActual = colorForzado || (typeof selectedColor !== 'undefined' ? selectedColor : 'negra');
             if (typeof AGOTADOS !== 'undefined' && AGOTADOS[colorActual]) {
-              alert('Ese color está agotado. Elegí uno disponible para comprar.');
+              alert('Ese color está agotado. Elige uno disponible para comprar.');
               return;
             }
             setCheckoutColor(colorActual); // bloquea el color con el que se abrió
@@ -6841,7 +6853,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         function abrirDialogoCarrito() {
           qtyDialogColor = typeof selectedColor !== 'undefined' ? selectedColor : 'negra';
           if (typeof AGOTADOS !== 'undefined' && AGOTADOS[qtyDialogColor]) {
-            alert('Ese color está agotado. Elegí uno disponible.');
+            alert('Ese color está agotado. Elige uno disponible.');
             qtyDialogColor = null;
             return;
           }
@@ -8076,7 +8088,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           <div class="r360-head">
             <div class="soft-kicker">Cómo funciona · 360°</div>
             <h2 class="r360-marca">DEUS BAND</h2>
-            <p class="r360-txt">Girá la banda y descubre la tecnología detrás de cada pulsación.</p>
+            <p class="r360-txt">Gira la banda y descubre la tecnología detrás de cada pulsación.</p>
           </div>
           <div class="how-row row-360">
           <div class="how-img seamless rot-360" id="rot360" aria-label="DEUS Band en 360 grados — arrastra o mantén una flecha para girar">
@@ -8087,7 +8099,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             <button class="hold-arrow r" id="rot360-arrow-r" type="button" aria-label="Girar a la derecha">›</button>
             <div class="rot-finger" id="rot360-finger" aria-hidden="true">👆</div>
           </div>
-          <div class="rot-hint-wrap"><span class="rot-hint" id="rot360-hint">↔ Girala · se enciende el sensor</span></div>
+          <div class="rot-hint-wrap"><span class="rot-hint" id="rot360-hint">↔ Gírala · se enciende el sensor</span></div>
         </div>
           <!-- Materiales y sensor: va en la misma tarjeta, debajo de la banda girando -->
           <div class="bat-txt mat-en-360">
@@ -8919,9 +8931,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 // el dispositivo oro rosa «Gold Rose» en vez del negro (pedido del dueño:
 // scripts/dispositivo-oro-rosa.py, que se corre después de recolorear-portada).
 const bandImages = {
-  negra: "img/portada/negra-1200.webp?v=17",
-  gris: "img/portada/gris-1200.webp?v=17",
-  rosada: "img/portada/rosada-1200.webp?v=17",
+  negra: "img/portada/negra-1200.webp?v=18",
+  gris: "img/portada/gris-1200.webp?v=18",
+  rosada: "img/portada/rosada-1200.webp?v=18",
 };
 // La foto chica del checkout: las dos correas del color elegido, grandes (opción 2 de 3, elegida por el dueño,
 // 27-dic-2026). Antes era la portada encogida, con letras que no se leían. Se arman con scripts/foto-checkout.py
@@ -9498,7 +9510,7 @@ var bandasHero = (function () {
   // ?v=15 (22-dic-2026): la negra y la gris sobre grafito de su propio color (scripts/portada-oscura.py).
   // ?v=16 (23-dic-2026): la negra con una luz celeste glaciar amplia detrás de las bandas (la opción 11 de 14 que eligió el dueño).
   // Las imágenes se cachean 7 días: al cambiarlas se sube el número.
-  function srcset(c, pieza) { var b = 'img/hero-bandas2/' + c + '-' + pieza + '-'; return b + '800.webp?v=17 800w, ' + b + '1200.webp?v=17 1200w'; }
+  function srcset(c, pieza) { var b = 'img/hero-bandas2/' + c + '-' + pieza + '-'; return b + '800.webp?v=18 800w, ' + b + '1200.webp?v=18 1200w'; }
   function pct(n) { return (n * 100).toFixed(3) + '%'; }
   function armar(c) {
     if (quieto || armadas[c] || !BANDAS_HERO[c]) return armadas[c];

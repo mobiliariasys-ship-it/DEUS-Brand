@@ -205,12 +205,19 @@ app.use((req, res, next) => {
   next();
 });
 
+// La portada sale en su copia liviana (services/pagina.js); mientras no está lista, index.html como siempre.
+const pagina_ = require('./services/pagina');
+const portada_ = pagina_.crear();
+portada_.preparar();
+app.get(['/', '/index.html'], portada_.entregar);
+
 app.use(express.static(__dirname, {
   dotfiles: 'deny',  // nada que empiece con punto: .env, .git, .claude…
   setHeaders: (res, filePath) => {
-    // El HTML nunca se cachea: siempre la última versión (evita imágenes viejas)
+    // El HTML nunca se cachea: siempre la última versión. Las fotos y las letras sí, para no pedirlas en cada visita.
+    const guardar = pagina_.guardarPor(filePath, res.req && res.req.originalUrl);
+    if (guardar) res.setHeader('Cache-Control', guardar);
     if (filePath.endsWith('.html')) {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');
     }
