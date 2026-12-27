@@ -221,6 +221,17 @@ function comprasDe(actions) {
   return 0;
 }
 
+// Correos de la ruleta que Meta le atribuye a un anuncio (el evento Lead, que sale del píxel y del servidor con el mismo
+// id). El primer tipo que venga, por lo mismo que en comprasDe: «lead» ya incluye los del píxel.
+const LEAD_ACTION_TYPES = ['offsite_conversion.fb_pixel_lead', 'onsite_web_lead', 'lead'];
+function correosDe(actions) {
+  for (const tipo of LEAD_ACTION_TYPES) {
+    const a = (actions || []).find(x => x.action_type === tipo);
+    if (a) return Number(a.value) || 0;
+  }
+  return 0;
+}
+
 function extraerCompras(insights) {
   const actions = insights.actions || [];
   const costos = insights.cost_per_action_type || [];
@@ -527,11 +538,12 @@ async function anunciosConCreativo(dias = 7) {
     .slice(0, MAX_ANUNCIOS_CREATIVOS);
   if (!conGasto.length) return [];
   // De a uno (5 a la vez): desde v26.0 Meta ya no acepta ?ids= para pedir varios juntos.
-  const det = await enTandas(conGasto, 5, f => llamar(`/${f.ad_id}`, { params: { fields: 'effective_status,creative{id,object_type,body,title,image_url,video_id}' } }).catch(() => ({})));
+  const det = await enTandas(conGasto, 5, f => llamar(`/${f.ad_id}`, { params: { fields: 'effective_status,creative{id,object_type,body,title,image_url,video_id,url_tags}' } }).catch(() => ({})));
   return conGasto.map((f, i) => {
     const d = det[i] || {};
     const c = d.creative || {};
     const { resultados, costoPorResultado } = extraerCompras(f);
+    const gasto = Math.round(Number(f.spend) || 0), correos = correosDe(f.actions);
     return {
       id: f.ad_id,
       nombre: f.ad_name || '',
@@ -541,7 +553,12 @@ async function anunciosConCreativo(dias = 7) {
       texto: String(c.body || '').slice(0, 1200),
       titular: String(c.title || '').slice(0, 200),
       creativo: c.id || null,
-      gasto: Math.round(Number(f.spend) || 0),
+      // Lo que Meta le agrega al link (utm_…): sirve para saber si la tienda puede reconocer el anuncio por su cuenta.
+      etiquetas: String(c.url_tags || '').slice(0, 300),
+      gasto,
+      visitas: accionValor(f.actions, 'landing_page_view'),
+      correos,
+      costoPorCorreo: correos ? Math.round(gasto / correos) : null,
       impresiones: Number(f.impressions) || 0,
       ctr: Math.round((Number(f.ctr) || 0) * 100) / 100,
       cpc: Math.round(Number(f.cpc) || 0),

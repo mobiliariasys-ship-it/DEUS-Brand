@@ -381,7 +381,8 @@ generar lee cuánto queda del tope y qué ideas ya dio:
 `curl -sS https://deusbrand.cl/admin/metricas/ideas-anuncios`; los anuncios con
 gasto, sus números y la imagen de cada uno (desde aquí no se llega a las
 imágenes de Meta, las trae el servidor):
-`curl -sS https://deusbrand.cl/admin/metricas/creativos` y su `imagen`; al final manda la
+`curl -sS https://deusbrand.cl/admin/metricas/creativos` y su `imagen` (trae también `correos`, `costoPorCorreo` y
+`visitas`: cuántos correos de la ruleta le anota Meta a cada anuncio; en el panel, «📩 Qué anuncio junta más correos»); al final manda la
 tanda con `POST https://deusbrand.cl/admin/ideas-anuncios` (misma clave de
 métricas: es la única ruta con esa clave que escribe, y solo agrega ideas o el
 video del día).

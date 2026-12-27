@@ -675,6 +675,13 @@
   #cascada .cs-nota{font-size:.8rem;color:#9aa6aa;margin-top:10px;line-height:1.45;}
   /* Correos por momento (ruleta). */
   .ru-mom{margin-top:16px;}
+  /* 📩 Qué anuncio junta más correos (27-dic-2026) */
+  .ru-anun-d{display:flex;gap:6px;margin:2px 0 6px;}
+  .ru-anun-d button{padding:7px 13px;border-radius:999px;border:1px solid var(--border);background:transparent;color:#b8b8c2;font-family:inherit;font-size:.7rem;font-weight:600;cursor:pointer;}
+  .ru-anun-d button.on{background:rgba(255,255,255,.1);color:#fff;}
+  .ru-anun-f{display:flex;gap:11px;align-items:flex-start;}
+  .ru-anun-f img{flex:none;width:52px;height:52px;border-radius:9px;object-fit:cover;background:rgba(255,255,255,.06);}
+  .ru-anun-f > div{flex:1;min-width:0;}
   /* Pedidos recientes: botón a Starken en cada pedido pagado sin enviar. */
   .ped-starken{display:inline-block;background:#00843d;color:#fff;padding:6px 10px;border-radius:8px;font-weight:700;font-size:.76rem;text-decoration:none;white-space:nowrap;}
   .ped-starken:hover{filter:brightness(1.1);}
@@ -1441,6 +1448,15 @@
         <div id="co-aprende-pruebas"></div>
         <div class="ru-gen-nota">Cada recordatorio y rescate sale con uno de sus ganchos (A = el asunto de antes). «Recibe hoy»: qué parte de los envíos le toca hoy; el que junta más clics sale más, ninguno baja de 10%, y con 95% de seguridad tres días seguidos queda para todos.</div>
         <div class="empty" id="co-aprende-empty" style="display:none">Arrancó el 25-dic: las cuentas aparecen con los primeros correos.</div>
+      </div>
+      <!-- Qué anuncio junta más correos (pedido del dueño, 27-dic-2026: «quiero identificar cuál anuncio absorbe más
+           correos»). Lo cuenta Meta: cada correo de la ruleta le llega como Lead con su anuncio. -->
+      <div class="ru-mom" id="ru-anun">
+        <div class="ru-dia-h"><span>📩 Qué anuncio junta más correos</span><span class="pill" id="ru-anun-nota" style="display:none"></span></div>
+        <div class="ru-anun-d" id="ru-anun-d"><button data-dias="7" class="on" onclick="cargarAnunciosCorreos(7)">7 días</button><button data-dias="14" onclick="cargarAnunciosCorreos(14)">14 días</button><button data-dias="30" onclick="cargarAnunciosCorreos(30)">30 días</button></div>
+        <div id="ru-anun-l"></div>
+        <div class="ru-gen-nota">Lo cuenta Meta: le anota el correo al anuncio que la persona tocó antes de dejarlo. Los que llegaron por Google o directo no salen acá. Los costos son sin IVA.</div>
+        <div class="empty" id="ru-anun-empty" style="display:none"></div>
       </div>
       <!-- Correos por momento (pedido del dueño, 3-dic-2026: "medir por momento"):
            qué momento abrió la ruleta en cada correo NUEVO. "La vieron" sale de
@@ -4510,6 +4526,37 @@
       .then(function(d){ if(!d || d.error) return; ruleta = d; pintarRuleta(); })
       .catch(function(){});
     cargarRescate();
+    cargarAnunciosCorreos();
+  }
+  // 📩 Qué anuncio junta más correos: la fila de cada anuncio con gasto, del que más juntó al que menos.
+  var anunSt = { dias: 7, pedido: 0 };
+  function cargarAnunciosCorreos(dias){
+    if (dias) anunSt.dias = dias;
+    var n = ++anunSt.pedido, lista = document.getElementById('ru-anun-l'); if (!lista) return;
+    [].forEach.call(document.querySelectorAll('#ru-anun-d button'), function(b){ b.classList.toggle('on', Number(b.getAttribute('data-dias')) === anunSt.dias); });
+    fetch(BASE+'/admin/ads/correos?dias='+anunSt.dias+'&clave='+encodeURIComponent(clave), { cache:'no-store' })
+      .then(function(r){ return r.json().then(function(d){ if (!r.ok) throw new Error(d.error || 'error'); return d; }); })
+      .then(function(d){ if (n === anunSt.pedido) pintarAnunciosCorreos(d); })
+      .catch(function(){ if (n !== anunSt.pedido) return; var v = document.getElementById('ru-anun-empty'); v.style.display = 'block'; v.textContent = 'Meta no respondió. Toca «7 días» para intentar de nuevo.'; });
+  }
+  function pintarAnunciosCorreos(d){
+    var a = ((d && d.anuncios) || []).slice().sort(function(x, y){ return (y.correos || 0) - (x.correos || 0) || y.gasto - x.gasto; });
+    var total = a.reduce(function(s, x){ return s + (x.correos || 0); }, 0), vacia = document.getElementById('ru-anun-empty'), nota = document.getElementById('ru-anun-nota');
+    vacia.style.display = total ? 'none' : 'block'; vacia.textContent = 'Ningún anuncio juntó correos en estos días.';
+    nota.style.display = total ? '' : 'none'; nota.textContent = num0(total) + ' correos';
+    var max = a.length ? Math.max(1, a[0].correos || 0) : 1;
+    // El más barato, entre los que ya juntaron varios: con 1 o 2 correos el costo es pura suerte.
+    var barato = a.filter(function(x){ return x.correos >= 20 && x.costoPorCorreo; }).sort(function(x, y){ return x.costoPorCorreo - y.costoPorCorreo; })[0];
+    document.getElementById('ru-anun-l').innerHTML = total ? a.map(function(x, i){
+      var cada = x.correos && x.visitas ? 'Deja su correo 1 de cada ' + num0(Math.max(1, x.visitas / x.correos)) + ' que entran · ' : '';
+      return '<div class="ru-ap-v' + (i === 0 ? ' top' : '') + '"><div class="ru-anun-f">' +
+        (/^\d+$/.test(x.creativo || '') ? '<img loading="lazy" alt="" onerror="this.style.visibility=\'hidden\'" src="' + BASE + '/admin/ads/imagen/' + x.creativo + '?clave=' + encodeURIComponent(clave) + '">' : '') +
+        '<div><div class="ru-ap-v1"><b>' + esc(x.nombre) + '</b>' + (i === 0 ? '<span class="ru-ap-tag">🥇 el que más junta</span>' : '') + (x === barato ? '<span class="ru-ap-tag">💸 el más barato</span>' : '') +
+        '<span class="ru-ap-num">' + num0(x.correos) + ' <small>' + (x.correos === 1 ? 'correo' : 'correos') + '</small></span></div>' +
+        '<div class="ru-ap-barra"><i style="width:' + Math.round((x.correos || 0) / max * 100) + '%"></i></div>' +
+        '<div class="ru-ap-v2">' + (x.costoPorCorreo ? '$' + num0(x.costoPorCorreo) + ' por correo · ' : '') + cada + num0(x.compras) + (x.compras === 1 ? ' compra' : ' compras') + (x.costoPorCompra ? ' a $' + num0(x.costoPorCompra) + ' cada una' : '') +
+        ' · gastó $' + num0(x.gasto) + (x.estado && x.estado !== 'ACTIVE' ? ' · ya no corre' : '') + '</div></div></div></div>';
+    }).join('') : '';
   }
   // El formateador se arma una vez y queda guardado en la función (ver
   // correosPorDia: armarlo en cada fecha trababa el celular).

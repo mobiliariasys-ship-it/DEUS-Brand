@@ -1343,6 +1343,21 @@ function errorAds(res, e) {
   res.status(sinConfig ? 503 : 502).json({ error: e.message });
 }
 
+// Qué anuncio junta más correos (pedido del dueño, 27-dic-2026: «quiero identificar cuál anuncio absorbe más correos»).
+// Lo cuenta Meta: cada correo de la ruleta le llega como Lead. 10 minutos en memoria: son varias llamadas a Meta.
+const correosPorAnuncio = new Map();
+app.get('/admin/ads/correos', async (req, res) => {
+  if (!claveAdsOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try {
+    const dias = [7, 14, 30].includes(Number(req.query.dias)) ? Number(req.query.dias) : 7;
+    let c = correosPorAnuncio.get(dias);
+    if (!c || Date.now() - c.t > 10 * 60000) { c = { t: Date.now(), anuncios: await metaAds.anunciosConCreativo(dias) }; correosPorAnuncio.set(dias, c); }
+    res.json({ dias, anuncios: c.anuncios });
+  } catch (e) { errorAds(res, e); }
+});
+app.get('/admin/ads/imagen/:id', (req, res) => { if (claveAdsOk(req, res)) servirImagenCreativo(req, res); });
+
 app.get('/admin/ads/campaigns', async (req, res) => {
   if (!claveAdsOk(req, res)) return;
   try {
@@ -2404,8 +2419,8 @@ app.get('/admin/metricas/creativos', async (req, res) => {
   } catch (e) { errorAds(res, e); }
 });
 const imagenesCreativos = new Map();
-app.get('/admin/metricas/creativos/:id/imagen', async (req, res) => {
-  if (!claveMetricasOk(req, res)) return;
+app.get('/admin/metricas/creativos/:id/imagen', (req, res) => { if (claveMetricasOk(req, res)) servirImagenCreativo(req, res); });
+async function servirImagenCreativo(req, res) {
   const id = String(req.params.id || '');
   if (!/^\d{5,25}$/.test(id)) return res.status(400).json({ error: 'Creativo inválido' });
   try {
@@ -2418,7 +2433,7 @@ app.get('/admin/metricas/creativos/:id/imagen', async (req, res) => {
     res.set('Cache-Control', 'private, max-age=600');
     res.type(img.tipo).send(img.datos);
   } catch (e) { res.status(502).json({ error: e.message }); }
-});
+}
 const ideasAnuncios = ideasAnuncios_.crearIdeas({ load: persist.load, save: persist.save, novedad: n => asistente.novedad(n) });
 // Todas las fotos de la cuenta de Meta, de campañas activas y pasadas, con lo
 // que vendió cada una (pedido del dueño, 6-dic-2026): la tarea de ideas mira
