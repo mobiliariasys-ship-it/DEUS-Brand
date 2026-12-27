@@ -134,6 +134,26 @@ test('van de a poco: 10 por vuelta y 40 al día', async () => {
   assert.strictEqual(new Set(salieron.map(x => clave(x).k)).size, 50, 'cada uno con su clave');
 });
 
+// El 27-dic-2026 esto botó el servidor: cruzaba todos los pedidos con todos los envíos y armaba un calendario por cruce (1,8 GB).
+test('con todos los pedidos y envíos de la tienda no ahoga al servidor, y el panel no lo recalcula en cada vista', async () => {
+  const D = 86400000, dia = t => new Date(t).toISOString().slice(0, 10), nombres = ['Camila', 'Pedro', 'Ana', 'Luis', 'Diego', 'Sofía'], apes = ['Pérez', 'Soto', 'Rojas', 'Díaz', 'Fuentes', 'Núñez', 'Lara'];
+  const pedidos = [...Array(488)].map((_, i) => pedido(i + 1, { created_at: new Date(AHORA - (488 - i) * D / 8).toISOString(), customer: { name: nombres[i % 6] + ' ' + apes[i % 7] + ' ' + apes[(i * 3) % 7], email: 'c' + i + '@example.com' }, ...(i % 2 ? {} : { envio: undefined }) }));
+  const suyo = (p, n) => { const t = Date.parse(p.created_at); return envio(n, { cliente: p.customer.name.split(' ').slice(0, 2).join(' '), emision: dia(t + D), entregado: dia(t + 3 * D) }); };
+  const filas = pedidos.slice(0, 315).map((p, i) => suyo(p, 5001 + i)).concat(pedidos.map((p, i) => suyo(p, i + 1)));
+  const Real = Intl.DateTimeFormat;
+  let armados = 0, leidas = 0;
+  Intl.DateTimeFormat = function (...a) { armados++; return new Real(...a); };
+  try {
+    const t0 = Date.now(), r = pr.elegir({ pedidos, ventas: [], filas, desde: '2026-12-27', ahora: AHORA });
+    assert.ok(Date.now() - t0 < 1500, 'demoró ' + (Date.now() - t0) + ' ms');
+    assert.ok(r.enviar.length > 20, 'igual encuentra a quién pedírsela: ' + r.enviar.length);
+    assert.ok(armados <= 5, 'armó ' + armados + ' calendarios');
+  } finally { Intl.DateTimeFormat = Real; }
+  const m = memoria(), s = pr.crear({ load: m.load, save: m.save, ahora: () => AHORA, pedidos: () => { leidas++; return pedidos; }, ventas: () => [], filas: () => filas, enviar: async () => ({ ok: true }), guardarResena: async () => ({}) });
+  for (let i = 0; i < 6; i++) await s.estado();
+  assert.strictEqual(leidas, 1, 'seis vistas del panel, una sola cuenta');
+});
+
 test('queda anotado antes de mandarlo: si el servidor se cae justo ahí, no le llega dos veces', async () => {
   let m;
   const a = await armar({ pedidos: [pedido(1)], filas: [envio(1)], enviar: async () => { assert.ok(m.datos['pedir-resena.json'].pedidos['PRB-1'].k, 'ya guardado'); return { ok: true, status: 200 }; } });

@@ -30,6 +30,7 @@ const PEDIDOS = 250;           // los últimos que se miran
 const MAX_POR_VUELTA = 10;
 const MAX_POR_DIA = 40;
 const MAX_INTENTOS = 5;        // si el correo falla 5 veces, se deja
+const VENTANA = 75;            // días hacia atrás que se miran: nadie recibe el correo con un envío más viejo
 const DIA = 86400000;
 const SITIO = 'https://deusbrand.cl';
 
@@ -72,13 +73,18 @@ function enviosDe(lista, filas) {
 function elegir({ pedidos, ventas, filas, hechos = {}, fallidos = {}, desde, bajas = [], ahora }) {
   const ultimos = (pedidos || []).slice(-PEDIDOS), pagos = pagados(ultimos, ventas), hoy = hoyChile(ahora);
   const conBanda = ultimos.filter(p => p && pagos.has(p) && !p.soloTapones && !p.soloCorreas);
+  // Solo lo que puede servir: los envíos desde el corte y las compras de esos días. Antes se cruzaban todos los
+  // pedidos con todos los envíos y, con los de verdad (488 y 803), botaba el servidor (27-dic-2026).
+  const corte = [masDias(desde, -DESPACHADOS_ANTES), masDias(hoy, -VENTANA)].sort()[1], compras = masDias(corte, -30);
+  const recientes = (filas || []).filter(f => f && f.emision && f.emision >= corte);
+  const posibles = recientes.some(f => f.estado === 'Entregado') ? conBanda.filter(p => String(p.created_at || '').slice(0, 10) >= compras) : [];
   const deBaja = new Set(bajas.map(b => correo_.normalizar(b)));
   const yaPedidos = new Set((pedidos || []).filter(p => hechos[idDe(p)]).map(correoDe));
   const enviar = [];
   let esperando = 0;
-  for (const [p, f] of enviosDe(conBanda, filas)) {
+  for (const [p, f] of enviosDe(posibles, recientes)) {
     const email = correoDe(p), id = idDe(p);
-    if (f.estado !== 'Entregado' || !f.entregado || !f.emision || f.emision < masDias(desde, -DESPACHADOS_ANTES)) continue;
+    if (f.estado !== 'Entregado' || !f.entregado) continue;
     if (!id || !email || hechos[id] || yaPedidos.has(email) || deBaja.has(email) || (fallidos[id] || 0) >= MAX_INTENTOS) continue;
     const dias = diasEntre(f.entregado, hoy);
     if (dias > HASTA_DIAS) continue;
@@ -109,7 +115,12 @@ function crear({ load, save, ahora = () => Date.now(), pedidos, ventas, filas, e
     if (!e || !e.desde) await save(CLAVE, st);
     return st;
   }
-  const cuenta = async s => elegir({ pedidos: pedidos(), ventas: ventas(), filas: filas(), hechos: s.pedidos, fallidos: s.fallidos, desde: s.desde, bajas: await bajas(), ahora: ahora() });
+  let vistas = null; // para el panel y las métricas, como mucho cada 10 minutos
+  const cuenta = async s => {
+    const r = elegir({ pedidos: pedidos(), ventas: ventas(), filas: filas(), hechos: s.pedidos, fallidos: s.fallidos, desde: s.desde, bajas: await bajas(), ahora: ahora() });
+    vistas = { t: ahora(), porMandar: r.enviar.length, recienEntregados: r.esperando };
+    return r;
+  };
 
   async function revisar() {
     if (corriendo) return corriendo;
@@ -137,6 +148,7 @@ function crear({ load, save, ahora = () => Date.now(), pedidos, ventas, filas, e
         if (x && x.status === 429) break; // sin cupo de correos: sigue en la próxima vuelta
         s.fallidos[id] = (s.fallidos[id] || 0) + 1;
       }
+      vistas.porMandar -= enviados;
       if (cambio) await save(CLAVE, s);
       return { ok: true, enviados, faltan: r.enviar.length - enviados, esperando: r.esperando };
     })().finally(() => { corriendo = null; });
@@ -181,9 +193,10 @@ function crear({ load, save, ahora = () => Date.now(), pedidos, ventas, filas, e
     recibir(datos) { return (fila = fila.catch(() => {}).then(() => guardarUna(datos || {}))); },
     /** Solo cuentas, para /admin/metricas/envios. */
     async estado() {
-      const s = await cargar(), l = Object.values(s.pedidos), r = await cuenta(s);
+      const s = await cargar(), l = Object.values(s.pedidos);
+      if (!vistas || ahora() - vistas.t > 10 * 60 * 1000) await cuenta(s);
       return { desde: s.desde, enviados: s.enviados, ultimo: s.ultimo, respondieron: l.filter(x => x.resena).length, conFoto: l.filter(x => x.conFoto).length,
-        porMandar: r.enviar.length, recienEntregados: r.esperando, fallando: Object.keys(s.fallidos).length };
+        porMandar: vistas.porMandar, recienEntregados: vistas.recienEntregados, fallando: Object.keys(s.fallidos).length };
     }
   };
 }

@@ -64,9 +64,10 @@ function fechaISO(s) {
   return f.toISOString().slice(0, 10);
 }
 
-function hoyChile(ahora) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ahora));
-}
+// Uno solo para todas las llamadas: armar uno por llamada es lento y gasta mucha memoria. El 27-dic-2026, cruzando
+// todos los pedidos con todos los envíos, botó el servidor.
+const DIA_CHILE = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+function hoyChile(ahora) { return DIA_CHILE.format(new Date(ahora)); }
 const utc = iso => Date.parse(iso + 'T00:00:00Z');
 const esHabil = llegada.esHabil; // lunes a viernes, sin feriados (services/llegada-starken.js)
 const isoDe = t => new Date(t).toISOString().slice(0, 10);
