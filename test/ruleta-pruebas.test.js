@@ -339,7 +339,7 @@ test('panel: «🎯 La ruleta aprende» muestra cada prueba con sus versiones', 
   assert.match(html, /entraron · [\d.]+ correos · [\d.]+ ventas? · recibe hoy \d+% de las visitas · \d+% de ser la mejor/);
   assert.ok(html.includes('✓ va ganando'));
   assert.strictEqual(els['ru-aprende-empty'].style.display, 'none');
-  assert.strictEqual(els['ru-aprende-nota'].textContent, '2 pruebas aprendiendo');
+  assert.strictEqual(els['ru-aprende-nota'].textContent, '3 pruebas aprendiendo');
   // Sin datos todavía: el aviso.
   vm.runInContext('pintarRuletaAprende(null)', ctx);
   assert.strictEqual(els['ru-aprende-empty'].style.display, 'block');
