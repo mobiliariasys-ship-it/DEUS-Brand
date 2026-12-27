@@ -904,7 +904,7 @@ main{max-width:1280px;margin:0 auto;padding:48px 24px 100px;}
   background:linear-gradient(transparent 0%,rgba(17,25,35,.92) 100%);
   padding:28px 28px 24px;
 }
-.hero-tag{font-size:.55rem;letter-spacing:3px;text-transform:uppercase;color:#778199;margin-bottom:5px;}
+.hero-tag{font-size:.82rem;letter-spacing:.2px;font-weight:500;color:#cfe0f0;margin-bottom:7px;}
 .hero-name{font-family:'Bebas Neue',sans-serif;font-size:2.4rem;letter-spacing:3px;line-height:1;margin-bottom:4px;}
 .hero-price{font-family:'Bebas Neue',sans-serif;font-size:1.8rem;color:var(--white);}
 .hero-price small{font-family:'DM Sans',sans-serif;font-size:.65rem;color:var(--silver);letter-spacing:0;margin-left:4px;}
@@ -1048,7 +1048,8 @@ main{max-width:1280px;margin:0 auto;padding:48px 24px 100px;}
   .detail{grid-template-columns:minmax(0,1fr);}
   header{height:64px;padding:8px 14px 8px 16px;position:relative;}
   .tabs{margin-left:0;margin-top:8px;}
-  .info{padding:28px 22px;}
+  main{padding-top:6px;}
+  .info{padding:12px 22px 28px;}
   .info-title{font-size:2.4rem;}
   .banner{flex-direction:column;align-items:flex-start;}
 }
@@ -1252,9 +1253,8 @@ html.mn-quieto,html.mn-quieto body{overflow:hidden;}
 .chat-fab:hover{transform:translateY(-2px) scale(1.03);background:#676c75;box-shadow:0 12px 30px rgba(0,0,0,.45);}
 .chat-fab svg{width:23px;height:23px;flex-shrink:0;}
 .chat-fab span{white-space:nowrap;}
-.chat-fab .fab-short{display:none;}
 body.sb-on .chat-fab{bottom:82px;}
-@media(max-width:600px){.chat-fab{padding:12px 16px;font-size:.76rem;bottom:16px;right:16px;border-radius:14px;}.chat-fab svg{width:22px;height:22px;}.chat-fab .fab-full{display:none;}.chat-fab .fab-short{display:inline;}body.sb-on .chat-fab{bottom:76px;}}
+@media(max-width:600px){.chat-fab{width:50px;height:50px;padding:0;justify-content:center;bottom:16px;right:16px;border-radius:50%;}.chat-fab svg{width:24px;height:24px;}.chat-fab span{display:none;}body.sb-on .chat-fab{bottom:88px;}}
 /* Panel del chat */
 .chat-panel{position:fixed;bottom:20px;right:20px;width:min(370px,calc(100vw - 32px));height:min(540px,calc(100vh - 90px));background:#151e2a;border:1px solid #202f41;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.6);z-index:1200;display:none;flex-direction:column;overflow:hidden;font-family:'DM Sans',sans-serif;}
 .chat-panel.show{display:flex;}
@@ -1623,6 +1623,8 @@ html.rl-abajo-on body.sb-on .chat-fab{bottom:calc(72px + var(--rlab,78px) + 10px
 body.sb-on .wa-float{bottom:82px;}
 .sb-btn[data-buy]::after{content:"→";letter-spacing:0;font-size:.9rem;line-height:1;}
 @media(max-width:600px){body.sb-on .wa-float{bottom:76px;}.sticky-buy{gap:12px;padding:9px 12px;}.sb-btn{padding:11px 18px;font-size:.68rem;}}
+@media(max-width:600px){.sb-price{white-space:nowrap;}.sb-price .sb-extra{display:none;}}
+@media(max-width:350px){.sticky-buy{gap:8px;padding:9px 8px;}.sticky-buy .sb-btn{padding:11px 13px;letter-spacing:1px;}.hero-tag{font-size:.74rem;}}
 /* Garantía + Preguntas frecuentes */
 .faq{max-width:760px;margin:0 auto;padding:28px 24px 20px;}
 .faq-head{text-align:center;margin-bottom:24px;}
@@ -2382,7 +2384,7 @@ header{background:rgba(32,44,60,.78) !important;border-color:rgba(150,180,215,.2
 .detail{background:#1c2735 !important;border-color:rgba(150,180,215,.22) !important;box-shadow:none !important;}
 .detail::before,.detail::after{opacity:0 !important;}
 .gal-slider{background:#233142 !important;}
-.hero-tag{color:rgba(230,240,250,.42) !important;}
+.hero-tag{color:#cfe0f0 !important;}
 .hero-name{color:#f3f8fc !important;}
 .proof-line,.proof-line *{color:rgba(230,240,250,.66) !important;}
 .proof-stars{color:#f3f8fc !important;}
@@ -2616,10 +2618,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <span>Escríbenos</span>
 </a>
 
-<button class="chat-fab" id="chat-fab" onclick="abrirChat()" aria-label="Abrir el asistente de ayuda">
+<button class="chat-fab" id="chat-fab" onclick="abrirChat()" aria-label="IA DEUS: abrir el asistente de ayuda">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.6-.7L3 21l1.8-5.1A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>
-  <span class="fab-full">IA DEUS</span>
-  <span class="fab-short">IA DEUS</span>
+  <span>IA DEUS</span>
 </button>
 
 <!-- Chat de ayuda. Responde el asistente; el botón de abajo pasa a WhatsApp
@@ -4780,7 +4781,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       // "app" quedaba un hueco de ~2.700px: se veía que el 74% se iba ahí,
       // pero no en qué sección. Estas 8 marcan cada tramo.
       var hitos=[
-        ['.price-block','precio'],   // zona de compra
+        ['.price-block','precio'],   // zona de compra (en el celular el precio ya se ve en la barra desde el 27-dic-2026)
         ['.reviews','reviews'],      // reseñas
         ['#simple','simple'],        // así de simple, funciones y comparativa
         ['#tecnologia','sensor'],    // cómo funciona / 360°
@@ -4795,12 +4796,13 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         // threshold 0 = "llegó a la sección". Con .4 el dato quedaba sesgado
         // por el alto: reseñas mide 1.960px, así que exigía ~784px visibles y
         // marcaba menos que la app, pese a ir ANTES en la página.
-        },{threshold:0});
+        },{threshold:0, rootMargin: movil?'0px 0px -60px 0px':'0px'}); // en el celular la barra de compra tapa 57 px
         hitos.forEach(function(h){ var el=document.querySelector(h[0]); if(el){ el.setAttribute('data-hito',h[1]); io.observe(el); } });
       }
       // 4) Interacciones (delegación de clicks, una vez por tipo)
       document.addEventListener('click',function(e){
         var t=e.target;
+        if(t.closest('#stickyBuy [data-buy]')) ev('accion:comprar-barra');
         if(t.closest('.btn-cart')) ev('accion:carrito');
         if(t.closest('.proof-line,[onclick*="abrirResenas"]')) ev('accion:resenas');
         if(t.closest('#rot360,.hold-arrow')) ev('accion:girar');
@@ -4829,6 +4831,31 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       } else { msg.style.color='#e6a5a5'; msg.textContent=(d&&d.error)||'No se pudo guardar. Revisa los datos e intenta de nuevo.'; }
     }catch(e){ msg.style.color='#e6a5a5'; msg.textContent='Sin conexión. Intenta nuevamente en unos segundos.'; }
   }
+</script>
+
+<!-- Barra de compra fija. En el celular se ve desde que entra: antes salía recién al bajar 600 px, y de cada
+     1.000 visitas (13 al 26-dic-2026) 344 se iban sin ver el precio. El dueño, 27-dic-2026: «déjala como
+     oficial, no la dejes como prueba». En el computador el precio ya está a la vista y sigue saliendo al bajar.
+     Va antes de <main> para que aparezca con la foto, sin esperar el resto del HTML. -->
+<div class="sticky-buy" id="stickyBuy">
+  <div class="sb-price"><b>$68.990</b><small style="display:block;font-size:.52rem;color:#69c46d;letter-spacing:1px;margin-top:2px;">ENVÍO GRATIS</small></div>
+  <div style="display:flex;gap:8px;">
+    <button class="sb-btn" data-buy="Comprar ahora" data-reserve="Comprar ahora" onclick="abrirCheckout()">Comprar ahora</button>
+    <button class="sb-btn" style="background:transparent;border:1px solid var(--border);" onclick="agregarAlCarrito()">🛒</button>
+  </div>
+</div>
+<script>
+(function(){
+  var bar=document.getElementById('stickyBuy'), cel=window.matchMedia('(max-width:860px)');
+  function pintar(){
+    var show=cel.matches||window.scrollY>600;
+    bar.classList.toggle('show',show);
+    document.body.classList.toggle('sb-on',show);
+  }
+  window.addEventListener('scroll',pintar,{passive:true});
+  window.addEventListener('resize',pintar);
+  pintar();
+})();
 </script>
 
 <main>
@@ -4860,7 +4887,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       </div>
     </div>
     <div class="info">
-      <div class="hero-tag">Smartband · Pulsera Inteligente</div>
+      <div class="hero-tag">Mide tu sueño, pulso y recuperación</div>
       <h1 class="hero-name">DEUS Band</h1>
       <!-- Prueba social ARRIBA: las estrellas convencen antes del precio. -->
       <div class="proof-line" onclick="abrirResenasModal()" role="button" tabindex="0" aria-label="Ver reseñas">
@@ -9088,7 +9115,7 @@ function pintarPrecios() {
   // El monto de las cuotas sale del precio real (backend), no del HTML.
   document.querySelectorAll('.cuota-monto').forEach(el => { el.textContent = clp(cuotaDe(precio)); });
   const sb = document.querySelector('.sb-price');
-  const sbNota = pr ? '🎁 ' + pr.sello + (oferta ? ' · ENVÍO GRATIS' : ' CON TU PREMIO') : (oferta ? 'ENVÍO GRATIS' : '');
+  const sbNota = pr ? '🎁 ' + pr.sello + '<span class="sb-extra">' + (oferta ? ' · ENVÍO GRATIS' : ' CON TU PREMIO') + '</span>' : (oferta ? 'ENVÍO GRATIS' : '');
   if (sb) sb.innerHTML = (pr ? '<span class="sb-old">' + clp(pr.antes) + '</span>' : '') + '<b>' + clp(precio) + '</b>' +
     (sbNota && (pr || !on) ? '<small style="display:block;font-size:.52rem;color:#69c46d;letter-spacing:1px;margin-top:2px;">' + sbNota + '</small>' : '');
 }
@@ -9398,7 +9425,7 @@ window.deusVioProducto = (function () {
   if (bloque && 'IntersectionObserver' in window) {
     const io = new IntersectionObserver(function (ents) {
       if (ents.some(function (en) { return en.isIntersecting; })) { precio = true; io.disconnect(); disparar(); }
-    }, { threshold: 0 });
+    }, { threshold: 0, rootMargin: matchMedia('(max-width:860px)').matches ? '0px 0px -60px 0px' : '0px' }); // detrás de la barra no cuenta
     io.observe(bloque);
   } else precio = true;
   return disparar;
@@ -10307,14 +10334,6 @@ function cerrarResenasModal(){
 document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarResenasModal(); });
 </script>
 
-<!-- Barra de compra fija -->
-<div class="sticky-buy" id="stickyBuy">
-  <div class="sb-price"><b>$68.990</b></div>
-  <div style="display:flex;gap:8px;">
-    <button class="sb-btn" data-buy="Comprar ahora" data-reserve="Comprar ahora" onclick="abrirCheckout()">Comprar ahora</button>
-    <button class="sb-btn" style="background:transparent;border:1px solid var(--border);" onclick="agregarAlCarrito()">🛒</button>
-  </div>
-</div>
 <script>
 // ── La tienda aprende (pedido del dueño, 26-dic-2026) ──
 // Pruebas que deciden con VENTAS de bandas (services/ruleta-pruebas.js, familia «tienda»). El
@@ -10470,18 +10489,6 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 })();
 </script>
 <script>
-(function(){
-  var bar=document.getElementById('stickyBuy');
-  function onScroll(){
-    var y=window.scrollY;
-    var show=y>600;
-    bar.classList.toggle('show',show);
-    document.body.classList.toggle('sb-on',show);
-  }
-  window.addEventListener('scroll',onScroll,{passive:true});
-  onScroll();
-})();
-
 // Botón "IA DEUS": entra con fade tras el primer scroll (o a los 1.5s) para no
 // quedar encima del precio en la primera carga (viewport corto en móvil).
 (function(){

@@ -228,6 +228,16 @@ de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prue
 `PRUEBAS_T` de `index.html`; una que se retira, su prefijo a `RETIRADAS`. Al leer el embudo, ojo: 6 de cada 10
 checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta, que lo abre solo.
 
+## La primera pantalla del celular vende
+
+Pedido del dueño del 27-dic-2026: «déjala como oficial, no la dejes como prueba». Del 13 al 26-dic, de cada 1.000 visitas
+344 se iban sin ver el precio (8 de cada 10 visitas llegan de Instagram). Hasta 860 px de ancho la barra con el precio y
+«Comprar ahora» está a la vista desde que entra y va antes de `<main>`; en el computador sale al bajar, porque el precio
+ya se ve. Sobre el nombre dice qué hace la banda, y el chat es un círculo que no tapa «reseñas ›». Si tocas esta parte,
+revisa que en un iPhone dentro de Instagram (390 × 672) se vean sin bajar la foto, el nombre, las estrellas, el precio y
+el botón (`test/primera-pantalla.test.js`). Desde ese día `hito:precio` cuenta quién bajó hasta la caja de compra, no
+quién vio el precio.
+
 ## La reseña se pide cuando la banda ya llegó
 
 Pedido del dueño del 27-dic-2026: «pedirle su reseña a cada comprador… pero solo cuando le llegue la banda a su casa,

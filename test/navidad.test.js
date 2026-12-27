@@ -60,7 +60,8 @@ test('todo el CSS del tema depende de sus clases o de sus propias piezas (.nv-�
 test('la nieve sale con la página: no espera al «load» y lo animado no está dentro de los SVG', () => {
   const i = SRC.indexOf('/* ── Navidad 2026 «Nieve de vidrio dorada» (opción 3, elegida por el dueño el 15-dic-2026).\n   Nieve esponjosa');
   assert.ok(i > 0, 'falta el script del tema');
-  assert.ok(i > SRC.indexOf('class="buybox"') && i < SRC.indexOf('id="stickyBuy"'), 'va justo después de la caja del precio');
+  // La barra de compra va antes de <main> desde el 27-dic-2026 (se ve al entrar en el celular).
+  assert.ok(i > SRC.indexOf('class="buybox"') && i < SRC.indexOf('class="review-card'), 'va justo después de la caja del precio');
   const js = SRC.slice(i, SRC.indexOf('</script>', i));
   assert.doesNotMatch(js, /addEventListener\('load'/, 'esperar al load la atrasaba segundos en el celular');
   assert.match(js, /\n  iniciar\(\);\n/);

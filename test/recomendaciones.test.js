@@ -113,7 +113,7 @@ test('checkout, origen y qué lleva a comprar van con los nombres del panel', ()
   assert.deepStrictEqual(Object.keys(x.checkout.ultimos7DiasCompletos), ['Abrió el checkout', 'Pagó']);
   assert.deepStrictEqual(x.origen.sesionesPorFuenteUltimos7Dias, { instagram: 420 });
   assert.strictEqual(x.origen.comprasRastreadasUltimos7Dias, 7);
-  assert.deepStrictEqual(x.queLlevaAComprar.map(q => [q.que, q.pct]), [['Giró el 360°', 10], ['1 · Vio el precio', 5]],
+  assert.deepStrictEqual(x.queLlevaAComprar.map(q => [q.que, q.pct]), [['Giró el 360°', 10], ['1 · Bajó hasta la compra', 5]],
     'ordenado por %, y sin las acciones con menos de 30 sesiones');
   assert.strictEqual(x.ultimos30Dias.length, 30);
   assert.strictEqual(x.ultimos30Dias[29].fecha, HOY);
