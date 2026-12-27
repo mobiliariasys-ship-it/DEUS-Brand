@@ -80,22 +80,32 @@ test('la copia de verdad se arma en otro proceso', async () => {
   assert.strictEqual(pedir(p, { 'accept-encoding': 'br' }).cuerpo.length, COPIA.br.length);
 });
 
-test('la foto principal va antes que los scripts de Google, Meta y TikTok, y no se pierde lo que se registra antes', () => {
+test('por turnos: la foto, después Meta, y al final Google y TikTok; no se pierde lo que se registra antes', () => {
   const cabeza = HTML.slice(0, HTML.indexOf('</head>'));
   assert.ok(cabeza.indexOf('window.deusTrasFoto=') < cabeza.indexOf('googletagmanager.com/gtm.js'));
   assert.strictEqual((cabeza.match(/deusTrasFoto\(function\(\)/g) || []).length, 3, 'los tres esperan');
-  const i = cabeza.indexOf('(function(){var cola=[]'), js = cabeza.slice(i, cabeza.indexOf('</script>', i));
-  const oyen = {}, reloj = []; const window = {};
-  const document = { addEventListener: (e, f) => { oyen[e] = f; }, removeEventListener: e => { delete oyen[e]; } };
-  new Function('window', 'document', 'setTimeout', js)(window, document, (f, ms) => reloj.push([f, ms]));
-  const vistos = []; window.deusTrasFoto(() => vistos.push('meta')); window.deusTrasFoto(() => vistos.push('google'));
-  oyen.load({ target: { classList: { contains: () => false } } });
-  assert.deepStrictEqual(vistos, [], 'el logo no cuenta');
-  oyen.load({ target: { classList: { contains: c => c === 'slide' } } });
-  assert.deepStrictEqual(vistos, ['meta', 'google']);
-  window.deusTrasFoto(() => vistos.push('tarde')); reloj[0][0]();
-  assert.deepStrictEqual(vistos, ['meta', 'google', 'tarde'], 'una sola vez cada uno');
-  assert.ok(reloj[0][1] <= 2500, 'si la foto no llega, parten igual');
+  assert.match(cabeza, /t\.onload=t\.onerror=deusTrasMeta;deusTrasFoto\(function\(\)\{s\.parentNode\.insertBefore\(t,s\)\}\)\}\(window, document,'script',\n'https:\/\/connect\.facebook\.net/, 'Meta va en el primer turno');
+  const i = cabeza.indexOf('(function(){var cola=[['), js = cabeza.slice(i, cabeza.indexOf('</script>', i));
+  const nueva = () => {
+    const oyen = {}, reloj = [], vistos = [], window = {};
+    new Function('window', 'document', 'setTimeout', js)(window, { addEventListener: (e, f) => { oyen[e] = f; }, removeEventListener: e => { delete oyen[e]; } }, (f, ms) => reloj.push([f, ms]));
+    window.deusTrasFoto(() => vistos.push('google'), 1); window.deusTrasFoto(() => vistos.push('meta')); window.deusTrasFoto(() => vistos.push('tiktok'), 1);
+    return { oyen, reloj, vistos, window };
+  };
+  const img = (clase, src) => ({ target: { classList: { contains: c => c === clase }, currentSrc: src } });
+  const a = nueva();
+  a.oyen.load(img('logo', '/img/logo.svg')); a.oyen.load(img('slide', 'data:image/gif;base64,R0'));
+  assert.deepStrictEqual(a.vistos, [], 'ni el logo ni el GIF vacío de los otros colores cuentan');
+  a.oyen.load(img('slide', 'https://deusbrand.cl/img/portada/negra-800.webp'));
+  assert.deepStrictEqual(a.vistos, ['meta']);
+  a.window.deusTrasMeta();
+  assert.deepStrictEqual(a.vistos, ['meta', 'google', 'tiktok']);
+  a.reloj.forEach(r => r[0]()); a.window.deusTrasFoto(() => a.vistos.push('tarde'), 1);
+  assert.deepStrictEqual(a.vistos, ['meta', 'google', 'tiktok', 'tarde'], 'una sola vez cada uno');
+  // Si la foto no llega nunca, o Meta está bloqueado, parten igual.
+  const b = nueva(); assert.ok(b.reloj[0][1] <= 2500); b.reloj[0][0]();
+  assert.deepStrictEqual(b.vistos, ['meta']); assert.ok(b.reloj[1][1] <= 2000); b.reloj[1][0]();
+  assert.deepStrictEqual(b.vistos, ['meta', 'google', 'tiktok']);
   assert.ok(cabeza.includes("fbq('track', 'PageView');"));
 });
 

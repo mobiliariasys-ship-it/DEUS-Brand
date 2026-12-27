@@ -246,8 +246,9 @@ Ahora 1,7 s, y el nombre, el precio y el botón, 1,2. Cómo se mantiene:
 - `index.html` se edita igual que siempre, con sus comentarios. Lo que sale en «/» es una copia sin comentarios ni espacios,
   comprimida al máximo, que `services/pagina.js` arma sola al partir el servidor (en otro proceso, para no gastarle
   memoria). Si algo falla, sale `index.html` normal. `test/pagina-liviana.test.js` avisa si pasa de 125 KB.
-- Google, Meta y TikTok van dentro de `deusTrasFoto(...)`: parten cuando la foto terminó de bajar (o a los 2,5 s). Un script
-  externo nuevo también va ahí, nunca suelto en el `<head>`.
+- Los píxeles van por turnos (`deusTrasFoto`): Meta apenas la foto terminó de bajar (o a los 2,5 s), y Google y TikTok cuando
+  Meta ya bajó. Así la foto llega antes y el píxel de Meta también. Un script externo nuevo va en el segundo turno, nunca
+  suelto en el `<head>`.
 - Las fotos de portada se guardan en WebP a calidad 78 (800 px, menos de 62 KB) y 80 (1200 px).
 - **El teléfono guarda las fotos 7 días, y las letras y lo que lleva `?v=` un año** (`guardarPor`). Una foto que cambia va con
   otro nombre o sube su `?v=`: nunca encima de una publicada, o la gente sigue viendo la antigua.
