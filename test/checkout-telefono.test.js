@@ -100,7 +100,7 @@ test('quien ya puso su dirección la ve siempre', () => {
   assert.strictEqual(checkout().corre('yaPusoDireccion()'), false);
   assert.strictEqual(checkout({ 'co-email': 'a@b.cl', 'co-fono': '912345678', 'co-nombre': 'x' }).corre('yaPusoDireccion()'), false, 'nombre, número y correo no son la dirección; el correo lo deja puesto la ruleta');
   for (const id of ['sh-region', 'sh-commune', 'sh-address']) assert.strictEqual(checkout({ [id]: 'x' }).corre('yaPusoDireccion()'), true, id);
-  assert.match(HTML, /const parte = window\.deusTienda \? window\.deusTienda\.checkout\(!checkoutTapones && !checkoutSoloCorreas, yaPusoDireccion\(\)\) : 'a';\n\s+const corto = parte !== 'a';\n\s+formularioCorto\(corto, parte === 'c'\);/);
+  assert.match(HTML, /const parte = window\.deusTienda \? window\.deusTienda\.checkout\(!checkoutTapones && !checkoutSoloCorreas, yaPusoDireccion\(\)\) : 'a';\n\s+formularioCorto\(parte !== 'a', parte === 'c'\);/);
   // Al seguir en Safari los datos llegan después de abrir, y allá le puede tocar otra versión: no se le pide otro dato.
   const sigue = (v, forma) => { const c = checkout(v); c.corre(`formularioCorto(${forma}); verLoYaEscrito()`); return [...c.nodos['checkout-overlay'].clases].join(' ') + '|' + c.corre('validarCheckout(msg)'); };
   assert.strictEqual(sigue({ 'co-email': 'persona@gmail.com' }, 'true'), 'corto con-correo|true', 'escribió su correo y le tocó la del teléfono: ve su correo y paga');

@@ -28,7 +28,8 @@ function servidor(env = {}) {
     });
     req.on('error', mal); req.end(datos);
   });
-  const leidos = () => fs.readFileSync(correos, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+  // Solo las líneas terminadas: la última puede estar escribiéndose en este momento.
+  const leidos = () => fs.readFileSync(correos, 'utf8').split('\n').slice(0, -1).filter(Boolean).map(l => JSON.parse(l));
   return {
     pedir, leidos,
     async listo() { for (let i = 0; i < 200; i++) { try { if ((await pedir('GET', '/ping')).estado === 200) return; } catch (e) { /* arrancando */ } await new Promise(r => setTimeout(r, 50)); } throw new Error('el servidor no partió'); },

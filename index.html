@@ -5820,8 +5820,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           // La tienda aprende: si compra la banda (y no solo correas o tapones), con qué versión parte: el
           // formulario corto (nombre y teléfono, o nombre y correo) o todos los datos, y qué medio de pago va primero.
           const parte = window.deusTienda ? window.deusTienda.checkout(!checkoutTapones && !checkoutSoloCorreas, yaPusoDireccion()) : 'a';
-          const corto = parte !== 'a';
-          formularioCorto(corto, parte === 'c');
+          formularioCorto(parte !== 'a', parte === 'c');
           // El despliegue parte siempre desde arriba del todo; si se estaba
           // cerrando, se corta el cierre (ver .checkout-overlay en el CSS).
           clearTimeout(cierreCheckout);
@@ -5866,17 +5865,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           if (window.deusTrackCheckout) window.deusTrackCheckout();
           // Embudo del checkout — paso 1: abrió el checkout.
           if (window.deusEvento) window.deusEvento('co:1abrio');
-          // Muchos abren el checkout y no escriben nada: el cursor queda en el primer campo
-          // (tras la animación del modal), y en Android se abre el teclado solo (en iPhone no: Apple solo
-          // lo permite dentro del mismo toque). En el corto no: el teclado taparía los botones de pago.
-          // preventScroll evita el salto de layout en iOS. No falsea la
-          // métrica: co:2datos se dispara con oninput, no con el foco.
-          setTimeout(function () {
-            try {
-              var n = document.getElementById('co-nombre');
-              if (n && !n.value && !corto) n.focus({ preventScroll: true });
-            } catch (e) {}
-          }, 350);
+          // El cursor no se pone solo en el nombre (el dueño, 27-dic-2026): en Android abría el teclado apenas entraba
+          // y tapaba los botones de pago. Las tres versiones parten igual, con el formulario y el pago a la vista.
         }
         // Rescate: el primer intento de cierre muestra la barra de WhatsApp en vez de cerrar
         let rescateMostrado = false;

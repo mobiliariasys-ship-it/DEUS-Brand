@@ -179,7 +179,8 @@ que va ganando en cada parte y no nombra una con menos de 75% de seguridad. Si c
 botones de pago tienen que seguir viéndose sin bajar en un iPhone (664 px de alto), también con el premio de la ruleta
 aplicado. Las tres usan las mismas casillas, para que la prueba compare cuántos datos pedir y nada más: el
 nombre va adentro del rectángulo y, al escribir, sube chiquito dentro del mismo. El dueño (27-dic-2026) no quiere el
-nombre arriba ni títulos («saca lo de tus datos y dirección de envío, deja los rectángulos»). El teléfono y el correo
+nombre arriba ni títulos («saca lo de tus datos y dirección de envío, deja los rectángulos»). Ninguna abre el teclado
+sola al entrar: en Android tapaba los botones de pago (aprobado el mismo día). El teléfono y el correo
 dicen para qué son: exigir el teléfono sin explicarlo hace abandonar a 14% (Baymard). Cada una demora de uno a dos meses. La de los medios va GUIADA (el dueño:
 «que el sistema lo analice: cuál es el sistema de pago que menos problemas ofrece y ponerlo primero»; y el
 27-dic-2026, «primero o segundo según el que se ocupe más y tenga menos errores»): decidirla solo con ventas tomaría

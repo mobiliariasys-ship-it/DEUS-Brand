@@ -23,6 +23,12 @@ test('región y comuna son listas del teléfono: nada propio que quede flotando 
   assert.match(HTML, /<select class="shipping-input" id="sh-commune" autocomplete="address-level2" disabled><option value="">Elige tu comuna<\/option><\/select>/);
   assert.ok(!/ac-list|ac-wrap|filterRegion|filterComuna/.test(HTML), 'el buscador escrito a mano ya no está');
 });
+test('al abrir el checkout, el cursor no se pone solo: en Android el teclado tapaba los botones de pago', () => {
+  const abrir = HTML.slice(HTML.indexOf('function abrirCheckout('), HTML.indexOf('let rescateMostrado = false;'));
+  assert.ok(abrir.length > 2000, 'no se encontró abrirCheckout');
+  assert.ok(!/\.focus\(|autofocus/.test(abrir), 'abrirCheckout no enfoca ninguna casilla');
+  assert.ok(!/<input[^>]*id="(co-|sh-)[^>]*autofocus/.test(HTML));
+});
 test('en el celular, tocar el borde oscuro no cierra el checkout (en el PC sí)', () => {
   assert.match(HTML, /<div class="checkout-overlay" id="checkout-overlay" onclick="toqueFondoCheckout\(event\)">/);
   const i = HTML.indexOf('function toqueFondoCheckout(');
