@@ -29,9 +29,11 @@ function faltantes(pedido) {
   if (!direccionCompleta(pedido && pedido.shipping && pedido.shipping.address)) f.push('direccion');
   return f;
 }
-// Lo que se le pide al cliente después de pagar: lo de despachar y, si no lo dejó, el correo.
+// Lo que se le pide al cliente después de pagar: lo de despachar (con el RUT, opcional: sirve en Starken) y, si no
+// lo dejó, el correo.
 function porPedir(pedido) {
-  return faltantes(pedido).concat(correo_.delCliente(pedido && pedido.customer && pedido.customer.email) ? [] : ['correo']);
+  const f = faltantes(pedido), c = (pedido && pedido.customer) || {};
+  return f.concat(f.length && !texto(c.rut, 20) ? ['rut'] : [], correo_.delCliente(c.email) ? [] : ['correo']);
 }
 const DICE = { nombre: 'nombre', direccion: 'dirección', correo: 'correo' };
 function describir(lista) {

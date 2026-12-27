@@ -79,7 +79,7 @@
       f.appendChild(dos);
       f.appendChild(campo('direccion', 'Calle, número y depto', false, { autocomplete: 'street-address', maxlength: 200, placeholder: 'Ej: Los Aromos 1234, depto 56' }));
     }
-    if (falta('nombre')) f.appendChild(campo('rut', 'RUT de quien recibe', true, { autocomplete: 'off', maxlength: 20 }));
+    if (falta('rut')) f.appendChild(campo('rut', 'RUT de quien recibe', true, { autocomplete: 'off', maxlength: 20 }));
     if (falta('correo')) f.appendChild(campo('correo', soloCorreo ? 'Tu correo' : 'Correo, para mandarte tu N° de seguimiento', !soloCorreo, { type: 'email', inputmode: 'email', autocomplete: 'email', autocapitalize: 'off', spellcheck: 'false', maxlength: 254 }));
     var b = nodo('button', 'de-b', soloCorreo ? 'Guardar mi correo' : 'Enviar mis datos'), e = nodo('p', 'de-e'); b.type = 'submit'; e.setAttribute('role', 'alert');
     f.appendChild(b); f.appendChild(e); caja.appendChild(f);

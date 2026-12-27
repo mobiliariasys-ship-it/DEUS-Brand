@@ -155,8 +155,10 @@ test('el medio de pago que va primero sale del reparto de su navegador', () => {
   ig.checkout(true); safari.checkout(true);
   assert.deepStrictEqual([ig.primero(), safari.primero()], ['mp-btn', 'wp-btn']);
   assert.ok(ig.enviados.includes('accion:tm1-b') && safari.enviados.includes('accion:tm1-a'));
-  const sin = pagina({}); sin.pasan2s(); sin.checkout(true);
-  assert.deepStrictEqual([sin.primero(), sin.enviados], ['mp-btn', []], 'si el reparto no llega: Mercado Pago primero y sin contar');
+  for (const [app, va] of [[true, 'mp-btn'], [false, 'wp-btn']]) {
+    const sin = pagina({ app }); sin.pasan2s(); sin.checkout(true);
+    assert.deepStrictEqual([sin.primero(), sin.enviados], [va, []], 'si el reparto no llega: el que menos falla en ese navegador, y sin contar');
+  }
 });
 
 // ── El sistema analiza qué medio de pago da menos problemas ──
@@ -173,8 +175,10 @@ test('va primero el que más termina pagado, por separado en Instagram y en Safa
   for (const x of [c.pesosEn.app, c.pesosEn.normal]) assert.ok(x.a >= P.PISO && x.b >= P.PISO, 'el otro orden sigue saliendo, para comprobarlo con ventas');
   assert.ok(!P.configDe(st).orden.pesosEn, 'las demás reparten como siempre');
   const r = P.resumenDe(st, dia(0), 'tienda').pruebas.find(x => x.clave === 'medios');
-  assert.match(r.texto, /^Mercado Pago da menos problemas: de cada 100 personas que salen a pagar con él terminan pagando 67; con Webpay, 55 \(desde el 6-dic, el primer intento de cada una\)\./);
-  assert.match(r.texto, /En Instagram va primero Mercado Pago y en Safari o Chrome, Webpay\./);
+  assert.match(r.texto, /^En Instagram da menos problemas Mercado Pago: termina pagado 69 de cada 100 veces y Webpay, 40; por eso va primero para \d\d%\. En Safari o Chrome da menos problemas Webpay: termina pagado 78 de cada 100 veces y Mercado Pago, 50; por eso va primero para \d\d%\. El resto ve el otro orden, para comprobarlo con ventas \(desde el 6-dic, /);
+  assert.strictEqual(P.resumenDe(st, dia(0), 'tienda').mejorCheckout.texto, 'Hasta ahora, el mejor va con Mercado Pago primero en Instagram y Webpay primero en Safari o Chrome. 2 partes se siguen comparando.');
+  const igual = P.vacio(dia(0)); P.evaluar(igual, dia(0), { medios: P.guiaMedios({ todos: cuentas(80, 58, 190, 97) }) });
+  assert.match(P.resumenDe(igual, dia(0), 'tienda').pruebas.find(x => x.clave === 'medios').texto, /^Mercado Pago da menos problemas: de cada 100 personas que salen a pagar con él terminan pagando 73; con Webpay, 51 \(el primer intento de cada una\)\. Por eso va primero para/);
   assert.strictEqual(r.analisis.todos.webpay.intentos, 220);
 });
 
@@ -307,14 +311,14 @@ test('el mejor checkout hasta ahora: junta lo que va ganando en cada parte, sin 
   st.pruebas.formulario.dias[dia(0)] = { a: { n: 150, correos: 40, ventas: 18 }, b: { n: 150, correos: 60, ventas: 30 } };
   st.pruebas.cierre.dias[dia(0)] = { a: { n: 60, correos: 40, ventas: 28 }, b: { n: 60, correos: 41, ventas: 29 } };
   P.evaluar(st, dia(1), g); m = de(st, dia(1));
-  assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con solo el teléfono en una pantalla y con Mercado Pago primero. Una parte se sigue comparando.');
+  assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con solo nombre y teléfono en una pantalla, y con Mercado Pago primero. Una parte se sigue comparando.');
   assert.match(m.partes[0].detalle, /^Vende 20 de cada 100; la otra, 12\. Lleva \d\d% de seguridad/);
   assert.match(m.partes[2].detalle, /^Van parejos: /);
   assert.match(P.resumenDe(st, dia(1), 'tienda').pruebas.find(x => x.clave === 'cierre').texto, /^Van parejos: /);
   // Todo decidido.
   for (const [k, v] of [['formulario', 'b'], ['medios', 'a'], ['cierre', 'b']]) st.pruebas[k].ganador = { version: v, fecha: dia(40), seguridad: 0.97 };
   m = de(st, dia(41));
-  assert.match(m.texto, /con Webpay primero y con la garantía de 10 días sobre los botones de pago\. Todas las partes están decididas\.$/);
+  assert.match(m.texto, /con Webpay primero, y con la garantía de 10 días sobre los botones de pago\. Todas las partes están decididas\.$/);
   // Si nadie abre el checkout y no hay pagos que mirar, no inventa uno.
   assert.match(de(P.vacio(dia(0)), dia(0)).texto, /^Todavía no hay uno claramente mejor\. Todas las partes se siguen comparando\.$/);
 });

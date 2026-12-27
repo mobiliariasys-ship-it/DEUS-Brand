@@ -1806,7 +1806,7 @@ body.sb-on .wa-float{bottom:82px;}
 /* Para pagar solo hace falta el teléfono (avisoTelefono): si falta, se marca y el aviso va encima. */
 .checkout-modal .shipping-input.falta{border-color:#ff9d8c;box-shadow:0 0 0 1px #ff9d8c;}
 .co-falta{grid-column:1/-1;padding:10px 12px;border-radius:10px;background:rgba(255,157,140,.1);border:1px solid rgba(255,157,140,.4);color:#ffc9bf;font-size:.84rem;line-height:1.4;}
-/* El formulario corto (prueba «formulario» de la tienda): solo el teléfono; nombre, correo y dirección se
+/* El formulario corto (prueba «formulario» de la tienda): solo nombre y teléfono; correo y dirección se
    piden después de pagar. .co-largo se ve con todos los datos y .co-corto solo en el corto. */
 .co-nota{margin:0 0 12px;font-size:.84rem;line-height:1.5;color:#b9c6d4;}
 .co-nota b{color:#f3f8fc;font-weight:600;}
@@ -1814,10 +1814,11 @@ body.sb-on .wa-float{bottom:82px;}
 #checkout-overlay.corto .co-corto{display:block;}
 #checkout-overlay.corto .field-label .co-corto{display:inline;}
 #checkout-overlay.corto .co-largo{display:none!important;}
-#checkout-overlay.corto #co-fono{min-height:52px;padding:12px 16px;border-color:#47607c;}
+#checkout-overlay.corto .shipping-input{min-height:46px;padding:10px 14px;border-color:#47607c;}
 .co-ahora{display:inline;padding:6px 0;border:0;background:none;color:#9fd0ef;font:600 .84rem 'DM Sans',sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-/* Todo en una pantalla: el teléfono y los dos botones de pago se ven sin bajar (iPhone, 664 px de alto). El
-   código queda detrás de un link, salvo que ya haya uno aplicado; el «envío gratis» ya va junto al precio. */
+/* Todo en una pantalla: los dos datos y los dos botones de pago se ven sin bajar (iPhone, 664 px de alto). El
+   código queda detrás de un link, salvo que ya haya uno aplicado; el «envío gratis» y las cuotas ya van junto
+   al precio, arriba. */
 #checkout-overlay.corto .checkout-head{padding:16px 28px 12px;}
 #checkout-overlay.corto .checkout-title{font-size:1.5rem;}
 #checkout-overlay.corto .co-prod{margin-top:8px;}
@@ -1829,7 +1830,10 @@ body.sb-on .wa-float{bottom:82px;}
 #checkout-overlay.corto .checkout-body{padding:14px 28px 24px;}
 #checkout-overlay.corto .envio-free{display:none!important;}
 #checkout-overlay.corto .field-label{margin:0 0 8px;}
-#checkout-overlay.corto .shipping-form{margin-bottom:8px;}
+#checkout-overlay.corto .shipping-form{gap:8px;margin-bottom:8px;}
+#checkout-overlay.corto .pe-bot{display:none;}
+#checkout-overlay.corto .pe-top{padding:10px 14px;}
+#checkout-overlay.corto .pay-buttons{gap:10px;margin-top:10px;}
 #checkout-overlay.corto .co-nota{margin-bottom:4px;}
 #checkout-overlay.corto .pago-elegido,#checkout-overlay.corto .total-row{margin-top:10px!important;}
 #checkout-overlay.corto .cta-row{margin-top:10px!important;}
@@ -5124,19 +5128,20 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
               <span class="vh" id="raspe-vivo" aria-live="polite"></span>
             </div>
 
-            <!-- Lo único obligatorio es el teléfono (pedido del dueño, 26-dic-2026: «con que tenga el
-                 número puedo pedirle los datos después»): por eso va primero. Lo que falte se pide
-                 después de pagar (success.html). -->
-            <div class="field-label"><span class="co-largo">Datos de quien recibe</span><span class="co-corto">Tu teléfono</span></div>
-            <p class="co-nota co-largo"><b>Para pagar basta tu teléfono.</b> Lo demás puedes completarlo al terminar.</p>
+            <!-- Lo único que frena la compra es el teléfono (pedido del dueño, 26-dic-2026: «con que tenga
+                 el número puedo pedirle los datos después»). Nombre y número van primero, y son los dos que
+                 pide el checkout corto («mejor el nombre y el número»). Lo que falte se pide después de
+                 pagar (success.html). -->
+            <div class="field-label"><span class="co-largo">Datos de quien recibe</span><span class="co-corto">Tus datos</span></div>
+            <p class="co-nota co-largo"><b>Para pagar bastan tu nombre y tu teléfono.</b> Lo demás puedes completarlo al terminar.</p>
             <div class="shipping-form">
+              <input class="shipping-input" id="co-nombre" autocomplete="name" autocapitalize="words" enterkeyhint="next" aria-label="Nombre y apellido de quien recibe" placeholder="Nombre y apellido" style="grid-column:1/-1" oninput="window.deusEvento && window.deusEvento('co:2datos')" />
               <input class="shipping-input" id="co-fono" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" aria-label="Teléfono de contacto" placeholder="Teléfono (ej: +56 9 1234 5678)" style="grid-column:1/-1" oninput="window.deusEvento && window.deusEvento('co:2datos')" />
-              <input class="shipping-input co-largo" id="co-nombre" autocomplete="name" autocapitalize="words" enterkeyhint="next" aria-label="Nombre y apellido de quien recibe" placeholder="Nombre y apellido" style="grid-column:1/-1" oninput="window.deusEvento && window.deusEvento('co:2datos')" />
               <input class="shipping-input co-largo" id="co-rut" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" aria-label="RUT (opcional)" placeholder="RUT (opcional)" style="grid-column:1/-1" />
               <input class="shipping-input co-largo" id="co-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="Correo electrónico" placeholder="Correo electrónico" style="grid-column:1/-1" oninput="revisarEmail()" onblur="revisarEmail()" />
               <div class="email-sug co-largo" id="email-sug" style="display:none;grid-column:1/-1"></div>
             </div>
-            <p class="co-nota co-corto">Con esto ya puedes pagar. Tu nombre y dirección, al terminar (o <button type="button" class="co-ahora" onclick="verTodosLosDatos()">ponlos ahora</button>).</p>
+            <p class="co-nota co-corto">Con esto ya puedes pagar. Tu dirección, al terminar (o <button type="button" class="co-ahora" onclick="verTodosLosDatos()">ponla ahora</button>).</p>
 
             <div class="field-label co-largo">Dirección de envío</div>
             <div class="shipping-form co-largo">
@@ -5189,8 +5194,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 
             <div class="cta-row" style="margin-top:18px;display:block;">
               <div class="pay-buttons">
-              <!-- Mercado Pago primero (26-dic-2026): de cada 100 que salen a pagar con él terminan pagando 72;
-                   con Webpay, 51. El orden lo sigue probando la tienda sola (PRUEBAS_T → medios). -->
+              <!-- El orden lo decide la tienda sola según cuál termina pagado más veces en cada navegador
+                   (PRUEBAS_T → medios): en Instagram, Mercado Pago; en Safari o Chrome, Webpay (26-dic-2026). -->
               <button type="button" class="btn-pay" id="mp-btn" onclick="iniciarPago()">
                 <span class="pay-logo"><img src="img/img-2fe04405.webp" alt="Mercado Pago" class="l-mp" loading="lazy" decoding="async"></span>
                 <span class="pay-txt"><span class="pay-tit">Pagar con Mercado Pago</span><small class="pay-sub">Con tu cuenta, saldo o tarjetas</small></span>
@@ -5810,8 +5815,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             }
           }
           // La tienda aprende: si compra la banda (y no solo correas o tapones), con qué versión parte: el
-          // formulario corto (solo el teléfono) o todos los datos, y qué medio de pago va primero.
-          const corto = window.deusTienda ? window.deusTienda.checkout(!checkoutTapones && !checkoutSoloCorreas, yaPusoDatos()) === 'b' : false;
+          // formulario corto (nombre y teléfono) o todos los datos, y qué medio de pago va primero.
+          const corto = window.deusTienda ? window.deusTienda.checkout(!checkoutTapones && !checkoutSoloCorreas, yaPusoDireccion()) === 'b' : false;
           formularioCorto(corto);
           // El despliegue parte siempre desde arriba del todo; si se estaba
           // cerrando, se corta el cierre (ver .checkout-overlay en el CSS).
@@ -5857,14 +5862,14 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           if (window.deusTrackCheckout) window.deusTrackCheckout();
           // Embudo del checkout — paso 1: abrió el checkout.
           if (window.deusEvento) window.deusEvento('co:1abrio');
-          // Muchos abren el checkout y no escriben nada: el cursor queda en el primer campo, el teléfono
+          // Muchos abren el checkout y no escriben nada: el cursor queda en el primer campo
           // (tras la animación del modal), y en Android se abre el teclado solo (en iPhone no: Apple solo
           // lo permite dentro del mismo toque). En el corto no: el teclado taparía los botones de pago.
           // preventScroll evita el salto de layout en iOS. No falsea la
           // métrica: co:2datos se dispara con oninput, no con el foco.
           setTimeout(function () {
             try {
-              var n = document.getElementById('co-fono');
+              var n = document.getElementById('co-nombre');
               if (n && !n.value && !corto) n.focus({ preventScroll: true });
             } catch (e) {}
           }, 350);
@@ -7116,7 +7121,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             nota.id = 'co-falta'; nota.className = 'co-falta'; nota.setAttribute('role', 'alert');
             campo.before(nota);
           }
-          nota.textContent = campo.value.trim() ? 'Revisa tu teléfono: tiene que tener al menos 8 números.' : 'Escribe tu teléfono y listo: es lo único que falta para pagar.';
+          nota.textContent = campo.value.trim() ? 'Revisa tu teléfono: tiene que tener al menos 8 números.' : 'Escribe tu teléfono para poder pagar.';
         }
         function irAlTelefono() {
           // Dentro del mismo toque, para que el iPhone abra el teclado de una.
@@ -7128,15 +7133,15 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           if (document.getElementById('co-falta') && telefonoUsable(document.getElementById('co-fono').value)) avisoTelefono(false);
         });
 
-        // El formulario corto (prueba «formulario» de la tienda que aprende): solo el teléfono a la vista.
+        // El formulario corto (prueba «formulario» de la tienda que aprende): solo nombre y teléfono a la vista.
         function formularioCorto(si) {
           document.getElementById('checkout-overlay').classList.toggle('corto', !!si);
           document.getElementById('checkout-overlay').classList.toggle('con-codigo', false);
           document.getElementById('co-fono').setAttribute('enterkeyhint', si ? 'done' : 'next');
         }
-        // Quien ya puso su nombre o su dirección los ve siempre: nada de lo que escribió se le esconde.
-        function yaPusoDatos() {
-          return ['co-nombre', 'sh-region', 'sh-commune', 'sh-address'].some(id => document.getElementById(id).value.trim());
+        // Quien ya puso su dirección la ve siempre: nada de lo que escribió se le esconde.
+        function yaPusoDireccion() {
+          return ['sh-region', 'sh-commune', 'sh-address'].some(id => document.getElementById(id).value.trim());
         }
         // «Tengo código» en el corto: abre la casilla de siempre, con la ruleta al lado.
         function verCodigoCheckout() {
@@ -7145,7 +7150,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         }
         function verTodosLosDatos() {
           formularioCorto(false);
-          const n = document.getElementById('co-nombre');
+          const n = document.getElementById('sh-region');
           try { n.focus({ preventScroll: true }); } catch (e) {}
           n.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
@@ -7563,7 +7568,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
               try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
             }
           });
-          if (yaPusoDatos()) formularioCorto(false);
+          if (yaPusoDireccion()) formularioCorto(false);
           if (d.codigoPremio && !premioRuleta && typeof aplicarCodigoRuleta === 'function') {
             aplicarCodigoRuleta(d.codigoPremio, { color: d.colorPremio || undefined, silencioso: true });
           }
@@ -10094,12 +10099,13 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //  - orden (to1): b = el $0 de suscripción a la izquierda y los 20 días de batería a la derecha.
 //  - usuarios (tu1): b = «Únete a +1.000 usuarios» justo bajo la compra. A estas dos entra quien
 //    baja hasta ahí: antes, las dos versiones son iguales.
-//  - formulario (tf1): b = el checkout corto: pide solo el teléfono y cabe en una pantalla, con los
-//    botones de pago a la vista; nombre y dirección, después de pagar.
-//    Entra al abrir el checkout quien todavía no ha puesto su nombre ni su dirección.
+//  - formulario (tf1): b = el checkout corto: pide solo nombre y teléfono y cabe en una pantalla, con
+//    los botones de pago a la vista; correo y dirección, después de pagar. Entra al abrir el checkout
+//    quien todavía no ha puesto su dirección.
 //  - medios (tm1): qué medio de pago va primero (a = Webpay, b = Mercado Pago). La guía el servidor
 //    con los pagos de verdad: manda un reparto para los navegadores de Instagram, Facebook y TikTok
-//    (pesosEn.app) y otro para los normales. Sin versión, Mercado Pago primero, como en el HTML.
+//    (pesosEn.app) y otro para los normales. Si no llega, Mercado Pago primero en los de las apps y
+//    Webpay en los normales: es donde cada uno falla menos (26-dic-2026).
 //  - cierre (tp1): b = la garantía de 10 días sobre los botones de pago. Entra quien empieza a
 //    escribir sus datos (no cuenta el correo que deja puesto la ruleta) y recién ahí aparece.
 // Se cuenta una vez por persona: <p>-<v> al entrar, <p>-<v>-giro al dar el paso siguiente y
@@ -10201,14 +10207,14 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   });
   window.deusTienda = {
     // Se abrió el checkout, de la banda o de otra cosa: 'b' = parte con el formulario corto. conDatos:
-    // ya puso su nombre o su dirección, así que los ve siempre.
+    // ya puso su dirección, así que la ve siempre.
     checkout: function (esBanda, conDatos) {
       try {
         banda = !!esBanda;
         if (!banda) { if (!ver) marcar(); return 'a'; }
         var v = conDatos ? 'a' : version('formulario') || 'a';
         if (!conDatos) entrar('formulario');
-        PINTAR.medios(version('medios')); entrar('medios');
+        PINTAR.medios(version('medios') || (typeof EN_APP !== 'undefined' && EN_APP ? 'b' : 'a')); entrar('medios');
         ['orden', 'usuarios'].forEach(paso);
         if (ver || ganador('cierre') || leer().en.cierre) PINTAR.cierre(version('cierre'));
         if (!ver) marcar();
@@ -10396,7 +10402,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 
   // Mejora 3: "Siguiente" en el teclado del celular salta al campo que sigue.
   // No en región ni comuna: ahí Enter elige de la lista de sugerencias.
-  var ORDEN = ['co-fono', 'co-nombre', 'co-rut', 'co-email', 'sh-region'];
+  var ORDEN = ['co-nombre', 'co-fono', 'co-rut', 'co-email', 'sh-region'];
   ORDEN.slice(0, -1).forEach(function (id, i) {
     var e = document.getElementById(id);
     if (!e) return;

@@ -27,7 +27,7 @@ test('3: los campos del checkout le dicen al teléfono qué dato son', () => {
   }
   // Región y comuna siguen con su lista propia: Enter elige de las sugerencias.
   assert.match(html, /id="sh-region" autocomplete="off"/);
-  assert.match(script, /var ORDEN = \['co-fono', 'co-nombre', 'co-rut', 'co-email', 'sh-region'\];\s*ORDEN\.slice\(0, -1\)/);
+  assert.match(script, /var ORDEN = \['co-nombre', 'co-fono', 'co-rut', 'co-email', 'sh-region'\];\s*ORDEN\.slice\(0, -1\)/);
 });
 
 test('4: el checkout recuerda lo escrito, solo en el navegador y por 7 días', () => {

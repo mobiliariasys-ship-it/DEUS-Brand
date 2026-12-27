@@ -169,8 +169,8 @@ de aprendizaje de optimización para ventas en conjunto con los datos del dashbo
 aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, familia «tienda» en
 `services/ruleta-pruebas.js`, pero decide con VENTAS de bandas (una compra de solo correas no cuenta):
 **orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0), **usuarios** (dónde va
-«Únete a +1.000 usuarios»), **formulario** (el checkout con todos los datos a la vista, o uno corto con solo el
-teléfono que cabe en una pantalla), **medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
+«Únete a +1.000 usuarios»), **formulario** (el checkout con todos los datos a la vista, o uno corto con solo
+nombre y teléfono que cabe en una pantalla; el dueño: «mejor el nombre y el número»), **medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
 los que empiezan a llenar sus datos). Las tres últimas arman el checkout y tienen su tarjeta, «💳 El checkout
 aprende» (pedido del dueño: «un sistema de aprendizaje de cuál sería el mejor checkout»): `mejorCheckout` junta lo
 que va ganando en cada parte y no nombra una con menos de 75% de seguridad. Si cambias el checkout corto, los dos
@@ -178,8 +178,9 @@ botones de pago tienen que seguir viéndose sin bajar en un iPhone (664 px de al
 mismo día: «que el sistema lo analice: cuál es el sistema de pago que menos problemas ofrece y ponerlo primero»):
 decidirla solo con ventas tomaría más de un año, así que cada día mira qué medio termina pagado más veces
 (`comparar()` en `services/motivos-pago.js`, por separado en el navegador de Instagram/Facebook/TikTok y en los
-normales), lo pone primero para la mayoría y deja el otro orden a unos pocos para comprobarlo con ventas. No
-cambies el orden a mano en `index.html`. El dueño quiere que evalúe más opciones de este tipo (orden y lugar de
+normales), lo pone primero para la mayoría y deja el otro orden a unos pocos para comprobarlo con ventas. Al
+26-dic-2026: en Instagram Mercado Pago termina pagado 69 de cada 100 veces y Webpay 34; en Safari o Chrome,
+Webpay 78 y Mercado Pago 64. No cambies el orden a mano en `index.html`. El dueño quiere que evalúe más opciones de este tipo (orden y lugar de
 lo que ya está en la página, el checkout), pero descartó probar el texto del botón de compra (lo quiere blanco y
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
@@ -192,7 +193,8 @@ checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta
 
 Pedido del dueño del 26-dic-2026: «permite que pase la compra igual; con que tenga el número puedo pedirle los
 datos después; quiero absorber más ventas». Lo único que frena un pago es un teléfono de 8 dígitos o más, en la
-página (`validarCheckout`) y en el servidor. **No vuelvas a exigir nombre, correo ni dirección antes de pagar.**
+página (`validarCheckout`) y en el servidor. **No vuelvas a exigir nombre, correo ni dirección antes de pagar**
+(el nombre se pide junto al número, pero si lo dejan vacío la compra pasa igual).
 Lo que falte se pide después (`services/datos-envio.js`, `routes/datos.js`): en la página de pago exitoso
 (`datos.js`, que también usan `pending.html` y el link `datos.html#p=…&d=…`), en el correo del cliente si dejó
 uno, y el dueño con el WhatsApp ya escrito de su correo «⚠️ FALTAN DATOS DE ENVÍO» o de «📱 Pagaron y falta su

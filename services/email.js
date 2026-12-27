@@ -795,7 +795,7 @@ async function enviarPagoConfirmado(payment, pedido, { completos = false } = {})
   const avisoFaltan = falta.length ? `
       <div style="background:#fff8e6;border-bottom:3px solid #e0a800;color:#5c4400;padding:14px 24px;font-size:15px;line-height:1.5">
         <b>📱 FALTA SU ${datosEnvio.describir(falta).toUpperCase()}</b><br>
-        Compró dejando solo su teléfono. La tienda ya se lo está pidiendo: si lo llena, te llega otro correo con todo para despachar. Si pasa un rato y no llega, escríbele con el botón: el mensaje va listo, con el link para completarlo.
+        Pagó sin dejar su ${datosEnvio.describir(falta)}. La tienda ya se lo está pidiendo: si lo llena, te llega otro correo con todo para despachar. Si pasa un rato y no llega, escríbele con el botón: el mensaje va listo, con el link para completarlo.
         ${botonWhatsApp(c.phone, pedirWa, undefined, 'Pedirle los datos')}
       </div>` : perdido ? `
       <div style="background:#fff1f0;border-bottom:3px solid #d93025;color:#7a1712;padding:14px 24px;font-size:15px;line-height:1.5">

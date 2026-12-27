@@ -66,7 +66,7 @@ test('Webpay: con solo el teléfono paga, después deja sus datos y al dueño le
     assert.deepStrictEqual([panel.pagaron, panel.lista.length, panel.lista[0].falta, panel.lista[0].medio], [1, 1, 'nombre y dirección', 'Webpay']);
 
     const q = await s.pedir('POST', '/pedido/datos', k);
-    assert.deepStrictEqual([q.j.pide, q.j.listo, Object.keys(q.j.regiones).length], [['nombre', 'direccion', 'correo'], false, 16]);
+    assert.deepStrictEqual([q.j.pide, q.j.listo, Object.keys(q.j.regiones).length], [['nombre', 'direccion', 'rut', 'correo'], false, 16]);
     assert.ok(!JSON.stringify(q.j).includes('1111'), 'nunca devuelve un dato del cliente');
     assert.strictEqual((await s.pedir('POST', '/pedido/datos', { p: k.p, d: 'f'.repeat(32) })).estado, 404, 'sin la clave, nada');
     assert.strictEqual((await s.pedir('POST', '/pedido/completar', Object.assign({}, k, CASA, { d: '' }))).estado, 404);

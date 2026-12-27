@@ -30,7 +30,7 @@ function checkout(valores = {}) {
     window: { deusEvento: e => eventos.push(e), deusTienda: { pagar: () => eventos.push('tienda') } },
     document: { getElementById: id => nodos[id] || null, createElement: () => Object.assign(nodo('nuevo'), { scrollIntoView() { eventos.push('baja:aviso'); } }) } });
   vm.runInContext('var selectedShipping = null; async function calcularEnvio() { eventos.push("cotiza"); selectedShipping = { price: 0 }; }\n' +
-    ['telefonoUsable', 'avisoTelefono', 'irAlTelefono', 'formularioCorto', 'yaPusoDatos', 'verTodosLosDatos', 'validarCheckout', 'direccionActual', 'direccionCompleta', 'asegurarEnvio', 'errorDeCorreo'].map(extraer).join('\n'), ctx);
+    ['telefonoUsable', 'avisoTelefono', 'irAlTelefono', 'formularioCorto', 'yaPusoDireccion', 'verTodosLosDatos', 'validarCheckout', 'direccionActual', 'direccionCompleta', 'asegurarEnvio', 'errorDeCorreo'].map(extraer).join('\n'), ctx);
   return { eventos, nodos, corre: js => vm.runInContext(js, ctx) };
 }
 
@@ -38,7 +38,7 @@ test('sin teléfono no paga: lo dice sobre el campo y lo lleva ahí', () => {
   const c = checkout();
   assert.strictEqual(c.corre('validarCheckout(msg)'), false);
   assert.deepStrictEqual(c.eventos, ['co:4falta', 'foco:co-fono', 'baja:aviso']);
-  assert.strictEqual(c.nodos['co-falta'].textContent, 'Escribe tu teléfono y listo: es lo único que falta para pagar.');
+  assert.strictEqual(c.nodos['co-falta'].textContent, 'Escribe tu teléfono para poder pagar.');
   assert.ok(c.nodos['co-fono'].clases.has('falta') && c.nodos['co-fono'].attrs['aria-invalid']);
   c.nodos['co-fono'].value = '1234'; c.corre('validarCheckout(msg)');
   assert.strictEqual(c.nodos['co-falta'].textContent, 'Revisa tu teléfono: tiene que tener al menos 8 números.');
@@ -70,21 +70,21 @@ test('si el servidor pide el teléfono o el correo, el campo queda a la vista', 
   assert.strictEqual(c.corre('errorDeCorreo({}, msg)'), false);
 });
 
-test('quien ya puso su nombre o su dirección ve siempre todos los datos', () => {
-  assert.strictEqual(checkout().corre('yaPusoDatos()'), false);
-  assert.strictEqual(checkout({ 'co-email': 'a@b.cl', 'co-fono': '912345678' }).corre('yaPusoDatos()'), false, 'el correo lo deja puesto la ruleta');
-  for (const id of ['co-nombre', 'sh-region', 'sh-commune', 'sh-address']) assert.strictEqual(checkout({ [id]: 'x' }).corre('yaPusoDatos()'), true, id);
-  assert.match(HTML, /window\.deusTienda\.checkout\(!checkoutTapones && !checkoutSoloCorreas, yaPusoDatos\(\)\) === 'b' : false;\n\s+formularioCorto\(corto\);/);
-  assert.match(HTML, /if \(yaPusoDatos\(\)\) formularioCorto\(false\);/, 'al seguir en Safari los datos llegan después de abrir');
+test('quien ya puso su dirección la ve siempre', () => {
+  assert.strictEqual(checkout().corre('yaPusoDireccion()'), false);
+  assert.strictEqual(checkout({ 'co-email': 'a@b.cl', 'co-fono': '912345678', 'co-nombre': 'x' }).corre('yaPusoDireccion()'), false, 'nombre y número están en los dos; el correo lo deja puesto la ruleta');
+  for (const id of ['sh-region', 'sh-commune', 'sh-address']) assert.strictEqual(checkout({ [id]: 'x' }).corre('yaPusoDireccion()'), true, id);
+  assert.match(HTML, /window\.deusTienda\.checkout\(!checkoutTapones && !checkoutSoloCorreas, yaPusoDireccion\(\)\) === 'b' : false;\n\s+formularioCorto\(corto\);/);
+  assert.match(HTML, /if \(yaPusoDireccion\(\)\) formularioCorto\(false\);/, 'al seguir en Safari los datos llegan después de abrir');
 });
 
-test('el teléfono va primero y el corto esconde solo lo que no hace falta', () => {
-  const i = HTML.indexOf('<span class="co-corto">Tu teléfono</span>'), form = HTML.slice(i, HTML.indexOf('id="shipping-results"', i));
+test('nombre y número van primero, y son los dos que pide el corto (el dueño: «mejor el nombre y el número»)', () => {
+  const i = HTML.indexOf('<span class="co-corto">Tus datos</span>'), form = HTML.slice(i, HTML.indexOf('id="shipping-results"', i));
   const campos = [...form.matchAll(/<input class="([^"]*)" id="([a-z-]+)"/g)].map(m => [m[2], /co-largo/.test(m[1])]);
-  assert.deepStrictEqual(campos.slice(0, 4), [['co-fono', false], ['co-nombre', true], ['co-rut', true], ['co-email', true]]);
+  assert.deepStrictEqual(campos.slice(0, 4), [['co-nombre', false], ['co-fono', false], ['co-rut', true], ['co-email', true]]);
   assert.match(form, /<div class="field-label co-largo">Dirección de envío<\/div>\s*<div class="shipping-form co-largo">/);
-  assert.match(form, /Para pagar basta tu teléfono\./);
-  assert.match(form, /Tu nombre y dirección, al terminar/);
+  assert.match(form, /Para pagar bastan tu nombre y tu teléfono\./);
+  assert.match(form, /Con esto ya puedes pagar\. Tu dirección, al terminar/);
   assert.match(HTML, /#checkout-overlay\.corto \.co-largo\{display:none!important;\}/);
   assert.ok(!/required/.test(form));
   // El código no se pierde: queda detrás de «Tengo código» y, si ya hay uno aplicado, se ve.

@@ -147,16 +147,17 @@ const PRUEBAS = {
   // ── El checkout aprende (pedido del dueño, 26-dic-2026: «con que tenga el número puedo pedirle los datos
   // después; quiero absorber más ventas y tener un sistema de checkout de testeo para convertir mejor»). Del 12
   // al 25-dic abrieron el checkout 759, empezaron a llenar sus datos 214 y compraron 104. Desde ese día el
-  // teléfono es lo único obligatorio para todos (services/datos-envio.js); esto prueba cuánto mostrar.
+  // teléfono es lo único obligatorio para todos (services/datos-envio.js); esto prueba cuánto mostrar. La b
+  // partió unas horas con solo el teléfono; el dueño la quiso con «el nombre y el número».
   // Reemplazó a la prueba del teclado de Android (td1), que alcanzó a correr unas horas.
   formulario: {
     familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
     nombre: 'Cuánto pide el checkout antes de pagar',
     prefijo: 'tf1', mide: 'ventas por cada 100 que abren el checkout', quienes: 'personas que abrieron el checkout',
     arranque: 60, decidir: 300, ventasMin: 80,
-    versiones: { a: 'Todos los datos a la vista (solo el teléfono es obligatorio)', b: 'Solo el teléfono, en una pantalla: nombre y dirección se piden después de pagar' },
-    cortos: { a: 'A (todos los datos)', b: 'B (solo el teléfono)' },
-    checkout: { parte: 'Cuántos datos pedir', a: 'con todos los datos a la vista', b: 'con solo el teléfono en una pantalla' },
+    versiones: { a: 'Todos los datos a la vista (solo el teléfono es obligatorio)', b: 'Solo nombre y teléfono, en una pantalla: la dirección y el correo se piden después de pagar' },
+    cortos: { a: 'A (todos los datos)', b: 'B (nombre y teléfono)' },
+    checkout: { parte: 'Cuántos datos pedir', a: 'con todos los datos a la vista', b: 'con solo nombre y teléfono en una pantalla' },
   },
   // Qué medio de pago va primero («que el sistema lo analice: cuál es el sistema de pago que menos problemas
   // ofrece y ponerlo primero»). El orden mueve poco las ventas: con ~50 checkouts al día, decidirlo solo con
@@ -443,17 +444,21 @@ function configDe(st) {
 // La prueba de los medios de pago en palabras: qué medio falla menos, a cuántos les sale primero y qué dicen
 // las ventas.
 function textoMedios(ev, lista, estado, pm) {
-  const t = ev.analisis.todos, mp = t.mercadopago, wp = t.webpay, primero = ev.pesos.b >= 0.5 ? 'b' : 'a';
-  const nom = { a: 'Webpay', b: 'Mercado Pago' }, otro = primero === 'a' ? 'b' : 'a';
-  const G = primero === 'b' ? mp : wp, P = primero === 'b' ? wp : mp;
-  let s = `${nom[primero]} da menos problemas: de cada 100 personas que salen a pagar con él terminan pagando ${G.pct}; con ${nom[otro]}, ${P.pct} (${ev.analisis.desde ? 'desde el ' + fechaCorta(ev.analisis.desde) + ', ' : ''}el primer intento de cada una). ` +
-    `Por eso va primero para ${pct(ev.pesos[primero])} de las visitas. El resto ve primero ${nom[otro]}, para comprobarlo con ventas.`;
-  const en = ev.pesosEn, lado = g => (en[g].b >= 0.5 ? 'b' : 'a');
-  if (lado('app') !== lado('normal')) s += ` En Instagram va primero ${nom[lado('app')]} y en Safari o Chrome, ${nom[lado('normal')]}.`;
+  const nom = { a: 'Webpay', b: 'Mercado Pago' }, dato = (g, v) => ev.analisis[g][v === 'b' ? 'mercadopago' : 'webpay'].pct;
+  const en = ev.pesosEn, lado = g => (en[g].b >= 0.5 ? 'b' : 'a'), otro = v => (v === 'a' ? 'b' : 'a');
+  const desde = ev.analisis.desde ? 'desde el ' + fechaCorta(ev.analisis.desde) + ', ' : '';
+  let s;
+  if (lado('app') !== lado('normal')) {
+    const frase = (g, donde) => `En ${donde} da menos problemas ${nom[lado(g)]}: termina pagado ${dato(g, lado(g))} de cada 100 veces y ${nom[otro(lado(g))]}, ${dato(g, otro(lado(g)))}; por eso va primero para ${pct(en[g][lado(g)])}.`;
+    s = frase('app', 'Instagram') + ' ' + frase('normal', 'Safari o Chrome') + ` El resto ve el otro orden, para comprobarlo con ventas (${desde}el primer intento de cada persona).`;
+  } else {
+    const v = lado('app');
+    s = `${nom[v]} da menos problemas: de cada 100 personas que salen a pagar con él terminan pagando ${dato('todos', v)}; con ${nom[otro(v)]}, ${dato('todos', otro(v))} (${desde}el primer intento de cada una). ` +
+      `Por eso va primero para ${pct(ev.pesos[v])} de las visitas. El resto ve primero ${nom[otro(v)]}, para comprobarlo con ventas.`;
+  }
   const [A, B] = ['a', 'b'].map(v => lista.find(x => x.version === v));
-  s += estado === 'arrancando' ? ' Las ventas recién se están juntando.'
-    : ` Ventas por cada 100 que abren el checkout: ${coma(B.ventasPor100)} con Mercado Pago primero y ${coma(A.ventasPor100)} con Webpay primero (${pct(Math.max(pm.a, pm.b))} de seguridad).`;
-  return s;
+  return s + (estado === 'arrancando' ? ' Las ventas recién se están juntando.'
+    : ` Ventas por cada 100 que abren el checkout: ${coma(B.ventasPor100)} con Mercado Pago primero y ${coma(A.ventasPor100)} con Webpay primero (${pct(Math.max(pm.a, pm.b))} de seguridad).`);
 }
 
 // Para el panel y la IA DEUS: cada prueba con sus versiones, lo que va juntando (con hoy), el
@@ -546,14 +551,18 @@ function mejorCheckout(pruebas) {
   const nom = { a: 'Webpay', b: 'Mercado Pago' };
   const partes = pruebas.filter(p => PRUEBAS[p.clave].checkout).map(p => {
     const def = PRUEBAS[p.clave], v = x => p.versiones.find(y => y.version === x), t = x => coma(por100(v(x).ventas, v(x).n));
-    let gana = null, estado = 'comparando', detalle;
+    let gana = null, dice = null, estado = 'comparando', detalle;
     if (p.ganador) {
       gana = p.ganador.version; estado = 'decidida';
       detalle = `Decidido el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora lo ven todos.`;
     } else if (p.analisis) {
-      gana = v('b').reparto >= 0.5 ? 'b' : 'a'; estado = 'va-ganando';
-      const otro = gana === 'a' ? 'b' : 'a', c = x => p.analisis.todos[x === 'b' ? 'mercadopago' : 'webpay'].pct;
-      detalle = `Da menos problemas: termina pagado ${c(gana)} de cada 100 veces; ${nom[otro]}, ${c(otro)}.`;
+      const lado = g => (p.repartoEn[g].b >= 0.5 ? 'b' : 'a'), app = lado('app'), nor = lado('normal');
+      const c = (g, x) => p.analisis[g][x === 'b' ? 'mercadopago' : 'webpay'].pct, otro = x => (x === 'a' ? 'b' : 'a');
+      gana = app; estado = 'va-ganando';
+      if (app !== nor) {
+        dice = `con ${nom[app]} primero en Instagram y ${nom[nor]} primero en Safari o Chrome`;
+        detalle = `Es donde cada uno falla menos. En Instagram, ${nom[app]} termina pagado ${c('app', app)} de cada 100 veces y ${nom[otro(app)]}, ${c('app', otro(app))}. En Safari o Chrome, ${nom[nor]} ${c('normal', nor)} y ${nom[otro(nor)]}, ${c('normal', otro(nor))}.`;
+      } else detalle = `Da menos problemas: termina pagado ${c('todos', app)} de cada 100 veces; ${nom[otro(app)]}, ${c('todos', otro(app))}.`;
     } else if (p.estado === 'arrancando') {
       detalle = `Recién comparando: van ${Math.min(...p.versiones.map(x => x.n))} de ${def.arranque} personas en la versión con menos gente.`;
     } else if (p.lider.seguridad >= SEGURO_PARA_DECIR) {
@@ -562,10 +571,10 @@ function mejorCheckout(pruebas) {
     } else {
       detalle = `Van parejos: ${t('a')} y ${t('b')} ventas de cada 100.`;
     }
-    return { clave: p.clave, parte: def.checkout.parte, version: gana, dice: gana ? def.checkout[gana] : null, estado, detalle };
+    return { clave: p.clave, parte: def.checkout.parte, version: gana, dice: dice || (gana ? def.checkout[gana] : null), estado, detalle };
   });
   const sabe = partes.filter(p => p.dice).map(p => p.dice), falta = partes.length - sabe.length;
-  const junta = l => (l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l[0]);
+  const junta = l => (l.length > 1 ? l.slice(0, -1).join(', ') + ', y ' + l[l.length - 1] : l[0]);
   return {
     texto: (sabe.length ? `Hasta ahora, el mejor va ${junta(sabe)}.` : 'Todavía no hay uno claramente mejor.') +
       (falta ? ` ${falta === 1 ? 'Una parte se sigue comparando' : (falta === partes.length ? 'Todas las partes' : falta + ' partes') + ' se siguen comparando'}.` : partes.every(p => p.estado === 'decidida') ? ' Todas las partes están decididas.' : ''),
