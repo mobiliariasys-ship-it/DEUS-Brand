@@ -367,6 +367,7 @@ function pesosDe(versiones, pm, frenadas) {
 // falla mucho más, mandan los errores. El uso pesa la mitad mientras no se haya medido con los dos órdenes
 // (`justo`): el que va primero se elige más solo por ir primero. Nunca más de 95% (son personas que eligieron, no un sorteo), así que las ventas la pueden dar vuelta. Con menos de 20
 // pagos por medio en un tipo de navegador, usa los de todos; con menos de 20 en total, no guía.
+const ANALISIS = 3; // cambia cuando el análisis trae algo nuevo: la cuenta de hoy se rehace sola
 const CREER_MAX = 0.95;
 const GUIA_MIN = 20;
 function guiaMedios(c, semilla = 1) {
@@ -384,7 +385,7 @@ function guiaMedios(c, semilla = 1) {
   };
   const todos = c && creer(c.todos);
   if (!todos) return null;
-  return { todos, app: creer(c.app) || todos, normal: creer(c.normal) || todos, analisis: { desde: c.desde || null, conUso: true, todos: c.todos, app: c.app || c.todos, normal: c.normal || c.todos } };
+  return { todos, app: creer(c.app) || todos, normal: creer(c.normal) || todos, analisis: { desde: c.desde || null, version: ANALISIS, todos: c.todos, app: c.app || c.todos, normal: c.normal || c.todos } };
 }
 // Las ventas corrigen la guía: lo que se creía por lo que dicen las ventas (con dos versiones, es Bayes).
 function conGuia(pm, creencia) {
@@ -434,8 +435,8 @@ function mezclar(en, analisis) {
 }
 
 // ¿Está hecha la cuenta de hoy? Se rehace si entró una versión nueva (para que reciba gente desde ya) o si el
-// análisis de los medios de pago todavía no traía cuál se usa más.
-const cuentaHecha = (k, ev, hoy) => !!ev && ev.fecha === hoy && Object.keys(PRUEBAS[k].versiones).every(v => v in ev.pesos) && !(ev.analisis && !ev.analisis.conUso);
+// análisis de los medios de pago es de una versión anterior.
+const cuentaHecha = (k, ev, hoy) => !!ev && ev.fecha === hoy && Object.keys(PRUEBAS[k].versiones).every(v => v in ev.pesos) && !(ev.analisis && ev.analisis.version !== ANALISIS);
 // ¿Falta la cuenta de hoy en alguna prueba guiada? Recién ahí se busca la guía.
 const faltaGuia = (st, hoy) => Object.keys(PRUEBAS).some(k => {
   const e = st.pruebas[k].evaluaciones;
@@ -635,7 +636,7 @@ function mejorCheckout(pruebas) {
       const l = gruposDe(p.analisis, p.repartoEn), pagan = (g, v) => `${g[CLAVE_MEDIO[v]].pagaron} de ${g[CLAVE_MEDIO[v]].intentos}`;
       gana = ladoDe(l[0].p); estado = 'va-ganando';
       if (l.length > 1) dice = `con ${l.map(x => `${NOM_MEDIO[ladoDe(x.p)]} primero en ${x === l.find(y => y.g === p.analisis.app) ? 'Instagram' : 'Safari o Chrome'}`).join(' y ')}`;
-      detalle = l.map(x => { const v = ladoDe(x.p), o = otroMedio(v); return `${x.donde.replace(/([^,])$/, '$1,')} con ${NOM_MEDIO[v]} pagaron ${pagan(x.g, v)} personas y con ${NOM_MEDIO[o]}, ${pagan(x.g, o)}.`; }).join(' ');
+      detalle = l.map(x => { const v = ladoDe(x.p), o = otroMedio(v); return `${x.donde.replace(/([^,])$/, '$1,')} con ${NOM_MEDIO[v]} pagaron ${pagan(x.g, v)} personas y con ${NOM_MEDIO[o]}, ${pagan(x.g, o)}.`; }).join(' ') + ' Es en el primer intento: algunos pagan después.';
     } else if (p.estado === 'arrancando') {
       detalle = `Recién comparando: van ${Math.min(...p.versiones.map(x => x.n))} de ${def.arranque} personas en la versión con menos gente.`;
     } else if (p.lider.seguridad >= SEGURO_PARA_DECIR) {

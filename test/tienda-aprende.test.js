@@ -273,7 +273,7 @@ test('va primero el que más se usa y menos falla: si fallan parecido manda el u
   const st = P.vacio(dia(0)); P.evaluar(st, dia(0), { medios: g });
   const r = P.resumenDe(st, dia(0), 'tienda'), x = r.pruebas.find(y => y.clave === 'medios');
   assert.match(x.texto, /^En Instagram, donde llega más gente, va primero Mercado Pago: Webpay se usa más, pero falla más\. En Safari o Chrome va primero Webpay: es el que más se usa y el que menos falla\. A unos pocos/);
-  assert.strictEqual(r.mejorCheckout.partes.find(y => y.clave === 'medios').detalle, 'En Instagram, donde llega más gente, con Mercado Pago pagaron 31 de 45 personas y con Webpay, 30 de 88. En Safari o Chrome, con Webpay pagaron 42 de 54 personas y con Mercado Pago, 16 de 25.');
+  assert.strictEqual(r.mejorCheckout.partes.find(y => y.clave === 'medios').detalle, 'En Instagram, donde llega más gente, con Mercado Pago pagaron 31 de 45 personas y con Webpay, 30 de 88. En Safari o Chrome, con Webpay pagaron 42 de 54 personas y con Mercado Pago, 16 de 25. Es en el primer intento: algunos pagan después.');
   assert.deepStrictEqual(x.analisis.app.uso, { webpay: 66, mercadopago: 34, justo: false }, 'el panel arma la tabla con esto');
   // Fallan parecido, en palabras; y si las ventas lo dan vuelta, también se dice por qué.
   const texto = (c, ventas) => { const e = P.vacio(dia(0)); if (ventas) e.pruebas.medios.dias[dia(0)] = ventas; P.evaluar(e, dia(1), { medios: P.guiaMedios({ todos: c }) }); return P.resumenDe(e, dia(1), 'tienda').pruebas.find(y => y.clave === 'medios').texto; };
@@ -284,7 +284,7 @@ test('va primero el que más se usa y menos falla: si fallan parecido manda el u
 test('si la cuenta de hoy se hizo antes de mirar el uso, se rehace una vez', async () => {
   const st = P.vacio(dia(0)), g = P.guiaMedios({ todos: usan(cuentas(80, 58, 190, 97), 40) });
   P.evaluar(st, dia(0), { medios: plano(g) });
-  delete st.pruebas.medios.evaluaciones[0].analisis.conUso; // la cuenta de la versión anterior
+  delete st.pruebas.medios.evaluaciones[0].analisis.version; // la cuenta de la versión anterior
   let veces = 0;
   const s = P.servicio({ load: async () => st, save: async () => {}, hoy: () => dia(0), guias: async () => { veces++; return { medios: g }; } });
   await s.config(); await s.config(); await s.config();
@@ -328,7 +328,7 @@ test('las cuentas salen de los pagos de verdad: el primer intento de cada person
   await sale('5', 'webpay', SAFARI, { telefono: '922222222' }, true);
   t = t0; await r.inicio({ orden: '6', medio: 'webpay', ua: SAFARI, telefono: '933333333' }); // todavía puede estar pagando
   const c = await r.comparar();
-  assert.deepStrictEqual([c.todos.webpay, c.todos.mercadopago], [{ intentos: 2, pagaron: 1, pct: 50 }, { intentos: 1, pagaron: 1, pct: 100 }]);
+  assert.deepStrictEqual([c.todos.webpay, c.todos.mercadopago], [{ intentos: 2, pagaron: 1, despues: 1, pct: 50 }, { intentos: 1, pagaron: 1, despues: 0, pct: 100 }], 'la que falló con Webpay y pagó después no está perdida');
   assert.strictEqual(c.desde, '2027-01-17');
   assert.deepStrictEqual([c.app.webpay.intentos, c.app.mercadopago.intentos, c.normal.webpay.intentos, c.normal.mercadopago.intentos], [1, 0, 1, 1]);
   assert.deepStrictEqual(c.todos.uso, { webpay: 67, mercadopago: 33, justo: false });
@@ -463,11 +463,11 @@ test('el mejor checkout hasta ahora: junta lo que va ganando en cada parte, sin 
 test('el panel lo muestra en personas y partiendo por donde llega más gente (el dueño: «no por %, por gente»)', () => {
   const i = ADMIN.indexOf('  function tablaMedios('), src = ADMIN.slice(i, ADMIN.indexOf('\n  }\n', i) + 4);
   const tabla = vm.runInNewContext(ADMIN.match(/var ENV_MESES = \[[^\]]*\];/)[0] + 'var num0 = String;' + src + '\ntablaMedios');
-  const d = (mp, pagoMp, wp, pagoWp, uso) => usan(cuentas(mp, pagoMp, wp, pagoWp), uso, false);
-  const p = { analisis: { desde: '2026-12-06', app: d(45, 31, 88, 30, 34), normal: d(25, 16, 54, 42, 32) }, repartoEn: { app: { a: 0.14, b: 0.86 }, normal: { a: 0.85, b: 0.15 } } };
-  const filas = x => [...tabla(x).matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(m => [...m[1].matchAll(/<t[dh][^>]*>([^<]*)/g)].map(y => y[1]).join(' ')).slice(1);
-  assert.deepStrictEqual(filas(p), ['Instagram · 133 personas', '1° Mercado Pago 45 31 14', '2° Webpay 88 30 58', 'Safari o Chrome · 79 personas', '1° Webpay 54 42 12', '2° Mercado Pago 25 16 9']);
-  assert.match(tabla(p), /Personas que salieron a pagar desde el 6-dic\. Hasta el 26-dic Webpay iba siempre primero, y el primero se elige más\./, 'su uso está inflado y se dice');
+  const d = (mp, pagoMp, wp, pagoWp, uso, desMp = 0, desWp = 0) => { const c = usan(cuentas(mp, pagoMp, wp, pagoWp), uso, false); c.mercadopago.despues = desMp; c.webpay.despues = desWp; return c; };
+  const p = { analisis: { desde: '2026-12-06', app: d(45, 31, 88, 30, 34, 6, 28), normal: d(25, 16, 54, 42, 32) }, repartoEn: { app: { a: 0.14, b: 0.86 }, normal: { a: 0.85, b: 0.15 } } };
+  const filas = x => [...tabla(x).matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(m => [...m[1].matchAll(/<t[dh][^>]*>(.*?)<\/t[dh]>/g)].map(y => y[1].replace(/<[^>]*>/g, '')).join(' ')).slice(1);
+  assert.deepStrictEqual(filas(p), ['Instagram · 133 personas', '1° Mercado Pago 45 31 +6 8', '2° Webpay 88 30 +28 30', 'Safari o Chrome · 79 personas', '1° Webpay 54 42 12', '2° Mercado Pago 25 16 9']);
+  assert.match(tabla(p), /El \+ son los que fallaron y pagaron en otro intento\. Personas que salieron a pagar desde el 6-dic\. Hasta el 26-dic Webpay iba siempre primero, y el primero se elige más\./, 'su uso está inflado y se dice');
   assert.ok(!/%/.test(tabla(p)));
   const alReves = { analisis: Object.assign({}, p.analisis, { app: d(5, 3, 8, 3, 34) }), repartoEn: p.repartoEn };
   assert.strictEqual(filas(alReves)[0], 'Safari o Chrome · 79 personas', 'arriba, donde llega más gente');

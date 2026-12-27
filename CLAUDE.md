@@ -187,7 +187,10 @@ cada pago anota qué medio iba arriba (`medioPrimero`) y el uso se mide en los d
 personas, no en porcentajes, y partiendo por Instagram** (el dueño: «no por %, por gente; por Instagram llegan más y
 tiene la mayoría de las ventas»). Del 6 al 26-dic-2026 salieron a pagar 133 personas en Instagram: con Mercado Pago
 pagaron 31 de 45 y con Webpay 30 de 88 (va primero Mercado Pago); y 79 en Safari o Chrome: con Webpay 42 de 54 y con
-Mercado Pago 16 de 25 (va primero Webpay). No cambies el orden a mano en `index.html`.
+Mercado Pago 16 de 25 (va primero Webpay). Eso es en el primer intento: de los 93 que fallaron, 45 pagaron en otro
+(`despues`), así que se perdieron 48 personas en tres semanas. No propongas mandar a Safari a quien elige Webpay en
+Instagram antes de pagar: el botón «Abrir en Safari» ya sale al volver sin pagar y lo tocó 1 de 58 personas. Donde más
+se va la gente es antes: del 6 al 26-dic abrieron el checkout 1.196 y apretaron pagar 269. No cambies el orden a mano en `index.html`.
 Cada navegador se compara solo con su gente (`deNavegador`): como cada uno recibe un reparto distinto, juntar las
 ventas compararía a la gente de Instagram con la de Safari y no un orden con el otro. Y no queda fija: se revisa todos
 los días, por si uno empieza a fallar.

@@ -326,6 +326,7 @@
   .md-t th:first-child,.md-t td:first-child{padding-left:0;text-align:left;white-space:nowrap;}
   .md-t thead th{font-size:.66rem;color:#a4a4ac;vertical-align:bottom;}
   .md-t .md-g th{padding-top:9px;border-top:1px solid var(--border);font-weight:700;color:#e8e8ee;}
+  .md-t small{font-size:.7rem;color:#a4a4ac;font-weight:400;}
   .md-t .mejor{color:var(--green,#3fd9a0);font-weight:700;}
   .md-n{font-size:.66rem;line-height:1.5;color:#a4a4ac;margin:0 0 10px;}
   .ru-ap-v{padding:8px 0 9px;border-top:1px solid var(--border);}
@@ -4693,7 +4694,8 @@
     }).join('');
   }
   // Por qué va primero cada medio de pago (pedido del dueño, 27-dic-2026: «según el que se ocupe más y tenga menos
-  // errores», «no por %, por gente»): cuántas personas eligieron cada uno, cuántas pagaron y cuántas no.
+  // errores», «no por %, por gente»): cuántas personas eligieron cada uno, cuántas pagaron (al
+  // primer intento y después) y cuántas se perdieron.
   // Arriba, donde llega más gente.
   function tablaMedios(p){
     var NOM = { webpay: 'Webpay', mercadopago: 'Mercado Pago' }, a = p.analisis, en = p.repartoEn || {}, f = String(a.desde || '').split('-');
@@ -4701,11 +4703,11 @@
     var grupos = [['app', 'Instagram'], ['normal', 'Safari o Chrome']].filter(function(g){ return a[g[0]] && a[g[0]].uso && en[g[0]]; })
       .sort(function(x, y){ return total(y) - total(x); });
     if (!grupos.length) return '';
-    return '<table class="md-t"><thead><tr><th></th><th>Eligieron</th><th>Pagaron</th><th>No pagaron</th></tr></thead>' + grupos.map(function(g){
+    return '<table class="md-t"><thead><tr><th></th><th>Eligieron</th><th>Pagaron</th><th>Se perdieron</th></tr></thead>' + grupos.map(function(g){
       var d = a[g[0]], primero = en[g[0]].b >= 0.5 ? 'mercadopago' : 'webpay', otro = primero === 'webpay' ? 'mercadopago' : 'webpay';
-      var fila = function(n, m, o){ var x = d[m]; return '<tr><td>' + n + '° ' + NOM[m] + '</td><td>' + num0(x.intentos) + '</td><td' + (x.pagaron > d[o].pagaron ? ' class="mejor"' : '') + '>' + num0(x.pagaron) + '</td><td>' + num0(x.intentos - x.pagaron) + '</td></tr>'; };
+      var fila = function(n, m, o){ var x = d[m], z = x.despues || 0; return '<tr><td>' + n + '° ' + NOM[m] + '</td><td>' + num0(x.intentos) + '</td><td' + (x.pagaron > d[o].pagaron ? ' class="mejor"' : '') + '>' + num0(x.pagaron) + (z ? '<small> +' + num0(z) + '</small>' : '') + '</td><td>' + num0(x.intentos - x.pagaron - z) + '</td></tr>'; };
       return '<tbody><tr class="md-g"><th colspan="4">' + g[1] + ' · ' + num0(total(g)) + ' personas</th></tr>' + fila(1, primero, otro) + fila(2, otro, primero) + '</tbody>';
-    }).join('') + '</table><p class="md-n">Personas que salieron a pagar' + (f.length === 3 ? ' desde el ' + Number(f[2]) + '-' + ENV_MESES[Number(f[1]) - 1] : '') + '.' +
+    }).join('') + '</table><p class="md-n">El + son los que fallaron y pagaron en otro intento. Personas que salieron a pagar' + (f.length === 3 ? ' desde el ' + Number(f[2]) + '-' + ENV_MESES[Number(f[1]) - 1] : '') + '.' +
       (grupos.some(function(g){ return !a[g[0]].uso.justo; }) ? ' Hasta el 26-dic Webpay iba siempre primero, y el primero se elige más.' : '') + '</p>';
   }
   function pintarRuletaAprende(r, o){

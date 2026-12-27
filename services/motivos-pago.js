@@ -275,7 +275,8 @@ function crearRegistro({ load, save, ahora = () => Date.now() }) {
   // Qué medio de pago va primero (pedidos del dueño, 26 y 27-dic-2026: «que el sistema analice cuál es el
   // sistema de pago que menos problemas ofrece y lo ponga primero», «según el que se ocupe más y tenga menos
   // errores»). Dos cuentas con el primer intento de cada persona (el segundo ya viene de un problema):
-  //   - pct: de cada 100 que salen a pagar con cada uno, cuántos terminan pagando;
+  //   - pct: de cada 100 que salen a pagar con cada uno, cuántos pagan en ese primer intento. Los que fallan y
+  //     pagan en otro van en `despues`: no están perdidos (al 27-dic-2026, casi la mitad de los que fallan);
   //   - uso: de cada 100 que salen a pagar, cuántos eligen cada uno. Con USO_MIN personas en cada orden es el
   //     promedio de los dos (`justo`): si no, el que va primero parecería el más usado solo por ir primero.
   // Por separado para los navegadores de Instagram, Facebook y TikTok («app»), donde se caen más pagos, y los
@@ -283,12 +284,13 @@ function crearRegistro({ load, save, ahora = () => Date.now() }) {
   async function comparar({ dias = 45 } = {}) {
     await cola;
     const t = ahora(), desde = t - dias * DIA_MS, vistas = new Set();
-    const vacio = () => ({ mercadopago: { intentos: 0, pagaron: 0, pct: null }, webpay: { intentos: 0, pagaron: 0, pct: null } });
+    const vacio = () => ({ mercadopago: { intentos: 0, pagaron: 0, despues: 0, pct: null }, webpay: { intentos: 0, pagaron: 0, despues: 0, pct: null } });
     const out = { dias, todos: vacio(), app: vacio(), normal: vacio() };
     const vieron = {}; // por grupo y por el que iba primero: cuántas personas y cuántas eligieron Mercado Pago
     for (const k of ['todos', 'app', 'normal']) vieron[k] = { webpay: { n: 0, mp: 0 }, mercadopago: { n: 0, mp: 0 } };
     const l = (await cargar()).filter(x => MEDIOS.includes(x.medio) && Date.parse(x.fecha) >= desde && t - Date.parse(x.fecha) >= EN_CURSO_MS)
       .sort((a, b) => Date.parse(a.fecha) - Date.parse(b.fecha));
+    const pagoAlFinal = new Set(l.filter(x => x.persona && x.estado === 'pagado').map(x => x.persona));
     out.desde = l.length ? new Date(l[0].fecha).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }) : null;
     for (const x of l) {
       if (x.persona) { if (vistas.has(x.persona)) continue; vistas.add(x.persona); }
@@ -296,6 +298,7 @@ function crearRegistro({ load, save, ahora = () => Date.now() }) {
       for (const k of ['todos', x.navegador === 'navegador' ? 'normal' : 'app']) {
         out[k][x.medio].intentos++;
         if (x.estado === 'pagado') out[k][x.medio].pagaron++;
+        else if (x.persona && pagoAlFinal.has(x.persona)) out[k][x.medio].despues++;
         if (primero) { vieron[k][primero].n++; if (x.medio === 'mercadopago') vieron[k][primero].mp++; }
       }
     }
