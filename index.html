@@ -1392,6 +1392,16 @@ html.rl-abajo-on body.sb-on .chat-fab{bottom:calc(72px + var(--rlab,78px) + 10px
 .rl-abajo.neon .rl-abajo-t em{color:#ff9dca;font-weight:inherit;white-space:nowrap;}
 .rl-abajo.neon .rl-abajo-t strong{color:#fff;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .rl-abajo.neon .rl-abajo-ir{background:linear-gradient(180deg,#ffb3d5,#ff6fb0);color:#2a0d1c;}
+/* «Tu DEUS Band negra te espera» (idea 3 aprobada por el dueño, 27-dic-2026): para quien abrió la compra, no pagó y vuelve.
+   En el celeste de la tienda, para que no se confunda con el sorteo (rosado) ni con un premio (dorado). */
+.rl-abajo-foto{display:none;flex:none;width:54px;height:54px;border-radius:12px;overflow:hidden;background:#233142;}
+.rl-abajo-foto img{display:block;width:100%;height:100%;object-fit:cover;}
+.rl-abajo.espera{background:rgba(24,35,49,.96);border-color:rgba(124,200,240,.75);box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 0 4px rgba(124,200,240,.09);}
+.rl-abajo.espera .rl-abajo-rueda,.rl-abajo.espera .rl-abajo-banda{display:none;}
+.rl-abajo.espera .rl-abajo-foto{display:block;}
+.rl-abajo.espera .rl-abajo-t span{white-space:nowrap;}
+.rl-abajo.espera .rl-abajo-t em{color:#a9dcf7;font-weight:700;}
+.rl-abajo.espera .rl-abajo-ir{background:linear-gradient(180deg,#bfe6fb,#7cc8f0);color:#0f2233;}
 @media (min-width:700px){.rl-abajo{left:20px;right:auto;width:400px;bottom:20px;}html.rl-abajo-on .chat-fab{bottom:20px;}html.rl-abajo-on body.sb-on .chat-fab{bottom:82px;}body.sb-on .rl-abajo{bottom:86px;}}
 @media (max-width:379px){.rl-abajo{gap:10px;padding:10px;}.rl-abajo-rueda,.rl-abajo-rueda svg{width:42px;height:42px;}.rl-abajo-t b{font-size:.86rem;}.rl-abajo-t small{font-size:.7rem;}.rl-abajo-ir{padding:10px 13px;font-size:.8rem;}.rl-abajo-banda{width:40px;}.rl-abajo-banda img{height:56px;}.rl-abajo.neon .rl-abajo-t b{font-size:.92rem;}}
 @media (prefers-reduced-motion:reduce){.rl-abajo-rueda svg{animation:none;}.rl-abajo,.rl-abajo.on{transition:opacity .2s;transform:none;}}
@@ -1648,6 +1658,7 @@ body.sb-on .wa-float{bottom:82px;}
 .sb-btn[data-buy]::after{content:"→";letter-spacing:0;font-size:.9rem;line-height:1;}
 @media(max-width:600px){body.sb-on .wa-float{bottom:76px;}.sticky-buy{gap:12px;padding:9px 12px;}.sb-btn{padding:11px 18px;font-size:.68rem;}}
 @media(max-width:600px){.sb-price{white-space:nowrap;}.sb-price .sb-extra{display:none;}}
+@media(max-width:379px){.sticky-buy .sb-old{display:none;}} /* con premio, el precio de antes no cabía y la barra quedaba pegada a los bordes */
 @media(max-width:350px){.sticky-buy{gap:8px;padding:9px 8px;}.sticky-buy .sb-old{display:none;}.sticky-buy .sb-btn{padding:11px 13px;letter-spacing:1px;}.hero-tag{font-size:.74rem;}}
 /* Garantía + Preguntas frecuentes */
 .faq{max-width:760px;margin:0 auto;padding:28px 24px 20px;}
@@ -4625,6 +4636,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     abajo.setAttribute('aria-label', 'Sorteo y ruleta');
     abajo.innerHTML = '<span class="rl-abajo-rueda"></span>' +
       '<span class="rl-abajo-banda"><img src="img/sorteo-banda.webp" width="39" height="62" alt="" aria-hidden="true"></span>' +
+      '<span class="rl-abajo-foto"><img alt="" aria-hidden="true"></span>' +
       '<span class="rl-abajo-t"><b></b><small></small></span>' +
       '<button type="button" class="rl-abajo-ir"></button>' +
       '<button type="button" class="rl-abajo-x" aria-label="Cerrar">✕</button>';
@@ -4638,17 +4650,57 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     }
     abajo.addEventListener('click', function (ev) {
       if (ev.target.closest('.rl-abajo-x')) {
+        // Si cierra el de su compra, tampoco le sale el del sorteo en su lugar.
         try { localStorage.setItem(CLAVE_ABAJO_X, String(Date.now())); } catch (x) {}
-        evento('ruleta-abajo-x');
+        evento(abajo.classList.contains('espera') ? 'espera-x' : 'ruleta-abajo-x');
+      } else if (abajo.classList.contains('espera')) {
+        evento('espera-seguir');
+        if (typeof reponerPedido === 'function') reponerPedido(espera.p);
       } else window.abrirRuleta('abajo');
       pintarAbajo();
     });
     document.body.appendChild(abajo);
   }
+  // ── «Tu DEUS Band negra te espera» (idea 3 aprobada por el dueño, 27-dic-2026) ──
+  // En 7 días abrieron la compra 264 personas y 184 se fueron sin escribir nada; al volver, la tienda las recibía como
+  // si fuera la primera vez. Quien abrió la compra de la banda, no fue a pagar y vuelve (de 3 minutos a 7 días después)
+  // ve su color y su precio, con su premio si tiene, y «Seguir» lo deja donde quedó. Le gana el lugar al aviso del
+  // sorteo; la ruleta se abre sola igual que siempre. Es la prueba «vuelve» de la tienda: la mitad no lo ve.
+  var CLAVE_ESPERA = 'deus-te-espera', ESPERA_DE_MS = 3 * 60000, ESPERA_A_MS = 7 * 86400000, ESPERA_ENTRA_MS = 4000;
+  var espera = null, versionEspera = null, llegoEn = Date.now();
+  try { espera = JSON.parse(localStorage.getItem(CLAVE_ESPERA) || 'null'); } catch (x) {}
+  if (!espera || typeof espera !== 'object' || !espera.p || !(espera.t > 0)) espera = null;
+  function xCerrada() { try { return Date.now() - Number(localStorage.getItem(CLAVE_ABAJO_X) || 0) < ABAJO_PAUSA_MS; } catch (x) { return true; } }
+  function valeEspera() {
+    if (!espera || espera.s || xCerrada()) return null;
+    // Lo último que dejó (pudo cambiar el color recién) o nada, si compró en otra pestaña.
+    try { var g = JSON.parse(localStorage.getItem(CLAVE_ESPERA) || 'null'); if (!g || !g.p || g.s) return null; espera.p = g.p; } catch (x) { return null; }
+    var hace = Date.now() - espera.t, col = (espera.p.colores || [])[0];
+    if (hace < ESPERA_DE_MS || hace > ESPERA_A_MS || typeof bandThumbs === 'undefined' || !bandThumbs[col] || (typeof AGOTADOS !== 'undefined' && AGOTADOS[col])) return null;
+    return espera;
+  }
+  function porEsperar() {
+    if (!valeEspera()) return null;
+    if (versionEspera === null) versionEspera = (window.deusTienda && window.deusTienda.vuelve && window.deusTienda.vuelve()) || 'a';
+    return versionEspera === 'b' ? espera : null;
+  }
+  function textoEspera(w) {
+    var n = Math.max(1, Math.min(10, parseInt(w.p.cantidad, 10) || 1)), cs = w.p.colores, igual = cs.every(function (c) { return c === cs[0]; });
+    var pr = typeof premioEnPagina === 'function' ? premioEnPagina(n) : null, total = pr ? pr.ahora : precio() * n;
+    var clave = 'espera ' + cs.join() + ' ' + n + ' ' + total; if (abajo.getAttribute('data-gano') === clave) return;
+    abajo.setAttribute('data-gano', clave);
+    abajo.classList.remove('neon'); abajo.classList.add('espera');
+    abajo.querySelector('.rl-abajo-foto img').src = bandThumbs[cs[0]];
+    abajo.querySelector('.rl-abajo-t b').innerHTML = n > 1
+      ? '<span>Tus ' + n + ' DEUS Band' + (igual ? ' ' + COLOR_PLURAL[cs[0]] : '') + '</span> <span>te esperan</span>' : '<span>Tu DEUS Band ' + esc(cs[0]) + '</span> <span>te espera</span>';
+    abajo.querySelector('.rl-abajo-t small').innerHTML = pr ? 'Con tu premio: <em>' + clp(total) + '</em>' : '<em>' + clp(total) + '</em> · envío gratis';
+    abajo.querySelector('.rl-abajo-ir').textContent = 'Seguir';
+  }
   // Giró y no guardó su premio (versión c): la barra dice cuál es y que falta su correo.
   function textoAbajo(pr) {
     var clave = pr ? pr.id : ''; if (abajo.getAttribute('data-gano') === clave) return;
     abajo.setAttribute('data-gano', clave);
+    abajo.classList.remove('espera');
     abajo.classList.toggle('neon', !pr);
     if (!pr) {
       abajo.querySelector('.rl-abajo-t b').innerHTML = 'Gana una <em>DEUS Band</em>';
@@ -4670,11 +4722,13 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   setInterval(function () { if (abajo && abajo.classList.contains('on') && document.visibilityState === 'visible') moverRelojAbajo(); }, 1000);
   function pintarAbajo() {
     var e = leer(), raiz = document.documentElement;
-    var puede = sinCorreoAun(e) && !abajoCerrada() && !capa && !otraVentanaAbierta() &&
-      !raiz.classList.contains('mn-quieto') && Date.now() - (e.cerro || 0) >= ABAJO_ESPERA_MS;
+    // Los primeros 4 s de quien vuelve no sale ninguno: si no, vería el del sorteo y al tiro cambiaría por el suyo.
+    if (Date.now() - llegoEn < ESPERA_ENTRA_MS && valeEspera()) return;
+    var libre = !capa && !otraVentanaAbierta() && !raiz.classList.contains('mn-quieto'), w = libre || (abajo && abajo.classList.contains('espera')) ? porEsperar() : null;
+    var puede = libre && (!!w || (sinCorreoAun(e) && !abajoCerrada() && Date.now() - (e.cerro || 0) >= ABAJO_ESPERA_MS));
     if (puede && !abajo) { armarAbajo(); void abajo.offsetWidth; }
     if (!abajo) return;
-    textoAbajo(porGuardar(e) ? e.premio : null);
+    if (w) textoEspera(w); else if (puede) textoAbajo(porGuardar(e) ? e.premio : null); // al cerrarla se va con su texto
     var antes = abajo.classList.contains('on'), ver = puede && Date.now() - ultimoMov >= QUIETO_MS;
     abajo.classList.toggle('on', ver);
     abajo.setAttribute('aria-hidden', ver ? 'false' : 'true');
@@ -4682,7 +4736,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     if (ver) {
       var h = abajo.offsetHeight;
       if (h && h !== abajoAlto) { abajoAlto = h; raiz.style.setProperty('--rlab', h + 'px'); }
-      if (!antes) evento('ruleta-abajo-vista');
+      if (!antes) evento(w ? 'espera-vista' : 'ruleta-abajo-vista');
     }
   }
   setInterval(function () { if (document.visibilityState === 'visible') pintarAbajo(); }, 700);
@@ -6204,6 +6258,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           mostrarAvisoEnvioGratis();
           // Lo que escribió antes (mejora 4): solo rellena campos vacíos.
           if (window.deusReponerBorrador) window.deusReponerBorrador();
+          recordarCompra(false);
           // Con el premio de la ruleta ya aplicado (ponerPremioGanado), el
           // código solo sirve con el correo que lo ganó: se deja escrito si el
           // campo está vacío, como hace "Usar mi descuento".
@@ -6302,6 +6357,13 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           try { if (window.matchMedia && matchMedia('(hover: none), (pointer: coarse)').matches) return; } catch (x) {}
           cerrarCheckout();
         }
+        // Lo que llevaba quien abrió la compra de la banda, para «Tu DEUS Band negra te espera» si vuelve sin comprar
+        // (ver porEsperar). Solo color y cantidad, en su navegador; se borra al comprar (success.html). salio: fue a pagar,
+        // así que no se le recuerda (pudo haber pagado); si vuelve sin pagar, la compra se abre sola y se anota de nuevo.
+        function recordarCompra(salio) {
+          if (checkoutTapones || checkoutSoloCorreas) return;
+          try { localStorage.setItem('deus-te-espera', JSON.stringify({ t: Date.now(), s: salio ? 1 : 0, p: { cantidad: checkoutQty, colores: checkoutColores.slice(0, checkoutQty) } })); } catch (e) {}
+        }
         function cerrarCheckout() {
           const overlay = document.getElementById('checkout-overlay');
           if (!overlay.classList.contains('show') || overlay.classList.contains('cerrando')) return;
@@ -6311,6 +6373,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             overlay.querySelector('.checkout-modal').scrollIntoView({ behavior: 'smooth', block: 'start' });
             return;
           }
+          recordarCompra(false);
           overlay.classList.add('cerrando');
           clearTimeout(cierreCheckout);
           const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -7793,6 +7856,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         // Antes de salir a la pasarela: qué pidió (para rearmarlo si vuelve) y
         // el n° de intento (para anotar que volvió sin pagar).
         function marcarSalidaPago(medio, orden) {
+          recordarCompra(true);
           try {
             const d = datosPedido();
             sessionStorage.setItem(SALIDA_PAGO, JSON.stringify({
@@ -10536,14 +10600,16 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //    escribir sus datos (no cuenta el correo que deja puesto la ruleta) y recién ahí aparece.
 //  - premio (tg1): qué ve quien toca «Usar mi descuento» en la ruleta. a = el checkout; b = primero la
 //    banda con su precio rebajado (pantallaBanda). Entra al tocarlo: hasta ahí las dos son iguales.
+//  - vuelve (te1): quien abrió la compra, no compró y vuelve. b = abajo le sale «Tu DEUS Band negra te espera»
+//    con «Seguir» (porEsperar, en la ruleta). Entra cuando le tocaría verlo; el paso es abrir la compra de nuevo.
 // Se cuenta una vez por persona: <p>-<v> al entrar, <p>-<v>-giro al dar el paso siguiente y
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
 // llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
-// /?tienda=orden:b,usuarios:b,formulario:b,medios:a,cierre:b,premio:b (formulario también tiene la c)
+// /?tienda=orden:b,usuarios:b,formulario:b,medios:a,cierre:b,premio:b,vuelve:b (formulario también tiene la c)
 (function () {
   var CLAVE = 'deus-tienda-prueba';
-  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'b', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, premio: { p: 'tg1', v: ['a', 'b'] } };
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'b', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, premio: { p: 'tg1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] } };
   var conf = null, ver = null, lista = false, banda = true;
   try {
     var q = new URLSearchParams(location.search).get('tienda');
@@ -10654,7 +10720,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
         var v = conDatos ? 'a' : version('formulario') || 'a';
         if (!conDatos) entrar('formulario');
         PINTAR.medios(version('medios') || (typeof EN_APP !== 'undefined' && EN_APP ? 'b' : 'a')); entrar('medios');
-        ['orden', 'usuarios'].forEach(paso);
+        ['orden', 'usuarios', 'vuelve'].forEach(paso);
         if (ver || ganador('cierre') || leer().en.cierre) PINTAR.cierre(version('cierre'));
         if (!ver) marcar();
         return v;
@@ -10662,6 +10728,8 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     },
     // Tocó «Usar mi descuento» en la ruleta: 'b' = primero ve la banda con su precio rebajado.
     premio: function () { try { var v = version('premio') || 'a'; entrar('premio'); return v; } catch (e) { return 'a'; } },
+    // Abrió la compra otro día (o hace un rato), no compró y volvió: 'b' = le sale «Tu DEUS Band negra te espera».
+    vuelve: function () { try { var v = version('vuelve'); if (v) entrar('vuelve'); return v; } catch (e) { return null; } },
     // Apretó pagar (con cómo contactarlo).
     pagar: function () { ['formulario', 'medios', 'cierre', 'premio'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
   };

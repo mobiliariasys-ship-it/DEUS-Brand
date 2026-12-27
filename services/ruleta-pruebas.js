@@ -246,6 +246,17 @@ const PRUEBAS = {
     versiones: { a: 'Directo al checkout (como estaba)', b: 'Primero la banda, con su precio rebajado' },
     cortos: { a: 'A (directo al checkout)', b: 'B (primero la banda)' },
   },
+  // Quien abrió la compra, no compró y vuelve (idea aprobada por el dueño, 27-dic-2026). En 7 días la abrieron 264 y
+  // 184 se fueron sin escribir nada. Entra de 3 minutos a 7 días después de abrirla, cuando le tocaría ver el aviso.
+  // Simulado con 10 personas al día: nunca eligió la peor (14 de 14) y, si una es mejor, decide en unos dos meses.
+  vuelve: {
+    familia: 'tienda', exito: 'ventas', paso: 'vuelven a abrir la compra',
+    nombre: '«Tu DEUS Band te espera» para quien vuelve sin haber comprado',
+    prefijo: 'te1', mide: 'ventas por cada 100 que vuelven', quienes: 'personas que abrieron la compra, no compraron y volvieron',
+    arranque: 40, decidir: 150, ventasMin: 40,
+    versiones: { a: 'Sin aviso (como estaba)', b: 'Abajo, su banda con su color y su precio, y «Seguir»' },
+    cortos: { a: 'A (sin aviso)', b: 'B (te espera)' },
+  },
 };
 // Familias: «ruleta» (las dos de la página), «correos» (las de los correos de la ruleta) y
 // «tienda» (las de la página de la tienda, que deciden con ventas).

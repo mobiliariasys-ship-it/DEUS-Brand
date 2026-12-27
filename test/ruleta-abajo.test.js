@@ -12,7 +12,7 @@ test('la barra de abajo sale solo a quien la cerró sin girar y se esconde con o
   const i = HTML.indexOf('function pintarAbajo()');
   assert.ok(i > 0, 'existe pintarAbajo');
   const f = HTML.slice(i, HTML.indexOf('setInterval(', i));
-  assert.ok(f.includes('var puede = sinCorreoAun(e) &&'), 'solo a quien la cerró sin girar, o giró y no dejó su correo');
+  assert.ok(f.includes('var puede = libre && (!!w || (sinCorreoAun(e) && !abajoCerrada() &&'), 'solo a quien la cerró sin girar, o giró y no dejó su correo');
   assert.ok(f.includes('textoAbajo(porGuardar(e) ? e.premio : null);'), 'si ya ganó, dice qué premio le espera');
   assert.ok(HTML.includes("'Tu ' + pr.etiqueta + ' te espera'") && HTML.includes("'Dinos a qué correo te lo mandamos'"));
   assert.ok(f.includes('!capa') && f.includes('!otraVentanaAbierta()'), 'no encima de la ruleta, el checkout o el chat');
