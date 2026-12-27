@@ -71,11 +71,11 @@
     f.noValidate = true; caja.innerHTML = '';
     var soloCorreo = d.listo;
     caja.appendChild(nodo('p', 'de-t', soloCorreo ? '¿A qué correo te mandamos tu N° de seguimiento?' : falta('direccion') ? '¿Dónde recibes tu pedido?'
-      : falta('telefono') ? '¿A qué teléfono te llamamos por tu envío?' : '¿A nombre de quién va tu pedido?'));
+      : falta('telefono') ? '¿A qué teléfono te llamamos?' : '¿A nombre de quién va tu pedido?'));
     caja.appendChild(nodo('p', 'de-s', soloCorreo ? 'Ahí te llega también el detalle de tu compra.' : falta('direccion') ? 'Con tu dirección lo despachamos. El envío es gratis.'
-      : 'Es lo único que falta para tu envío.'));
+      : 'Es lo único que falta para coordinar tu envío.'));
     if (falta('nombre')) f.appendChild(campo('nombre', 'Nombre y apellido de quien recibe', false, { autocomplete: 'name', autocapitalize: 'words', maxlength: 90 }));
-    if (falta('telefono')) f.appendChild(campo('telefono', 'Teléfono, para coordinar la entrega', false, { type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: 40, placeholder: '+56 9 1234 5678' }));
+    if (falta('telefono')) f.appendChild(campo('telefono', falta('direccion') ? 'Teléfono, para coordinar la entrega' : 'Teléfono', false, { type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: 40, placeholder: '+56 9 1234 5678' }));
     if (falta('direccion')) {
       var dos = nodo('div', 'de-2');
       dos.appendChild(campo('region', 'Región', false, { lista: 1 })); dos.appendChild(campo('comuna', 'Comuna', false, { lista: 1 }));

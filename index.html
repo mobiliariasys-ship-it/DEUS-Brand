@@ -7191,6 +7191,12 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         function yaPusoDireccion() {
           return ['sh-region', 'sh-commune', 'sh-address'].some(id => document.getElementById(id).value.trim());
         }
+        // Siguió en Safari o Chrome con lo que ya había escrito: eso se ve y con eso paga, aunque acá le toque
+        // otra versión del checkout.
+        function verLoYaEscrito() {
+          if (yaPusoDireccion()) formularioCorto(false);
+          else if (!contactoListo() && correoUsable(document.getElementById('co-email').value)) formularioCorto(true, true);
+        }
         // «Tengo código» en el corto: abre la casilla de siempre, con la ruleta al lado.
         function verCodigoCheckout() {
           document.getElementById('checkout-overlay').classList.toggle('con-codigo', true);
@@ -7616,7 +7622,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
               try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
             }
           });
-          if (yaPusoDireccion()) formularioCorto(false);
+          verLoYaEscrito();
           if (d.codigoPremio && !premioRuleta && typeof aplicarCodigoRuleta === 'function') {
             aplicarCodigoRuleta(d.codigoPremio, { color: d.colorPremio || undefined, silencioso: true });
           }
