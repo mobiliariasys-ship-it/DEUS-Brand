@@ -13,6 +13,7 @@ const pasarela_ = require('../services/pedidos-pasarela');
 const motivos_ = require('../services/motivos-pago');
 const metrics = require('../services/metrics');
 const metaCapi = require('../services/meta-capi');
+const recorrido_ = require('../services/recorrido');
 
 // Precio único $54.990, con stock y en modo reserva (igual que server.js y
 // transbank.js, y que lo que muestra el sitio).
@@ -156,6 +157,8 @@ router.post('/flow/crear', async (req, res) => {
       fbp: (req.body && req.body.fbp) || '', fbc: (req.body && req.body.fbc) || '',
       // El visitante y, si siguió en Safari, el del navegador de Instagram (external_id).
       vid: metaCapi.hashListo(req.body && req.body.vid), vidOrigen: metaCapi.hashListo(req.body && req.body.vidOrigen),
+      // Lo que hizo en su visita y la versión que le tocó en cada prueba (services/recorrido.js).
+      acciones: recorrido_.limpio(req.body && req.body.acciones),
       total: amount, status: 'pending', method: 'Flow'
     }, commerceOrder);
     pedidosFlow.set(commerceOrder, pedido);
@@ -266,6 +269,8 @@ router.post('/flow/confirmacion', async (req, res) => {
       if (!(pedido && (pedido.soloTapones || pedido.soloCorreas))) decrementStock(st.commerceOrder); // solo tapones no descuenta stock de banda
       // Registra la venta y asigna automáticamente el ticket del sorteo (1 por compra)
       const ticketFlow = metrics.registrarVenta({ monto: st.amount, metodo: 'Flow', nombre: pedido && pedido.customer && pedido.customer.name, orden: st.commerceOrder, email: correoCliente, unidades: pedido && pedido.cantidad, soloTapones: pedido && pedido.soloTapones, soloCorreas: pedido && pedido.soloCorreas, tapones: pedido && pedido.tapones, correas: (pedido && pedido.correas || []).length });
+      // La venta suma en las pruebas y en «qué lleva a comprar», aunque la persona no vuelva a success.html.
+      recorrido_.comprar(pedido && pedido.acciones, st.commerceOrder);
       // Respaldo server-side del píxel (mismo event_id 'purchase-<orden>' que
       // success.html) por si el cliente no llega a disparar el píxel en el navegador.
       metaCapi.enviarPurchase({

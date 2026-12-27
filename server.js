@@ -1112,6 +1112,12 @@ app.post('/track/meta', (req, res) => {
 // Sin las marcas de las pruebas de la ruleta (las cuenta services/ruleta-pruebas.js).
 const sinMarcasDePrueba = a => (Array.isArray(a) ? a.filter(x => !pruebasRuleta_.esEvento(x)) : a);
 
+// Webpay (Flow) lo cuenta al confirmar el pago, como Mercado Pago: por si la persona no vuelve a success.html.
+require('./services/recorrido').conectar((acciones, orden) => {
+  metrics.registrarConversion(sinMarcasDePrueba(acciones), orden, false);
+  pruebasRuleta.anotarVenta(acciones, orden, false).catch(e => console.error('[ruleta-pruebas] venta:', e.message));
+});
+
 // Conversión: al pagar, success.html manda las acciones que hizo la sesión,
 // para cruzar qué acción lleva más a comprar (p. ej. girar el 360°).
 app.post('/track/conversion', (req, res) => {
