@@ -67,3 +67,9 @@ test('la foto del checkout muestra las dos correas y dice cuántas vienen, segú
   assert.deepStrictEqual(ver(['gris']), ['g.webp', '2 correas', 'Color gris']);
   assert.deepStrictEqual(ver(['negra', 'gris', 'negra']), ['n.webp', '6 correas', '2 negras + 1 gris']);
 });
+
+test('«Envío gratis» del checkout se puede leer: es lo único que lo dice comprando la banda', () => {
+  const [, px] = HTML.match(/\.co-prod-price \.pb-off\{[^}]*font-size:([\d.]+)px;/);
+  assert.ok(Number(px) >= 10, 'medía 7 px');
+  assert.match(HTML, /#checkout-overlay\.con-banda \.envio-free\{display:none!important;\}/);
+});

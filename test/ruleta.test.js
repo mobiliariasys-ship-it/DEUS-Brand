@@ -842,6 +842,17 @@ test('la página ofrece otro lanzamiento a quien giró y no usó su premio', () 
   for (const ev of ['ruleta-otro-ofrecido', 'ruleta-otro-checkout', 'ruleta-otro-giro', 'ruleta-otro-usar']) assert.ok(ev.length <= 24);
 });
 
+test('al ganar, el botón para usar el premio va justo bajo el precio: el código y el correo, debajo (27-dic-2026)', () => {
+  // En celulares chicos «Usar mi descuento» quedaba escondido después de girar, y 6 de cada 10 checkouts se abren desde ahí.
+  const pp = HTML.slice(HTML.indexOf('  function pantallaPremio() {'), HTML.indexOf('  // Bajo el premio: si ya participa'));
+  const orden = ['      medio +\n', 'id="rl-usar">\' + (verPr.tipo', "(abajo ? '<div class=\"rl-abajo-cod\">' + abajo + '</div>' + bloqueSorteo(e) : '')"].map(x => pp.indexOf(x));
+  assert.ok(orden.every((x, i) => x > 0 && (!i || x > orden[i - 1])), JSON.stringify(orden));
+  // Los tres tipos de premio dejan el código abajo; sin código (usado, vencido) el sorteo sigue antes del botón.
+  assert.strictEqual(pp.split('abajo = cod + enviado').length - 1, 3);
+  assert.ok(!/medio = [^;]*cod \+ enviado/.test(pp), 'quedó un código sobre el botón');
+  assert.ok(pp.includes("(abajo ? '' : bloqueSorteo(e)) +"));
+});
+
 test('un solo giro (27-dic-2026): no hay giro de regalo, la letra chica lo dice y el servidor no da otro', () => {
   // Del 23 al 27-dic hubo un giro de regalo tras el primero; el dueño: «deja solo un giro, no dos».
   assert.ok(HTML.includes('var OTRO_LANZAMIENTO = false;'));

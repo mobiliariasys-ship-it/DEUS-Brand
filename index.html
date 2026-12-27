@@ -1896,7 +1896,12 @@ body.sb-on .wa-float{bottom:82px;}
 .co-foto span{display:none;}
 .co-prod-name{font-size:.82rem;font-weight:700;color:#f1f2f3;}
 .co-prod-color{font-size:.82rem;letter-spacing:1px;text-transform:uppercase;color:#fff;font-weight:700;margin-top:3px;}
-.co-prod-price{margin-top:4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;}
+.co-prod-price{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;}
+/* «Envío gratis» junto al precio (27-dic-2026): medía 7 px y es lo único que lo dice en el checkout de la banda.
+   Con el premio de la ruleta (precio tachado + final) tiene que caber en la misma línea desde 360 px. */
+.co-prod-price .pb-off{margin-left:2px;padding:4px 7px;border-radius:6px;font-size:10px;letter-spacing:.3px;}
+.co-prod-price .rlc-tachado{margin-right:0;}
+@media(max-width:374px){.co-prod-price .pb-off{margin-left:0;padding:3px 5px;font-size:9.5px;letter-spacing:0;}}
 .co-price-old{font-size:.72rem;color:#778199;text-decoration:line-through;}
 .co-price-now{font-family:'Bebas Neue',sans-serif;font-size:1.1rem;color:#fff;line-height:1;}
 /* Precio "normal" tachado que acompaña al precio actual */
@@ -2965,6 +2970,9 @@ html.nvr-oro .rl-regalo{border-color:rgba(241,207,124,.65);background:rgba(226,1
 html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 .rl-no.rl-usar-ya{margin-top:8px;}
 .rl-reloj b{color:#f2f2f2;font-variant-numeric:tabular-nums;}
+.rl-card.gano .rl-precio{margin:6px 0 10px;}
+.rl-abajo-cod{margin-top:14px;}
+.rl-card.gano .rl-abajo-cod+.rl-sorteo{margin-bottom:0;}
 .rl-sub b{color:#f2f2f2;}
 .rl-ops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 4px;}
 .rl-op{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;border:1.5px dashed rgba(240,195,202,.55);background:rgba(240,195,202,.06);border-radius:12px;padding:10px 8px;}
@@ -3876,7 +3884,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       : '<div class="rl-ok"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7fc9a0" stroke-width="2.4" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Te lo enviamos a ' + aCorreo + '</div>' +
         '<div class="rl-fino" style="margin:-6px 0 10px">Úsalo comprando con ese mismo correo. Un código por compra.</div>';
     var cod = '<div class="rl-cod"><div><div class="k">Tu código</div><div class="v">' + esc(verCod) + '</div></div><button type="button" class="rl-copiar" id="rl-copiar">Copiar</button></div>';
-    var medio = '';
+    // «abajo»: el código y a qué correo llegó. Van bajo el botón (27-dic-2026): al usar el premio el código se pone
+    // solo, y en celulares chicos el botón quedaba escondido después de girar.
+    var medio = '', abajo = '';
     var vencido = venceMs && Date.now() > venceMs;
     // Vencido sin usar: el código dura 24 h desde que gira y después gira de
     // nuevo al tiro por otro (15-dic-2026, ver VIGENCIA_MS en services/ruleta.js).
@@ -3900,17 +3910,18 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     } else if (verPr.tipo === 'descuento') {
       var p = precio(), d = verPr.monto ? verPr.monto : Math.ceil(p * verPr.pct / 100);
       medio = (mejor ? '<p class="rl-texto rl-mejor">Te dejamos <b>el mejor</b> de tus dos premios. El otro era ' + esc(nombrePremio(peor.premio)) + '.</p>' : '') +
-        cod + enviado + '<div class="rl-precio"><s>' + clp(p) + '</s><b>' + clp(p - d) + '</b></div>' +
-        (!vencido && codigoAplicado() === verCod ? '<div class="rl-fino" style="margin:-4px 0 12px;color:#7fc9a0">Listo: ya ves este precio en toda la página.</div>' : '');
+        '<div class="rl-precio"><s>' + clp(p) + '</s><b>' + clp(p - d) + '</b></div>';
+      abajo = cod + enviado + (!vencido && codigoAplicado() === verCod ? '<div class="rl-fino" style="margin:-4px 0 12px;color:#7fc9a0">Listo: ya ves este precio en toda la página.</div>' : '');
     } else if (pr.tipo === 'correa') {
       var col = e.color === 'gris' ? 'gris' : 'negra';
       medio = '<p class="rl-texto">Tu DEUS Band llega con <b>3 correas</b>: las 2 de siempre + <b>1 de tela extra</b>, del color que elijas.</p>' +
         '<div class="rl-colk">Elige el color de tu correa de tela</div><div class="rl-cols">' +
         '<button type="button" class="rl-col' + (col === 'negra' ? ' on' : '') + '" data-color="negra"><img src="img/correa-nylon-negra.webp" alt=""><span>Negra<small>Tela high tech</small></span><i class="ck"></i></button>' +
-        '<button type="button" class="rl-col' + (col === 'gris' ? ' on' : '') + '" data-color="gris"><img src="img/correa-nylon-gris.webp" alt=""><span>Gris<small>Tela high tech</small></span><i class="ck"></i></button></div>' +
-        cod + enviado;
+        '<button type="button" class="rl-col' + (col === 'gris' ? ' on' : '') + '" data-color="gris"><img src="img/correa-nylon-gris.webp" alt=""><span>Gris<small>Tela high tech</small></span><i class="ck"></i></button></div>';
+      abajo = cod + enviado;
     } else {
-      medio = '<p class="rl-texto">Tus <b>tapones de oído DEUS</b> van de regalo en el mismo paquete que tu banda.</p>' + cod + enviado;
+      medio = '<p class="rl-texto">Tus <b>tapones de oído DEUS</b> van de regalo en el mismo paquete que tu banda.</p>';
+      abajo = cod + enviado;
     }
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' + rueda(giroFinal, indiceDe(ultimo.id)) +
       '<span class="rl-tag">' + (e.usado ? 'Ya usaste tu premio' : vencido ? (dos ? 'Tus premios vencieron' : 'Tu premio venció') : dos ? '¡Ganaste dos premios!' : tag) + '</span>' +
@@ -3919,7 +3930,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       (regalo ? '<div class="rl-regalo"><div class="t">🎁 Te regalamos <b>1 giro más</b></div><div class="s">Te sale un premio distinto y te quedas con el mejor de los dos.</div>' +
         '<button type="button" class="rl-btn" id="rl-regalo">Girar otra vez</button></div>' : '') +
       medio +
-      bloqueSorteo(e) +
+      (abajo ? '' : bloqueSorteo(e)) +
       (vencidoSinUsar ? '<button type="button" class="rl-btn" id="rl-otra">Girar de nuevo</button>' +
           '<div class="rl-reloj">Gratis: un código nuevo por 24 horas</div>'
         : (!e.usado && !e.codigo && e.email) ? '<button type="button" class="rl-btn" id="rl-ver">Ver mi código</button>' +
@@ -3929,7 +3940,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         : regalo ? '<button type="button" class="rl-no rl-usar-ya" id="rl-usar">' + (pr.tipo === 'descuento' ? 'O usar mi descuento ahora' : 'O usar mi premio ahora') + '</button>' +
           '<div class="rl-reloj">Tu premio vence en <b id="rl-reloj">--:--:--</b></div>'
         : '<button type="button" class="rl-btn" id="rl-usar">' + (verPr.tipo === 'descuento' ? 'Usar mi descuento' : 'Usar mi premio') + '</button>' +
-          '<div class="rl-reloj">Tu premio vence en <b id="rl-reloj">--:--:--</b></div>'));
+          '<div class="rl-reloj">Tu premio vence en <b id="rl-reloj">--:--:--</b></div>') +
+      (abajo ? '<div class="rl-abajo-cod">' + abajo + '</div>' + bloqueSorteo(e) : ''));
     card.classList.add('gano');
     ajustarLienzo();
     var copiar = card.querySelector('#rl-copiar');
