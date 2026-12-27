@@ -226,7 +226,8 @@ checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta
 
 Pedido del dueño del 27-dic-2026: «pedirle su reseña a cada comprador… pero solo cuando le llegue la banda a su casa,
 agradeciendo por su compra y con la opción de enviar una foto en el correo». `services/pedir-resena.js` manda UN correo por
-comprador, 3 días después de que Starken marca su envío como «Entregado» (hasta 21 días después). **Nunca por la fecha
+comprador, 2 días después de que Starken marca su envío como «Entregado» (hasta 21 días después; el dueño: «unos dos días
+después de que les llegue la banda, para que tengan tiempo de ponérsela y usarla un poco»). **Nunca por la fecha
 estimada**, y nunca si no se sabe de quién es el envío. Solo compras con banda, de 9:00 a 22:00, sin los que se dieron de baja,
 y parte con los despachados desde 10 días antes de publicarse: no le escribe a los compradores antiguos (si el dueño quiere
 pedírsela también a ellos, que lo diga él). El cliente la deja en `resena.html` (estrellas, foto, opinión y cómo sale su

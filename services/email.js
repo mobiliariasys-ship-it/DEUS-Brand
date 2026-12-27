@@ -593,7 +593,9 @@ function _probar(o = {}) {
 // ── Correo: nueva reseña para aprobar ──
 async function enviarResena(review) {
   const estrellas = '★'.repeat(Math.max(1, Math.min(5, Number(review.rating) || 5)));
-  const ig = (review.instagram || '').replace(/^@/, '');
+  // Lo que escribe la persona nunca entra como HTML.
+  const limpio = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const ig = limpio((review.instagram || '').replace(/^@/, ''));
   const fotos = Array.isArray(review.photos) ? review.photos : [];
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #eee">
@@ -603,11 +605,11 @@ async function enviarResena(review) {
       <div style="padding:24px;font-size:14px">
         <p style="font-size:20px;color:#e9c46a;margin:0 0 10px">${estrellas}</p>
         <table style="width:100%;border-collapse:collapse">
-          <tr><td style="padding:6px 0;color:#888">Nombre</td><td style="text-align:right"><b>${review.name || '—'}</b></td></tr>
+          <tr><td style="padding:6px 0;color:#888">Nombre</td><td style="text-align:right"><b>${limpio(review.name) || '—'}</b></td></tr>
           <tr><td style="padding:6px 0;color:#888">Instagram</td><td style="text-align:right"><b>${ig ? '@' + ig : '—'}</b></td></tr>
         </table>
         <h3 style="margin:20px 0 8px">Comentario</h3>
-        <p style="background:#f7f7f7;padding:14px;border-radius:8px;line-height:1.6">${(review.comment || '').replace(/</g, '&lt;')}</p>
+        <p style="background:#f7f7f7;padding:14px;border-radius:8px;line-height:1.6">${limpio(review.comment)}</p>
         <p style="color:#888;margin-top:16px">📷 Fotos adjuntas: <b>${fotos.length}</b></p>
         ${review.enPanel
           ? `<p style="margin-top:20px;padding-top:14px;border-top:2px solid #080808;font-size:13px;color:#555">✅ Compra verificada: la mandó desde el correo que le llega después de recibir su banda.</p>
@@ -985,7 +987,7 @@ function htmlPedirResena({ email, nombre, color, link }) {
       <img src="${SITIO}/img/correo-banda-${c}.jpg" alt="Tu DEUS Band" width="600" style="display:block;width:100%;height:auto;border:0">
       <div style="padding:26px 24px 24px;text-align:center;color:#222">
         <h1 style="font-size:25px;line-height:1.25;margin:0 0 10px;color:#111">¡Gracias por tu compra${n ? ', ' + n : ''}! 🖤</h1>
-        <p style="font-size:15.5px;color:#444;line-height:1.55;margin:0 0 16px">Tu DEUS Band ya está en tu casa.<br><b style="color:#111">¿Cómo te ha ido con ella?</b></p>
+        <p style="font-size:15.5px;color:#444;line-height:1.55;margin:0 0 16px">Ya llevas unos días con tu DEUS Band.<br><b style="color:#111">¿Cómo te ha ido con ella?</b></p>
         <div style="margin:0 0 4px;white-space:nowrap">${[1, 2, 3, 4, 5].map(estrella).join('')}</div>
         <p style="font-size:12.5px;color:#666;margin:0 0 20px">Toca las estrellas que le das</p>
         <a href="${link}" style="display:block;background:#111111;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;border-radius:12px;padding:17px 14px">📷 Enviar mi foto y mi opinión</a>

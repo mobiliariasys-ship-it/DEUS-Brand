@@ -4,8 +4,8 @@
 // correo»). Del 6 al 26-dic-2026, 115 de 163 compradores vieron las reseñas antes de comprar, y había 19.
 //
 // Cuándo sale: SOLO si Starken dice «Entregado» (services/envios-starken.js), nunca por la fecha estimada: a
-// quien todavía no le llega, este correo lo enoja. Sale 3 días después de que se vio entregado, para que ya la
-// haya usado, y a más tardar a los 21.
+// quien todavía no le llega, este correo lo enoja. Sale 2 días después de que se vio entregado (el dueño:
+// «unos dos días después… para que tengan tiempo de ponérsela y usarla un poco»), y a más tardar a los 21.
 //
 // Cuidados:
 //  - Parte desde el día en que se publicó: los que se despacharon mucho antes no reciben nada solo.
@@ -23,7 +23,7 @@ const { calza, datosPedido } = require('./aviso-seguimiento');
 const correo_ = require('./correo');
 
 const CLAVE = 'pedir-resena.json';
-const DIAS_DESPUES = 3;        // días desde que se vio entregado
+const DIAS_DESPUES = 2;        // días desde que se vio entregado
 const HASTA_DIAS = 21;         // después ya no se pide
 const DESPACHADOS_ANTES = 10;  // al partir, solo los que salieron hasta 10 días antes
 const PEDIDOS = 250;           // los últimos que se miran
@@ -67,7 +67,7 @@ function enviosDe(lista, filas) {
 
 /**
  * A quién pedírsela ahora.
- * @returns {{ enviar: Array<{pedido, fila}>, esperando: number }}  esperando: entregados que cumplen los 3 días luego
+ * @returns {{ enviar: Array<{pedido, fila}>, esperando: number }}  esperando: entregados que cumplen los días luego
  */
 function elegir({ pedidos, ventas, filas, hechos = {}, fallidos = {}, desde, bajas = [], ahora }) {
   const ultimos = (pedidos || []).slice(-PEDIDOS), pagos = pagados(ultimos, ventas), hoy = hoyChile(ahora);
@@ -183,7 +183,7 @@ function crear({ load, save, ahora = () => Date.now(), pedidos, ventas, filas, e
     async estado() {
       const s = await cargar(), l = Object.values(s.pedidos), r = await cuenta(s);
       return { desde: s.desde, enviados: s.enviados, ultimo: s.ultimo, respondieron: l.filter(x => x.resena).length, conFoto: l.filter(x => x.conFoto).length,
-        porMandar: r.enviar.length, entregadosHaceMenosDe3Dias: r.esperando, fallando: Object.keys(s.fallidos).length };
+        porMandar: r.enviar.length, recienEntregados: r.esperando, fallando: Object.keys(s.fallidos).length };
     }
   };
 }

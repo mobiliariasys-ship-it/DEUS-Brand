@@ -2275,7 +2275,7 @@
     var h=c.estadosAl ? Math.round((Date.now()-Date.parse(c.estadosAl))/3600000) : null;
     p.innerHTML='📨 <b>Correo que pide la reseña:</b> '+(c.enviados
       ? 'le llegó a '+c.enviados+(c.enviados===1?' comprador':' compradores')+' y '+(c.respondieron===1?'respondió 1':'respondieron '+c.respondieron)+(c.conFoto?' ('+c.conFoto+' con foto)':'')+'.'
-      : 'todavía no sale ninguno.')+' Sale solo, 3 días después de que Starken marca la banda como entregada.'+
+      : 'todavía no sale ninguno.')+' Sale solo, 2 días después de que Starken marca la banda como entregada.'+
       (h===null ? '' : h<72 ? ' Starken leído hace '+(h<1?'menos de una hora':h<48?h+(h===1?' hora':' horas'):Math.round(h/24)+' días')+'.'
         : '<br>⚠️ Lo último que se sabe de Starken es de hace '+Math.round(h/24)+' días. Abre starken.cl con tu cuenta en el Chrome del PC: se pone al día solo.');
   }

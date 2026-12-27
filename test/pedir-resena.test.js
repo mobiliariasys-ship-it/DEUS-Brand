@@ -37,20 +37,20 @@ async function armar({ pedidos, filas, desde = '2026-12-27', ahora = AHORA, envi
 }
 const clave = d => Object.fromEntries(new URLSearchParams(d.link.split('#')[1]));
 
-test('sale solo si Starken dice «Entregado», 3 días después, y nunca por la fecha estimada', async () => {
+test('sale solo si Starken dice «Entregado», 2 días después (para que alcance a usarla), y nunca por la fecha estimada', async () => {
   const casos = [['Origen', null], ['Tránsito', null], ['Reparto', null], ['Destino', null], ['Contacto/Término', null], ['Anulado', null], ['', null]];
   for (const [estado] of casos) {
     const { s, salieron } = await armar({ pedidos: [pedido(1)], filas: [envio(1, { estado, entregado: undefined })] });
     await s.revisar();
     assert.strictEqual(salieron.length, 0, estado || 'sin estado');
   }
-  // Entregado hoy, ayer o antes de ayer: todavía no.
-  for (const dia of ['2026-12-30', '2026-12-29', '2026-12-28']) {
+  // Entregado hoy o ayer: todavía no.
+  for (const dia of ['2026-12-30', '2026-12-29']) {
     const { s, salieron } = await armar({ pedidos: [pedido(1)], filas: [envio(1, { entregado: dia })] });
     assert.strictEqual((await s.revisar()).esperando, 1, dia);
     assert.strictEqual(salieron.length, 0, dia);
   }
-  const { s, salieron } = await armar({ pedidos: [pedido(1)], filas: [envio(1, { entregado: '2026-12-27' })] });
+  const { s, salieron } = await armar({ pedidos: [pedido(1)], filas: [envio(1, { entregado: '2026-12-28' })] });
   assert.strictEqual((await s.revisar()).enviados, 1);
   assert.deepStrictEqual([salieron[0].email, salieron[0].nombre, salieron[0].color], ['camila1@example.com', 'Camila', 'Negro']);
   // Uno solo, aunque revise mil veces.
@@ -206,7 +206,7 @@ test('el correo: agradece la compra, usa su nombre solo si lo sabe, muestra su b
   const link = 'https://deusbrand.cl/resena.html#p=PRB-1&k=' + 'a'.repeat(32) + '&n=Camila%20P.';
   const h = email.htmlPedirResena({ email: 'camila@example.com', nombre: 'Camila', color: 'Rosada', link });
   assert.match(h, /¡Gracias por tu compra, Camila! 🖤/);
-  assert.match(h, /Tu DEUS Band ya está en tu casa/);
+  assert.match(h, /Ya llevas unos días con tu DEUS Band/);
   assert.match(h, /img\/correo-banda-rosada\.jpg/);
   for (let i = 1; i <= 5; i++) assert.ok(h.includes(link + '&e=' + i + '"'), i + ' estrellas');
   assert.match(h, /📷 Enviar mi foto y mi opinión/);
