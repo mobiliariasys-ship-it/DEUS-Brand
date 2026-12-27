@@ -169,8 +169,7 @@ de aprendizaje de optimización para ventas en conjunto con los datos del dashbo
 aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, familia «tienda» en
 `services/ruleta-pruebas.js`, pero decide con VENTAS de bandas (una compra de solo correas no cuenta):
 **orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0), **usuarios** (dónde va
-«Únete a +1.000 usuarios»), **formulario** (cuántos datos pide el checkout: a = todos a la vista, con el mismo
-formulario de después de pagar, que eligió el dueño el 27-dic-2026: el nombre de cada dato arriba de su casilla y región
+«Únete a +1.000 usuarios»), **formulario** (cuántos datos pide el checkout: a = todos a la vista, con región
 y comuna en listas; b = solo
 nombre y teléfono; c = solo nombre y correo; las dos cortas caben en una pantalla. El dueño: «unos nombre y teléfono, otros
 nombre y correo, y que se mantenga la mejor»), **medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
@@ -178,7 +177,10 @@ los que empiezan a llenar sus datos). Las tres últimas arman el checkout y tien
 aprende» (pedido del dueño: «un sistema de aprendizaje de cuál sería el mejor checkout»): `mejorCheckout` junta lo
 que va ganando en cada parte y no nombra una con menos de 75% de seguridad. Si cambias los checkouts cortos, los dos
 botones de pago tienen que seguir viéndose sin bajar en un iPhone (664 px de alto), también con el premio de la ruleta
-aplicado. Cada dato dice para qué es: exigir el teléfono sin explicarlo hace abandonar a 14% (Baymard). Cada una demora de uno a dos meses. La de los medios va GUIADA (el dueño:
+aplicado. Las tres usan las mismas casillas, para que la prueba compare cuántos datos pedir y nada más: el
+nombre va adentro del rectángulo y, al escribir, sube chiquito dentro del mismo. El dueño (27-dic-2026) no quiere el
+nombre arriba ni títulos («saca lo de tus datos y dirección de envío, deja los rectángulos»). El teléfono y el correo
+dicen para qué son: exigir el teléfono sin explicarlo hace abandonar a 14% (Baymard). Cada una demora de uno a dos meses. La de los medios va GUIADA (el dueño:
 «que el sistema lo analice: cuál es el sistema de pago que menos problemas ofrece y ponerlo primero»; y el
 27-dic-2026, «primero o segundo según el que se ocupe más y tenga menos errores»): decidirla solo con ventas tomaría
 más de un año, así que cada día mira cuál se usa más y cuál termina pagado más veces (`comparar()` en

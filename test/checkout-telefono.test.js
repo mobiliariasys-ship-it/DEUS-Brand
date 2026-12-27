@@ -26,13 +26,13 @@ function checkout(valores = {}) {
     classList: { toggle: (c, si) => (si ? nodos[id].clases.add(c) : nodos[id].clases.delete(c)), add: c => nodos[id].clases.add(c), remove: c => nodos[id].clases.delete(c), contains: c => nodos[id].clases.has(c) },
     setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
     closest: () => null, before(n) { nodos[n.id] = n; n.remove = () => { delete nodos[n.id]; }; }, focus() { eventos.push('foco:' + id); }, scrollIntoView() { eventos.push('baja:' + (this.id || id)); } });
-  for (const id of ['co-fono', 'co-nombre', 'co-email', 'sh-region', 'sh-commune', 'sh-address', 'co-paso2', 'checkout-overlay']) nodos[id] = nodo(id, valores[id]);
+  for (const id of ['co-fono', 'co-nombre', 'co-email', 'sh-region', 'sh-commune', 'sh-address', 'co-rut', 'co-dir', 'checkout-overlay']) nodos[id] = nodo(id, valores[id]);
   const ctx = vm.createContext({ msg: { style: {} }, eventos,
     window: { deusEvento: e => eventos.push(e), deusTienda: { pagar: () => eventos.push('tienda') } },
     document: { getElementById: id => nodos[id] || null, createElement: () => Object.assign(nodo('nuevo'), { scrollIntoView() { eventos.push('baja:aviso'); } }) } });
   vm.runInContext('var selectedShipping = null; async function calcularEnvio() { eventos.push("cotiza"); selectedShipping = { price: 0 }; }\n' +
     HTML.match(/const TLD_IMPOSIBLES = \[[^\]]*\];/)[0] + '\n' +
-    ['normalizarEmail', 'tldImposible', 'telefonoUsable', 'correoUsable', 'campoContacto', 'contactoListo', 'avisoContacto', 'irAlContacto', 'formularioCorto', 'yaPusoDireccion', 'verLoYaEscrito', 'verTodosLosDatos', 'validarCheckout', 'direccionActual', 'direccionCompleta', 'asegurarEnvio', 'errorDeCorreo'].map(extraer).join('\n'), ctx);
+    ['marcarListas', 'normalizarEmail', 'tldImposible', 'telefonoUsable', 'correoUsable', 'campoContacto', 'contactoListo', 'avisoContacto', 'irAlContacto', 'formularioCorto', 'yaPusoDireccion', 'verLoYaEscrito', 'verTodosLosDatos', 'validarCheckout', 'direccionActual', 'direccionCompleta', 'asegurarEnvio', 'errorDeCorreo'].map(extraer).join('\n'), ctx);
   return { eventos, nodos, corre: js => vm.runInContext(js, ctx) };
 }
 
@@ -110,51 +110,52 @@ test('quien ya puso su dirección la ve siempre', () => {
   assert.match(HTML, /verLoYaEscrito\(\);\n\s+if \(d\.codigoPremio && !premioRuleta/);
 });
 
-test('en dos pasos: los datos primero y la dirección después; cada corto pide el nombre y una forma de contactarlo', () => {
-  const i = HTML.indexOf('<div class="co-paso" id="co-paso1">'), form = HTML.slice(i, HTML.indexOf('id="shipping-results"', i));
-  // Cada casilla con su nombre arriba, como el formulario de después de pagar (lo eligió el dueño, 27-dic-2026).
-  const casillas = [...form.matchAll(/<div class="co-c([^"]*)">\s*<label(?: class="co-largo")? for="([a-z-]+)">(.*?)<\/label>\s*<(input|select) class="shipping-input" id="([a-z-]+)"/g)].map(m => [m[5], m[1].trim(), m[3].replace(/<[^>]*>/g, '')]);
+test('solo las casillas, con el nombre adentro y sin títulos; cada corto pide el nombre y una forma de contactarlo', () => {
+  const i = HTML.indexOf('<div class="shipping-form">'), form = HTML.slice(i, HTML.indexOf('id="shipping-results"', i));
+  // El nombre va DESPUÉS de la casilla y se pinta adentro: al escribir sube, y no se pierde qué dato era (el dueño,
+  // 27-dic-2026: «no le pongas arriba nombre y apellido, ponelo adentro de los rectángulos»).
+  const casillas = [...form.matchAll(/<div class="co-c([^"]*)"(?: id="co-dir")?>\s*<(?:input|select) class="shipping-input" id="([a-z-]+)".*\n\s*<label for="([a-z-]+)">(.*?)<\/label>/g)].map(m => [m[2], m[1].trim(), m[4], m[2] === m[3]]);
   assert.deepStrictEqual(casillas, [
-    ['co-nombre', '', 'Nombre y apellido de quien recibe'], ['co-fono', 'co-tel', 'Teléfono, para coordinar la entrega'], ['co-email', 'co-mail', 'Correo, para mandarte tu N° de seguimiento'],
-    ['sh-region', 'co-medio', 'Región'], ['sh-commune', 'co-medio', 'Comuna'], ['sh-address', '', 'Calle, número y depto'], ['co-rut', '', 'RUT de quien recibe (opcional)']]);
-  for (const m of form.matchAll(/<label(?: class="co-largo")? for="([a-z-]+)"/g)) assert.ok(form.includes('id="' + m[1] + '"'), m[1]);
-  assert.match(form, /<b class="co-largo">¿Dónde recibes tu pedido\?<\/b><small class="co-largo">Puedes ponerlo ahora o después de pagar<\/small><b class="co-corto">Dirección de envío<\/b><small class="co-corto">Al terminar de pagar<\/small>/);
-  assert.match(form, /onclick="verTodosLosDatos\(\)">Ponerla ahora<\/button>\s*<\/div>\s*<div class="shipping-form co-largo">/);
-  // Para qué es cada dato: pedir el teléfono sin decirlo hace abandonar.
-  assert.match(form, /<small class="co-largo">Con esto ya puedes pagar<\/small><small class="co-corto co-tel">El teléfono es para coordinar tu envío<\/small><small class="co-si-correo">Al correo te llega tu N° de seguimiento<\/small>/);
-  // Qué se esconde: en el del teléfono, el correo; en el del correo, el teléfono; en los dos, los nombres de arriba.
+    ['co-nombre', '', 'Nombre y apellido', true], ['co-fono', 'co-tel', 'Teléfono, para coordinar tu envío', true], ['co-email', 'co-mail', 'Correo, para tu N° de seguimiento', true],
+    ['sh-region', 'co-medio co-largo', 'Región', true], ['sh-commune', 'co-medio co-largo', 'Comuna', true], ['sh-address', 'co-largo', 'Calle, número y depto', true], ['co-rut', 'co-largo co-rut', 'RUT (opcional)', true]]);
+  // Sin «placeholder» el nombre no sabría cuándo subir.
+  for (const id of ['co-nombre', 'co-fono', 'co-email', 'sh-address', 'co-rut']) assert.match(form, new RegExp('id="' + id + '"[^>]* placeholder="[^"]+"'), id);
+  assert.match(HTML, /\.co-c input\.shipping-input:focus\+label,\.co-c input\.shipping-input:not\(:placeholder-shown\)\+label,\.co-c select\.lleno\+label\{top:7px;/);
+  assert.ok(!/Tus datos|Dirección de envío|¿Dónde recibes/.test(form), 'los títulos los sacó el dueño');
+  // En los cortos, una línea dice cuándo se pide la dirección.
+  assert.match(form, /<div class="co-despues"><span>Tu dirección, después de pagar<\/span><button type="button" class="co-ahora" onclick="verTodosLosDatos\(\)">Ponerla ahora<\/button><\/div>/);
+  // Qué se esconde: en el del teléfono, el correo; en el del correo, el teléfono; en los dos, la dirección y el RUT.
   assert.match(HTML, /#checkout-overlay\.corto \.co-largo,#checkout-overlay\.corto:not\(\.con-correo\) \.co-mail,#checkout-overlay\.con-correo \.co-tel\{display:none!important;\}/);
-  assert.match(HTML, /#checkout-overlay:not\(\.con-correo\) \.co-si-correo\{display:none;\}/);
-  const c = checkout(); c.corre('formularioCorto(true)');
-  assert.strictEqual(c.nodos['co-nombre'].attrs.placeholder, 'Nombre y apellido', 'sin el nombre arriba, lo dice adentro');
-  c.corre('formularioCorto(false)');
-  assert.deepStrictEqual([c.nodos['co-nombre'].attrs.placeholder, c.nodos['co-fono'].attrs.placeholder], ['', '+56 9 1234 5678']);
+  // Lo apretado es para la banda, en las tres versiones: la prueba compara cuántos datos pedir y nada más.
+  assert.match(HTML, /overlay\.classList\.toggle\('con-banda', !checkoutTapones && !checkoutSoloCorreas\);/);
   assert.ok(!/required/.test(form));
   // El código no se pierde: queda detrás de «Tengo código» y, si ya hay uno aplicado, se ve.
   assert.match(HTML, /onclick="verCodigoCheckout\(\)">Tengo código<\/button>/);
-  assert.match(HTML, /#checkout-overlay\.corto\.con-codigo \.rlc,#checkout-overlay\.corto \.rlc\.ok\{display:block;\}/);
+  assert.match(HTML, /#checkout-overlay\.con-banda\.con-codigo \.rlc,#checkout-overlay\.con-banda \.rlc\.ok\{display:block;\}/);
 });
 
 test('región y comuna en listas: las comunas de su región, y lo que ya se sabía queda elegido', () => {
-  const lista = () => { const l = { tagName: 'SELECT', options: [{ value: '' }], v: '', disabled: false, add(o) { this.options.push(o); }, set length(n) { this.options = this.options.slice(0, n); }, set value(x) { this.v = this.options.some(o => o.value === x) ? x : ''; }, get value() { return this.v; } }; return l; };
-  const nodos = { 'sh-region': lista(), 'sh-commune': lista(), 'sh-address': { tagName: 'INPUT', value: '' } };
+  const lista = () => { const l = { tagName: 'SELECT', sube: false, classList: { toggle(c, si) { l.sube = c === 'lleno' && si; } }, options: [{ value: '' }], v: '', disabled: false, add(o) { this.options.push(o); }, set length(n) { this.options = this.options.slice(0, n); }, set value(x) { this.v = this.options.some(o => o.value === x) ? x : ''; }, get value() { return this.v; } }; return l; };
+  const nodos = { 'sh-region': lista(), 'sh-commune': lista(), 'sh-address': { tagName: 'INPUT', value: '' }, 'co-rut': { tagName: 'INPUT', value: '' }, 'checkout-overlay': { classList: { toggle(c, si) { this[c] = si; } } } };
   const ctx = vm.createContext({ document: { getElementById: id => nodos[id] || null }, Option: function (t, v) { this.value = v; }, Array, Object });
   const chile = HTML.slice(HTML.indexOf('const CHILE = {'), HTML.indexOf('};', HTML.indexOf('const CHILE = {')) + 2);
-  vm.runInContext(chile + HTML.match(/const norm = s => .*;/)[0] + ['ponerOpciones', 'pintarComunas', 'ponerCampo'].map(extraer).join('\n') + ";ponerOpciones(document.getElementById('sh-region'), Object.keys(CHILE)); pintarComunas();", ctx);
+  vm.runInContext(chile + HTML.match(/const norm = s => .*;/)[0] + ['ponerOpciones', 'pintarComunas', 'marcarListas', 'ponerCampo'].map(extraer).join('\n') + ";ponerOpciones(document.getElementById('sh-region'), Object.keys(CHILE)); pintarComunas();", ctx);
   const corre = js => vm.runInContext(js, ctx);
   assert.strictEqual(nodos['sh-region'].options.length, 17, '16 regiones y «Elige…»');
   assert.strictEqual(nodos['sh-commune'].disabled, true, 'sin región no hay comunas que elegir');
   // El borrador de antes se escribía a mano: sin tildes o en minúsculas igual calza.
   assert.deepStrictEqual([corre("ponerCampo('sh-region', 'metropolitana')"), corre("ponerCampo('sh-commune', 'nunoa ')"), corre("ponerCampo('sh-address', 'Calle 1')")], [true, true, true]);
   assert.deepStrictEqual([nodos['sh-region'].value, nodos['sh-commune'].value, nodos['sh-commune'].disabled, nodos['sh-commune'].options.length], ['Metropolitana', 'Ñuñoa', false, 53]);
+  assert.deepStrictEqual([nodos['sh-region'].sube, nodos['sh-commune'].sube], [true, true], 'con algo elegido, el nombre de la lista sube');
+  assert.strictEqual(nodos['checkout-overlay'].classList['con-rut'], true, 'con su calle puesta aparece el RUT, que es opcional');
   assert.strictEqual(corre("ponerCampo('sh-region', 'Maule')"), false, 'lo que ya eligió no se cambia');
   // Al cambiar de región, la comuna se elige de nuevo; una que no existe queda para elegir.
   nodos['sh-region'].value = 'Maule'; corre('pintarComunas()');
-  assert.strictEqual(nodos['sh-commune'].value, '');
+  assert.deepStrictEqual([nodos['sh-commune'].value, nodos['sh-commune'].sube], ['', false]);
   assert.strictEqual(corre("ponerCampo('sh-commune', 'Ñuñoa')"), false);
   // Las mismas regiones y comunas que revisa el servidor.
   assert.deepStrictEqual(JSON.parse(corre('JSON.stringify(CHILE)')), JSON.parse(JSON.stringify(require('../services/comunas-chile').CHILE)));
-  assert.match(HTML, /getElementById\('sh-commune'\)\.addEventListener\('change', \(\) => \{ if \(document\.getElementById\('sh-commune'\)\.value\) calcularEnvio\(\); \}\);/);
+  assert.match(HTML, /getElementById\('sh-commune'\)\.addEventListener\('change', \(\) => \{ marcarListas\(\); if \(document\.getElementById\('sh-commune'\)\.value\) calcularEnvio\(\); \}\);/);
 });
 
 test('la clave del pedido no llega a los píxeles ni a los registros', () => {

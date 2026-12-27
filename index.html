@@ -1802,73 +1802,73 @@ body.sb-on .wa-float{bottom:82px;}
    rescate verde; los botones de pago tienen sus propios colores). Se re-tintan aquí para que no queden más
    oscuros que la pizarra. */
 .checkout-modal .shipping-input{background:#1c2838;border-color:#2b3b4f;}
-/* Con todos los datos: el formulario de después de pagar (datos.js), con el nombre de cada casilla arriba. */
-#co-paso2{scroll-margin-top:16px;}
-.co-c{grid-column:1/-1;min-width:0;}
+/* Las casillas del checkout (el dueño, 27-dic-2026: «no le pongas arriba nombre y apellido, ponelo adentro de los
+   rectángulos, y saca lo de tus datos y dirección de envío»). El nombre va adentro y, al escribir, sube chiquito
+   dentro de la misma casilla: así no se pierde qué dato era. Las tres versiones usan las mismas, para que la
+   prueba compare cuántos datos pedir y nada más. */
+.co-c{position:relative;grid-column:1/-1;min-width:0;}
 .co-c.co-medio{grid-column:auto;}
-.co-c label{display:block;margin:0 0 6px;font-size:.82rem;line-height:1.35;color:#b9c6d4;}
-.co-c label span{color:#8fa2b6;}
-.co-c .shipping-input{width:100%;}
+.co-c .shipping-input{display:block;width:100%;height:52px;margin:0;padding:20px 14px 4px;border:1px solid #47607c;border-radius:12px;background-color:#16212d;color:#f3f8fc;font:400 16px 'DM Sans',sans-serif;}
+.co-c .shipping-input:focus{outline:2px solid #9fd0ef;outline-offset:0;border-color:transparent;}
+.co-c .shipping-input::placeholder{color:transparent;}
+.co-c .shipping-input:focus::placeholder{color:#7d90a4;}
+.co-c label{position:absolute;top:16px;left:15px;right:12px;overflow:hidden;font-size:.95rem;line-height:20px;color:#b9c6d4;white-space:nowrap;text-overflow:ellipsis;pointer-events:none;transition:top .12s ease,font-size .12s ease;}
+.co-c input.shipping-input:focus+label,.co-c input.shipping-input:not(:placeholder-shown)+label,.co-c select.lleno+label{top:7px;font-size:.7rem;line-height:14px;}
+.co-c .shipping-input:-webkit-autofill{-webkit-text-fill-color:#f3f8fc;box-shadow:0 0 0 60px #16212d inset;}
+/* El autocompletado del navegador muestra el dato antes de ponerlo: ahí también sube el nombre. Regla aparte, porque
+   un navegador que no la conozca botaría la de arriba completa. */
+.co-c input.shipping-input:-webkit-autofill+label{top:7px;font-size:.7rem;line-height:14px;}
+.co-c select.shipping-input{-webkit-appearance:none;appearance:none;padding-right:25px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23b9c6d4' stroke-width='1.8'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;text-overflow:ellipsis;cursor:pointer;}
+.co-c select.shipping-input:not(.lleno){color:transparent;}
+.co-c select.shipping-input option{background:#16212d;color:#f3f8fc;}
+.co-c select.shipping-input:disabled,.co-c select.shipping-input:disabled+label{opacity:.55;cursor:default;}
 .co-c .email-sug{margin-top:6px;}
+/* El RUT es opcional: aparece cuando empieza a escribir su calle. Así el primer botón de pago se ve de entrada. */
+#checkout-overlay:not(.con-rut) .co-rut{display:none;}
 /* La región un poco más ancha: «Metropolitana» tiene que caber entera. En los más angostos, una bajo la otra. */
-#checkout-overlay:not(.corto) .shipping-form{gap:12px 10px;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);}
-@media(max-width:374px){#checkout-overlay .co-c.co-medio{grid-column:1/-1;}}
-#checkout-overlay:not(.corto) .co-c .shipping-input{min-height:48px;padding:11px 14px;border-radius:12px;border-color:#3a4f66;background-color:#16212d;color:#f3f8fc;font-size:16px;}
-#checkout-overlay:not(.corto) .co-c .shipping-input:focus{outline:2px solid #9fd0ef;outline-offset:1px;border-color:transparent;}
-.co-c select.shipping-input{-webkit-appearance:none;appearance:none;padding-left:12px!important;padding-right:25px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23b9c6d4' stroke-width='1.8'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;text-overflow:ellipsis;cursor:pointer;}
-.co-c select.shipping-input:disabled{opacity:.55;cursor:default;}
+.checkout-modal .shipping-form{gap:10px;margin-bottom:10px;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);}
+@media(max-width:374px){.co-c.co-medio{grid-column:1/-1;}}
 /* Para pagar basta cómo contactarlo (avisoContacto): si falta, se marca el campo y el aviso va encima. */
 .checkout-modal .shipping-input.falta{border-color:#ff9d8c;box-shadow:0 0 0 1px #ff9d8c;}
 .co-falta{grid-column:1/-1;padding:10px 12px;border-radius:10px;background:rgba(255,157,140,.1);border:1px solid rgba(255,157,140,.4);color:#ffc9bf;font-size:.84rem;line-height:1.4;}
-/* El formulario corto (prueba «formulario» de la tienda): nombre y teléfono (b) o nombre y correo (c, con
-   .con-correo); lo demás se pide después de pagar. .co-largo se ve con todos los datos y .co-corto solo en el corto. */
-.co-paso{display:flex;align-items:center;gap:10px;margin:20px 0 12px;}
-.co-num{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:1px solid #9fb0c2;color:#e6edf4;font:700 .8rem 'DM Sans',sans-serif;}
-.co-paso-t{flex:1;min-width:0;line-height:1.3;}
-.co-paso-t b{display:block;font-size:1rem;font-weight:600;color:#f3f8fc;}
-.co-paso-t small{display:block;margin-top:1px;font-size:.82rem;color:#b9c6d4;}
-#checkout-overlay .co-corto{display:none;}
-#checkout-overlay.corto .co-corto{display:block;}
+/* Los cortos (prueba «formulario» de la tienda) piden nombre y teléfono (b) o nombre y correo (c, .con-correo);
+   lo demás se pide después de pagar, y lo dice .co-despues. .co-largo son las casillas que solo pide la a. */
 #checkout-overlay.corto .co-largo,#checkout-overlay.corto:not(.con-correo) .co-mail,#checkout-overlay.con-correo .co-tel{display:none!important;}
-#checkout-overlay:not(.con-correo) .co-si-correo{display:none;}
-#checkout-overlay.corto .shipping-input{min-height:44px;padding:9px 14px;border-color:#47607c;}
-.co-ahora{display:inline;padding:6px 0;border:0;background:none;color:#9fd0ef;font:600 .84rem 'DM Sans',sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-/* Todo en una pantalla: los dos datos y los dos botones de pago se ven sin bajar (iPhone, 664 px de alto). El
-   código queda detrás de un link, salvo que ya haya uno aplicado; el «envío gratis» y las cuotas ya van junto
-   al precio, arriba. */
-#checkout-overlay.corto .checkout-head{padding:16px 28px 10px;}
-#checkout-overlay.corto .checkout-title{font-size:1.5rem;}
-#checkout-overlay.corto .co-prod{margin-top:8px;}
-#checkout-overlay.corto .co-prod-name,#checkout-overlay.corto .co-prod-color{display:inline;}
-#checkout-overlay.corto .co-prod-color{margin-left:8px;font-size:.78rem;}
-#checkout-overlay.corto #co-qty-fila{margin-top:8px!important;gap:8px!important;}
-#checkout-overlay.corto .co-cod{display:block;margin-left:auto;padding:8px 0;white-space:nowrap;}
-#checkout-overlay.corto .rlc{display:none;margin:10px 0 0;}
-#checkout-overlay.corto.con-codigo .rlc,#checkout-overlay.corto .rlc.ok{display:block;}
+.co-ahora{display:inline;padding:6px 0;border:0;background:none;color:#9fd0ef;font:600 .84rem 'DM Sans',sans-serif;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.co-despues{display:none;align-items:center;justify-content:space-between;gap:10px;margin:-2px 0 0;font-size:.84rem;color:#b9c6d4;}
+#checkout-overlay.corto .co-despues{display:flex;}
+/* Comprando la banda, todo apretado para llegar antes a los botones de pago: en los cortos se ven los dos sin
+   bajar (iPhone, 664 px de alto). El código queda detrás de un link, salvo que ya haya uno aplicado; el «envío
+   gratis» y las cuotas ya van junto al precio, arriba. */
+.co-cod{display:none;}
+#checkout-overlay.con-banda .checkout-head{padding:16px 28px 10px;}
+#checkout-overlay.con-banda .checkout-title{font-size:1.5rem;}
+#checkout-overlay.con-banda .co-prod{margin-top:8px;}
+#checkout-overlay.con-banda .co-prod-name,#checkout-overlay.con-banda .co-prod-color{display:inline;}
+#checkout-overlay.con-banda .co-prod-color{margin-left:8px;font-size:.78rem;}
+#checkout-overlay.con-banda #co-qty-fila{margin-top:8px!important;gap:8px!important;}
+#checkout-overlay.con-banda .co-cod{display:block;margin-left:auto;padding:8px 0;}
+#checkout-overlay.con-banda .rlc{display:none;margin:10px 0 0;}
+#checkout-overlay.con-banda.con-codigo .rlc,#checkout-overlay.con-banda .rlc.ok{display:block;}
 /* Con el premio ya puesto (6 de cada 10 checkouts vienen de la ruleta), una línea: cuál es y «Quitar». */
-#checkout-overlay.corto .rlc.ok{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin-top:4px;}
-#checkout-overlay.corto .rlc.ok .rlc-msg{flex:1;min-width:0;margin:0;font-size:13px;}
-#checkout-overlay.corto .rlc.ok .rlc-fila{order:1;}
-#checkout-overlay.corto .rlc.ok #rlc-premio{order:2;flex:0 0 100%;}
-#checkout-overlay.corto .rlc-card{margin:4px 0 2px;padding:9px 12px;}
-#checkout-overlay.corto .rlc-card .rlc-tag{display:none;}
-#checkout-overlay.corto .rlc-card img{height:48px;}
-#checkout-overlay.corto .rlc-card .rlc-name{margin:0 0 6px;}
-#checkout-overlay.corto .rlc.ok .rlc-in,#checkout-overlay.corto .rlc.ok .rlc-rueda{display:none;}
-#checkout-overlay.corto .rlc.ok .rlc-btn{height:auto;padding:6px 0;border:0;color:#9fd0ef;font:600 .84rem 'DM Sans',sans-serif;letter-spacing:0;text-transform:none;text-decoration:underline;text-underline-offset:3px;}
-#checkout-overlay.corto .rlc-k,#checkout-overlay.corto.con-codigo .co-cod,#checkout-overlay.corto .checkout-head:has(.rlc.ok) .co-cod{display:none;}
-#checkout-overlay.corto .checkout-body{padding:12px 28px 24px;}
-#checkout-overlay.corto .envio-free{display:none!important;}
-#checkout-overlay.corto .co-paso{margin:0 0 8px;}
-#checkout-overlay.corto #co-paso2{margin:0;}
-#checkout-overlay.corto .co-num{width:24px;height:24px;}
-#checkout-overlay.corto .co-paso .co-ahora{white-space:nowrap;padding:8px 0;}
-#checkout-overlay.corto .shipping-form{gap:8px;margin-bottom:8px;}
-#checkout-overlay.corto .pe-bot{display:none;}
-#checkout-overlay.corto .pe-top{padding:10px 14px;}
-#checkout-overlay.corto .pay-buttons{gap:10px;margin-top:10px;}
-#checkout-overlay.corto .pago-elegido,#checkout-overlay.corto .total-row{margin-top:10px!important;}
-#checkout-overlay.corto .cta-row{margin-top:10px!important;}
+#checkout-overlay.con-banda .rlc.ok{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin-top:4px;}
+#checkout-overlay.con-banda .rlc.ok .rlc-msg{flex:1;min-width:0;margin:0;font-size:13px;}
+#checkout-overlay.con-banda .rlc.ok .rlc-fila{order:1;}
+#checkout-overlay.con-banda .rlc.ok #rlc-premio{order:2;flex:0 0 100%;}
+#checkout-overlay.con-banda .rlc-card{margin:4px 0 2px;padding:9px 12px;}
+#checkout-overlay.con-banda .rlc-card .rlc-tag{display:none;}
+#checkout-overlay.con-banda .rlc-card img{height:48px;}
+#checkout-overlay.con-banda .rlc-card .rlc-name{margin:0 0 6px;}
+#checkout-overlay.con-banda .rlc.ok .rlc-in,#checkout-overlay.con-banda .rlc.ok .rlc-rueda{display:none;}
+#checkout-overlay.con-banda .rlc.ok .rlc-btn{height:auto;padding:6px 0;border:0;color:#9fd0ef;font:600 .84rem 'DM Sans',sans-serif;letter-spacing:0;text-transform:none;text-decoration:underline;text-underline-offset:3px;}
+#checkout-overlay.con-banda .rlc-k,#checkout-overlay.con-banda.con-codigo .co-cod,#checkout-overlay.con-banda .checkout-head:has(.rlc.ok) .co-cod{display:none;}
+#checkout-overlay.con-banda .checkout-body{padding:12px 28px 24px;}
+#checkout-overlay.con-banda .envio-free{display:none!important;}
+#checkout-overlay.con-banda .pe-bot{display:none;}
+#checkout-overlay.con-banda .pe-top{padding:10px 14px;}
+#checkout-overlay.con-banda .pay-buttons{gap:10px;margin-top:10px;}
+#checkout-overlay.con-banda .pago-elegido,#checkout-overlay.con-banda .total-row{margin-top:8px!important;}
+#checkout-overlay.con-banda .cta-row{margin-top:10px!important;}
 /* Prueba «cierre» de la tienda (PRUEBAS_T): la garantía, sobre los botones de pago. */
 .tp-cierre{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(150,180,215,.2);font-size:.82rem;line-height:1.4;color:#cfdae6;}
 .tp-cierre b{color:#f3f8fc;}
@@ -5086,7 +5086,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
               <button class="cart-qty-btn" id="co-qty-minus" onclick="cambiarCantidadCheckout(-1)">−</button>
               <span style="width:32px;text-align:center;font-size:.95rem;font-weight:600;" id="co-qty-display">1</span>
               <button class="cart-qty-btn" id="co-qty-plus" onclick="cambiarCantidadCheckout(1)">+</button>
-              <button type="button" class="co-ahora co-corto co-cod" onclick="verCodigoCheckout()">Tengo código</button>
+              <button type="button" class="co-ahora co-cod" onclick="verCodigoCheckout()">Tengo código</button>
             </div>
             <!-- Selector de color POR UNIDAD. Antes, llevar 2 bandas obligaba a
                  que las dos fueran del mismo color: quien quería una negra y
@@ -5164,54 +5164,40 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
                  el número puedo pedirle los datos después»). Nombre y número van primero, y son los dos que
                  pide el checkout corto («mejor el nombre y el número»). Lo que falte se pide después de
                  pagar (success.html). -->
-            <!-- En dos pasos (pedido del dueño: «que quede mejor redactado y planteado lo de los datos»): con
-                 los del 1 ya se paga; la dirección, ahora o al terminar. Con todos los datos (versión a), cada
-                 casilla lleva su nombre arriba y dice para qué es, y la región y la comuna se eligen de una
-                 lista: el mismo formulario de después de pagar (datos.js), que el dueño eligió para esta
-                 (27-dic-2026: «en el de todos los datos podríamos poner un sistema así»). La b pide nombre y
-                 teléfono y la c nombre y correo (.con-correo), sin nombres arriba para que todo quepa en una
-                 pantalla; en las dos, el 2 es solo una línea. Pedir el teléfono sin decir para qué hace
-                 abandonar a 14% (Baymard). -->
-            <div class="co-paso" id="co-paso1">
-              <span class="co-num" aria-hidden="true">1</span>
-              <div class="co-paso-t"><b>Tus datos</b><small class="co-largo">Con esto ya puedes pagar</small><small class="co-corto co-tel">El teléfono es para coordinar tu envío</small><small class="co-si-correo">Al correo te llega tu N° de seguimiento</small></div>
-            </div>
+            <!-- Solo las casillas, con el nombre adentro y sin títulos (el dueño, 27-dic-2026: «saca lo de tus
+                 datos y dirección de envío, deja los rectángulos; toma tus decisiones de optimización»). El
+                 teléfono y el correo dicen para qué son: pedir el teléfono sin explicarlo hace abandonar a 14%
+                 (Baymard). La versión a los pide todos, con región y comuna en listas; la b, nombre y teléfono;
+                 la c, nombre y correo (.con-correo). -->
             <div class="shipping-form">
               <div class="co-c">
-                <label class="co-largo" for="co-nombre">Nombre y apellido de quien recibe</label>
-                <input class="shipping-input" id="co-nombre" autocomplete="name" autocapitalize="words" enterkeyhint="next" aria-label="Nombre y apellido de quien recibe" placeholder="Nombre y apellido" oninput="window.deusEvento && window.deusEvento('co:2datos')" />
+                <input class="shipping-input" id="co-nombre" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder=" " oninput="window.deusEvento && window.deusEvento('co:2datos')" />
+                <label for="co-nombre">Nombre y apellido</label>
               </div>
               <div class="co-c co-tel">
-                <label class="co-largo" for="co-fono">Teléfono, para coordinar la entrega</label>
-                <input class="shipping-input" id="co-fono" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" aria-label="Teléfono, para coordinar la entrega" placeholder="Teléfono (ej: +56 9 1234 5678)" oninput="window.deusEvento && window.deusEvento('co:2datos')" />
+                <input class="shipping-input" id="co-fono" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" placeholder="+56 9 1234 5678" oninput="window.deusEvento && window.deusEvento('co:2datos')" />
+                <label for="co-fono">Teléfono, para coordinar tu envío</label>
               </div>
               <div class="co-c co-mail">
-                <label class="co-largo" for="co-email">Correo, para mandarte tu N° de seguimiento</label>
-                <input class="shipping-input" id="co-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="Correo, para mandarte tu N° de seguimiento" placeholder="Correo electrónico" oninput="revisarEmail();window.deusEvento && event.isTrusted && window.deusEvento('co:2datos')" onblur="revisarEmail()" />
+                <input class="shipping-input" id="co-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" placeholder="nombre@correo.cl" oninput="revisarEmail();window.deusEvento && event.isTrusted && window.deusEvento('co:2datos')" onblur="revisarEmail()" />
+                <label for="co-email">Correo, para tu N° de seguimiento</label>
                 <div class="email-sug" id="email-sug" style="display:none"></div>
               </div>
-            </div>
-            <div class="co-paso" id="co-paso2">
-              <span class="co-num" aria-hidden="true">2</span>
-              <div class="co-paso-t"><b class="co-largo">¿Dónde recibes tu pedido?</b><small class="co-largo">Puedes ponerlo ahora o después de pagar</small><b class="co-corto">Dirección de envío</b><small class="co-corto">Al terminar de pagar</small></div>
-              <button type="button" class="co-ahora co-corto" onclick="verTodosLosDatos()">Ponerla ahora</button>
-            </div>
-            <div class="shipping-form co-largo">
-              <div class="co-c co-medio">
+              <div class="co-c co-medio co-largo" id="co-dir">
+                <select class="shipping-input" id="sh-region" autocomplete="address-level1"><option value="">Elige tu región</option></select>
                 <label for="sh-region">Región</label>
-                <select class="shipping-input" id="sh-region" autocomplete="address-level1"><option value="">Elige…</option></select>
               </div>
-              <div class="co-c co-medio">
+              <div class="co-c co-medio co-largo">
+                <select class="shipping-input" id="sh-commune" autocomplete="address-level2" disabled><option value="">Elige tu comuna</option></select>
                 <label for="sh-commune">Comuna</label>
-                <select class="shipping-input" id="sh-commune" autocomplete="address-level2" disabled><option value="">Elige…</option></select>
               </div>
-              <div class="co-c">
+              <div class="co-c co-largo">
+                <input class="shipping-input" id="sh-address" autocomplete="street-address" enterkeyhint="next" placeholder="Los Aromos 1234, depto 56" />
                 <label for="sh-address">Calle, número y depto</label>
-                <input class="shipping-input" id="sh-address" autocomplete="street-address" enterkeyhint="next" placeholder="Ej: Los Aromos 1234, depto 56" />
               </div>
-              <div class="co-c">
-                <label for="co-rut">RUT de quien recibe <span>(opcional)</span></label>
-                <input class="shipping-input" id="co-rut" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" />
+              <div class="co-c co-largo co-rut">
+                <input class="shipping-input" id="co-rut" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="12.345.678-9" />
+                <label for="co-rut">RUT (opcional)</label>
               </div>
               <!-- Sin botón de calcular: el envío es gratis, así que pedirle al
                    cliente que "calcule" solo sembraba la duda de si se cobra.
@@ -5219,6 +5205,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
                    asegurarEnvio() lo cotiza igual al apretar pagar si algo
                    falló, para que nadie quede sin poder pagar. -->
             </div>
+            <!-- En los cortos: que nadie se quede pensando por qué no le piden la dirección. -->
+            <div class="co-despues"><span>Tu dirección, después de pagar</span><button type="button" class="co-ahora" onclick="verTodosLosDatos()">Ponerla ahora</button></div>
 
             <div id="shipping-results"></div>
 
@@ -5262,7 +5250,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
               </button>
               <button type="button" class="btn-pay" id="wp-btn" onclick="iniciarPagoFlow()">
                 <span class="pay-logo"><img src="img/img-40abd3c4.webp" alt="Webpay" class="l-wp" loading="lazy" decoding="async"></span>
-                <span class="pay-txt"><span class="pay-tit">Pagar con Webpay</span><small class="pay-sub">Débito, crédito o prepago<span class="co-largo"> · 3 cuotas</span></small></span>
+                <span class="pay-txt"><span class="pay-tit">Pagar con Webpay</span><small class="pay-sub">Débito, crédito o prepago</small></span>
                 <svg class="pay-chev" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5l6 6-6 6"/></svg>
               </button>
               </div>
@@ -5396,23 +5384,31 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           ponerOpciones(comuna, CHILE[region] || []);
           comuna.value = '';
           comuna.disabled = !region;
+          marcarListas();
+        }
+        // El nombre de la lista sube cuando ya hay algo elegido (en las demás casillas lo hace el CSS), y el RUT
+        // aparece cuando ya hay calle.
+        function marcarListas() {
+          ['sh-region', 'sh-commune'].forEach(id => { const e = document.getElementById(id); e.classList.toggle('lleno', !!e.value); });
+          document.getElementById('checkout-overlay').classList.toggle('con-rut', ['sh-address', 'co-rut'].some(id => document.getElementById(id).value.trim()));
         }
         // Pone un dato que ya se sabía (el borrador, o lo que escribió en Instagram) si la casilla está vacía. En una
         // lista busca la opción sin fijarse en tildes ni mayúsculas; si no está, queda para elegir.
         function ponerCampo(id, valor) {
           const e = document.getElementById(id);
           if (!e || e.value || typeof valor !== 'string' || !valor.trim()) return false;
-          if (e.tagName !== 'SELECT') { e.value = valor; return true; }
+          if (e.tagName !== 'SELECT') { e.value = valor; marcarListas(); return true; }
           const o = Array.from(e.options).find(x => x.value && norm(x.value) === norm(valor.trim()));
           if (!o) return false;
           e.value = o.value;
-          if (id === 'sh-region') pintarComunas();
+          if (id === 'sh-region') pintarComunas(); else marcarListas();
           return true;
         }
         ponerOpciones(document.getElementById('sh-region'), Object.keys(CHILE));
         document.getElementById('sh-region').addEventListener('change', pintarComunas);
+        document.getElementById('sh-address').addEventListener('input', marcarListas);
         // Al elegir la comuna se cotiza solo: con la región ya elegida, es lo único que faltaba.
-        document.getElementById('sh-commune').addEventListener('change', () => { if (document.getElementById('sh-commune').value) calcularEnvio(); });
+        document.getElementById('sh-commune').addEventListener('change', () => { marcarListas(); if (document.getElementById('sh-commune').value) calcularEnvio(); });
 
         // Respaldo: si el cliente escribe la dirección después de elegir comuna
         // y aún no se calculó el envío, lo calculamos igual al salir del campo
@@ -5790,6 +5786,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           const overlay = document.getElementById('checkout-overlay');
           overlay.classList.toggle('tapones', checkoutTapones);
           overlay.classList.toggle('solo-correas', checkoutSoloCorreas);
+          overlay.classList.toggle('con-banda', !checkoutTapones && !checkoutSoloCorreas);
           const nameEl = document.querySelector('#checkout-overlay .co-prod-name');
           const imgEl = document.getElementById('co-prod-img');
           if (nameEl) nameEl.textContent = checkoutTapones ? 'Tapones de oído DEUS' : (checkoutSoloCorreas ? 'Correas DEUS' : 'DEUS Band');
@@ -6485,7 +6482,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             + (pr.pctExtra ? ' + ' + Number(pr.pctExtra) + '% OFF' : '') + (pr.mejoradoDe ? ' (mejorado)' : '');
           const par = parDeLaRuleta();
           msg.className = 'rlc-msg bien';
-          msg.innerHTML = ok + '<span>Premio de la ruleta<span class="co-largo"> aplicado</span>: <b></b>' + (par && par.some(x => x.codigo.toUpperCase() === cod) ? ' · el mejor de tus 2 premios' : '') + '</span>';
+          msg.innerHTML = ok + '<span>Premio de la ruleta: <b></b>' + (par && par.some(x => x.codigo.toUpperCase() === cod) ? ' · el mejor de tus 2 premios' : '') + '</span>';
           msg.querySelector('b').textContent = nombre;
           if (pr.tipo === 'correa') {
             const col = premioRuleta.color === 'gris' ? 'gris' : 'negra';
@@ -7169,9 +7166,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           ov.classList.toggle('con-correo', !!(si && conCorreo));
           ov.classList.toggle('con-codigo', false);
           ['co-fono', 'co-email'].forEach(id => document.getElementById(id).setAttribute('enterkeyhint', si ? 'done' : 'next'));
-          // Dentro de la casilla: en los cortos dice qué va; con el nombre arriba, solo un ejemplo.
-          const dentro = { 'co-nombre': ['Nombre y apellido', ''], 'co-fono': ['Teléfono (ej: +56 9 1234 5678)', '+56 9 1234 5678'], 'co-email': ['Correo electrónico', ''] };
-          Object.keys(dentro).forEach(id => document.getElementById(id).setAttribute('placeholder', dentro[id][si ? 0 : 1]));
+          marcarListas();
         }
         // Quien ya puso su dirección la ve siempre: nada de lo que escribió se le esconde.
         function yaPusoDireccion() {
@@ -7191,7 +7186,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         function verTodosLosDatos() {
           formularioCorto(false);
           // Sin enfocar la región: en el iPhone abriría su lista encima de todo.
-          document.getElementById('co-paso2').scrollIntoView({ block: 'start', behavior: 'smooth' });
+          document.getElementById('co-dir').scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
 
         // Revisa que haya cómo contactarlo antes de pagar.

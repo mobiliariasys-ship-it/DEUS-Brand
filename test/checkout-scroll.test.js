@@ -19,8 +19,8 @@ test('el checkout no le pasa el scroll a la página de atrás', () => {
 });
 
 test('región y comuna son listas del teléfono: nada propio que quede flotando sobre el formulario', () => {
-  assert.match(HTML, /<select class="shipping-input" id="sh-region" autocomplete="address-level1"><option value="">Elige…<\/option><\/select>/);
-  assert.match(HTML, /<select class="shipping-input" id="sh-commune" autocomplete="address-level2" disabled><option value="">Elige…<\/option><\/select>/);
+  assert.match(HTML, /<select class="shipping-input" id="sh-region" autocomplete="address-level1"><option value="">Elige tu región<\/option><\/select>/);
+  assert.match(HTML, /<select class="shipping-input" id="sh-commune" autocomplete="address-level2" disabled><option value="">Elige tu comuna<\/option><\/select>/);
   assert.ok(!/ac-list|ac-wrap|filterRegion|filterComuna/.test(HTML), 'el buscador escrito a mano ya no está');
 });
 test('en el celular, tocar el borde oscuro no cierra el checkout (en el PC sí)', () => {
