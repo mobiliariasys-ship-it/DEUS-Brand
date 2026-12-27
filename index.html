@@ -3062,6 +3062,11 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 .rl-ya{display:block;width:100%;margin-top:9px;padding:12px 14px;border-radius:12px;border:1px solid rgba(226,183,102,.7);background:rgba(226,183,102,.08);color:#f3dcae;font:600 .92rem 'DM Sans',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 .rl-ya b{color:#ffe3a1;font-weight:700;}
 .rl-ya:disabled{opacity:.6;cursor:default;}
+/* Terminó de girar y lo llevamos a la compra (prueba «lleva», pedido del dueño, 27-dic-2026): el botón se va llenando. */
+.rl-llena{position:relative;overflow:hidden;}
+.rl-llena::before{content:'';position:absolute;inset:0;background:rgba(124,200,240,.38);transform:scaleX(0);transform-origin:left;animation:rlLlena var(--ms,3500ms) linear forwards;}
+.rl-llena>span{position:relative;}
+@keyframes rlLlena{to{transform:scaleX(1);}}
 .rl-reloj b{color:#f2f2f2;font-variant-numeric:tabular-nums;}
 .rl-card.gano .rl-precio{margin:6px 0 10px;}
 .rl-abajo-cod{margin-top:14px;}
@@ -3945,7 +3950,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       tiroPrueba();
       guardar({ estado: 'gano', premio: d.premio, boleto: d.boleto, hasta: d.hasta, cerro: Date.now() });
       finalFuerte(indiceDe(d.premio.id));
-      setTimeout(function () { if (capa) pantallaGuardar(); }, quieto ? 300 : 1300); // si la cerró antes, no se abre de nuevo
+      setTimeout(function () { if (capa) pantallaGuardar(true); }, quieto ? 300 : 1300); // si la cerró antes, no se abre de nuevo
     }, function () {
       if (!capa) return;
       pantallaInicio(false, true, true);
@@ -3960,11 +3965,12 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     setTimeout(function () { if (capa && document.getElementById('rl-btn') === btn && !btn.disabled) girarPrimero(); }, ms);
   }
   // Ya sabe lo que ganó: con su correo le llega el código. No abre el teclado sola: que alcance a ver el premio.
-  function pantallaGuardar() {
+  function pantallaGuardar(recien) {
     gajoApagado = -1;
     var e = leer(), pr = e.premio;
     // Prueba «usar»: en la b, además de guardarlo, puede ir directo a comprar con el precio ya rebajado.
-    var ya = entrarPrueba('usar') === 'b';
+    // A quien se le abre sola la compra («lleva») le sale siempre: es el botón que se llena, y no entra a esa prueba.
+    var sola = recien === true && lleva(), ya = sola || lleva(true) || entrarPrueba('usar') === 'b';
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' + rueda(rotFinal != null ? rotFinal : destino(pr.id), indiceDe(pr.id)) +
       '<span class="rl-tag">¡Ganaste!</span>' +
       '<div class="rl-premio">' + esc(nombrePremio(pr)) + '</div><div class="rl-envio">' + (pr.tipo === 'tapones' ? 'de regalo + envío gratis' : '+ envío gratis') + '</div>' +
@@ -3979,12 +3985,13 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     card.classList.add('gano', 'guardar');
     ajustarLienzo();
     card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
-    if (ya) card.querySelector('#rl-ya').addEventListener('click', usarAhora);
+    if (ya) card.querySelector('#rl-ya').addEventListener('click', function () { usarAhora(false); });
+    if (sola) llevarSolo(card, card.querySelector('#rl-ya'), function () { usarAhora(true); });
     card.querySelector('#rl-form').addEventListener('submit', function (ev) { ev.preventDefault(); intentarGiro(); });
   }
   // «Usarlo ahora» (idea 2 aprobada por el dueño, 27-dic-2026): cambia su boleto por un código y abre la compra con el
   // descuento puesto, sin pedirle el correo antes. Sigue en «gano»: si no compra, la pestaña le recuerda su premio.
-  function usarAhora() {
+  function usarAhora(sola) {
     var btn = document.getElementById('rl-ya'), err = document.getElementById('rl-err'), antes = btn.innerHTML, e = leer();
     if (btn.disabled) return;
     btn.disabled = true; btn.textContent = 'Aplicando tu premio…'; err.textContent = '';
@@ -3992,7 +3999,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.codigo) { var x = new Error(d.error || 'error'); x.nuestro = !!d.error; x.tipo = d.tipo; throw x; } return d; }); })
       .then(function (d) {
         var x = leer(); x.codigo = d.codigo; guardar(x);
-        evento('ruleta-usar'); evento('ruleta-usar-ya');
+        if (sola) evento('ruleta-lleva'); else { evento('ruleta-usar'); evento('ruleta-usar-ya'); }
         if (typeof ponerPremioGanado === 'function') ponerPremioGanado(d);
         alCheckout(x, d.codigo, d.color);
       }).catch(function (x) {
@@ -4004,6 +4011,29 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         btn.disabled = false; btn.innerHTML = antes;
         err.textContent = x && x.nuestro ? x.message : 'No pudimos aplicarlo. Revisa tu conexión e intenta de nuevo.';
       });
+  }
+  // ── Terminó de girar: la compra se abre sola con su premio puesto ──
+  // Pedido del dueño (27-dic-2026: «que los lleve al checkout cuando terminen de girar la ruleta… el 50% de las veces,
+  // para testear»). En 7 días 449 dejaron su correo en la ruleta y 145 usaron su premio. Ve lo que ganó 3,5 s mientras el
+  // botón se llena; si toca, escribe o desliza algo, se detiene y decide la persona. Es la prueba «lleva» de la tienda.
+  var LLEVA_MS = 3500;
+  function lleva(mirar) { try { return !!(window.deusTienda && window.deusTienda.lleva && window.deusTienda.lleva(mirar)); } catch (x) { return false; } }
+  function llevarSolo(card, btn, ir) {
+    var antes = btn.innerHTML, falta = LLEVA_MS, ultimo = Date.now(), vivo = true;
+    btn.style.setProperty('--ms', LLEVA_MS + 'ms');
+    btn.innerHTML = '<span>Abriendo tu compra…</span>'; btn.classList.add('rl-llena');
+    var gestos = ['pointerdown', 'keydown', 'focusin', 'wheel', 'touchmove'];
+    function parar() {
+      if (!vivo) return; vivo = false; clearInterval(t);
+      gestos.forEach(function (g) { card.removeEventListener(g, parar, true); });
+      btn.classList.remove('rl-llena'); btn.innerHTML = antes;
+    }
+    gestos.forEach(function (g) { card.addEventListener(g, parar, true); });
+    var t = setInterval(function () {
+      var ahora = Date.now(); if (document.visibilityState === 'visible') falta -= Math.min(400, ahora - ultimo); ultimo = ahora; // en otra pestaña, espera
+      if (!capa || !document.contains(btn)) return parar();
+      if (falta <= 0) { parar(); ir(); }
+    }, 100);
   }
   // Lo que queda anotado cuando un premio pasa a ser de un correo, lo deje en la ruleta o en la compra.
   function anotarCorreo(d, correo) {
@@ -4118,7 +4148,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         return;
       }
       finalFuerte(indiceDe(d.premio.id));
-      setTimeout(function () { pantallaPremio(); }, quieto ? 300 : 1300);
+      setTimeout(function () { pantallaPremio(true); }, quieto ? 300 : 1300);
     }, function (e) {
       // El premio que había ganado ya no sirve (venció): gira de nuevo.
       if (guardando && e && e.tipo === 'boleto') {
@@ -4150,7 +4180,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     return (p.monto ? p.monto : Math.ceil(pb * (p.pct || 0) / 100)) + (p.pctExtra ? Math.ceil(pb * p.pctExtra / 100) : 0);
   }
   var regaloVisto = null;   // el código al que ya se le contó «giro de regalo ofrecido»
-  function pantallaPremio() {
+  function pantallaPremio(recien) {
     gajoApagado = -1;
     var e = leer(); if (!e.premio) return pantallaInicio();
     var pr = e.premio, venceMs = Date.parse(e.vence);
@@ -4257,6 +4287,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     if (anotar) anotar.addEventListener('click', function () { participarSorteo(anotar); });
     var usar = card.querySelector('#rl-usar');
     if (usar) usar.addEventListener('click', function () { usarPremio(mejor ? { codigo: mejor.codigo, color: mejor.color, segundo: !!mejor.segundo } : undefined); });
+    if (recien === true && usar && !dos && e.codigo && !e.usado && !vencido && lleva()) llevarSolo(card, usar, function () { evento('ruleta-lleva'); alCheckout(e, e.codigo, e.color); });
     var deRegalo = card.querySelector('#rl-regalo');
     if (deRegalo) {
       if (regaloVisto !== e.codigo) { regaloVisto = e.codigo; evento('ruleta-otro-ofrecido'); evento('ruleta-otro-tras-giro'); }
@@ -4648,8 +4679,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     clearTimeout(timerQuieto);
     timerQuieto = setTimeout(pintarAbajo, QUIETO_MS + 30);
   }, { passive: true, capture: true });
+  // Con un código aplicado no sale, salvo que todavía no haya dejado su correo: ahí le ofrece guardarlo.
   function abajoCerrada() {
-    try { return Date.now() - Number(localStorage.getItem(CLAVE_ABAJO_X) || 0) < ABAJO_PAUSA_MS || !!localStorage.getItem('deus-ruleta-aplicado'); }
+    try { return Date.now() - Number(localStorage.getItem(CLAVE_ABAJO_X) || 0) < ABAJO_PAUSA_MS || (!!localStorage.getItem('deus-ruleta-aplicado') && !porGuardar()); }
     catch (x) { return true; }
   }
   function armarAbajo() {
@@ -10627,6 +10659,8 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //    banda con su precio rebajado (pantallaBanda). Entra al tocarlo: hasta ahí las dos son iguales.
 //  - vuelve (te1): quien abrió la compra, no compró y vuelve. b = abajo le sale «Tu DEUS Band negra te espera»
 //    con «Seguir» (porEsperar, en la ruleta). Entra cuando le tocaría verlo; el paso es abrir la compra de nuevo.
+//  - lleva (tl1): terminó de girar la ruleta. b = la compra se le abre sola con el premio puesto; a = se queda en su
+//    premio y decide (como estaba). Entra al terminar de girar.
 //  - triple (ts3): desde el 1-ene-2027 a las 00:00 de Chile, el premio del sorteo es 3 para clientes. b = se lo dice
 //    bajo la compra, al ganar en la ruleta y arriba en el checkout; a = no se lo dice (el premio vale igual para
 //    todos). Entra al llegar a cualquiera de esos tres lugares.
@@ -10634,10 +10668,10 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
 // llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
-// /?tienda=orden:b,usuarios:b,formulario:b,medios:a,cierre:b,premio:b,vuelve:b,triple:b (formulario también tiene la c)
+// /?tienda=orden:b,usuarios:b,formulario:b,medios:a,cierre:b,premio:b,vuelve:b,triple:b,lleva:b (formulario también tiene la c)
 (function () {
   var CLAVE = 'deus-tienda-prueba';
-  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'b', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, premio: { p: 'tg1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] } };
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'b', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, premio: { p: 'tg1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] }, lleva: { p: 'tl1', v: ['a', 'b'] } };
   var conf = null, ver = null, lista = false, banda = true;
   try {
     var q = new URLSearchParams(location.search).get('tienda');
@@ -10773,10 +10807,12 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     premio: function () { try { var v = version('premio') || 'a'; entrar('premio'); return v; } catch (e) { return 'a'; } },
     // Abrió la compra otro día (o hace un rato), no compró y volvió: 'b' = le sale «Tu DEUS Band negra te espera».
     vuelve: function () { try { var v = version('vuelve'); if (v) entrar('vuelve'); return v; } catch (e) { return null; } },
+    // Terminó de girar: ¿se le abre sola la compra? Con `mirar`, sin entrar a la prueba.
+    lleva: function (mirar) { try { var v = version('lleva'); if (v && !mirar) entrar('lleva'); return v === 'b'; } catch (e) { return false; } },
     // Desde enero de 2027: ¿se le dice que, si compra y gana el sorteo, se lleva 3? (prueba «triple»)
     triple: verTriple,
     // Apretó pagar (con cómo contactarlo).
-    pagar: function () { ['formulario', 'medios', 'cierre', 'premio', 'triple'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
+    pagar: function () { ['formulario', 'medios', 'cierre', 'premio', 'triple', 'lleva'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
   };
   if (ver) partir();
   else {

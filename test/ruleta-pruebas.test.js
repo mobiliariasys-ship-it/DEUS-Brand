@@ -294,7 +294,7 @@ test('tienda: en la versión b la casilla del correo va arriba, bajo el título,
   assert.ok(fn.includes("'<b>Premio seguro.</b> Gira, mira qué ganaste y guárdalo con tu correo.'"));
   assert.match(fn, /var form = despues \? '<div class="rl-form"><div class="rl-err" id="rl-err" role="alert"><\/div><button type="button" class="rl-btn" id="rl-btn">Girar gratis<\/button><\/div>'/);
   assert.ok(fn.indexOf('if (porGuardar(previo)) return pantallaGuardar();') > 0, 'quien ya giró no gira de nuevo');
-  const g = HTML.slice(HTML.indexOf('  function pantallaGuardar() {'), HTML.indexOf('  // «¿Quisiste decir'));
+  const g = HTML.slice(HTML.indexOf('  function pantallaGuardar(recien) {'), HTML.indexOf('  // «¿Quisiste decir'));
   assert.ok(g.includes('¿A qué correo te lo mandamos?') && g.includes('Guardar mi premio') && g.includes('No, gracias'));
   assert.ok(!/\.focus\(/.test(g), 'no abre el teclado sola: que alcance a ver lo que ganó');
   // Cambia solo el lugar: los textos, la cuenta del sorteo, la ruleta y el botón son los mismos.

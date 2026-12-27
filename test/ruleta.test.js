@@ -844,7 +844,7 @@ test('la página ofrece otro lanzamiento a quien giró y no usó su premio', () 
 
 test('al ganar, el botón para usar el premio va justo bajo el precio: el código y el correo, debajo (27-dic-2026)', () => {
   // En celulares chicos «Usar mi descuento» quedaba escondido después de girar, y 6 de cada 10 checkouts se abren desde ahí.
-  const pp = HTML.slice(HTML.indexOf('  function pantallaPremio() {'), HTML.indexOf('  // Bajo el premio: si ya participa'));
+  const pp = HTML.slice(HTML.indexOf('  function pantallaPremio(recien) {'), HTML.indexOf('  // Bajo el premio: si ya participa'));
   const orden = ['      medio +\n', 'id="rl-usar">\' + (verPr.tipo', "(abajo ? '<div class=\"rl-abajo-cod\">' + abajo + '</div>' + bloqueSorteo(e) : '')"].map(x => pp.indexOf(x));
   assert.ok(orden.every((x, i) => x > 0 && (!i || x > orden[i - 1])), JSON.stringify(orden));
   // Los tres tipos de premio dejan el código abajo; sin código (usado, vencido) el sorteo sigue antes del botón.
@@ -860,7 +860,7 @@ test('un solo giro (27-dic-2026): no hay giro de regalo, la letra chica lo dice 
   assert.match(f, /if \(!OTRO_LANZAMIENTO\) return false;/);
   assert.ok(HTML.includes("if (!d || !d.ok || !OTRO_LANZAMIENTO) return;"), 'al volver no queda esperando ofrecerlo');
   // Sin el regalo, la pantalla del premio muestra su botón de siempre.
-  const pp = HTML.slice(HTML.indexOf('  function pantallaPremio() {'), HTML.indexOf('  // Bajo el premio: si ya participa'));
+  const pp = HTML.slice(HTML.indexOf('  function pantallaPremio(recien) {'), HTML.indexOf('  // Bajo el premio: si ya participa'));
   assert.match(pp, /var regalo = !dos && !e\.usado && !vencido && !!e\.codigo && puedeOtroLanzamiento\(e\);/);
   assert.ok(pp.includes("'Usar mi descuento' : 'Usar mi premio'"));
   const ini = HTML.slice(HTML.indexOf('  function pantallaInicio(segunda, sinPrueba, conCorreo) {'), HTML.indexOf('  // «¿Quisiste decir'));
@@ -874,7 +874,7 @@ test('un solo giro (27-dic-2026): no hay giro de regalo, la letra chica lo dice 
 });
 
 test('dos premios (23-dic-2026): con dos descuentos se queda solo con el mejor; con la correa o los tapones, elige', () => {
-  const pp = HTML.slice(HTML.indexOf('  function pantallaPremio() {'), HTML.indexOf('  // Bajo el premio: si ya participa'));
+  const pp = HTML.slice(HTML.indexOf('  function pantallaPremio(recien) {'), HTML.indexOf('  // Bajo el premio: si ya participa'));
   // Elige solo si uno de los dos no es descuento (la correa extra o los tapones).
   assert.ok(pp.includes("var elige = dos && (pr.tipo !== 'descuento' || e.otro.premio.tipo !== 'descuento');"));
   // El mejor: el que ya quedó aplicado en la página o, si no, el que más descuenta en una banda.

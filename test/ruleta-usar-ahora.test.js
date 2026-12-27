@@ -97,10 +97,10 @@ test('las pruebas: la D cuenta cuántos giran, y «Usarlo ahora» cuántos abren
 });
 
 test('tienda: «Usarlo ahora» sale solo en su versión, «Guardar mi premio» sigue primero, y el correo de la compra no frena nada', () => {
-  const g = HTML.slice(HTML.indexOf('  function pantallaGuardar() {'), HTML.indexOf('  // «Usarlo ahora» (idea 2'));
-  assert.ok(g.includes("var ya = entrarPrueba('usar') === 'b';"));
+  const g = HTML.slice(HTML.indexOf('  function pantallaGuardar(recien) {'), HTML.indexOf('  // «Usarlo ahora» (idea 2'));
+  assert.ok(g.includes("lleva(true) || entrarPrueba('usar') === 'b';"));
   assert.ok(g.indexOf('Guardar mi premio</button></form>') < g.indexOf('id="rl-ya"') && g.indexOf('id="rl-ya"') < g.indexOf('id="rl-no"'));
-  const u = /  function usarAhora\(\) \{[\s\S]*?\n  \}/.exec(HTML)[0];
+  const u = /  function usarAhora\(sola\) \{[\s\S]*?\n  \}/.exec(HTML)[0];
   assert.ok(u.includes("fetch(base + '/ruleta/usar'") && u.includes('alCheckout(x, d.codigo, d.color);'));
   const c = /window\.deusCorreoCompra = function[\s\S]*?\n  \};/.exec(HTML)[0];
   assert.ok(c.includes('enCompra: true') && c.includes('if (!d || d.codigo !== e.codigo) return;'));

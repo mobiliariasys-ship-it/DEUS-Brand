@@ -236,10 +236,12 @@ lo que ya está en la página, el checkout), pero descartó probar el texto del 
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
 `curl -sS https://deusbrand.cl/admin/metricas/tienda-aprende`. Para ver una versión sin que cuente:
-`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,premio:b,vuelve:b,triple:b`. **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
+`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,premio:b,vuelve:b,triple:b,lleva:b`. **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
 compra de la banda, no fue a pagar y vuelve (de 3 minutos a 7 días) ve abajo «Tu DEUS Band negra te espera», con su precio
 y su premio, y «Seguir» lo deja donde quedó (`porEsperar` y `recordarCompra` en `index.html`). **triple** (idea del dueño, parte sola el 1-ene-2027 a las
-00:00 de Chile): decir o no que, si ganas el sorteo y eres cliente, te llevas 3 DEUS Band. Prueba nueva: en `PRUEBAS` del servicio y en
+00:00 de Chile): decir o no que, si ganas el sorteo y eres cliente, te llevas 3 DEUS Band. **lleva** (pedido del dueño, 27-dic-2026,
+«el 50% de las veces»): al terminar de girar, la compra se abre sola con el premio puesto a los 3,5 s, salvo que la persona
+toque algo (`llevarSolo`). Prueba nueva: en `PRUEBAS` del servicio y en
 `PRUEBAS_T` de `index.html`; una que se retira, su prefijo a `RETIRADAS`. Al leer el embudo, ojo: 6 de cada 10
 checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta, que lo abre solo.
 

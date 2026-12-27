@@ -269,6 +269,18 @@ const PRUEBAS = {
     versiones: { a: 'Sin decirlo', b: 'Se lo dice bajo la compra, al ganar en la ruleta y arriba en el checkout' },
     cortos: { a: 'A (sin decirlo)', b: 'B (te llevas 3)' },
   },
+  // El dueño, 27-dic-2026: «que los lleve al checkout cuando terminen de girar la ruleta… el 50% de las veces, para
+  // testear». En 7 días 449 dejaron su correo en la ruleta y 145 usaron su premio. Ojo al leerla: del 6 al 26-dic, de los
+  // que pasaban de la ruleta al checkout compraba 1 de cada 10, y de los que lo abrían por su cuenta, 1 de cada 5. Por eso
+  // decide la venta, no cuántos lo abren. Quien está en la b no entra a «usar» ni a «premio».
+  lleva: {
+    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
+    nombre: 'Al terminar de girar, ¿lo lleva solo a la compra?',
+    prefijo: 'tl1', mide: 'ventas por cada 100 que giran', quienes: 'personas que giraron la ruleta',
+    arranque: 60, decidir: 300, ventasMin: 40,
+    versiones: { a: 'Se queda en su premio y decide (como estaba)', b: 'Ve su premio y la compra se abre sola, con el descuento puesto' },
+    cortos: { a: 'A (decide)', b: 'B (lo lleva)' },
+  },
 };
 // Familias: «ruleta» (las dos de la página), «correos» (las de los correos de la ruleta) y
 // «tienda» (las de la página de la tienda, que deciden con ventas).
