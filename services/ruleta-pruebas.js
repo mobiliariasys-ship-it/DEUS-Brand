@@ -2,7 +2,7 @@
 // La ruleta aprende sola (pedido del dueño, 23-dic-2026: «que se retroalimente para darme mejores
 // resultados en absorción de datos»; las dos pruebas las aprobó ese mismo día: «dale hacelo»).
 //
-// Corren tres pruebas a la vez. A cada visitante le toca al azar una versión de cada una y siempre
+// Corren cuatro pruebas a la vez. A cada visitante le toca al azar una versión de cada una y siempre
 // ve esa misma (la página la guarda en su navegador):
 //  - momento: cuándo se abre sola la ruleta al entrar. a = a los 3 s (la de antes), b = a los
 //    10 s, c = al bajar a las reseñas (la primera sección que no se ve al entrar: el precio ya
@@ -13,10 +13,14 @@
 //    como sistema, e identificar cuál le va mejor»): a = la casilla bajo la ruleta (la de antes),
 //    b = arriba, bajo el título, y la ruleta gira debajo, c = primero gira y después deja su correo para
 //    guardar lo que ganó (el dueño, el mismo día: «dale la 1, hagámoslo como sistema para ver cuál es
-//    mejor»). Se mide en correos por cada 100 que ven la ruleta. Reemplazó a la del mensaje (rpx: anunciar los «2 giros gratis»), que se retiró ese día
+//    mejor»), d = como la c, pero gira sola apenas se abre, sin apretar nada (el dueño, el mismo día: «dale la 1 con
+//    una versión de testeo»; de las primeras 64 personas que vieron la c, 47 no giraron). Se mide en correos por cada 100 que ven la ruleta. Reemplazó a la del mensaje (rpx: anunciar los «2 giros gratis»), que se retiró ese día
 //    porque el dueño dejó un solo giro; iba pareja: 134 correos de 751 personas contra 97 de 575.
 //  - reloj (desde el 27-dic-2026): dónde va el contador del sorteo. a = sobre la ruleta (como estaba), b = abajo de todo,
 //    c = en la etiqueta de arriba, en una línea. También en correos por cada 100 que ven la ruleta.
+//  - usar (desde el 27-dic-2026): a quien ganó sin dejar su correo (c y d de la anterior), ¿se le ofrece «Usarlo
+//    ahora»? a = solo guardarlo con su correo, b = además, ir directo a comprar con el precio rebajado. Se mide en
+//    cuántos abren la compra con su premio; aparte se ve cuántos dejan su correo (en la ruleta o en el checkout).
 //
 // Cada día reparte las visitas nuevas según la probabilidad de que cada versión sea la mejor
 // (muestreo de Thompson con lo juntado hasta ayer), sin bajar ninguna de 10%. Antes de tener 150
@@ -29,7 +33,8 @@
 // La página cuenta en /track/event, una vez por persona: rpm-<v> (entró a la prueba del momento) y
 // rpm-<v>-giro (dejó su correo); en cada visita de alguien de la prueba, rpm-<v>-cli, para que su
 // compra lo lleve entre sus acciones. Lo mismo con rpr- para la del contador y rpc- para la del correo; en la c, además,
-// rpc-c-tira cuando gira (antes de dejar su correo). Solo cuentas: nada de clientes.
+// rpc-c-tira (o -d-) cuando gira, antes de dejar su correo. En la de «Usarlo ahora» (rpu-), -giro es que abrió la
+// compra con su premio y -tira, que dejó su correo. Solo cuentas: nada de clientes.
 
 const ARCHIVO = 'ruleta-pruebas.json';
 const PISO = 0.10;
@@ -62,7 +67,7 @@ const PRUEBAS = {
   correo: {
     nombre: 'Cómo pide el correo la ruleta',
     prefijo: 'rpc',
-    tira: 'c', // en esta versión gira antes de dejar su correo: se cuenta aparte cuántos giran
+    tira: 'cd', aparte: 'giraron', // en estas versiones gira antes de dejar su correo: se cuenta aparte cuántos giran
     mide: 'correos por cada 100 que ven la ruleta',
     quienes: 'personas que vieron la ruleta',
     arranque: 150,
@@ -71,8 +76,9 @@ const PRUEBAS = {
       a: 'Abajo de la ruleta (la de antes)',
       b: 'Arriba, bajo el título: la ruleta gira debajo',
       c: 'Después de girar: ve lo que ganó y deja su correo para guardarlo',
+      d: 'Gira sola apenas se abre: ve lo que ganó y deja su correo para guardarlo',
     },
-    cortos: { a: 'A (abajo)', b: 'B (arriba)', c: 'C (gira primero)' },
+    cortos: { a: 'A (abajo)', b: 'B (arriba)', c: 'C (gira primero)', d: 'D (gira sola)' },
   },
   // Idea del dueño (27-dic-2026, con una captura): «quizás el contador podría quedar abajo de la ruleta, hazlo como otra
   // opción, juega con opciones válidas y con coherencia». El reloj del sorteo empujaba el botón hacia abajo: en un iPhone
@@ -90,6 +96,21 @@ const PRUEBAS = {
       c: 'En la etiqueta de arriba, en una línea: la ruleta se ve más grande',
     },
     cortos: { a: 'A (sobre la ruleta)', b: 'B (abajo)', c: 'C (en la etiqueta)' },
+  },
+  // Aprobada por el dueño el 27-dic-2026: de los primeros 17 que giraron antes de dejar su correo, 7 se fueron sin
+  // guardar su premio y, si compraban, no se les descontaba.
+  usar: {
+    nombre: '«Usarlo ahora» para quien ganó y no ha dejado su correo',
+    prefijo: 'rpu', tira: 'ab', aparte: 'dejaron', paso: 'abrieron la compra con su premio', unidad: 'de 100',
+    mide: 'cuántos abren la compra con su premio, de cada 100 que ganan',
+    quienes: 'personas que ganaron',
+    arranque: 100,
+    decidir: 600,
+    versiones: {
+      a: 'Solo guardarlo con su correo (como estaba)',
+      b: 'También «Usarlo ahora»: directo a comprar con el precio rebajado',
+    },
+    cortos: { a: 'A (guardar)', b: 'B (usarlo ahora)' },
   },
   // ── Los correos aprenden (pedido del dueño, 25-dic-2026: «un sistema de aprendizaje de correos
   // para que se autoalimenten de información y aprendan solos»). Cada correo de la ruleta prueba
@@ -259,13 +280,15 @@ function hoyChile() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
 }
 
+// Las versiones que cuentan un paso aparte (def.tira): cuántos giraron o cuántos dejaron su correo.
+const conTira = (k, v) => (PRUEBAS[k].tira || '').includes(v);
 // ¿Es un evento de estas pruebas? { prueba, version, que: 'entra' | 'giro' | 'cli' | 'tira' } o null.
 function leerEvento(ev) {
   const m = EVENTO.exec(String(ev || '').trim().toLowerCase());
   if (!m) return null;
   const prueba = Object.keys(PRUEBAS).find(k => PRUEBAS[k].prefijo === m[1]);
   if (!prueba || !(m[2] in PRUEBAS[prueba].versiones)) return null;
-  if (m[3] === 'tira' && PRUEBAS[prueba].tira !== m[2]) return null;
+  if (m[3] === 'tira' && !conTira(prueba, m[2])) return null;
   return { prueba, version: m[2], que: m[3] || 'entra', ...(m[4] ? { ig: true } : {}) };
 }
 const esEvento = ev => !!leerEvento(ev) || RETIRADAS.test(String(ev || '').trim().toLowerCase());
@@ -379,7 +402,7 @@ function totales(st, prueba, hasta) {
       const x = d && d[v];
       if (!x) continue;
       for (const c of ['n', 'correos', 'ventas']) { t[v][c] += Number(x[c]) || 0; t[v].ig[c] += Number(x.ig && x.ig[c]) || 0; }
-      if (PRUEBAS[prueba].tira === v) t[v].tiran = (t[v].tiran || 0) + (Number(x.tiran) || 0);
+      if (conTira(prueba, v)) t[v].tiran = (t[v].tiran || 0) + (Number(x.tiran) || 0);
     }
   }
   return t;
@@ -590,7 +613,7 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
     const lista = versiones.map(v => ({
       version: v, nombre: def.versiones[v], corto: def.cortos[v],
       n: t[v].n, correos: t[v].correos, correosPor100: por100(t[v].correos, t[v].n),
-      ...(def.tira === v ? { giraron: t[v].tiran || 0 } : {}),
+      ...(conTira(k, v) ? { [def.aparte]: t[v].tiran || 0 } : {}),
       ...(def.exito === 'clics' ? { enviados: t[v].n, clics: t[v].correos, clicsPor100: por100(t[v].correos, t[v].n) } : {}),
       ...(def.exito === 'ventas' ? { visitantes: t[v].n, pasos: t[v].correos, pasosPor100: por100(t[v].correos, t[v].n) } : {}),
       // En la tienda van con dos decimales: ahí se compara 1,27 con 1,41.
@@ -623,7 +646,7 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
     if (fr.length) texto += ' Frenada' + (fr.length > 1 ? 's' : '') + ' por dejar menos ventas: ' + fr.map(v => def.cortos[v]).join(', ') + '.';
     return {
       clave: k, familia: familiaDe(k), nombre: def.nombre, mide: def.mide, quienes: def.quienes, inicio: p.inicio, estado, texto,
-      ...(def.paso ? { paso: def.paso } : {}), ...(otra ? { mandaInstagram: true } : {}),
+      ...(def.paso ? { paso: def.paso } : {}), ...(def.unidad ? { unidad: def.unidad } : {}), ...(otra ? { mandaInstagram: true } : {}),
       ...(ult && ult.analisis && !p.ganador ? { analisis: ult.analisis, repartoEn: ult.pesosEn } : {}),
       ganador: p.ganador ? { ...p.ganador, nombre: def.versiones[p.ganador.version] } : null,
       lider: { version: lider, nombre: def.versiones[lider], seguridad: pm[lider] },
@@ -654,10 +677,11 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
   }
   return {
     ok: true,
-    explicacion: 'Tres pruebas de la ruleta que se ajustan solas (pedido del dueño, 23-dic-2026). A cada visitante le toca una versión de cada una. ' +
+    explicacion: 'Cuatro pruebas de la ruleta que se ajustan solas (pedido del dueño, 23-dic-2026). A cada visitante le toca una versión de cada una. ' +
       'Cada día la que va ganando recibe más visitas (ninguna baja de 10%); cuando una es la mejor con 95% de seguridad tres días seguidos y con datos suficientes, queda para todos. ' +
       'Si una deja claramente menos ventas que la de antes, no gana. «Seguridad» = probabilidad de que sea la mejor con lo juntado hasta ahora. ' +
-      'En la versión C del correo la persona gira primero y deja su correo después: `giraron` es cuántas giraron, y `correos` cuántas lo dejaron.',
+      'En la C y la D del correo la persona gira primero y deja su correo después (en la D gira sola apenas se abre): `giraron` es cuántas giraron, y `correos` cuántas lo dejaron. ' +
+      'En la de «Usarlo ahora» lo que decide (`correos`) es cuántas abrieron la compra con su premio, y `dejaron` es cuántas dejaron su correo.',
     pruebas,
   };
 }

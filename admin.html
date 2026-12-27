@@ -1431,7 +1431,7 @@
         <div class="chart-container"><canvas id="chartCorreos" width="820" height="200"></canvas></div>
       </div>
       <!-- La ruleta aprende sola (pedido del dueño, 23-dic-2026: «que se retroalimente para darme
-           mejores resultados en absorción de datos»). Tres pruebas (momento, correo y dónde va el contador). Al principio eran dos: cuándo se abre al entrar y si la
+           mejores resultados en absorción de datos»). Cuatro pruebas (momento, correo, dónde va el contador y «Usarlo ahora»). Al principio eran dos: cuándo se abre al entrar y si la
            casilla del correo va arriba o abajo. Cada día la que va ganando recibe más visitas; con 95% de
            seguridad tres días seguidos queda para todos (services/ruleta-pruebas.js). -->
       <div class="ru-mom" id="ru-aprende">
@@ -4829,10 +4829,10 @@
         // En la tienda, en personas (el dueño, 27-dic-2026: «no por %, por gente») y con los de Instagram aparte.
         var ig = v.instagram && v.instagram.personas ? 'Por Instagram, ' + num0(v.instagram.ventas) + ' de ' + num0(v.instagram.personas) + ' · ' : '';
         // En la versión en que gira primero: cuántos giraron y cuántos de ellos dejaron su correo.
-        var det = (o.ventas ? ig : num0(v.n) + ' ' + o.quien + ' · ' + (v.giraron != null ? num0(v.giraron) + ' giraron · ' : '')) + num0(v.correos) + ' ' + (p.paso ? esc(p.paso) : o.exito) + (o.ventas ? '' : ' · ' + num0(v.ventas) + (v.ventas === 1 ? ' venta' : ' ventas')) +
+        var det = (o.ventas ? ig : num0(v.n) + ' ' + o.quien + ' · ' + (v.giraron != null ? num0(v.giraron) + ' giraron · ' : v.dejaron != null ? num0(v.dejaron) + ' dejaron su correo · ' : '')) + num0(v.correos) + ' ' + (p.paso ? esc(p.paso) : o.exito) + (o.ventas ? '' : ' · ' + num0(v.ventas) + (v.ventas === 1 ? ' venta' : ' ventas')) +
           (p.ganador ? '' : ' · recibe hoy ' + fmtPct((v.reparto || 0) * 100, 0) + ' ' + o.reparto + (arr || v.frenada ? '' : ' · ' + pct0(v.probMejor) + ' de ser la mejor'));
         return '<div class="ru-ap-v' + (top ? ' top' : '') + (v.frenada ? ' fr' : '') + '"><div class="ru-ap-v1"><b>' + esc(v.corto) + '</b>' + marca +
-          '<span class="ru-ap-num">' + (o.ventas ? num0(v.ventas) + ' <small>de ' + num0(v.n) + (v.ventas === 1 ? ' compró' : ' compraron') + '</small>' : coma(tasa(v)) + ' <small>' + o.unidad + '</small>') + '</span></div>' +
+          '<span class="ru-ap-num">' + (o.ventas ? num0(v.ventas) + ' <small>de ' + num0(v.n) + (v.ventas === 1 ? ' compró' : ' compraron') + '</small>' : coma(tasa(v)) + ' <small>' + (p.unidad ? esc(p.unidad) : o.unidad) + '</small>') + '</span></div>' +
           '<div class="ru-ap-barra"><i style="width:' + Math.round((tasa(v) || 0) / max * 100) + '%"></i></div>' +
           '<div class="ru-ap-v2">' + det + '</div></div>';
       }).join('');

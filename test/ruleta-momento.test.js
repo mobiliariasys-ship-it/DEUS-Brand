@@ -30,7 +30,7 @@ test('la tienda anota el momento en la vista y en el giro, y lo manda con el cor
   assert.ok(TIENDA.includes("evento('ruleta-giro-' + (origenRuleta || 'pestana'));"));
   // Desde el 23-dic-2026 el giro lleva también las cookies del anuncio y el id del
   // visitante (Lead de Meta desde el servidor, test/meta-pixel.test.js).
-  assert.ok(TIENDA.includes("JSON.stringify({ email: correo, origen: origenRuleta || 'pestana',"));
+  assert.ok(TIENDA.includes("var o = { email: correo, origen: origenRuleta || 'pestana',") && TIENDA.includes("fetch(base + '/ruleta/girar', datosGiro(correo, "));
   // Cada evento tiene que pasar el filtro de métricas (si no, se descarta callado).
   for (const m of MOMENTOS) {
     for (const ev of ['accion:ruleta-vista-' + m, 'accion:ruleta-giro-' + m]) assert.match(ev, EVENTO_OK, ev);
@@ -55,7 +55,7 @@ test('el servidor guarda el momento con el correo nuevo (solo los conocidos) y l
   assert.strictEqual(porCorreo['dos.inventado@ejemplo.cl'], null, 'un momento desconocido no se guarda');
   assert.strictEqual(porCorreo['tres.inventado@ejemplo.cl'], null);
   assert.ok(SERVER.includes("const origen = req.body && typeof req.body.origen === 'string' ? req.body.origen.slice(0, 20) : '';"));
-  assert.ok(SERVER.includes('girar(correo_.normalizar(email), { huella: huellaConexion(ip), origen, boleto })'));
+  assert.ok(SERVER.includes('girar(correo_.normalizar(email), { huella: huellaConexion(ip), origen, boleto, enCompra: '));
 });
 
 test('métricas tiene espacio para las claves nuevas de la ruleta', () => {

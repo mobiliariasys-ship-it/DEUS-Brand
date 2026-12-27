@@ -399,20 +399,50 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
     const d = [p.id, t.toString(36), crypto.randomBytes(9).toString('base64url')].join('.');
     return { premio: premioPublico(p), boleto: d + '.' + firmaBoleto(d), hasta: new Date(t + BOLETO_MS).toISOString() };
   }
-  // El premio del boleto, si es de verdad, no venció y no se ha usado. Si no, null.
-  function leerBoleto(b) {
+  // Lo que dice el boleto, si es de verdad y no venció, se haya usado o no. Si no, null.
+  function abrirBoleto(b) {
     const x = String(b || '').slice(0, 160).split('.');
     if (x.length !== 4) return null;
     const f = Buffer.from(firmaBoleto(x.slice(0, 3).join('.'))), dada = Buffer.from(x[3]);
     if (f.length !== dada.length || !crypto.timingSafeEqual(f, dada)) return null;
     const premio = premioPorId(x[0]), hasta = parseInt(x[1], 36) + BOLETO_MS;
-    if (!premio || !(ahora() <= hasta) || (estado.boletos && tiene(estado.boletos, x[2]))) return null;
-    return { premio, id: x[2], hasta };
+    return premio && ahora() <= hasta ? { premio, id: x[2], hasta } : null;
+  }
+  // Lo mismo, pero solo si todavía no se cambió por un código.
+  function leerBoleto(b) {
+    const x = abrirBoleto(b);
+    return x && !(estado.boletos && tiene(estado.boletos, x.id)) ? x : null;
   }
   function gastarBoleto(b) {
     if (!estado.boletos) estado.boletos = {};
     for (const k of Object.keys(estado.boletos)) if (estado.boletos[k] < ahora()) delete estado.boletos[k];
     estado.boletos[b.id] = b.hasta;
+  }
+  // ── «Usarlo ahora» sin dejar el correo antes (el dueño, 27-dic-2026) ──
+  // Quien ganó y no ha dejado su correo puede ir directo a comprar: el boleto se cambia por un código `libre`, sin
+  // correo, que sirve una vez y dura lo mismo que el boleto. El mismo boleto da siempre el mismo código. Si después
+  // escribe su correo (en la compra o en la ruleta), el código pasa a ser suyo (ver girar): le llegan los
+  // recordatorios y queda en el sorteo. Para pagar sirve con cualquier correo: si lo corrige, no se cae la compra.
+  function codigoDeBoleto(b) {
+    const c = b && estado.libres && tiene(estado.libres, b.id) ? estado.libres[b.id].codigo : null;
+    const reg = c && tiene(estado.codigos, c) ? estado.codigos[c] : null;
+    return reg && !reg.usado && ahora() <= reg.vence ? reg : null;
+  }
+  async function usarBoleto(boleto, opciones = {}) {
+    await cargar();
+    const b = abrirBoleto(boleto), ya = codigoDeBoleto(b);
+    if (ya) return datos(ya);
+    if (!b || !leerBoleto(boleto)) throw error('boleto');
+    gastarBoleto(b);
+    const codigo = nuevoCodigo(b.premio.prefijo);
+    const reg = { codigo, premio: b.premio.id, email: null, emailEnvio: null, creado: ahora(), vence: b.hasta, color: null, usado: null, reserva: null, giroAntes: true, libre: true };
+    if (ORIGENES.includes(opciones.origen)) reg.origen = opciones.origen;
+    estado.codigos[codigo] = reg;
+    if (!estado.libres) estado.libres = {};
+    for (const k of Object.keys(estado.libres)) if (estado.libres[k].hasta < ahora()) delete estado.libres[k];
+    estado.libres[b.id] = { codigo, hasta: b.hasta };
+    await guardar();
+    return datos(reg);
   }
 
   // Un giro por persona. Devuelve:
@@ -426,6 +456,8 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
   // opciones.huella: la huella de la conexión (la arma server.js; nunca la IP).
   // opciones.boleto: ya giró y acá guarda lo que ganó (ver tirar). Si ese correo tenía un premio vigente, queda
   //   con el que más descuenta (el dueño, 23-dic-2026: «que se tome automáticamente el que sea mejor»).
+  // opciones.enCompra: lo escribió en el checkout, con su premio ya aplicado (ver usarBoleto): no se le manda el
+  //   correo del premio en medio del pago; si no compra, le llegan los recordatorios.
   // Desde dónde se abrió la ruleta en el giro (3-dic-2026): se guarda con el
   // correo nuevo para medir en el panel qué momento trae más correos.
   const ORIGENES = ['inicio', 'pestana', 'barra', 'abajo', 'cupon', 'checkout', 'vuelta', 'interes', 'salida'];
@@ -439,6 +471,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
     // el mes pasado puede volver a participar este mes).
     const sorteo = anotarEnSorteo(v, t, opciones.huella);
     let regiro = false;
+    const abierto = opciones.boleto ? abrirBoleto(opciones.boleto) : null, suyo = codigoDeBoleto(abierto);
     if (tiene(estado.porCorreo, v.clave) && tiene(estado.codigos, estado.porCorreo[v.clave])) {
       // Ya giró: un correo, un premio mientras dure (ver VIGENCIA_MS). Vigente
       // o usado, el mismo de antes; vencido sin usar, sigue de largo y gira de
@@ -446,7 +479,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
       const reg = estado.codigos[estado.porCorreo[v.clave]];
       const usado = usadoPar(reg);
       if (usado || t <= reg.vence) {
-        const b = !usado && opciones.boleto && !reg.extraPct ? leerBoleto(opciones.boleto) : null;
+        const b = !usado && opciones.boleto && !reg.extraPct && reg !== suyo && !opciones.enCompra ? (suyo && !suyo.email ? abierto : leerBoleto(opciones.boleto)) : null;
         const mejoro = !!b && valeEnPlata({ premio: b.premio.id }) > valeEnPlata(reg);
         if (mejoro) { gastarBoleto(b); reg.mejora = b.premio.id; reg.vence = Math.max(reg.vence, t + VIGENCIA_MS); }
         const reenviar = !usado && (mejoro || !reg.ultimoEnvio || t - reg.ultimoEnvio > REENVIO_MS);
@@ -460,6 +493,16 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
         return { yaGiro: true, reenviar, publico: { yaGiro: true, ...(mejoro ? { mejoro: true } : {}), ...pub, sorteo: sorteo.publico }, paraCorreo: paraElCorreo(reg) };
       }
       regiro = true;
+    }
+    // Ya lo está usando en su compra: el código pasa a ser de este correo (también si lo escribió mal y lo corrigió).
+    if (suyo) {
+      if (suyo.email && estado.porCorreo[suyo.email] === suyo.codigo) delete estado.porCorreo[suyo.email];
+      Object.assign(suyo, { email: v.clave, emailEnvio: v.envio, vence: t + VIGENCIA_MS });
+      if (regiro) suyo.regiro = true;
+      if (!opciones.enCompra) suyo.ultimoEnvio = t;
+      estado.porCorreo[v.clave] = suyo.codigo;
+      await guardar();
+      return { yaGiro: false, reenviar: !opciones.enCompra, publico: { yaGiro: false, ...datos(suyo), sorteo: sorteo.publico }, paraCorreo: paraElCorreo(suyo) };
     }
     const boleto = opciones.boleto ? leerBoleto(opciones.boleto) : null;
     if (opciones.boleto && !boleto) throw error('boleto');
@@ -648,10 +691,10 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
     // normalización del giro: mayúsculas, puntos y +etiqueta de Gmail no importan).
     // Los que genera el dueño SIN correo sirven con cualquiera (ver generar()).
     const c = validarCorreo(opciones.cliente);
-    if (reg.email && (!c.ok || c.clave !== reg.email)) throw error('otro-correo', ' (' + enmascarar(reg.emailEnvio || reg.email) + ').');
+    if (reg.email && !reg.libre && (!c.ok || c.clave !== reg.email)) throw error('otro-correo', ' (' + enmascarar(reg.emailEnvio || reg.email) + ').');
     const cliente = c.ok ? c.clave : String(opciones.cliente || '').trim().toLowerCase();
     const t = ahora();
-    if (reg.reserva && reg.reserva.hasta > t && reg.reserva.cliente !== cliente) throw error('reservado');
+    if (!reg.libre && reg.reserva && reg.reserva.hasta > t && reg.reserva.cliente !== cliente) throw error('reservado');
     reg.reserva = { cliente, hasta: t + RESERVA_MS };
     await guardar();
     const p = premioPorId(v.premio.id);
@@ -773,8 +816,10 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
     const por = {};
     for (const p of PREMIOS) por[p.id] = { etiqueta: p.etiqueta, giros: 0, usados: 0 };
     let manuales = 0, segundos = 0, regiros = 0, usadosRegiro = 0;
+    const sinCorreo = { usaron: 0, compraron: 0 }; // «Usarlo ahora» sin dejar su correo: no son correos juntados, van aparte
     for (const reg of Object.values(estado.codigos)) {
       if (reg.manual) { manuales++; continue; }
+      if (reg.libre && !reg.email) { sinCorreo.usaron++; if (reg.usado) sinCorreo.compraron++; continue; }
       if (reg.segundo) segundos++;
       if (reg.regiro) { regiros++; if (reg.usado) usadosRegiro++; }
       if (!por[reg.premio]) continue;
@@ -786,7 +831,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
     // Bajas: solo las fechas (para contarlas en el panel), sin los correos.
     // regiros: giros de quien ya tenía un premio vencido sin usar (desde el
     // 15-dic-2026 gira de nuevo al tiro); usadosRegiro: de esos, cuántos compraron.
-    return { giros, usados, porPremio: por, manuales, segundos, regiros, usadosRegiro, bajasFechas: Object.values(estado.bajas) };
+    return { giros, usados, porPremio: por, manuales, segundos, regiros, usadosRegiro, sinCorreo, bajasFechas: Object.values(estado.bajas) };
   }
 
   // Para el panel (con clave): cada persona que dejó su correo, del más
@@ -797,6 +842,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
     await cargar();
     const t = ahora();
     return Object.values(estado.codigos)
+      .filter(reg => !(reg.libre && !reg.email)) // usó su premio sin dejar su correo: no es un correo juntado
       .map(reg => {
         const p = premioPorId(reg.premio);
         const pm = reg.mejora ? premioPorId(reg.mejora) : null;
@@ -941,7 +987,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
   }
   async function bajas() { await cargar(); return Object.keys(estado.bajas); }
 
-  return { girar, tirar, otroLanzamiento, validar, elegirColor, premioParaCobro, correoDeCodigo, marcarUsado, gastoPorDia, resumen, lista, generar, generarUnoDeCada, darDeBaja, bajas,
+  return { girar, tirar, usarBoleto, otroLanzamiento, validar, elegirColor, premioParaCobro, correoDeCodigo, marcarUsado, gastoPorDia, resumen, lista, generar, generarUnoDeCada, darDeBaja, bajas,
     pendientesRecordatorio, prepararRecordatorio, marcarRecordatorio, falloRecordatorio, recordatoriosHoy,
     sortearMes, resumenSorteo, sorteoPublico };
 }

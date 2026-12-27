@@ -594,6 +594,22 @@ app.post('/ruleta/tirar', (req, res) => {
   catch (e) { console.error('[ruleta/tirar]', e.message); res.status(500).json({ error: 'No pudimos girar la ruleta. Intenta de nuevo.' }); }
 });
 
+// «Usarlo ahora» (el dueño, 27-dic-2026): ganó y va directo a comprar sin dejar su correo antes. Cambia su boleto por un
+// código que sirve una vez (usarBoleto en services/ruleta.js).
+app.post('/ruleta/usar', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const ip = ipCliente(req);
+  if (giroPedidoIp.lleno(ip) || giroNuevoTodos.lleno('todos')) return res.status(429).json({ error: MUCHOS });
+  giroPedidoIp.anotar(ip); giroNuevoTodos.anotar('todos');
+  const txt = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
+  try { res.json(await ruleta_.servicio().usarBoleto(txt(req.body && req.body.boleto, 160), { origen: txt(req.body && req.body.origen, 20) })); }
+  catch (e) {
+    if (e.codigoError) return res.status(400).json({ error: e.message, tipo: e.codigoError });
+    console.error('[ruleta/usar]', e.message);
+    res.status(500).json({ error: 'No pudimos aplicar tu premio. Intenta de nuevo.' });
+  }
+});
+
 app.post('/ruleta/girar', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const email = req.body && typeof req.body.email === 'string' ? req.body.email : '';
@@ -608,7 +624,7 @@ app.post('/ruleta/girar', async (req, res) => {
   try {
     const origen = req.body && typeof req.body.origen === 'string' ? req.body.origen.slice(0, 20) : '';
     const boleto = req.body && typeof req.body.boleto === 'string' ? req.body.boleto.slice(0, 160) : '';
-    const r = await ruleta_.servicio().girar(correo_.normalizar(email), { huella: huellaConexion(ip), origen, boleto });
+    const r = await ruleta_.servicio().girar(correo_.normalizar(email), { huella: huellaConexion(ip), origen, boleto, enCompra: !!(boleto && req.body.enCompra) });
     if (!r.yaGiro) { giroNuevoIp.anotar(ip); giroNuevoTodos.anotar('todos'); }
     // El código viaja SIEMPRE al correo del dueño; si ya había girado, también
     // sale en la pantalla (15-dic-2026: solo sirve comprando con ese correo, y

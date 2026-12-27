@@ -212,9 +212,10 @@ test('la página manda «vio el producto» y los demás eventos con el mismo id 
 
 test('el pedido y el giro llevan el id del visitante y las cookies del anuncio', () => {
   assert.match(HTML, /apiEventId: apiEventId,[\s\S]{0,400}vid: window\.deusVisitante \|\| '',\n\s+vidOrigen: /);
-  const giro = HTML.slice(HTML.indexOf("fetch(base + '/ruleta/girar', { method: 'POST'"));
-  assert.match(giro, /^[^\n]*\n\s+fbp: window\.deusCookie \? window\.deusCookie\('_fbp'\) : '', fbc: /);
-  assert.match(giro, /^[^\n]*\n[^\n]*\n\s+vid: window\.deusVisitante \|\| '', esOwner: /);
+  const datos = /function datosGiro\(correo, extra\) \{[\s\S]*?\n  \}/.exec(HTML)[0];
+  assert.match(datos, /fbp: window\.deusCookie \? window\.deusCookie\('_fbp'\) : '', fbc: /);
+  assert.ok(HTML.includes("fetch(base + '/ruleta/girar', datosGiro(correo, { boleto: guardando ? gano.boleto : undefined }))"), 'el giro los lleva');
+  assert.match(datos, /\n\s+vid: window\.deusVisitante \|\| '', esOwner: /);
   // «Abrir en Safari»: el visitante del navegador de Instagram, solo con forma de id.
   assert.strictEqual(limpiar({ vid: VID }).vid, VID);
   for (const malo of ['', 'x', VID.toUpperCase(), VID + 'a', '<script>']) assert.strictEqual(limpiar({ vid: malo }).vid, '', malo);

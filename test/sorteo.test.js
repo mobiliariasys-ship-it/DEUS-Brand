@@ -228,7 +228,7 @@ test('el servidor expone el sorteo y lo protege con la clave del panel', () => {
   assert.match(src.slice(i, i + 400), /req\.query\.clave \|\| ''\) !== clave/);
   // La IP no se guarda: solo una huella con sal.
   // (Desde el 3-dic-2026 también viaja el momento que abrió la ruleta, no la IP.)
-  assert.match(src, /girar\(correo_\.normalizar\(email\), \{ huella: huellaConexion\(ip\), origen, boleto \}\)/);
+  assert.match(src, /girar\(correo_\.normalizar\(email\), \{ huella: huellaConexion\(ip\), origen, boleto, enCompra: /);
 });
 
 test('la banda del título (opción B) es liviana, sin cuadro y con su brillo rosado alrededor', () => {

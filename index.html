@@ -3025,6 +3025,10 @@ html.nvr-oro .rl-cdb-barra i{background:linear-gradient(90deg,#c88e3a,#f6e2a8);}
 html.nvr-oro .rl-regalo{border-color:rgba(241,207,124,.65);background:rgba(226,183,102,.09);}
 html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 .rl-no.rl-usar-ya{margin-top:8px;}
+/* «Usarlo ahora» (prueba «usar», 27-dic-2026): segundo botón, dorado y sin relleno, para que «Guardar mi premio» siga mandando. */
+.rl-ya{display:block;width:100%;margin-top:9px;padding:12px 14px;border-radius:12px;border:1px solid rgba(226,183,102,.7);background:rgba(226,183,102,.08);color:#f3dcae;font:600 .92rem 'DM Sans',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.rl-ya b{color:#ffe3a1;font-weight:700;}
+.rl-ya:disabled{opacity:.6;cursor:default;}
 .rl-reloj b{color:#f2f2f2;font-variant-numeric:tabular-nums;}
 .rl-card.gano .rl-precio{margin:6px 0 10px;}
 .rl-abajo-cod{margin-top:14px;}
@@ -3237,7 +3241,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     } catch (e) {}
   }
   // ── La ruleta aprende sola (pedido del dueño, 23-dic-2026) ──
-  // Dos pruebas a la vez (ver services/ruleta-pruebas.js). A cada visitante le toca al azar una
+  // Cuatro pruebas a la vez (ver services/ruleta-pruebas.js). A cada visitante le toca al azar una
   // versión de cada una, según el reparto que manda el servidor cada día (la que va ganando
   // recibe más visitas), y siempre ve esa misma; cuando una gana, la ven todos.
   //  - momento (rpm): cuándo se abre sola al entrar. a = a los 3 s (la de antes), b = a los 10 s,
@@ -3247,14 +3251,17 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   //    el correo, en la parte de arriba, como sistema, e identificar cuál le va mejor»). a = bajo la
   //    ruleta (la de antes), b = arriba, bajo el título, c = primero gira y después deja su correo para guardar
   //    lo que ganó (el mismo día: «dale la 1, hagámoslo como sistema para ver cuál es mejor»). Entra quien ve
-  //    la pantalla de girar; en la c se cuenta además cuántos giran (rpc-c-tira).
+  //    la pantalla de girar; en la c se cuenta además cuántos giran (rpc-c-tira). d = como la c, pero gira sola
+  //    apenas se abre, sin apretar nada (el mismo día: «dale la 1 con una versión de testeo»).
+  //  - usar (rpu): a quien ganó sin dejar su correo, ¿se le ofrece «Usarlo ahora»? a = solo guardarlo con su
+  //    correo, b = también ir directo a comprar. -giro = abrió la compra con su premio; -tira = dejó su correo.
   // La del mensaje (rpx, anunciar los «2 giros gratis») se retiró ese día junto con el giro de regalo.
   // Se cuenta una vez por persona: rp?-<v> al entrar y rp?-<v>-giro al dejar su correo. En cada
   // visita de alguien que está en una prueba queda rp?-<v>-cli entre las acciones de la sesión
   // (sin mandarse): así su compra suma a su versión, y la que junte correos pero venda menos no
   // gana.
   var CLAVE_PRUEBA = 'deus-ruleta-prueba';
-  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'b', 'c'] }, correo: { p: 'rpc', v: ['a', 'b', 'c'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'] } };
+  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'b', 'c'] }, correo: { p: 'rpc', v: ['a', 'b', 'c', 'd'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'] }, usar: { p: 'rpu', v: ['a', 'b'] } };
   var ESPERA_PRUEBA = { a: 3000, b: 10000, c: 20000 };
   var confPrueba = null;
   function leerPrueba() { try { var x = JSON.parse(localStorage.getItem(CLAVE_PRUEBA) || 'null'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
@@ -3301,16 +3308,23 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     for (var t in PRUEBAS_RL) {
       if (!x.en[t] || x.g[t] || PRUEBAS_RL[t].v.indexOf(x.v[t]) < 0 || ganadorPrueba(t)) continue;
       x.g[t] = Date.now(); cambio = true;
-      evento(PRUEBAS_RL[t].p + '-' + x.v[t] + '-giro');
+      evento(PRUEBAS_RL[t].p + '-' + x.v[t] + (t === 'usar' ? '-tira' : '-giro'));
     }
     if (cambio) guardarPrueba(x);
   }
-  // En la c: giró antes de dejar su correo (una vez por persona).
+  // Abrió la compra con su premio (prueba «usar»), por el botón o como sea: una vez por persona.
+  function usoPrueba() {
+    var x = leerPrueba(), v = x.v && x.v.usar;
+    if (!x.en || !x.en.usar || x.uso || PRUEBAS_RL.usar.v.indexOf(v) < 0 || ganadorPrueba('usar')) return;
+    x.uso = Date.now(); guardarPrueba(x); evento(PRUEBAS_RL.usar.p + '-' + v + '-giro');
+  }
+  window.deusUsoPremio = usoPrueba;
+  // En la c y la d: giró antes de dejar su correo (una vez por persona).
   function tiroPrueba() {
     evento('ruleta-tiro');
-    var x = leerPrueba();
-    if (!x.en || !x.en.correo || !x.v || x.v.correo !== 'c' || x.tiro || ganadorPrueba('correo')) return;
-    x.tiro = Date.now(); guardarPrueba(x); evento(PRUEBAS_RL.correo.p + '-c-tira');
+    var x = leerPrueba(), v = x.v && x.v.correo;
+    if (!x.en || !x.en.correo || (v !== 'c' && v !== 'd') || x.tiro || ganadorPrueba('correo')) return;
+    x.tiro = Date.now(); guardarPrueba(x); evento(PRUEBAS_RL.correo.p + '-' + v + '-tira');
   }
   // Giró y todavía no guarda lo que ganó: el premio lo sorteó el servidor y viaja en un boleto firmado que
   // dura 24 h (ver tirar en services/ruleta.js). Mientras tanto la ruleta no gira de nuevo: le pide el correo.
@@ -3843,14 +3857,17 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     if (porGuardar(previo)) return pantallaGuardar();
     if (previo.estado === 'gano') guardar({ estado: 'visto', cerro: previo.cerro || Date.now() }); // venció sin guardarlo: gira de nuevo
     // Prueba del correo (la ruleta aprende): en la b, la casilla va arriba y la ruleta gira debajo; en la c,
-    // primero gira y después deja su correo (pantallaGuardar).
-    var suya = sinPrueba ? versionPrueba('correo') : entrarPrueba('correo'), arriba = suya === 'b', despues = suya === 'c' && !conCorreo;
+    // primero gira y después deja su correo (pantallaGuardar); en la d, además, gira sola apenas se abre.
+    var suya = sinPrueba ? versionPrueba('correo') : entrarPrueba('correo'), arriba = suya === 'b', despues = (suya === 'c' || suya === 'd') && !conCorreo;
+    // Gira sin apretar nada: la d siempre; la c, si la abrió con «Participar» o con la pestaña dorada (pedido del
+    // dueño, 27-dic-2026). No al repetir la pantalla (se le venció lo que ganó): ahí aprieta «Girar gratis».
+    var sola = despues && !sinPrueba && (suya === 'd' || origenRuleta === 'abajo' || origenRuleta === 'pestana');
     // Prueba del contador: dónde va la cuenta del sorteo.
     var lugar = segunda === true ? 'a' : (sinPrueba ? versionPrueba('reloj') : entrarPrueba('reloj')), abajoCd = lugar === 'b', chapa = lugar === 'c' && formaCd === 'reloj';
     var cuenta = (chapa ? '' : htmlCuentaSorteo()) +
       '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>';
     var texto = '<p class="rl-sub">' + (despues
-        ? '<b>Premio seguro.</b> Gira, mira qué ganaste y guárdalo con tu correo.'
+        ? (sola ? '<b>Premio seguro.</b> Ya está girando: mira qué ganas y guárdalo con tu correo.' : '<b>Premio seguro.</b> Gira, mira qué ganaste y guárdalo con tu correo.')
         : segunda === true
         ? 'Tienes otra oportunidad: <b>premio seguro</b> para usar ahora en tu compra y quedas participando en el sorteo.'
         : '<b>Premio seguro</b> y quedas participando en el sorteo. Solo con tu correo.') + '</p>';
@@ -3881,6 +3898,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     // contaba como un intento fallido de código.
     pedirSorteo();
     if (despues) card.querySelector('#rl-btn').addEventListener('click', girarPrimero);
+    if (sola) girarSola(card.classList.contains('estreno') && !quieto ? 1500 : 650);
     else card.querySelector('#rl-form').addEventListener('submit', function (e) { e.preventDefault(); intentarGiro(); });
   }
   // Versión c: gira sin dejar nada. Lo que sale queda guardado en su navegador hasta que deje su correo.
@@ -3901,17 +3919,19 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       var err = document.getElementById('rl-err'); if (err) err.textContent = 'No pudimos girar. Escribe tu correo e intenta de nuevo.';
     });
   }
-  // «Participar» en el aviso de abajo, o la pestaña dorada del costado: si le tocó la versión que gira sin pedir el correo,
-  // la ruleta parte sola apenas se abre (pedido del dueño, 27-dic-2026). En las otras dos el botón es de un formulario: hace falta su correo.
-  function girarSola() {
+  // La ruleta parte sola (ver `sola` en pantallaInicio), solo en las versiones que no piden el correo antes: en las otras
+  // el botón es de un formulario. Espera a que la tarjeta se vea; si se prende como neón, a que termine de prenderse.
+  function girarSola(ms) {
     var btn = document.getElementById('rl-btn');
     if (!btn || btn.form) return;
-    setTimeout(function () { if (capa && document.getElementById('rl-btn') === btn && !btn.disabled) girarPrimero(); }, 650);
+    setTimeout(function () { if (capa && document.getElementById('rl-btn') === btn && !btn.disabled) girarPrimero(); }, ms);
   }
   // Ya sabe lo que ganó: con su correo le llega el código. No abre el teclado sola: que alcance a ver el premio.
   function pantallaGuardar() {
     gajoApagado = -1;
     var e = leer(), pr = e.premio;
+    // Prueba «usar»: en la b, además de guardarlo, puede ir directo a comprar con el precio ya rebajado.
+    var ya = entrarPrueba('usar') === 'b';
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' + rueda(rotFinal != null ? rotFinal : destino(pr.id), indiceDe(pr.id)) +
       '<span class="rl-tag">¡Ganaste!</span>' +
       '<div class="rl-premio">' + esc(nombrePremio(pr)) + '</div><div class="rl-envio">' + (pr.tipo === 'tapones' ? 'de regalo + envío gratis' : '+ envío gratis') + '</div>' +
@@ -3919,13 +3939,80 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       '<input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" enterkeyhint="send" placeholder="Tu correo electrónico">' +
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
       '<button class="rl-btn" id="rl-btn" type="submit">Guardar mi premio</button></form>' +
+      (ya ? '<button type="button" class="rl-ya" id="rl-ya">' + (pr.tipo === 'descuento' ? 'Usarlo ahora: queda en <b>' + clp(precio() - ahorroDe(pr)) + '</b>' : 'Usarlo ahora en mi compra') + '</button>' : '') +
       '<button type="button" class="rl-no" id="rl-no">No, gracias</button>' +
       '<div class="rl-fino">Dura 24 horas y quedas participando en el sorteo de ' + nombreMes(mesActual()) + ' · ' + BASES + '</div>');
     card.classList.add('gano', 'guardar');
     ajustarLienzo();
     card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
+    if (ya) card.querySelector('#rl-ya').addEventListener('click', usarAhora);
     card.querySelector('#rl-form').addEventListener('submit', function (ev) { ev.preventDefault(); intentarGiro(); });
   }
+  // «Usarlo ahora» (idea 2 aprobada por el dueño, 27-dic-2026): cambia su boleto por un código y abre la compra con el
+  // descuento puesto, sin pedirle el correo antes. Sigue en «gano»: si no compra, la pestaña le recuerda su premio.
+  function usarAhora() {
+    var btn = document.getElementById('rl-ya'), err = document.getElementById('rl-err'), antes = btn.innerHTML, e = leer();
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = 'Aplicando tu premio…'; err.textContent = '';
+    fetch(base + '/ruleta/usar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ boleto: e.boleto, origen: origenRuleta || 'pestana' }) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.codigo) { var x = new Error(d.error || 'error'); x.nuestro = !!d.error; x.tipo = d.tipo; throw x; } return d; }); })
+      .then(function (d) {
+        var x = leer(); x.codigo = d.codigo; guardar(x);
+        evento('ruleta-usar'); evento('ruleta-usar-ya');
+        if (typeof ponerPremioGanado === 'function') ponerPremioGanado(d);
+        alCheckout(x, d.codigo, d.color);
+      }).catch(function (x) {
+        if (x && x.tipo === 'boleto') { // venció: gira de nuevo
+          rotFinal = null; guardar({ estado: 'visto', cerro: Date.now() });
+          if (capa) { pantallaInicio(false, true); err = document.getElementById('rl-err'); if (err) err.textContent = x.message; }
+          return;
+        }
+        btn.disabled = false; btn.innerHTML = antes;
+        err.textContent = x && x.nuestro ? x.message : 'No pudimos aplicarlo. Revisa tu conexión e intenta de nuevo.';
+      });
+  }
+  // Lo que queda anotado cuando un premio pasa a ser de un correo, lo deje en la ruleta o en la compra.
+  function anotarCorreo(d, correo) {
+    var e = leer(); e.estado = 'giro'; e.email = correo; e.codigo = d.codigo; e.premio = d.premio; e.color = d.color; e.vence = d.vence; e.yaGiro = !!d.yaGiro && !d.mejoro; e.usado = !!d.usado; e.giroEn = Date.now(); delete e.otro; delete e.boleto; delete e.hasta; e.sorteo = d.sorteo ? d.sorteo.mes : null;
+    if (d.otro && d.otro.codigo) e.otro = { codigo: d.otro.codigo, premio: d.otro.premio, color: d.otro.color };
+    // Gmail retiene los correos (freno): el premio no se mandó y el código
+    // queda solo en la pantalla, que le pide guardarlo.
+    e.sinCorreo = !!d.correoEnPausa; guardar(e);
+    // Lead para Meta (6-dic-2026): solo la primera vez que este correo gira,
+    // con el correo en el emparejamiento (el píxel lo cifra antes de mandarlo).
+    if (!d.yaGiro && window.fbq) {
+      try {
+        if (window.deusSumarMatch) window.deusSumarMatch({ em: String(correo).toLowerCase() });
+        fbq('track', 'Lead', { content_name: 'Ruleta' }, { eventID: 'lead-' + String(d.codigo || Date.now()) });
+      } catch (x) {}
+    }
+    // La ruleta aprende: un correo nuevo suma a su versión de cada prueba.
+    if (!d.yaGiro) giroPrueba();
+  }
+  function datosGiro(correo, extra) {
+    var o = { email: correo, origen: origenRuleta || 'pestana',
+      fbp: window.deusCookie ? window.deusCookie('_fbp') : '', fbc: (window.deusCookie && window.deusCookie('_fbc')) || (window.deusFbcGuardado ? window.deusFbcGuardado() : ''),
+      vid: window.deusVisitante || '', esOwner: window.deusEsDueno ? window.deusEsDueno() : false };
+    for (var k in extra) o[k] = extra[k];
+    return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) };
+  }
+  // Escribió su correo en la compra, con el premio que está usando: el código pasa a ser suyo, le llegan los
+  // recordatorios si no compra y queda en el sorteo. No cambia nada de lo que está viendo ni frena el pago.
+  var correoCompra = '';
+  window.deusCorreoCompra = function (correo) {
+    var e = leer(); correo = String(correo || '').trim().toLowerCase();
+    var suyo = porGuardar(e) || (e.estado === 'giro' && e.boletoUsado && Date.now() < Date.parse(e.vence));
+    if (!suyo || !e.codigo || e.usado || correo === correoCompra || correo === e.email) return;
+    correoCompra = correo;
+    var boleto = e.boleto || e.boletoUsado;
+    fetch(base + '/ruleta/girar', datosGiro(correo, { boleto: boleto, enCompra: true })).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || d.codigo !== e.codigo) return; // ese correo ya tenía otro premio: sigue comprando con el que está usando
+      var nuevo = !d.yaGiro && !e.email;
+      if (nuevo) { evento('ruleta-giro'); evento('ruleta-giro-' + (origenRuleta || 'pestana')); }
+      anotarCorreo(nuevo ? d : Object.assign({}, d, { yaGiro: true, mejoro: true }), correo);
+      var y = leer(); y.boletoUsado = boleto; guardar(y); pintarFlota();
+    }).catch(function () { correoCompra = ''; });
+  };
   // «¿Quisiste decir …@gmail.com?» (pedido del dueño, 4-dic-2026): si el
   // dominio se parece mucho a uno común sin serlo (gmial.com, hotmal.com,
   // gmail.cl, gmail.con), la primera vez lo sugiere con un botón que lo corrige
@@ -3978,32 +4065,16 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     evento('ruleta-giro-' + (origenRuleta || 'pestana'));
     // Con las cookies del anuncio y el id del visitante: el servidor manda el
     // mismo Lead a Meta (23-dic-2026). El dueño no cuenta.
-    var pedido = fetch(base + '/ruleta/girar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: correo, origen: origenRuleta || 'pestana',
-      fbp: window.deusCookie ? window.deusCookie('_fbp') : '', fbc: (window.deusCookie && window.deusCookie('_fbc')) || (window.deusFbcGuardado ? window.deusFbcGuardado() : ''),
-      vid: window.deusVisitante || '', esOwner: window.deusEsDueno ? window.deusEsDueno() : false, boleto: guardando ? gano.boleto : undefined }) })
+    var pedido = fetch(base + '/ruleta/girar', datosGiro(correo, { boleto: guardando ? gano.boleto : undefined }))
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.premio) { var e = new Error(d.error || 'error'); e.campo = d.campo; e.tipo = d.tipo; e.nuestro = !!d.error; throw e; } return d; }); });
     // Guardando no hay nada que girar: apenas contesta el servidor (o a los 12 s sin respuesta), su premio.
     (guardando ? function (p, si, no) {
       var listo = false, una = function (f) { return function (x) { if (!listo) { listo = true; f(x); } }; };
       setTimeout(una(function () { no(new Error('tiempo')); }), 12000); p.then(una(si), una(no));
     } : girar)(pedido, function (d) {
-      var e = leer(); e.estado = 'giro'; e.email = correo; e.codigo = d.codigo; e.premio = d.premio; e.color = d.color; e.vence = d.vence; e.yaGiro = !!d.yaGiro && !d.mejoro; e.usado = !!d.usado; e.giroEn = Date.now(); delete e.otro; delete e.boleto; delete e.hasta; e.sorteo = d.sorteo ? d.sorteo.mes : null;
-      if (d.otro && d.otro.codigo) e.otro = { codigo: d.otro.codigo, premio: d.otro.premio, color: d.otro.color };
-      // Gmail retiene los correos (freno): el premio no se mandó y el código
-      // queda solo en la pantalla, que le pide guardarlo.
-      e.sinCorreo = !!d.correoEnPausa; guardar(e);
-      // Lead para Meta (6-dic-2026): solo la primera vez que este correo gira,
-      // con el correo en el emparejamiento (el píxel lo cifra antes de mandarlo).
-      if (!d.yaGiro && window.fbq) {
-        try {
-          if (window.deusSumarMatch) window.deusSumarMatch({ em: String(correo).toLowerCase() });
-          fbq('track', 'Lead', { content_name: 'Ruleta' }, { eventID: 'lead-' + String(d.codigo || Date.now()) });
-        } catch (x) {}
-      }
+      anotarCorreo(d, correo);
       // Código nuevo y sin usar: ya se le puede ofrecer otro lanzamiento.
       if (d.codigo && !d.yaGiro && !d.usado) armarOtroLanzamiento(d.codigo);
-      // La ruleta aprende: un correo nuevo suma a su versión de cada prueba.
-      if (!d.yaGiro) giroPrueba();
       // El correo del premio ya va en camino: si es un descuento, queda
       // aplicado y la página entera muestra su precio (ver ponerPremioGanado).
       if (d.codigo && !d.usado && typeof ponerPremioGanado === 'function') ponerPremioGanado(d);
@@ -4265,6 +4336,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     alCheckout(e, cod, col);
   }
   function alCheckout(e, cod, col) {
+    usoPrueba();
     cerrarRuleta();
     setTimeout(function () {
       if (typeof aplicarCodigoRuleta === 'function') aplicarCodigoRuleta(cod, { color: col, silencioso: true });
@@ -4317,7 +4389,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       origenRuleta = typeof origen === 'string' && origen ? origen : 'pestana';
       pantallaInicio();
       evento('ruleta-vista-' + origenRuleta);
-      if (origenRuleta === 'abajo' || origenRuleta === 'pestana') girarSola();
     }
     evento('ruleta-vista');
   };
@@ -6137,6 +6208,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           // código solo sirve con el correo que lo ganó: se deja escrito si el
           // campo está vacío, como hace "Usar mi descuento".
           if (!checkoutTapones && premioRuleta) {
+            if (window.deusUsoPremio) window.deusUsoPremio();
             const em = document.getElementById('co-email');
             let st = null;
             try { st = JSON.parse(localStorage.getItem('deus-ruleta') || 'null'); } catch (e) {}
@@ -7985,6 +8057,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             try {
               fetch(api('/checkout/correo'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e, nombre: nombre }), keepalive: true }).catch(() => {});
             } catch (x) {}
+            if (window.deusCorreoCompra) window.deusCorreoCompra(e);
           }
           em.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(enviar, 1500); });
           em.addEventListener('change', enviar);

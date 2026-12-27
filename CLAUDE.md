@@ -139,7 +139,7 @@ La ruleta también aprende sola (pedido del dueño del 23-dic-2026: «que se
 retroalimente para darme mejores resultados en absorción de datos»; tarjeta
 «🎯 La ruleta aprende» en la sección Ruleta del panel, herramienta
 `ruleta_aprende` de la IA DEUS, modelo en `services/ruleta-pruebas.js`). Corren
-tres pruebas: **momento** (cuándo se abre sola al entrar: a = 3 s, la de antes;
+cuatro pruebas: **momento** (cuándo se abre sola al entrar: a = 3 s, la de antes;
 b = 10 s; c = al bajar a las reseñas o a los 20 s; se mide en correos por cada
 100 visitantes nuevos que se quedan 3 s) y **correo** (cómo pide el correo; el
 dueño, 27-dic-2026: «la posición donde va el correo, en la parte de
@@ -147,14 +147,20 @@ arriba, como sistema, e identificar cuál le va mejor»; a = bajo la ruleta, la 
 antes; b = arriba, bajo el título; c = primero gira, ve lo que ganó y ahí deja su
 correo para guardarlo («dale la 1, hagámoslo como sistema para ver cuál es mejor»);
 correos por cada 100 que ven la ruleta, y en la c además `giraron`). Con «Participar» del
-aviso de abajo o la pestaña dorada, la c gira sola (`girarSola`, pedido del dueño); la a y la b no, porque piden el correo antes. En la c el
+aviso de abajo o la pestaña dorada, la c gira sola (`girarSola`, pedido del dueño); la a y la b no, porque piden el correo antes.
+d = como la c, pero gira sola siempre, también cuando se abre sola (el dueño, 27-dic-2026: «dale la 1 con una versión de
+testeo»; 47 de las primeras 64 personas de la c no giraron). En la c el
 premio lo sortea `POST /ruleta/tirar`, con las mismas probabilidades, y viaja en un
 boleto firmado que dura 24 h y sirve una vez (`tirar` en `services/ruleta.js`): quien
 giró y no dejó su correo queda en estado `gano` en su navegador, no gira de nuevo, y la
 barra de abajo y la pestaña le recuerdan qué premio le espera. La tercera, **reloj**, es dónde va el contador del
 sorteo (el dueño, 27-dic-2026: «quizás el contador podría quedar abajo de la ruleta, hazlo como otra opción»; a = sobre
 la ruleta, como estaba; b = abajo de todo, antes de «No, gracias»; c = en la etiqueta de arriba, en una línea, y la ruleta
-más grande; se mira con `/?ruleta=reloj:b`). Desde
+más grande; se mira con `/?ruleta=reloj:b`). La cuarta, **usar** (el mismo día), es para quien ganó sin dejar su correo (c y
+d): a = solo guardarlo con su correo; b = además «Usarlo ahora», que cambia el boleto por un código `libre`
+(`POST /ruleta/usar`, `usarBoleto`) y abre la compra con el precio rebajado. Sirve una vez, con cualquier correo o sin
+ninguno; si escribe su correo en el checkout, el código pasa a ser suyo (`deusCorreoCompra`) y recibe los recordatorios.
+Decide cuántos abren la compra con su premio, y aparte se ve cuántos dejan su correo. Desde
 ese día es **un solo giro por persona** («deja solo un giro, no dos»): no hay giro
 de regalo ni se anuncia (`OTRO_LANZAMIENTO` en `index.html` y `RULETA_OTRO` en el
 servidor); los pares que ya existían siguen sirviendo. Para mirar una versión sin

@@ -94,13 +94,14 @@ test('la página: gira sin correo, guarda lo que salió y, si se corta la conexi
   assert.ok(f.includes('boleto: guardando ? gano.boleto : undefined'));
   assert.ok(f.includes('err.textContent = e && e.nuestro ? e.message : guardando ?'), 'nunca el mensaje en inglés del navegador');
   assert.ok(f.includes("if (guardando && e && e.tipo === 'boleto') {"));
-  assert.ok(f.includes('delete e.boleto; delete e.hasta;'));
+  assert.ok(f.includes('anotarCorreo(d, correo);') && HTML.includes('delete e.boleto; delete e.hasta;'));
 });
 
-test('«Participar» en el aviso de abajo y la pestaña dorada: gira sola, y solo en la versión que no pide el correo antes (el dueño, 27-dic-2026)', () => {
-  const f = /function girarSola\(\) \{[\s\S]*?\n  \}/.exec(HTML)[0];
+test('gira sola: con «Participar» y la pestaña dorada en la versión C, siempre en la D, y nunca donde se pide el correo antes (el dueño, 27-dic-2026)', () => {
+  const f = /function girarSola\(ms\) \{[\s\S]*?\n  \}/.exec(HTML)[0];
   assert.match(f, /if \(!btn \|\| btn\.form\) return;/, 'en la a y la b el botón es del formulario del correo: no gira sola');
   assert.match(f, /if \(capa && document\.getElementById\('rl-btn'\) === btn && !btn\.disabled\) girarPrimero\(\);/, 'si la cerró o ya pinchó, no gira otra vez');
-  assert.ok(HTML.includes("if (origenRuleta === 'abajo' || origenRuleta === 'pestana') girarSola();"), 'también la pestaña dorada');
-  assert.strictEqual(HTML.match(/girarSola\(\)/g).length, 2, 'desde los otros lados se abre como siempre');
+  assert.ok(HTML.includes("var sola = despues && !sinPrueba && (suya === 'd' || origenRuleta === 'abajo' || origenRuleta === 'pestana');"));
+  assert.ok(HTML.includes("if (sola) girarSola(card.classList.contains('estreno') && !quieto ? 1500 : 650);"), 'espera a que se prenda el neón');
+  assert.strictEqual(HTML.match(/girarSola\(/g).length, 2, 'un solo lugar la llama');
 });
