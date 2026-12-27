@@ -226,9 +226,13 @@ test('fotos principales: grafito de su color con textos claros, y la versión de
   // Mientras baja, cada foto muestra su fondo: grafito del color de su banda.
   assert.match(HTML, /\.slide\[data-color="negra"\]\{background:linear-gradient\(90deg,#161b22,#202832 30%,#3e5261 50%,#6b90a6 79%,#5c7c90\);\}/);
   assert.match(HTML, /\.slide\[data-color="gris"\]\{background:linear-gradient\(90deg,#1c2735,#212d3c 30%,#354557 50%,#566a80 77%,#3f5164\);\}/);
-  // La miniatura sube de versión cuando cambia su foto (la negra, el 23-dic-2026).
-  for (const [c, v] of [['negra', 6], ['gris', 6]]) assert.ok(fs.existsSync(path.join(__dirname, '..', 'scripts', 'portada-oscura.py')) && new RegExp(`${c}: "img/thumb-${c}\\.webp\\?v=${v}"`).test(HTML), `miniatura de la ${c} al día`);
-  assert.match(HTML, /id="co-prod-img" src="img\/thumb-negra\.webp\?v=6"/, 'la miniatura del checkout también');
+  // La foto del checkout se arma con los recortes de esta portada: las dos correas de cada color.
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'scripts', 'foto-checkout.py')));
+  for (const c of ['negra', 'gris', 'rosada']) {
+    assert.ok(new RegExp(`${c}: "img/dos-correas-${c}\\.webp`).test(HTML), `foto del checkout de la ${c}`);
+    const kb = fs.statSync(path.join(__dirname, '..', 'img', `dos-correas-${c}.webp`)).size / 1024;
+    assert.ok(kb > 2 && kb < 12, `la ${c} pesa ${kb.toFixed(1)} KB: se baja en cada visita`);
+  }
   assert.match(HTML, /\.slide\[data-color="rosada"\]\{background:linear-gradient\(90deg,#2c2830,#3c333d 50%,#4e404a\);\}/);
   // Las tres son oscuras: los puntitos van sobre una pastilla clara para verse.
   assert.match(HTML, /\.slider-dots\{[^}]*background:rgba\(255,255,255,\.62\)/);

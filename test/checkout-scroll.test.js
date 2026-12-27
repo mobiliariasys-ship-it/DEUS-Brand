@@ -52,3 +52,18 @@ test('en el celular, tocar el borde oscuro no cierra el checkout (en el PC sí)'
   // La ✕ (la forma de cerrar en el celular) tiene zona de toque grande.
   assert.match(HTML, /\.checkout-close\{position:absolute;top:4px;right:6px;padding:10px;/);
 });
+
+test('la foto del checkout muestra las dos correas y dice cuántas vienen, según cuántas bandas lleva', () => {
+  assert.match(HTML, /<div class="co-foto"><img id="co-prod-img" src="img\/dos-correas-negra\.webp" alt="" width="72" height="72" decoding="async"><span id="co-foto-n">2 correas<\/span><\/div>/);
+  assert.match(HTML, /\.co-foto span\{display:none;\}/, 'con solo correas o tapones no se dice');
+  assert.match(HTML, /#checkout-overlay\.con-banda \.co-foto span\{[^}]*display:block;/);
+  const i = HTML.indexOf('function actualizarResumenColor()'), f = HTML.slice(i, HTML.indexOf('function pintarColoresCheckout()', i));
+  const ver = colores => {
+    const n = {}, c = vm.createContext({ document: { getElementById: id => (n[id] = n[id] || {}) }, checkoutTapones: false, checkoutSoloCorreas: false, checkoutColores: colores,
+      colorOrder: ['negra', 'gris', 'rosada'], COLOR_LABEL: { negra: 'negro', gris: 'gris' }, COLOR_PLURAL: { negra: 'negras' }, bandThumbs: { negra: 'n.webp', gris: 'g.webp' } });
+    vm.runInContext(f + ';actualizarResumenColor()', c);
+    return [n['co-prod-img'].src, n['co-foto-n'].textContent, n['co-prod-color'].textContent];
+  };
+  assert.deepStrictEqual(ver(['gris']), ['g.webp', '2 correas', 'Color gris']);
+  assert.deepStrictEqual(ver(['negra', 'gris', 'negra']), ['n.webp', '6 correas', '2 negras + 1 gris']);
+});
