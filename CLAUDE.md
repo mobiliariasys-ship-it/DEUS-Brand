@@ -236,7 +236,7 @@ lo que ya está en la página, el checkout), pero descartó probar el texto del 
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
 `curl -sS https://deusbrand.cl/admin/metricas/tienda-aprende`. Para ver una versión sin que cuente:
-`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,premio:b,vuelve:b,triple:b,lleva:b`. **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
+`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,premio:b,vuelve:b,triple:b,lleva:b,unmedio:b`. **unmedio** (pedido del dueño, 27-dic-2026: «dejemos oculto el otro; así obligamos a la gente a ocupar un método de pago y, si se cae, le ofrecemos el otro»): b = se ve solo el medio que pone primero la prueba «medios» y el otro en un link chico («¿Prefieres pagar con…?»); si toca el link o el pago se cae y vuelve, ve los dos (`ambosPagos`). Su elección no cuenta para saber cuál medio se usa más (`solo` en `services/motivos-pago.js`). **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
 compra de la banda, no fue a pagar y vuelve (de 3 minutos a 7 días) ve abajo «Tu DEUS Band negra te espera», con su precio
 y su premio, y «Seguir» lo deja donde quedó (`porEsperar` y `recordarCompra` en `index.html`). **triple** (idea del dueño, parte sola el 1-ene-2027 a las
 00:00 de Chile): decir o no que, si ganas el sorteo y eres cliente, te llevas 3 DEUS Band. **lleva** (pedido del dueño, 27-dic-2026,

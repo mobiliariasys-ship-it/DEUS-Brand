@@ -170,7 +170,7 @@ test('llevar el pedido a Safari/Chrome: solo lo necesario, 2 horas y 5 lecturas'
 
 test('Flow: anota el intento, pide el motivo (getStatusExtended) y sin pagar vuelve al checkout', () => {
   assert.match(FLOW, /require\('\.\.\/services\/motivos-pago'\)/);
-  assert.match(FLOW, /motivos_\.inicio\(\{ orden: commerceOrder, medio: 'webpay', ua: req\.headers\['user-agent'\], email: correoCliente, telefono: customerPhone, primero: req\.body\.medioPrimero \}\)/);
+  assert.match(FLOW, /motivos_\.inicio\(\{ orden: commerceOrder, medio: 'webpay', ua: req\.headers\['user-agent'\], email: correoCliente, telefono: customerPhone, primero: req\.body\.medioPrimero, solo: req\.body\.medioSolo === true \}\)/);
   assert.match(FLOW, /res\.json\(\{ url: [^}]*orden: commerceOrder \}\)/);
   assert.match(FLOW, /\/payment\/getStatusExtended/);
   assert.match(FLOW, /lastError/);

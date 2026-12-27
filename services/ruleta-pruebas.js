@@ -234,6 +234,21 @@ const PRUEBAS = {
     cortos: { a: 'A (solo botones)', b: 'B (con garantía)' },
     checkout: { parte: 'Si ayuda la garantía sobre los botones', a: 'sin nada sobre los botones de pago', b: 'con la garantía de 10 días sobre los botones de pago' },
   },
+  // Un solo medio de pago a la vista (el dueño, 27-dic-2026: «dejemos oculto el otro; así obligamos a la gente a ocupar
+  // un método de pago y, si se cae el principal, le ofrecemos el otro»). Se ve el que pone primero la prueba «medios»:
+  // Mercado Pago en Instagram, Webpay en Safari o Chrome. Del 6 al 27-dic, en Instagram con Webpay se perdieron 30 de 88
+  // personas y con Mercado Pago 7 de 45; en Safari o Chrome, con Webpay 8 de 54. Mercado Pago deja pagar con tarjeta sin
+  // tener cuenta. El otro queda en un link chico abajo y vuelve a verse si el pago se cae. Lo que se mide es si obligar
+  // a uno vende más o hace perder a quien quería el otro.
+  unmedio: {
+    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
+    nombre: 'Un solo medio de pago a la vista',
+    prefijo: 'tn1', mide: 'ventas por cada 100 que abren el checkout', quienes: 'personas que abrieron el checkout',
+    arranque: 60, decidir: 200, ventasMin: 120,
+    versiones: { a: 'Los dos medios de pago (como estaba)', b: 'Solo el que va primero; el otro, en un link chico abajo' },
+    cortos: { a: 'A (los dos)', b: 'B (uno solo)' },
+    checkout: { parte: 'Si conviene mostrar un solo medio de pago', a: 'con los dos medios de pago a la vista', b: 'con un solo medio de pago y el otro en un link chico' },
+  },
   // Qué ve quien gana y toca «Usar mi descuento» (el dueño, 27-dic-2026: «mostrarles primero la banda con su precio
   // rebajado, y que el sistema diga qué vende más»). Del 6 al 26-dic-2026 pasaron de la ruleta directo al checkout
   // 718 y compraron 74 (1 de cada 10); de los 479 que lo abrieron por su cuenta, 89 (1 de cada 5). Mínimos simulados

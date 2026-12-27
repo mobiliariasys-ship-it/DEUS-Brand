@@ -184,7 +184,7 @@ router.post('/flow/crear', async (req, res) => {
     intentos_.anotar({ email: correoCliente, nombre: customerName, pasarela: 'Flow', orden: commerceOrder });
     // Por qué se cae cada pago (pedido #219): medio, navegador y, al volver,
     // el motivo que da Flow. Sin datos del cliente (services/motivos-pago.js).
-    motivos_.inicio({ orden: commerceOrder, medio: 'webpay', ua: req.headers['user-agent'], email: correoCliente, telefono: customerPhone, primero: req.body.medioPrimero });
+    motivos_.inicio({ orden: commerceOrder, medio: 'webpay', ua: req.headers['user-agent'], email: correoCliente, telefono: customerPhone, primero: req.body.medioPrimero, solo: req.body.medioSolo === true });
 
     console.log('[flow/crear] orden=' + commerceOrder + ' monto=' + amount);
     // orden: el checkout la guarda para avisar si el cliente vuelve sin pagar.

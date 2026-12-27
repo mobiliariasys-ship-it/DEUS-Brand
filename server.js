@@ -470,7 +470,7 @@ app.post('/crear-preferencia', async (req, res) => {
     // Si en 10 min no hay pago confirmado, correo de recuperación al cliente
     programarRecuperacion(result.id, pedido);
     // Por qué se cae cada pago (pedido #219), sin datos del cliente.
-    motivos_.inicio({ orden: intentoMp, medio: 'mercadopago', ua: req.headers['user-agent'], email: correoCliente, telefono: customerPhone, primero: req.body.medioPrimero });
+    motivos_.inicio({ orden: intentoMp, medio: 'mercadopago', ua: req.headers['user-agent'], email: correoCliente, telefono: customerPhone, primero: req.body.medioPrimero, solo: req.body.medioSolo === true });
 
     res.json({ id: result.id, init_point: result.init_point, orden: intentoMp });
   } catch (error) {
