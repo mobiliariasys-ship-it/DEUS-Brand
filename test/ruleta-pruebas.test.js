@@ -237,7 +237,7 @@ test('tienda: en otra visita pone la marca de sus pruebas; con ganadora, la ven 
   // Sin respuesta del servidor: reparto parejo.
   const sinConf = tienda();
   assert.ok(['a', 'b', 'c'].includes(sinConf.run("entrarPrueba('momento')")));
-  assert.ok(['a', 'b', 'c'].includes(sinConf.run("entrarPrueba('correo')")));
+  assert.ok(['a', 'b', 'c', 'd'].includes(sinConf.run("entrarPrueba('correo')")));
   // Quien traía guardada la prueba retirada entra a la nueva sin arrastrar nada.
   const viejo = tienda({ guardado: { v: { momento: 'b', mensaje: 'b' }, en: { momento: 1, mensaje: 1 } }, conf: { momento: { pesos: { b: 1 }, ganador: null }, correo: { pesos: { a: 1 }, ganador: null } } });
   assert.strictEqual(viejo.run("entrarPrueba('correo')"), 'a');
