@@ -72,7 +72,7 @@ test('en sus fechas reemplaza las ventas de ML cargadas a mano, y no toca las de
   metrics.registrarVenta({ monto: 44444, metodo: 'Mercado Libre', orden: 'manual-fuera-' + id, fecha: new Date(hace(20)).toISOString(), unidades: 1 });
   const antes = deDia(dia), antesFuera = deDia(fuera);
   const r = metrics.importarMercadoLibre({ id, ventas: [
-    { orden: id + '-1', fecha: new Date(hace(3) + 3600000).toISOString(), monto: 57461, unidades: 1 },
+    { orden: id + '-1', fecha: mediodia(dia), monto: 57461, unidades: 1 }, // el mismo día, a cualquier hora que corra
   ] });
   assert.ok(r.reemplazadas >= 1, 'la cargada a mano en esas fechas se reemplaza');
   const ahora = deDia(dia);

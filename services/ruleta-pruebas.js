@@ -162,10 +162,10 @@ const PRUEBAS = {
     checkout: { parte: 'Cuántos datos pedir', a: 'con todos los datos a la vista', b: 'con solo nombre y teléfono en una pantalla', c: 'con solo nombre y correo en una pantalla' },
   },
   // Qué medio de pago va primero («que el sistema lo analice: cuál es el sistema de pago que menos problemas
-  // ofrece y ponerlo primero»). El orden mueve poco las ventas: con ~50 checkouts al día, decidirlo solo con
-  // ellas tomaría más de un año. Por eso esta va GUIADA: cada día mira cómo terminaron de verdad los pagos de
-  // cada medio (motivos-pago.js → comparar) y pone primero al que menos falla, por separado en Instagram y en
-  // los navegadores normales. El otro orden sigue saliendo a unos pocos, para comprobarlo con ventas: quien
+  // ofrece y ponerlo primero»; y el 27-dic-2026, «según el que se ocupe más y tenga menos errores»). El orden
+  // mueve poco las ventas: con ~50 checkouts al día, decidirlo solo con ellas tomaría más de un año. Por eso esta
+  // va GUIADA: cada día mira cuál se usa más y cuál falla menos en los pagos de verdad (motivos-pago.js →
+  // comparar, guiaMedios) y lo pone primero, por separado en Instagram y en los navegadores normales. El otro orden sigue saliendo a unos pocos, para comprobarlo con ventas: quien
   // elige Mercado Pago puede ser distinto de quien elige Webpay, y eso solo lo dice la prueba. a = como estaba.
   medios: {
     familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar', guiada: true,
@@ -343,22 +343,30 @@ function pesosDe(versiones, pm, frenadas) {
   return p;
 }
 // ── La guía de una prueba guiada ──
-// Cuánto se cree que cada versión es la mejor antes de mirar las ventas. En «medios» sale de cómo terminaron
-// los pagos de verdad: la probabilidad de que con Mercado Pago se caigan menos que con Webpay. Nunca más de 95%
-// (son personas que eligieron, no un sorteo), así que las ventas la pueden dar vuelta. Con menos de 20 pagos
-// por medio en un tipo de navegador, usa los de todos; con menos de 20 en total, no guía.
+// Cuánto se cree que cada versión es la mejor antes de mirar las ventas. En «medios» sale de los pagos de verdad
+// (el dueño, 27-dic-2026: «según el que se ocupe más y tenga menos errores»): el que más se usa parte con ventaja
+// y la probabilidad de que el otro se caiga menos la puede dar vuelta. Si fallan parecido, manda el uso; si uno
+// falla mucho más, mandan los errores. El uso pesa la mitad mientras no se haya medido con los dos órdenes
+// (`justo`): el que va primero se elige más solo por ir primero. Nunca más de 95% (son personas que eligieron, no un sorteo), así que las ventas la pueden dar vuelta. Con menos de 20
+// pagos por medio en un tipo de navegador, usa los de todos; con menos de 20 en total, no guía.
 const CREER_MAX = 0.95;
 const GUIA_MIN = 20;
 function guiaMedios(c, semilla = 1) {
   const creer = g => {
     if (!g || g.mercadopago.intentos < GUIA_MIN || g.webpay.intentos < GUIA_MIN) return null;
     const x = m => ({ exitos: g[m].pagaron, n: g[m].intentos });
-    const b = r3(Math.min(CREER_MAX, Math.max(1 - CREER_MAX, probPeor(x('webpay'), x('mercadopago'), semilla))));
+    const entre = n => Math.min(CREER_MAX, Math.max(1 - CREER_MAX, n));
+    let b = probPeor(x('webpay'), x('mercadopago'), semilla);
+    if (g.uso) {
+      const u = entre(g.uso.mercadopago / 100), peso = g.uso.justo ? 2 : 1, si = b * u ** peso, no = (1 - b) * (1 - u) ** peso;
+      b = si / (si + no);
+    }
+    b = r3(entre(b));
     return { a: r3(1 - b), b };
   };
   const todos = c && creer(c.todos);
   if (!todos) return null;
-  return { todos, app: creer(c.app) || todos, normal: creer(c.normal) || todos, analisis: { desde: c.desde || null, todos: c.todos, app: c.app, normal: c.normal } };
+  return { todos, app: creer(c.app) || todos, normal: creer(c.normal) || todos, analisis: { desde: c.desde || null, conUso: true, todos: c.todos, app: c.app, normal: c.normal } };
 }
 // Las ventas corrigen la guía: lo que se creía por lo que dicen las ventas (con dos versiones, es Bayes).
 function conGuia(pm, creencia) {
@@ -386,10 +394,13 @@ function probEntreLibres(versiones, t, frenadas, semilla, k) {
   return pm;
 }
 
+// ¿Está hecha la cuenta de hoy? Se rehace si entró una versión nueva (para que reciba gente desde ya) o si el
+// análisis de los medios de pago todavía no traía cuál se usa más.
+const cuentaHecha = (k, ev, hoy) => !!ev && ev.fecha === hoy && Object.keys(PRUEBAS[k].versiones).every(v => v in ev.pesos) && !(ev.analisis && !ev.analisis.conUso);
 // ¿Falta la cuenta de hoy en alguna prueba guiada? Recién ahí se busca la guía.
 const faltaGuia = (st, hoy) => Object.keys(PRUEBAS).some(k => {
   const e = st.pruebas[k].evaluaciones;
-  return PRUEBAS[k].guiada && !st.pruebas[k].ganador && !(e.length && e[e.length - 1].fecha === hoy);
+  return PRUEBAS[k].guiada && !st.pruebas[k].ganador && !cuentaHecha(k, e[e.length - 1], hoy);
 });
 
 // La cuenta del día: una vez por día y por prueba, con lo juntado hasta ayer. Devuelve true si
@@ -400,10 +411,8 @@ function evaluar(st, hoy, guias = {}) {
     const def = PRUEBAS[k], p = st.pruebas[k], versiones = Object.keys(def.versiones);
     if (p.ganador) continue;
     const ult = p.evaluaciones[p.evaluaciones.length - 1];
-    if (ult && ult.fecha === hoy) {
-      if (versiones.every(v => v in ult.pesos)) continue;
-      p.evaluaciones.pop(); // entró una versión nueva: se rehace la cuenta de hoy, para que reciba gente desde ya
-    }
+    if (cuentaHecha(k, ult, hoy)) continue;
+    if (ult && ult.fecha === hoy) p.evaluaciones.pop();
     const t = totales(st, k, hoy);
     const semilla = semillaDe(k + hoy);
     // Las de la tienda ya deciden con ventas: no necesitan freno.
@@ -446,23 +455,28 @@ function configDe(st) {
   return out;
 }
 
-// La prueba de los medios de pago en palabras: qué medio falla menos, a cuántos les sale primero y qué dicen
-// las ventas.
-function textoMedios(ev, lista, estado, pm) {
-  const nom = { a: 'Webpay', b: 'Mercado Pago' }, dato = (g, v) => ev.analisis[g][v === 'b' ? 'mercadopago' : 'webpay'].pct;
-  const en = ev.pesosEn, lado = g => (en[g].b >= 0.5 ? 'b' : 'a'), otro = v => (v === 'a' ? 'b' : 'a');
-  const desde = ev.analisis.desde ? 'desde el ' + fechaCorta(ev.analisis.desde) + ', ' : '';
-  let s;
-  if (lado('app') !== lado('normal')) {
-    const frase = (g, donde) => `En ${donde} da menos problemas ${nom[lado(g)]}: termina pagado ${dato(g, lado(g))} de cada 100 veces y ${nom[otro(lado(g))]}, ${dato(g, otro(lado(g)))}; por eso va primero para ${pct(en[g][lado(g)])}.`;
-    s = frase('app', 'Instagram') + ' ' + frase('normal', 'Safari o Chrome') + ` El resto ve el otro orden, para comprobarlo con ventas (${desde}el primer intento de cada persona).`;
-  } else {
-    const v = lado('app');
-    s = `${nom[v]} da menos problemas: de cada 100 personas que salen a pagar con él terminan pagando ${dato('todos', v)}; con ${nom[otro(v)]}, ${dato('todos', otro(v))} (${desde}el primer intento de cada una). ` +
-      `Por eso va primero para ${pct(ev.pesos[v])} de las visitas. El resto ve primero ${nom[otro(v)]}, para comprobarlo con ventas.`;
+// La prueba de los medios de pago en palabras: cuál va primero en cada navegador y por qué (cuál se usa más y cuál
+// falla menos), y qué dicen las ventas. Los números van en `analisis`: el panel los muestra en una tabla.
+const NOM_MEDIO = { a: 'Webpay', b: 'Mercado Pago' }, CLAVE_MEDIO = { a: 'webpay', b: 'mercadopago' };
+const otroMedio = v => (v === 'a' ? 'b' : 'a'), ladoDe = p => (p.b >= 0.5 ? 'b' : 'a');
+// completa: con el nombre y los números, para leerla sola; si no, sigue a «va primero X:».
+function porQueVa(g, v, completa) {
+  const o = otroMedio(v), pct = x => g[CLAVE_MEDIO[x]].pct, uso = x => (g.uso ? g.uso[CLAVE_MEDIO[x]] : null);
+  const el = completa ? NOM_MEDIO[v] + ' ' : '', usa = x => (completa ? ` (lo elige el ${uso(x)}%)` : '');
+  const paga = completa ? `: termina pagando el ${pct(v)}%, y con ${NOM_MEDIO[o]} el ${pct(o)}%` : '';
+  const dif = pct(v) - pct(o), ventas = `con ${completa ? NOM_MEDIO[v] : 'él'} primero se cierran más ventas`;
+  if (uso(v) == null) return dif >= 0 ? `${el}falla menos${paga}` : ventas;
+  if (uso(v) >= uso(o)) {
+    return `${el}es el que más se usa${usa(v)}` + (dif >= 5 ? ' y el que menos falla' : dif > -5 ? ' y fallan parecido' : `, y que ${NOM_MEDIO[o]} falle menos todavía puede ser suerte`) + paga;
   }
+  return dif > 0 ? `${NOM_MEDIO[o]} se usa más${usa(o)}, pero ${NOM_MEDIO[v]} falla menos${paga}` : ventas;
+}
+function textoMedios(ev, lista, estado, pm) {
+  const en = ev.pesosEn;
+  const frase = (g, donde, p) => `${donde} va primero ${NOM_MEDIO[ladoDe(p)]} (para ${pct(p[ladoDe(p)])}): ${porQueVa(ev.analisis[g], ladoDe(p))}.`;
+  const s = ladoDe(en.app) !== ladoDe(en.normal) ? frase('app', 'En Instagram', en.app) + ' ' + frase('normal', 'En Safari o Chrome', en.normal) : frase('todos', 'En todos los navegadores', ev.pesos);
   const [A, B] = ['a', 'b'].map(v => lista.find(x => x.version === v));
-  return s + (estado === 'arrancando' ? ' Las ventas recién se están juntando.'
+  return s + ' El resto ve el otro orden, para comprobarlo con ventas.' + (estado === 'arrancando' ? ' Las ventas recién se están juntando.'
     : ` Ventas por cada 100 que abren el checkout: ${coma(B.ventasPor100)} con Mercado Pago primero y ${coma(A.ventasPor100)} con Webpay primero (${pct(Math.max(pm.a, pm.b))} de seguridad).`);
 }
 
@@ -524,7 +538,7 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
       ok: true,
       explicacion: 'La tienda aprende sola (pedido del dueño, 26-dic-2026): ' + pruebas.length + ' pruebas a la vez en la página y el checkout. Cada persona ve siempre la misma versión de cada una y decide la VENTA de bandas (una compra de solo correas no cuenta). ' +
         'Cada día la que va ganando recibe más visitas (ninguna baja de 10%) y queda para todos con 95% de seguridad tres días seguidos y un mínimo de personas y de ventas. ' +
-        'Con ~8 ventas al día, cada una demora de uno a dos meses. La de los medios de pago va guiada: cada día analiza qué medio termina pagado más veces y lo pone primero, y comprueba con ventas a los que les sale el otro. ' +
+        'Con ~8 ventas al día, cada una demora de uno a dos meses. La de los medios de pago va guiada: cada día mira cuál se usa más y cuál falla menos y lo pone primero, y comprueba con ventas a los que les sale el otro. ' +
         'Antes de eso el líder puede cambiar y no hay que sacar conclusiones. Si dos versiones venden lo mismo, puede quedar cualquiera de las dos. A = la página como estaba.',
       mejorCheckout: mejorCheckout(pruebas),
       pruebas: pruebas.map(x => Object.assign({ delCheckout: !!PRUEBAS[x.clave].checkout }, impactoDe(x, contexto, Object.keys(st.pruebas[x.clave].dias).length))),
@@ -553,7 +567,6 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
 // una combinación, así que se comparan todas las formas de armarlo sin repartir la gente en ocho grupos. Junta lo
 // que va ganando en cada parte. Con menos de 75% de seguridad dice que van parejos: no nombra un mejor a la suerte.
 function mejorCheckout(pruebas) {
-  const nom = { a: 'Webpay', b: 'Mercado Pago' };
   const partes = pruebas.filter(p => PRUEBAS[p.clave].checkout).map(p => {
     const def = PRUEBAS[p.clave], v = x => p.versiones.find(y => y.version === x), t = x => coma(por100(v(x).ventas, v(x).n));
     let gana = null, dice = null, estado = 'comparando', detalle;
@@ -561,13 +574,12 @@ function mejorCheckout(pruebas) {
       gana = p.ganador.version; estado = 'decidida';
       detalle = `Decidido el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora lo ven todos.`;
     } else if (p.analisis) {
-      const lado = g => (p.repartoEn[g].b >= 0.5 ? 'b' : 'a'), app = lado('app'), nor = lado('normal');
-      const c = (g, x) => p.analisis[g][x === 'b' ? 'mercadopago' : 'webpay'].pct, otro = x => (x === 'a' ? 'b' : 'a');
+      const app = ladoDe(p.repartoEn.app), nor = ladoDe(p.repartoEn.normal);
       gana = app; estado = 'va-ganando';
       if (app !== nor) {
-        dice = `con ${nom[app]} primero en Instagram y ${nom[nor]} primero en Safari o Chrome`;
-        detalle = `Es donde cada uno falla menos. En Instagram, ${nom[app]} termina pagado ${c('app', app)} de cada 100 veces y ${nom[otro(app)]}, ${c('app', otro(app))}. En Safari o Chrome, ${nom[nor]} ${c('normal', nor)} y ${nom[otro(nor)]}, ${c('normal', otro(nor))}.`;
-      } else detalle = `Da menos problemas: termina pagado ${c('todos', app)} de cada 100 veces; ${nom[otro(app)]}, ${c('todos', otro(app))}.`;
+        dice = `con ${NOM_MEDIO[app]} primero en Instagram y ${NOM_MEDIO[nor]} primero en Safari o Chrome`;
+        detalle = `En Instagram, ${porQueVa(p.analisis.app, app, true)}. En Safari o Chrome, ${porQueVa(p.analisis.normal, nor, true)}.`;
+      } else detalle = `En todos los navegadores, ${porQueVa(p.analisis.todos, app, true)}.`;
     } else if (p.estado === 'arrancando') {
       detalle = `Recién comparando: van ${Math.min(...p.versiones.map(x => x.n))} de ${def.arranque} personas en la versión con menos gente.`;
     } else if (p.lider.seguridad >= SEGURO_PARA_DECIR) {

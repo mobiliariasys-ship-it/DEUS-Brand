@@ -192,11 +192,44 @@ test('va primero el que más termina pagado, por separado en Instagram y en Safa
   for (const x of [c.pesosEn.app, c.pesosEn.normal]) assert.ok(x.a >= P.PISO && x.b >= P.PISO, 'el otro orden sigue saliendo, para comprobarlo con ventas');
   assert.ok(!P.configDe(st).orden.pesosEn, 'las demás reparten como siempre');
   const r = P.resumenDe(st, dia(0), 'tienda').pruebas.find(x => x.clave === 'medios');
-  assert.match(r.texto, /^En Instagram da menos problemas Mercado Pago: termina pagado 69 de cada 100 veces y Webpay, 40; por eso va primero para \d\d%\. En Safari o Chrome da menos problemas Webpay: termina pagado 78 de cada 100 veces y Mercado Pago, 50; por eso va primero para \d\d%\. El resto ve el otro orden, para comprobarlo con ventas \(desde el 6-dic, /);
+  assert.match(r.texto, /^En Instagram va primero Mercado Pago \(para \d\d%\): falla menos\. En Safari o Chrome va primero Webpay \(para \d\d%\): falla menos\. El resto ve el otro orden, para comprobarlo con ventas\./);
   assert.strictEqual(P.resumenDe(st, dia(0), 'tienda').mejorCheckout.texto, 'Hasta ahora, el mejor va con Mercado Pago primero en Instagram y Webpay primero en Safari o Chrome. 2 partes se siguen comparando.');
   const igual = P.vacio(dia(0)); P.evaluar(igual, dia(0), { medios: P.guiaMedios({ todos: cuentas(80, 58, 190, 97) }) });
-  assert.match(P.resumenDe(igual, dia(0), 'tienda').pruebas.find(x => x.clave === 'medios').texto, /^Mercado Pago da menos problemas: de cada 100 personas que salen a pagar con él terminan pagando 73; con Webpay, 51 \(el primer intento de cada una\)\. Por eso va primero para/);
+  assert.match(P.resumenDe(igual, dia(0), 'tienda').pruebas.find(x => x.clave === 'medios').texto, /^En todos los navegadores va primero Mercado Pago \(para \d\d%\): falla menos\. El resto/);
   assert.strictEqual(r.analisis.todos.webpay.intentos, 220);
+});
+
+// El dueño (27-dic-2026): «primero o segundo según el que se ocupe más y tenga menos errores».
+const usan = (c, mp, justo = true) => Object.assign(c, { uso: { webpay: 100 - mp, mercadopago: mp, justo } });
+
+test('va primero el que más se usa y menos falla: si fallan parecido manda el uso; si uno falla mucho más, los errores', () => {
+  // Fallan parecido: el que más se usa, y con más fuerza cuando el uso se midió con los dos órdenes.
+  const parejo = (mp, justo) => P.guiaMedios({ todos: usan(cuentas(100, 66, 200, 131), mp, justo) }).todos.b;
+  assert.ok(parejo(35) < 0.35 && parejo(65) > 0.75, `${parejo(35)} ${parejo(65)}`);
+  assert.ok(parejo(35) < parejo(35, false) && parejo(35, false) < 0.5, 'medido con un solo orden, pesa la mitad');
+  // Lo que pasaba el 27-dic en la tienda: en Instagram Webpay se usa más, pero se cae el doble.
+  const g = P.guiaMedios({ desde: '2026-12-06', todos: usan(cuentas(70, 47, 142, 72), 33, false), app: usan(cuentas(45, 31, 88, 30), 34, false), normal: usan(cuentas(25, 16, 54, 42), 32, false) });
+  assert.ok(g.app.b >= 0.9 && g.normal.a >= 0.9, JSON.stringify([g.app, g.normal]));
+  const st = P.vacio(dia(0)); P.evaluar(st, dia(0), { medios: g });
+  const r = P.resumenDe(st, dia(0), 'tienda'), x = r.pruebas.find(y => y.clave === 'medios');
+  assert.match(x.texto, /^En Instagram va primero Mercado Pago \(para 8\d%\): Webpay se usa más, pero Mercado Pago falla menos\. En Safari o Chrome va primero Webpay \(para 8\d%\): es el que más se usa y el que menos falla\. El resto ve el otro orden/);
+  assert.strictEqual(r.mejorCheckout.partes.find(y => y.clave === 'medios').detalle, 'En Instagram, Webpay se usa más (lo elige el 66%), pero Mercado Pago falla menos: termina pagando el 69%, y con Webpay el 34%. En Safari o Chrome, Webpay es el que más se usa (lo elige el 68%) y el que menos falla: termina pagando el 78%, y con Mercado Pago el 64%.');
+  assert.deepStrictEqual(x.analisis.app.uso, { webpay: 66, mercadopago: 34, justo: false }, 'el panel arma la tabla con esto');
+  // Fallan parecido, en palabras; y si las ventas lo dan vuelta, también se dice por qué.
+  const texto = (c, ventas) => { const e = P.vacio(dia(0)); if (ventas) e.pruebas.medios.dias[dia(0)] = ventas; P.evaluar(e, dia(1), { medios: P.guiaMedios({ todos: c }) }); return P.resumenDe(e, dia(1), 'tienda').pruebas.find(y => y.clave === 'medios').texto; };
+  assert.match(texto(usan(cuentas(100, 66, 200, 131), 35)), /^En todos los navegadores va primero Webpay \(para \d\d%\): es el que más se usa y fallan parecido\./);
+  assert.match(texto(usan(cuentas(100, 66, 200, 131), 35), { a: { n: 1500, correos: 0, ventas: 150 }, b: { n: 1500, correos: 0, ventas: 260 } }), /^En todos los navegadores va primero Mercado Pago \(para \d\d%\): (Webpay se usa más, pero Mercado Pago falla menos|con él primero se cierran más ventas)\./);
+});
+
+test('si la cuenta de hoy se hizo antes de mirar el uso, se rehace una vez', async () => {
+  const st = P.vacio(dia(0)), g = P.guiaMedios({ todos: usan(cuentas(80, 58, 190, 97), 40) });
+  P.evaluar(st, dia(0), { medios: plano(g) });
+  delete st.pruebas.medios.evaluaciones[0].analisis.conUso; // la cuenta de la versión anterior
+  let veces = 0;
+  const s = P.servicio({ load: async () => st, save: async () => {}, hoy: () => dia(0), guias: async () => { veces++; return { medios: g }; } });
+  await s.config(); await s.config(); await s.config();
+  assert.strictEqual(veces, 1);
+  await s.guardarYa();
 });
 
 test('con pocos pagos no se guía; con pocos en un navegador usa los de todos', () => {
@@ -236,7 +269,28 @@ test('las cuentas salen de los pagos de verdad: el primer intento de cada person
   assert.deepStrictEqual([c.todos.webpay, c.todos.mercadopago], [{ intentos: 2, pagaron: 1, pct: 50 }, { intentos: 1, pagaron: 1, pct: 100 }]);
   assert.strictEqual(c.desde, '2027-01-17');
   assert.deepStrictEqual([c.app.webpay.intentos, c.app.mercadopago.intentos, c.normal.webpay.intentos, c.normal.mercadopago.intentos], [1, 0, 1, 1]);
+  assert.deepStrictEqual(c.todos.uso, { webpay: 67, mercadopago: 33, justo: false });
   assert.match(SERVER, /guias: async \(\) => \(\{ medios: pruebasRuleta_\.guiaMedios\(await motivos_\.registro\(\)\.comparar\(\)\) \}\)/);
+});
+
+test('cuál se usa más: se mira en los dos órdenes, porque el que va primero se elige más solo por ir primero', async () => {
+  const M = require('../services/motivos-pago');
+  let t = Date.UTC(2026, 11, 20, 12), n = 0;
+  const r = M.crearRegistro({ load: async () => [], save: async () => {}, ahora: () => t });
+  const salen = async (cuantos, mp, primero) => { for (let i = 0; i < cuantos; i++) { t += 60000; n++; await r.inicio({ orden: 'o' + n, medio: i < mp ? 'mercadopago' : 'webpay', ua: 'Safari', email: n + '@x.cl', primero }); } };
+  await salen(20, 5); // antes del 27-dic Webpay iba primero para todos, aunque el intento no lo diga
+  assert.strictEqual((await r.todos()).filter(x => 'primero' in x).length, 0);
+  t += 3600000; assert.deepStrictEqual((await r.comparar()).todos.uso, { webpay: 75, mercadopago: 25, justo: false });
+  t = Date.UTC(2026, 11, 28, 12);
+  await salen(20, 13, 'mercadopago'); await salen(5, 5, 'cualquiera'); // sin saber cuál iba primero, no entra al promedio
+  t += 3600000; const c = await r.comparar();
+  assert.deepStrictEqual(c.normal.uso, { webpay: 55, mercadopago: 45, justo: true }, '25% con Webpay primero y 65% con Mercado Pago primero');
+  assert.strictEqual(c.app.uso, null);
+  assert.strictEqual((await r.todos()).filter(x => x.primero === 'mercadopago').length, 20);
+  // La página lo manda con cada pago, y los dos medios lo anotan.
+  assert.match(HTML, /medioPrimero: \(document\.querySelector\('#checkout-overlay \.pay-buttons \.btn-pay'\) \|\| \{\}\)\.id === 'mp-btn' \? 'mercadopago' : 'webpay',/);
+  assert.match(SERVER, /motivos_\.inicio\(\{ orden: intentoMp, medio: 'mercadopago',.*primero: req\.body\.medioPrimero \}\);/);
+  assert.match(leer('routes/flow.js'), /motivos_\.inicio\(\{ orden: commerceOrder, medio: 'webpay',.*primero: req\.body\.medioPrimero \}\);/);
 });
 
 test('la guía se busca una vez al día y, si falla, la prueba reparte como las demás', async () => {
@@ -342,6 +396,18 @@ test('el mejor checkout hasta ahora: junta lo que va ganando en cada parte, sin 
   assert.match(m.texto, /con Webpay primero, y con la garantía de 10 días sobre los botones de pago\. Todas las partes están decididas\.$/);
   // Si nadie abre el checkout y no hay pagos que mirar, no inventa uno.
   assert.match(de(P.vacio(dia(0)), dia(0)).texto, /^Todavía no hay uno claramente mejor\. Todas las partes se siguen comparando\.$/);
+});
+
+test('el panel muestra, por navegador, cuál se usa más y cuál termina pagado más veces', () => {
+  const i = ADMIN.indexOf('  function tablaMedios('), src = ADMIN.slice(i, ADMIN.indexOf('\n  }\n', i) + 4);
+  const tabla = vm.runInNewContext(ADMIN.match(/var ENV_MESES = \[[^\]]*\];/)[0] + src + '\ntablaMedios');
+  const d = (mp, pagoMp, wp, pagoWp, uso) => usan(cuentas(mp, pagoMp, wp, pagoWp), uso, false);
+  const p = { analisis: { desde: '2026-12-06', app: d(45, 31, 88, 30, 34), normal: d(25, 16, 54, 42, 32) }, repartoEn: { app: { a: 0.14, b: 0.86 }, normal: { a: 0.85, b: 0.15 } } };
+  const filas = [...tabla(p).matchAll(/<tr>(.*?)<\/tr>/g)].map(m => [...m[1].matchAll(/<t[dh][^>]*>([^<]*)/g)].map(x => x[1]).join(' ')).slice(1);
+  assert.deepStrictEqual(filas, ['1° Mercado Pago 34% 69%', '2° Webpay 66% 34%', '1° Webpay 68% 78%', '2° Mercado Pago 32% 64%']);
+  assert.match(tabla(p), /De cada 100 personas que salen a pagar, desde el 6-dic\. Hasta el 26-dic Webpay iba siempre primero/, 'su uso está inflado y se dice');
+  assert.strictEqual(tabla({ analisis: { app: cuentas(45, 31, 88, 30), normal: cuentas(25, 16, 54, 42) }, repartoEn: p.repartoEn }), '', 'sin el uso medido, no hay tabla');
+  assert.match(ADMIN, /\(p\.analisis \? tablaMedios\(p\) : ''\)/);
 });
 
 test('el checkout tiene su propia tarjeta en Hoy, con el mejor arriba', () => {

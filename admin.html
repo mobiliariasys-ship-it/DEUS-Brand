@@ -321,6 +321,13 @@
   .ru-ap-est.arrancando{background:rgba(160,160,170,.14);color:#b8b8c2;}
   .ru-ap .ru-mejor{margin:2px 0 6px;}
   .ru-ap-mide{font-size:.64rem;color:#8a8a92;margin-bottom:6px;}
+  .md-t{width:100%;border-collapse:collapse;margin:0 0 6px;font-size:.78rem;color:#c8c8d0;font-variant-numeric:tabular-nums;}
+  .md-t th,.md-t td{padding:4px 0;text-align:right;font-weight:400;}
+  .md-t th:first-child,.md-t td:first-child{text-align:left;}
+  .md-t thead th{font-size:.66rem;color:#a4a4ac;vertical-align:bottom;}
+  .md-t .md-g th{padding-top:9px;border-top:1px solid var(--border);font-weight:700;color:#e8e8ee;}
+  .md-t .mejor{color:var(--green,#3fd9a0);font-weight:700;}
+  .md-n{font-size:.66rem;line-height:1.5;color:#a4a4ac;margin:0 0 10px;}
   .ru-ap-v{padding:8px 0 9px;border-top:1px solid var(--border);}
   .ru-ap-v1{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;font-size:.78rem;color:#c8c8d0;}
   .ru-ap-v1 b{color:#e8e8ee;font-weight:700;}
@@ -1297,7 +1304,7 @@
       <div class="sec-h"><h2>💳 El checkout aprende</h2><span class="pill" id="ch-aprende-nota" style="display:none"></span></div>
       <div class="ti-mejor" id="ti-mejor" hidden></div>
       <div id="ch-aprende-pruebas"></div>
-      <div class="ru-gen-nota">Cada persona ve siempre el mismo checkout y se queda el que vende más bandas (una compra de solo correas no cuenta): con 95% de seguridad tres días seguidos y un mínimo de ventas. Cada parte demora de uno a dos meses. El orden de los medios de pago tardaría mucho más: por eso cada día se analiza cuál termina pagado más veces y ese va primero; el otro orden les sigue saliendo a unos pocos, para comprobarlo con ventas.</div>
+      <div class="ru-gen-nota">Cada persona ve siempre el mismo checkout y se queda el que vende más bandas (una compra de solo correas no cuenta): con 95% de seguridad tres días seguidos y un mínimo de ventas. Cada parte demora de uno a dos meses. El orden de los medios de pago tardaría mucho más: por eso cada día se mira cuál se usa más y cuál falla menos, y ese va primero; el otro orden les sigue saliendo a unos pocos, para comprobarlo con ventas.</div>
       <div class="empty" id="ch-aprende-empty" style="display:none">Las cuentas aparecen con los primeros checkouts.</div>
     </section>
 
@@ -4685,6 +4692,20 @@
       return '<div class="ti-parte"><span aria-hidden="true">' + (ICO[p.estado] || '⏳') + '</span><div><b>' + esc(p.parte) + ':</b> ' + esc(p.dice || 'comparando') + '<small>' + esc(p.detalle) + '</small></div></div>';
     }).join('');
   }
+  // Por qué va primero cada medio de pago (pedido del dueño, 27-dic-2026: «según el que se ocupe más y tenga menos
+  // errores»): de los que salen a pagar en cada navegador, qué parte elige cada uno y qué parte termina pagando.
+  function tablaMedios(p){
+    var NOM = { webpay: 'Webpay', mercadopago: 'Mercado Pago' }, a = p.analisis, en = p.repartoEn || {}, f = String(a.desde || '').split('-');
+    var grupos = [['app', 'Instagram'], ['normal', 'Safari o Chrome']].filter(function(g){ return a[g[0]] && a[g[0]].uso && en[g[0]]; });
+    if (!grupos.length) return '';
+    var celda = function(n, mejor){ return '<td' + (mejor ? ' class="mejor"' : '') + '>' + (n == null ? '—' : n + '%') + '</td>'; };
+    return '<table class="md-t"><thead><tr><th></th><th>Lo eligen</th><th>Terminan pagando</th></tr></thead>' + grupos.map(function(g){
+      var d = a[g[0]], primero = en[g[0]].b >= 0.5 ? 'mercadopago' : 'webpay', otro = primero === 'webpay' ? 'mercadopago' : 'webpay';
+      var fila = function(n, m, o){ return '<tr><td>' + n + '° ' + NOM[m] + '</td>' + celda(d.uso[m], d.uso[m] > d.uso[o]) + celda(d[m].pct, d[m].pct > d[o].pct) + '</tr>'; };
+      return '<tbody><tr class="md-g"><th colspan="3">' + g[1] + '</th></tr>' + fila(1, primero, otro) + fila(2, otro, primero) + '</tbody>';
+    }).join('') + '</table><p class="md-n">De cada 100 personas que salen a pagar' + (f.length === 3 ? ', desde el ' + Number(f[2]) + '-' + ENV_MESES[Number(f[1]) - 1] : '') + '.' +
+      (grupos.some(function(g){ return !a[g[0]].uso.justo; }) ? ' Hasta el 26-dic Webpay iba siempre primero, y el primero se elige más: por eso su uso todavía pesa la mitad.' : '') + '</p>';
+  }
   function pintarRuletaAprende(r, o){
     o = o || { id: 'ru-aprende', unidad: 'c/100', quien: 'entraron', exito: 'correos', reparto: 'de las visitas' };
     var cont = document.getElementById(o.id + '-pruebas'); if (!cont) return;
@@ -4719,7 +4740,7 @@
       }).join('');
       return '<div class="ru-ap"><div class="ru-ap-h">' + esc(p.nombre) + ' <span class="ru-ap-est ' + esc(p.estado) + '">' + esc(RU_AP_ESTADO[p.estado] || p.estado) + '</span></div>' +
         '<div class="ru-ap-mide">Se mide en ' + esc(p.mide) + '</div>' +
-        '<div class="ru-mejor">' + esc(p.texto) + (p.impacto ? ' ' + esc(p.impacto.texto) : '') + '</div>' + filas + '</div>';
+        '<div class="ru-mejor">' + esc(p.texto) + (p.impacto ? ' ' + esc(p.impacto.texto) : '') + '</div>' + (p.analisis ? tablaMedios(p) : '') + filas + '</div>';
     }).join('');
   }
   function pintarRuleta(){

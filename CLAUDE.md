@@ -176,13 +176,16 @@ los que empiezan a llenar sus datos). Las tres últimas arman el checkout y tien
 aprende» (pedido del dueño: «un sistema de aprendizaje de cuál sería el mejor checkout»): `mejorCheckout` junta lo
 que va ganando en cada parte y no nombra una con menos de 75% de seguridad. Si cambias los checkouts cortos, los dos
 botones de pago tienen que seguir viéndose sin bajar en un iPhone (664 px de alto), también con el premio de la ruleta
-aplicado. Cada dato dice para qué es: exigir el teléfono sin explicarlo hace abandonar a 14% (Baymard). Cada una demora de uno a dos meses. La de los medios va GUIADA (pedido del
-mismo día: «que el sistema lo analice: cuál es el sistema de pago que menos problemas ofrece y ponerlo primero»):
-decidirla solo con ventas tomaría más de un año, así que cada día mira qué medio termina pagado más veces
-(`comparar()` en `services/motivos-pago.js`, por separado en el navegador de Instagram/Facebook/TikTok y en los
-normales), lo pone primero para la mayoría y deja el otro orden a unos pocos para comprobarlo con ventas. Al
-26-dic-2026: en Instagram Mercado Pago termina pagado 69 de cada 100 veces y Webpay 34; en Safari o Chrome,
-Webpay 78 y Mercado Pago 64. No cambies el orden a mano en `index.html`. El dueño quiere que evalúe más opciones de este tipo (orden y lugar de
+aplicado. Cada dato dice para qué es: exigir el teléfono sin explicarlo hace abandonar a 14% (Baymard). Cada una demora de uno a dos meses. La de los medios va GUIADA (el dueño:
+«que el sistema lo analice: cuál es el sistema de pago que menos problemas ofrece y ponerlo primero»; y el
+27-dic-2026, «primero o segundo según el que se ocupe más y tenga menos errores»): decidirla solo con ventas tomaría
+más de un año, así que cada día mira cuál se usa más y cuál termina pagado más veces (`comparar()` en
+`services/motivos-pago.js`, por separado en el navegador de Instagram/Facebook/TikTok y en los normales), lo pone
+primero para la mayoría y deja el otro orden a unos pocos para comprobarlo con ventas. Si fallan parecido manda el
+uso; si uno falla mucho más, los errores (`guiaMedios`). El que va primero se elige más solo por ir primero: por eso
+cada pago anota qué medio iba arriba (`medioPrimero`) y el uso se mide en los dos órdenes. Al 27-dic-2026: en
+Instagram Webpay lo elige el 66%, pero termina pagado 34 de cada 100 veces y Mercado Pago 69 (va primero Mercado
+Pago); en Safari o Chrome Webpay lo elige el 68% y termina pagado 78, contra 64 (va primero Webpay). No cambies el orden a mano en `index.html`. El dueño quiere que evalúe más opciones de este tipo (orden y lugar de
 lo que ya está en la página, el checkout), pero descartó probar el texto del botón de compra (lo quiere blanco y
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):

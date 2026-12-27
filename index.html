@@ -6967,6 +6967,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             // que el pedido viajaba sin calle. Esta es la fuente de verdad.
             shippingAddress: direccionActual(),
             acciones: accionesSesion(),
+            // Qué medio de pago iba primero en la pantalla: el sistema lo necesita para saber cuál se usa más de
+            // verdad y no solo por ir primero (services/motivos-pago.js).
+            medioPrimero: (document.querySelector('#checkout-overlay .pay-buttons .btn-pay') || {}).id === 'mp-btn' ? 'mercadopago' : 'webpay',
             // Cookies del píxel de Facebook (_fbp / _fbc): las manda el backend a
             // la Conversions API para emparejar la compra con la sesión que vio
             // el anuncio. Mejora mucho la calidad del evento (EMQ).

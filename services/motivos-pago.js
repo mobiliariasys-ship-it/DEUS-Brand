@@ -28,6 +28,11 @@ const EN_CURSO_MS = 30 * 60000; // un intento de menos de 30 min puede estar pag
 // mayor rango, y «pagado» no cambia nunca.
 const RANGO = { 'en-pasarela': 1, pendiente: 2, volvio: 3, rechazado: 4, anulado: 4, pagado: 5 };
 const MEDIOS = ['webpay', 'mercadopago'];
+// Qué medio iba primero en la pantalla cuando eligió: el que va primero se elige más solo por ir primero. Hasta
+// que el orden cambió (27-dic-2026, 00:44 UTC) Webpay iba primero para todos; desde ahí lo manda la página.
+const CAMBIO_DE_ORDEN = Date.parse('2026-12-27T00:44:00Z');
+const primeroDe = x => (MEDIOS.includes(x.primero) ? x.primero : Date.parse(x.fecha) < CAMBIO_DE_ORDEN ? 'webpay' : null);
+const USO_MIN = 15; // personas en cada orden para saber cuál se usa más de verdad
 
 function navegadorDe(ua) {
   const u = String(ua || '');
@@ -142,12 +147,13 @@ function crearRegistro({ load, save, ahora = () => Date.now() }) {
   }
 
   // El cliente salió a la pasarela.
-  function inicio({ orden, medio, ua, email, telefono } = {}) {
+  function inicio({ orden, medio, ua, email, telefono, primero } = {}) {
     if (!orden) return Promise.resolve();
     const reg = {
       orden: String(orden).slice(0, 80),
       fecha: new Date(ahora()).toISOString(),
       medio: MEDIOS.includes(medio) ? medio : 'otro',
+      ...(MEDIOS.includes(primero) ? { primero } : {}),
       navegador: navegadorDe(ua),
       aparato: aparatoDe(ua),
       sistema: sistemaDe(ua),
@@ -266,28 +272,40 @@ function crearRegistro({ load, save, ahora = () => Date.now() }) {
     };
   }
 
-  // Qué medio de pago da menos problemas (pedido del dueño, 26-dic-2026: «que el sistema analice cuál es el
-  // sistema de pago que menos problemas ofrece y lo ponga primero»). De cada 100 personas que salen a pagar con
-  // cada uno, cuántas terminan pagando en ese primer intento. Solo el primero de cada persona: el segundo ya
-  // viene de un problema. Por separado para los navegadores de Instagram, Facebook y TikTok («app»), donde se
-  // caen más pagos, y los normales. La usa la prueba «medios» de services/ruleta-pruebas.js.
+  // Qué medio de pago va primero (pedidos del dueño, 26 y 27-dic-2026: «que el sistema analice cuál es el
+  // sistema de pago que menos problemas ofrece y lo ponga primero», «según el que se ocupe más y tenga menos
+  // errores»). Dos cuentas con el primer intento de cada persona (el segundo ya viene de un problema):
+  //   - pct: de cada 100 que salen a pagar con cada uno, cuántos terminan pagando;
+  //   - uso: de cada 100 que salen a pagar, cuántos eligen cada uno. Con USO_MIN personas en cada orden es el
+  //     promedio de los dos (`justo`): si no, el que va primero parecería el más usado solo por ir primero.
+  // Por separado para los navegadores de Instagram, Facebook y TikTok («app»), donde se caen más pagos, y los
+  // normales. Las usa la prueba «medios» de services/ruleta-pruebas.js.
   async function comparar({ dias = 45 } = {}) {
     await cola;
     const t = ahora(), desde = t - dias * DIA_MS, vistas = new Set();
     const vacio = () => ({ mercadopago: { intentos: 0, pagaron: 0, pct: null }, webpay: { intentos: 0, pagaron: 0, pct: null } });
     const out = { dias, todos: vacio(), app: vacio(), normal: vacio() };
+    const vieron = {}; // por grupo y por el que iba primero: cuántas personas y cuántas eligieron Mercado Pago
+    for (const k of ['todos', 'app', 'normal']) vieron[k] = { webpay: { n: 0, mp: 0 }, mercadopago: { n: 0, mp: 0 } };
     const l = (await cargar()).filter(x => MEDIOS.includes(x.medio) && Date.parse(x.fecha) >= desde && t - Date.parse(x.fecha) >= EN_CURSO_MS)
       .sort((a, b) => Date.parse(a.fecha) - Date.parse(b.fecha));
     out.desde = l.length ? new Date(l[0].fecha).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }) : null;
     for (const x of l) {
       if (x.persona) { if (vistas.has(x.persona)) continue; vistas.add(x.persona); }
-      for (const g of [out.todos, x.navegador === 'navegador' ? out.normal : out.app]) {
-        g[x.medio].intentos++;
-        if (x.estado === 'pagado') g[x.medio].pagaron++;
+      const primero = primeroDe(x);
+      for (const k of ['todos', x.navegador === 'navegador' ? 'normal' : 'app']) {
+        out[k][x.medio].intentos++;
+        if (x.estado === 'pagado') out[k][x.medio].pagaron++;
+        if (primero) { vieron[k][primero].n++; if (x.medio === 'mercadopago') vieron[k][primero].mp++; }
       }
     }
-    for (const g of [out.todos, out.app, out.normal]) for (const m of MEDIOS) {
-      if (g[m].intentos) g[m].pct = Math.round(100 * g[m].pagaron / g[m].intentos);
+    for (const k of ['todos', 'app', 'normal']) {
+      const g = out[k], total = g.webpay.intentos + g.mercadopago.intentos, { webpay: w, mercadopago: m } = vieron[k];
+      for (const x of MEDIOS) if (g[x].intentos) g[x].pct = Math.round(100 * g[x].pagaron / g[x].intentos);
+      if (!total) { g.uso = null; continue; }
+      const justo = w.n >= USO_MIN && m.n >= USO_MIN;
+      const mp = Math.round(100 * (justo ? (w.mp / w.n + m.mp / m.n) / 2 : g.mercadopago.intentos / total));
+      g.uso = { webpay: 100 - mp, mercadopago: mp, justo };
     }
     return out;
   }
