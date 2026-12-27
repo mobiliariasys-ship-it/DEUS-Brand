@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<!-- La reseña que deja un comprador desde el correo que se la pide cuando su banda ya llegó (pedido del dueño,
+     27-dic-2026). El link: deusbrand.cl/resena.html#p=<pedido>&k=<clave>&n=<nombre>&e=<estrellas>. Va después del
+     «#»: no llega al servidor ni queda en registros. Sin píxeles ni analíticas. El formulario es resena.js. -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#16212d">
+<title>Tu reseña — DEUS Band</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#16212d;font-family:'DM Sans',sans-serif;color:#f3f8fc;display:flex;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;padding:20px 14px;}
+[hidden]{display:none!important;}
+.card{text-align:center;width:100%;max-width:460px;padding:22px 18px 20px;background:#1b2837;border:1px solid #273649;border-radius:20px;}
+.logo{width:132px;height:auto;margin:0 auto 12px;display:block;}
+h1{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:2.15rem;letter-spacing:1.5px;line-height:1.05;margin-bottom:6px;text-wrap:balance;}
+.sub{color:#b9c6d4;font-size:.95rem;line-height:1.5;text-wrap:balance;}
+form{margin-top:10px;text-align:left;}
+.sr,.est input,#r-foto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;opacity:0;}
+.est{position:relative;border:0;display:flex;justify-content:center;}
+.est label{width:52px;height:52px;display:flex;align-items:center;justify-content:center;color:#46586c;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+.est svg{width:40px;height:40px;transition:transform .16s cubic-bezier(.23,1,.32,1);}
+.est label:active svg{transform:scale(.9);}
+.est label.on{color:#e9c46a;}
+.est input:focus-visible+label{outline:2px solid #9fd0ef;outline-offset:-4px;border-radius:12px;}
+.est-t{text-align:center;min-height:21px;margin:0 0 14px;color:#b9c6d4;font-size:.9rem;line-height:21px;}
+.foto{position:relative;margin-bottom:12px;}
+.foto-l{display:flex;align-items:center;gap:14px;width:100%;min-height:84px;padding:14px 16px;border:1.5px dashed #5b7694;border-radius:14px;background:#16212d;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.foto-l svg{flex:none;width:32px;height:32px;color:#9fd0ef;}
+.foto-l b{display:block;font-size:1.02rem;font-weight:700;line-height:1.3;}
+.foto-l span span{display:block;color:#b9c6d4;font-size:.86rem;line-height:1.4;}
+#r-foto:focus-visible+.foto-l{outline:2px solid #9fd0ef;outline-offset:2px;}
+.foto-v{display:flex;align-items:center;gap:14px;padding:10px;border:1px solid #47607c;border-radius:14px;background:#16212d;}
+.foto-v img{flex:none;width:92px;height:115px;object-fit:cover;border-radius:9px;background:#202f41;}
+.foto-v b{display:block;font-size:.98rem;margin-bottom:8px;}
+.foto-v div div{display:flex;flex-wrap:wrap;gap:8px;}
+.chico{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid #47607c;border-radius:11px;background:none;color:#f3f8fc;font:600 .88rem 'DM Sans',sans-serif;cursor:pointer;}
+.c{position:relative;margin-bottom:12px;}
+.c input,.c textarea{display:block;width:100%;padding:20px 14px 5px;border:1px solid #47607c;border-radius:12px;background:#16212d;color:#f3f8fc;font:400 16px 'DM Sans',sans-serif;}
+.c input{height:52px;}
+.c textarea{min-height:104px;padding-top:26px;line-height:1.45;resize:vertical;}
+.c input:focus,.c textarea:focus{outline:2px solid #9fd0ef;outline-offset:0;border-color:transparent;}
+.c input::placeholder,.c textarea::placeholder{color:transparent;}
+.c textarea:focus::placeholder{color:#8fa2b6;}
+.c label{position:absolute;top:16px;left:15px;right:12px;overflow:hidden;color:#b9c6d4;font-size:.95rem;line-height:20px;white-space:nowrap;text-overflow:ellipsis;pointer-events:none;transition:top .12s ease,font-size .12s ease;}
+.c input:focus+label,.c input:not(:placeholder-shown)+label,.c textarea:focus+label,.c textarea:not(:placeholder-shown)+label{top:7px;font-size:.7rem;line-height:14px;}
+.mal input,.mal textarea,.mal .foto-l{border-color:#ff9d8c;}
+.err{margin:6px 0 0;color:#ffb0a3;font-size:.86rem;line-height:1.4;}
+.err:empty{display:none;}
+.est-e{text-align:center;margin:-8px 0 12px;}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:0 16px;margin-top:4px;border:0;border-radius:14px;background:#fff;color:#16212d;font:700 1.05rem 'DM Sans',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .16s cubic-bezier(.23,1,.32,1);}
+.btn:active{transform:scale(.98);}
+.btn:disabled{opacity:.65;cursor:default;transform:none;}
+.btn:focus-visible,.chico:focus-visible{outline:2px solid #9fd0ef;outline-offset:2px;}
+.legal{margin-top:12px;color:#a3b3c4;font-size:.82rem;line-height:1.5;text-align:center;text-wrap:balance;}
+#r-otra{margin:20px auto 0;}
+.pie{margin-top:18px;color:#b9c6d4;font-size:.88rem;line-height:1.5;text-wrap:balance;}
+a{color:#9fd0ef;}
+@media(max-width:340px){.est label{width:46px;}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;}}
+</style>
+</head>
+<body>
+<main class="card">
+  <img class="logo" src="/img/logo-email.png" alt="DEUS Brand" width="190">
+  <h1 id="r-titulo" tabindex="-1">¿Cómo te ha ido con tu DEUS Band?</h1>
+  <p class="sub" id="r-texto" role="status">Abriendo tu reseña…</p>
+  <button type="button" class="chico" id="r-otra" hidden></button>
+  <form id="r-form" novalidate hidden>
+    <fieldset class="est" id="r-est" aria-describedby="r-est-e">
+      <legend class="sr">¿Cuántas estrellas le das?</legend>
+    </fieldset>
+    <p class="est-t" id="r-est-t" aria-hidden="true">Toca las estrellas</p>
+    <p class="err est-e" id="r-est-e" role="alert"></p>
+    <div class="foto" id="r-foto-c">
+      <input type="file" id="r-foto" accept="image/*" aria-describedby="r-foto-e">
+      <label class="foto-l" for="r-foto" id="r-foto-l">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5h3l1.6-2.3h6.8L17 7.5h3A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5z"/><circle cx="12" cy="13" r="3.6"/></svg>
+        <span><b>Agrega tu foto</b><span>Tu banda puesta. Es opcional.</span></span>
+      </label>
+      <div class="foto-v" id="r-foto-v" hidden>
+        <img id="r-foto-i" alt="Tu foto">
+        <div><b>Tu foto está lista</b><div><button type="button" class="chico" id="r-foto-otra">Cambiar</button><button type="button" class="chico" id="r-foto-no">Quitar</button></div></div>
+      </div>
+      <p class="err" id="r-foto-e" role="alert"></p>
+    </div>
+    <div class="c" id="r-op-c">
+      <textarea id="r-op" maxlength="600" rows="4" autocapitalize="sentences" placeholder="Ej: la uso para entrenar y para ver cómo duermo" aria-describedby="r-op-e"></textarea>
+      <label for="r-op">Tu opinión</label>
+      <p class="err" id="r-op-e" role="alert"></p>
+    </div>
+    <div class="c">
+      <input id="r-nombre" type="text" maxlength="60" autocomplete="off" autocapitalize="words" placeholder="Tu nombre">
+      <label for="r-nombre">Tu nombre, como saldrá en la web</label>
+    </div>
+    <button type="submit" class="btn" id="r-enviar">Enviar mi reseña</button>
+    <p class="err" id="r-e" role="alert"></p>
+    <p class="legal">La leemos antes de publicarla. Al enviarla, nos autorizas a mostrarla en deusbrand.cl con ese nombre y tu foto.</p>
+  </form>
+  <p class="pie" id="r-pie">¿Algo no anda como esperabas? <a href="https://wa.me/56979777870" rel="noopener">Escríbenos por WhatsApp</a></p>
+  <noscript><p class="sub">Activa JavaScript para dejar tu reseña, o responde el correo que te mandamos.</p></noscript>
+</main>
+<script src="/resena.js" defer></script>
+</body>
+</html>

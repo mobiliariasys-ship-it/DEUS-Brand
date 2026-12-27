@@ -455,6 +455,12 @@
   .rp-flecha:disabled{opacity:.3;cursor:default;}
   .rp-movida{animation:rpMovida .5s ease-out;}
   @keyframes rpMovida{from{background:rgba(30,200,240,.14);}to{background:transparent;}}
+  .rp-aprobar{max-width:600px;margin:0 0 22px;padding:14px 14px 4px;border:1px solid var(--cyan);border-radius:12px;}
+  .rp-aprobar .rp-item img{width:84px;height:105px;cursor:zoom-in;}
+  .rp-aprobar .rp-item img.grande{width:min(100%,320px);height:auto;cursor:zoom-out;}
+  .rp-aprobar .rp-item:has(img.grande){flex-wrap:wrap;}
+  .rp-aprobar .rp-pos,.rp-aprobar .rp-sinfoto{display:none;}
+  .rp-aprobar .rp-cuerpo p{display:block;overflow:visible;-webkit-line-clamp:none;}
   .rp-guardar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;padding:10px 12px;border-radius:12px;background:#1d1d1d;border:1px solid var(--cyan);box-shadow:0 8px 24px rgba(0,0,0,.5);}
   .rp-guardar[hidden]{display:none;}
   .rp-guardar span{font-size:.74rem;color:#ddd;margin-right:auto;}
@@ -1827,6 +1833,13 @@
 
     <section id="sec-resenas" class="plegable cerrada">
       <div class="sec-h"><h2>⭐ Reseñas · subir a la web</h2><div class="sec-h-acc"><span class="pill" id="rp-total"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-resenas')">Mostrar ▾</button></div></div>
+      <!-- Las que mandan los compradores desde el correo que les llega cuando ya recibieron su banda (27-dic-2026). -->
+      <div class="rp-aprobar" id="rp-aprobar-caja" style="display:none">
+        <h3 class="rp-h">📬 Por aprobar</h3>
+        <p class="rp-ayuda">Las mandaron tus compradores desde el correo que les llega cuando ya tienen su banda. Al publicarla, sale en la web con «Compra verificada». Toca la foto para verla grande.</p>
+        <div class="vm-msg" id="rp-aprobar-msg" aria-live="polite"></div>
+        <div id="rp-lista-aprobar"></div>
+      </div>
       <div class="rp-form">
         <div class="vm-grid">
           <div class="vm-campo"><label for="rp-autor">Quién la escribió</label><input id="rp-autor" maxlength="60" placeholder="@usuario o nombre" autocomplete="off"></div>
@@ -2085,7 +2098,7 @@
   function irA(id, el){ marcarUso(id,'n'); var t=document.getElementById(id); if(t && t.classList.contains('cerrada')) plegar(id, true); var cambio=irAPestana(id); if(t) t.scrollIntoView({behavior:!cambio && cercaParaAnimar(t.getBoundingClientRect().top)?'smooth':'auto',block:'start'}); marcarMenu(id); if(id==='sec-chat') chatVisto(); }
   // Pestaña a la vista y lo pendiente que se marca en «Más» (ver pestana() y pintarPendientes()).
   var PEST = { actual: 'hoy', scroll: {} };
-  var PEND = { porEnviar: null, faltan: 0, chats: null, chatNuevas: 0, htmlMas: '' };
+  var PEND = { porEnviar: null, faltan: 0, chats: null, chatNuevas: 0, resenas: 0, htmlMas: '' };
 
   function entrar(){
     var k=document.getElementById('key').value.trim();
@@ -2245,8 +2258,9 @@
       var d=res[0]||{};
       rpSt.panel=(d.resenas||[]).map(function(r){
         return { rid:r.id, fija:false, visible:r.visible, conFoto:!!r.foto, autor:r.autor, texto:r.texto,
-          thumb: r.foto ? BASE+r.foto+'?clave='+encodeURIComponent(clave) : '', r:r };
+          pendiente:!!r.pendiente, thumb: r.foto ? BASE+r.foto+'?clave='+encodeURIComponent(clave) : '', r:r };
       });
+      rpSt.leida=Date.now();
       if(d.orden) rpSt.orden=d.orden;
       rpPintar();
     }).catch(function(){ vacia.style.display='block'; vacia.textContent='No se pudieron cargar las reseñas. Revisa la conexión.'; });
@@ -2257,7 +2271,11 @@
     var vis=todas.filter(function(x){ return x.visible; });
     rpSt.vista={ fotos:rpOrdenar(vis.filter(function(x){ return x.conFoto; }), o.fotos||[]),
                  textos:rpOrdenar(vis.filter(function(x){ return !x.conFoto; }), o.textos||[]) };
-    var ocultas=rpSt.panel.filter(function(x){ return !x.visible; });
+    var ocultas=rpSt.panel.filter(function(x){ return !x.visible && !x.pendiente; });
+    var porAprobar=rpSt.panel.filter(function(x){ return !x.visible && x.pendiente; });
+    rpLista('rp-lista-aprobar', porAprobar, null);
+    document.getElementById('rp-aprobar-caja').style.display=(porAprobar.length || document.getElementById('rp-aprobar-msg').textContent)?'':'none';
+    if(PEND.resenas!==porAprobar.length){ PEND.resenas=porAprobar.length; pintarPendientes(); }
     rpLista('rp-lista-fotos', rpSt.vista.fotos, 'fotos');
     rpLista('rp-lista-textos', rpSt.vista.textos, 'textos');
     rpLista('rp-lista-ocultas', ocultas, null);
@@ -2265,21 +2283,24 @@
     document.getElementById('rp-vacia').style.display=vis.length?'none':'block';
     document.getElementById('rp-vacia').textContent='Todavía no hay reseñas para mostrar.';
     var subidas=rpSt.panel.filter(function(x){ return x.visible; }).length;
-    document.getElementById('rp-total').textContent=vis.length+' en la web'+(subidas?' · '+subidas+' subidas acá':'')+(ocultas.length?' · '+ocultas.length+' ocultas':'');
+    document.getElementById('rp-total').textContent=(porAprobar.length?porAprobar.length+' por aprobar · ':'')+vis.length+' en la web'+(subidas?' · '+subidas+' subidas acá':'')+(ocultas.length?' · '+ocultas.length+' ocultas':'');
     document.getElementById('rp-guardar').hidden=!rpSt.local;
   }
   // Se arma con nodos y textContent: lo que escribe un cliente nunca se interpreta como HTML.
   function rpLista(idCont, arr, grupo){
     var cont=document.getElementById(idCont); cont.textContent='';
     arr.forEach(function(x, i){
-      var it=document.createElement('div'); it.className='rp-item'+(x.visible?'':' rp-oculta');
+      var it=document.createElement('div'); it.className='rp-item'+(x.visible||x.pendiente?'':' rp-oculta');
       if(rpSt.ultimaMovida===x.rid){ it.classList.add('rp-movida'); }
       var pos=document.createElement('span'); pos.className='rp-pos'; pos.textContent=grupo?(i+1):'–'; it.appendChild(pos);
-      if(x.thumb){ var im=document.createElement('img'); im.src=x.thumb; im.alt=''; im.loading='lazy'; it.appendChild(im); }
+      if(x.thumb){
+        var im=document.createElement('img'); im.src=x.thumb; im.alt=''; im.loading='lazy'; it.appendChild(im);
+        if(x.pendiente){ im.alt='Foto de '+x.autor; im.onclick=function(){ this.classList.toggle('grande'); }; }
+      }
       else { var sf=document.createElement('div'); sf.className='rp-sinfoto'; sf.textContent='“'; it.appendChild(sf); }
       var cu=document.createElement('div'); cu.className='rp-cuerpo';
       var b=document.createElement('b'); b.textContent=x.autor+(x.r ? '  '+'★'.repeat(x.r.estrellas) : '');
-      var tg=document.createElement('span'); tg.className='rp-tag'; tg.textContent=x.fija ? (x.video?'Fija · video':'Fija') : 'Subida acá'; b.appendChild(tg);
+      var tg=document.createElement('span'); tg.className='rp-tag'; tg.textContent=x.fija ? (x.video?'Fija · video':'Fija') : x.r.verificada ? '✓ Compra verificada' : 'Subida acá'; b.appendChild(tg);
       cu.appendChild(b);
       var p=document.createElement('p'); p.textContent=x.texto; cu.appendChild(p);
       if(x.r){
@@ -2292,8 +2313,12 @@
         bt.appendChild(rpBoton('↑', 'Subir', i===0, function(){ rpMover(grupo, i, -1); }, 'rp-flecha'));
         bt.appendChild(rpBoton('↓', 'Bajar', i===arr.length-1, function(){ rpMover(grupo, i, 1); }, 'rp-flecha'));
       }
+      if(x.pendiente){
+        var ok=rpBoton('Publicar', 'Publicar la reseña de '+x.autor, false, function(){ rpAccion(x.rid, 'visible', {visible:true}, 'Publicada. Aparece en la web en menos de un minuto.'); });
+        ok.className='btn'; bt.appendChild(ok);
+      }
+      else if(!x.fija) bt.appendChild(rpBoton(x.visible?'Ocultar':'Mostrar', '', false, function(){ rpAccion(x.rid, 'visible', {visible:!x.visible}); }));
       if(!x.fija){
-        bt.appendChild(rpBoton(x.visible?'Ocultar':'Mostrar', '', false, function(){ rpAccion(x.rid, 'visible', {visible:!x.visible}); }));
         bt.appendChild(rpBoton('Borrar', '', false, function(){ if(confirm('¿Borrar la reseña de '+x.autor+'? No se puede deshacer.')) rpAccion(x.rid, 'borrar', {}); }));
       }
       cu.appendChild(bt); it.appendChild(cu); cont.appendChild(it);
@@ -2324,10 +2349,14 @@
       .catch(function(e){ alert(e.message); })
       .then(function(){ btn.disabled=false; });
   }
-  function rpAccion(id, accion, body){
+  function rpAccion(id, accion, body, listo){
     fetch(BASE+'/admin/resenas/'+encodeURIComponent(id)+'/'+accion+'?clave='+encodeURIComponent(clave), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) })
       .then(function(r){ return r.json(); })
-      .then(function(d){ if(d.error){ alert(d.error); return; } cargarResenasPanel(); })
+      .then(function(d){
+        if(d.error){ alert(d.error); return; }
+        var m=document.getElementById('rp-aprobar-msg'); m.style.color='var(--green)'; m.textContent=listo||'';
+        cargarResenasPanel();
+      })
       .catch(function(){ alert('No se pudo. Revisa la conexión e intenta de nuevo.'); });
   }
 
@@ -5412,7 +5441,7 @@
   function cargar(primera){
     return fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(respuestaStats).then(function(d){
       intentosStats=0; statsLeidoEn=Date.now();
-      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarProyeccion(); cargarIdeasAnuncios(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); else if(puedeFijarIA() && prefFijaIA()) abrirIA(true); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
+      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarProyeccion(); cargarIdeasAnuncios(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); else if(location.hash==='#sec-resenas') irA('sec-resenas'); else if(puedeFijarIA() && prefFijaIA()) abrirIA(true); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
       // Con el chat de la IA abierto no se repinta el panel cada 5 s (trababa
       // la escritura en la web y en el celular): se guarda lo último y se
       // pinta al cerrarlo (cerrarIA). Los avisos de venta siguen igual.
@@ -8023,6 +8052,7 @@
     var nCal = (typeof CALIF !== 'undefined' && CALIF.tandas) ? pendientesCalif() : 0;
     var pill = { 'sec-pedidos': PEND.porEnviar ? PEND.porEnviar + ' por enviar' : '',
       'sec-chat': PEND.chatNuevas ? PEND.chatNuevas + (PEND.chatNuevas === 1 ? ' nueva' : ' nuevas') : '',
+      'sec-resenas': PEND.resenas ? PEND.resenas + ' por aprobar' : '',
       'sec-ideas': nCal ? nCal + ' por calificar' : '' };
     var items = [];
     Array.prototype.forEach.call(document.querySelectorAll('#nav-grupo .nav-i'), function(b){
@@ -8036,13 +8066,13 @@
     if (html !== PEND.htmlMas) { PEND.htmlMas = html; box.innerHTML = html; }
   }
 
-  // Lo pendiente queda marcado en «Más»: los pedidos por enviar en su
-  // pestaña y, en la lista de secciones, también los chats nuevos y las
+  // Lo pendiente queda marcado en «Más»: los pedidos por enviar y las reseñas por
+  // aprobar en su pestaña y, en la lista de secciones, también los chats nuevos y las
   // imágenes por calificar. («Para hacer hoy», la tarjeta de Hoy con esto
   // mismo, se sacó el 13-dic-2026 por pedido del dueño.)
   function pintarPendientes(){
-    var mn = document.getElementById('tb-mas-n');
-    if (mn) { mn.hidden = !PEND.porEnviar; mn.textContent = PEND.porEnviar > 9 ? '9+' : String(PEND.porEnviar || ''); }
+    var mn = document.getElementById('tb-mas-n'), n = (PEND.porEnviar || 0) + (PEND.resenas || 0);
+    if (mn) { mn.hidden = !n; mn.textContent = n > 9 ? '9+' : String(n || ''); }
     if (PEST.actual === 'mas') pintarMasIndice();
   }
   // El chat: nuevas desde la última vez que lo abrió (la primera vez, las de hoy).
@@ -8060,6 +8090,8 @@
   // Utilidad está en la misma página que Hoy y Ruleta: al volver al panel se
   // pone al día aunque no esté a la vista (solo si lo último tiene más de un minuto).
   document.addEventListener('visibilitychange', function(){ if (!document.hidden && panelListo && enFlujo(PEST.actual)) utilidadAlDia(); });
+  // Una reseña puede llegar con el panel abierto atrás: al volver se leen de nuevo (si no está ordenándolas).
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden && panelListo && !rpSt.local && Date.now() - (rpSt.leida || 0) > 120000) cargarResenasPanel(); });
   try { matchMedia(MQ_MOVIL).addEventListener('change', function(){ pestanaIA(IA.abierto); }); } catch (e) {}
   asignarPestanas();
   ordenarFlujo();

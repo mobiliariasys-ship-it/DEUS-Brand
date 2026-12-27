@@ -158,4 +158,4 @@ function iniciar(servicio) {
   setInterval(() => servicio.revisar().catch(e => console.error('[aviso-seguimiento]', e.message)), 15 * 60 * 1000);
 }
 
-module.exports = { crear, elegir, iniciar, CLAVE, RECIENTE_DIAS };
+module.exports = { crear, elegir, iniciar, calza, datosPedido, CLAVE, RECIENTE_DIAS };

@@ -609,9 +609,12 @@ async function enviarResena(review) {
         <h3 style="margin:20px 0 8px">Comentario</h3>
         <p style="background:#f7f7f7;padding:14px;border-radius:8px;line-height:1.6">${(review.comment || '').replace(/</g, '&lt;')}</p>
         <p style="color:#888;margin-top:16px">📷 Fotos adjuntas: <b>${fotos.length}</b></p>
-        <p style="margin-top:20px;padding-top:14px;border-top:2px solid #080808;font-size:13px;color:#555">
+        ${review.enPanel
+          ? `<p style="margin-top:20px;padding-top:14px;border-top:2px solid #080808;font-size:13px;color:#555">✅ Compra verificada: la mandó desde el correo que le llega después de recibir su banda.</p>
+        <p style="margin:0"><a href="https://deusbrand.cl/admin#sec-resenas" style="display:inline-block;background:#080808;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-size:14px;font-weight:bold">Verla en el panel para publicarla</a></p>`
+          : `<p style="margin-top:20px;padding-top:14px;border-top:2px solid #080808;font-size:13px;color:#555">
           Si la apruebas, responde este correo o avísame para publicarla en la web.
-        </p>
+        </p>`}
       </div>
     </div>`;
   const attachments = fotos.slice(0, 4).map((f, i) => ({
@@ -962,6 +965,45 @@ async function enviarEnvioDespachado(datos) {
   const ok = await enviarCorreo(`📦 Tu DEUS Band va en camino — N° ${tracking}`, html, null, email);
   console.log(ok ? '[email] Aviso de envío enviado al cliente: ' + email : '[email] No se pudo avisar el envío al cliente: ' + email);
   return ok;
+}
+
+// ── Correo AL CLIENTE: pedirle su reseña, cuando la banda ya le llegó ──
+// Pedido del dueño (27-dic-2026): «solo cuando le llegue la banda a su casa, agradeciendo por su compra y con la
+// opción de enviar una foto en el correo». Lo manda services/pedir-resena.js. La foto: con el botón (resena.html)
+// o respondiendo el correo, que le llega al dueño (reply_to). Las estrellas abren la página ya marcadas.
+const asuntoPedirResena = nombre => `🖤 ${nombre ? nombre + ', ¿cómo' : '¿Cómo'} te ha ido con tu DEUS Band?`;
+function htmlPedirResena({ email, nombre, color, link }) {
+  const n = String(nombre || '').replace(/[<>&"]/g, '').slice(0, 30);
+  const c = /rosad/i.test(color || '') ? 'rosada' : /gris/i.test(color || '') && !/negr/i.test(color || '') ? 'gris' : 'negra';
+  const estrella = e => `<a href="${link}&e=${e}" style="display:inline-block;padding:4px 5px;font-size:36px;line-height:1;color:#e2b04a;text-decoration:none" title="${e} de 5">★</a>`;
+  return `
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">Gracias por tu compra. Cuéntanos en un minuto y mándanos tu foto 📷</div>
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
+      <div style="background:#080808;padding:22px 24px 18px;text-align:center">
+        <img src="${SITIO}/img/logo-email.png" alt="DEUS BRAND" width="190" style="width:190px;max-width:72%;height:auto;display:inline-block;border:0;outline:none;text-decoration:none;">
+      </div>
+      <img src="${SITIO}/img/correo-banda-${c}.jpg" alt="Tu DEUS Band" width="600" style="display:block;width:100%;height:auto;border:0">
+      <div style="padding:26px 24px 24px;text-align:center;color:#222">
+        <h1 style="font-size:25px;line-height:1.25;margin:0 0 10px;color:#111">¡Gracias por tu compra${n ? ', ' + n : ''}! 🖤</h1>
+        <p style="font-size:15.5px;color:#444;line-height:1.55;margin:0 0 16px">Tu DEUS Band ya está en tu casa.<br><b style="color:#111">¿Cómo te ha ido con ella?</b></p>
+        <div style="margin:0 0 4px;white-space:nowrap">${[1, 2, 3, 4, 5].map(estrella).join('')}</div>
+        <p style="font-size:12.5px;color:#666;margin:0 0 20px">Toca las estrellas que le das</p>
+        <a href="${link}" style="display:block;background:#111111;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;border-radius:12px;padding:17px 14px">📷 Enviar mi foto y mi opinión</a>
+        <p style="font-size:14px;color:#555;line-height:1.55;margin:16px 0 0">Te toma un minuto. Tu foto usándola ayuda a otras personas a decidirse.</p>
+        <div style="background:#f7f7f7;border-radius:12px;padding:14px 16px;margin:20px 0 0;font-size:14px;color:#444;line-height:1.55">✉️ <b>¿Te acomoda más por correo?</b><br>Responde este correo con tu foto y listo.</div>
+        <p style="font-size:13.5px;color:#666;line-height:1.55;margin:18px 0 0">¿Algo no anda como esperabas? <a href="https://wa.me/56979777870?text=${encodeURIComponent('Hola, ya me llegó mi DEUS Band y necesito ayuda')}" style="color:#0a7d2c;font-weight:bold">Escríbenos por WhatsApp</a> y lo vemos.</p>
+      </div>
+      <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
+        Recibiste este correo porque compraste en deusbrand.cl.${pieBaja(email, 'correos como este')}<br>DEUS Brand · Santiago, Chile
+      </div>
+    </div>`;
+}
+async function enviarPedirResena(datos) {
+  const email = (datos && datos.email || '').trim();
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !datos.link) return { ok: false, status: 0, cuerpo: 'faltan datos' };
+  // Su nombre solo si de verdad es un nombre: «CAMILA» → «Camila»; «+569…» o «.» → sin nombre.
+  const n = nombreParaSaludo(datos.nombre), nombre = /^[a-záéíóúñü'-]{2,20}$/i.test(n) ? n : '';
+  return resendDetallado(asuntoPedirResena(nombre), htmlPedirResena({ ...datos, nombre, email }), null, email, require('./baja').cabeceras(email), 'masivo');
 }
 
 // ── Correo AL DUEÑO: alguien canjeó un ticket del sorteo mensual ──
@@ -1506,4 +1548,4 @@ async function enviarGanadorSorteo(datos) {
   return ok;
 }
 
-module.exports = { alFrenoGmail, frenadoPara, esperaGmailPara, premioEnPausa, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, linkWhatsAppPedido, nombreParaSaludo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };
+module.exports = { enviarPedirResena, htmlPedirResena, asuntoPedirResena, alFrenoGmail, frenadoPara, esperaGmailPara, premioEnPausa, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, linkWhatsAppPedido, nombreParaSaludo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };

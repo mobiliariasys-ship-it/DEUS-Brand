@@ -38,7 +38,8 @@ const corto = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().s
 // destino», caen en el mismo).
 function estadoCanon(s) {
   const n = norm(s);
-  if (!n) return '';
+  // El Historial de Starken tiene al lado otra columna, «Estado de pago»: ese no es el del envío (27-dic-2026).
+  if (!n || /^(pagad[oa]s?|por pagar|contado|cobrad[oa]s?|(pendiente|estado) de pago)\b/.test(n)) return '';
   if (/anulad/.test(n)) return 'Anulado';
   if (/contacto|termino|no entregad|devuel|rechaz/.test(n)) return 'Contacto/Término';
   if (/entregad/.test(n)) return 'Entregado';
@@ -206,6 +207,7 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
     if (!estado) {
       const e = await load(CLAVE, null);
       estado = e && Array.isArray(e.filas) ? e : { actualizado: null, filas: [] };
+      for (const f of estado.filas) if (f.estado && !estadoCanon(f.estado)) delete f.estado; // quedó un «Pagado» como estado
     }
     return estado;
   }
@@ -264,6 +266,7 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
         ok: true,
         recibidos: nuevas.length,
         sinEntregar: hoy.filter(f => !terminado(f.estado)).length,
+        entregados: hoy.filter(f => f.estado === 'Entregado').length,
         conAlerta: hoy.filter(f => f.alerta).length,
         guardados: e.filas.length
       };
@@ -362,6 +365,22 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
         // Lo que de verdad demoran los envíos por región (días hábiles desde la emisión), con las entregas medidas.
         plazosRealesPorRegion: reales.porRegion
       };
+    },
+
+    /** Solo cuentas (métricas): cuántos hay en cada estado de los emitidos hace `dias` o menos, y cuándo se leyó por última vez. */
+    async cuentaPorEstado(dias) {
+      const e = await cargar(), desde = isoDe(ahora() - dias * DIA), porEstado = {};
+      for (const f of e.filas) if (f.emision && f.emision >= desde) { const k = f.estado || 'sin estado'; porEstado[k] = (porEstado[k] || 0) + 1; }
+      return { leidos: e.actualizado, porEstado, soloDesdeElChrome: e.solo || null };
+    },
+
+    /** Cómo le fue al script del Chrome del dueño leyendo solo el Historial (deus-starken.user.js, 27-dic-2026). Sin datos de nadie. */
+    async anotarLectura(d, r) {
+      const e = await cargar(), num = v => Math.max(0, Math.min(9999, Math.round(Number(v)) || 0));
+      e.solo = { cuando: new Date(ahora()).toISOString(), ok: !!r, version: corto(d && d.v, 12), ...(r ? { leidos: r.recibidos, entregados: r.entregados, paginas: num(d && d.paginas), ultimaBuena: new Date(ahora()).toISOString() }
+        : { motivo: corto(d && d.motivo, 30) || 'sin-motivo', detalle: corto(d && d.detalle, 200), ultimaBuena: (e.solo && e.solo.ultimaBuena) || null }) };
+      await save(CLAVE, e);
+      return { ok: true };
     },
 
     /**

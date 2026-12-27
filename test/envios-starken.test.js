@@ -67,7 +67,7 @@ test('guarda el dashboard y busca por nombre (una parte, sin tildes) o por N° O
   const st = almacen();
   const s = e.servicio({ load: st.load, save: st.save, ahora: () => AHORA });
   const r = await s.guardar(DASHBOARD);
-  assert.deepStrictEqual(r, { ok: true, recibidos: 5, sinEntregar: 4, conAlerta: 3, guardados: 5 });
+  assert.deepStrictEqual(r, { ok: true, recibidos: 5, sinEntregar: 4, entregados: 1, conAlerta: 3, guardados: 5 });
   for (const q of ['juan morales', 'MORALES', 'mora', 'Moralés']) {
     const b = await s.buscar(q);
     assert.strictEqual(b.total, 1, q);
@@ -178,7 +178,7 @@ test('envios-starken.html guarda con la clave del panel, sin dejar los nombres e
   assert.match(html, /var o = \{ of: r\[0\], emision: r\[1\], cliente: r\[2\], estado: r\[3\], monto: r\[4\] \};/, 'el mismo orden que arma el marcador');
   assert.match(html, /if \(r\[6\] === 1\) o\.alDia = true;/);
   assert.match(html, /body: JSON\.stringify\(\{ filas: filas, haceMin: haceMin \}\)/);
-  assert.match(leer('server.js'), /enviosStarken\.guardar\(req\.body && req\.body\.filas, \{ haceMin: req\.body && req\.body\.haceMin \}\)/);
+  assert.match(leer('server.js'), /enviosStarken\.guardar\(b\.filas, \{ haceMin: b\.haceMin \}\)/);
 });
 
 // ── El marcador en starken.cl/historial ──

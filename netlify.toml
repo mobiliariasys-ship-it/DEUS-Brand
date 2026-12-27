@@ -164,6 +164,13 @@
   status = 200
   force = true
 
+# La reseña que deja un comprador desde su correo (routes/resena.js; la página es /resena.html).
+[[redirects]]
+  from = "/resena/*"
+  to = "https://deus-band.onrender.com/resena/:splat"
+  status = 200
+  force = true
+
 # Completar los datos de un pedido pagado con solo el teléfono (routes/datos.js).
 [[redirects]]
   from = "/pedido/*"

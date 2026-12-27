@@ -21,7 +21,7 @@ function funcion(nombre) {
 
 test('con pantalla ancha y mouse se fija sola al entrar; si la escondió, no', () => {
   assert.match(HTML, /var IA_FIJA_MQ = '\(min-width:1500px\) and \(hover:hover\) and \(pointer:fine\)';/);
-  assert.match(HTML, /if\(location\.hash==='#ia'\) abrirIA\(\); else if\(puedeFijarIA\(\) && prefFijaIA\(\)\) abrirIA\(true\);/);
+  assert.match(HTML, /if\(location\.hash==='#ia'\) abrirIA\(\); else if\(location\.hash==='#sec-resenas'\) irA\('sec-resenas'\); else if\(puedeFijarIA\(\) && prefFijaIA\(\)\) abrirIA\(true\);/);
   assert.match(HTML, /html\.ia-fija \.shell\{padding-right:var\(--ia-ancho\);\}/);
   assert.match(HTML, /html\.ia-fija \.ia-panel\{top:0;right:0;bottom:0;width:var\(--ia-ancho\);/);
   assert.match(HTML, /html\.ia-fija \.ia-fab\{display:none;\}/);

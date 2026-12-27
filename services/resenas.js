@@ -7,6 +7,10 @@
 // La web pide /resenas/lista y suma estas tarjetas a las que están fijas en el
 // HTML; cada foto se sirve desde /resenas/foto/:id.
 //
+// Las que dejan los compradores desde el correo que se las pide (services/pedir-resena.js, 27-dic-2026) entran
+// «por aprobar»: no se ven en la web hasta que el dueño toca «Publicar» en el panel. Llevan «Compra verificada»,
+// porque salen de un pedido pagado y entregado; las que carga el dueño a mano no la llevan.
+//
 // Transparencia: si la foto está editada o quien escribe es cercano a la marca
 // (familia, amigos, equipo), la tarjeta lo dice a la vista. Una reseña que
 // esconde eso engaña al comprador, aunque el comentario sea sincero.
@@ -101,14 +105,17 @@ function crearServicio({ load, save, maxCache = MAX_CACHE }) {
       foto: r.foto ? `/resenas/foto/${r.id}` : null,
       notaFoto: r.foto && r.fotoEditada ? `Foto editada${r.notaFoto ? ' ' + r.notaFoto : ''}` : '',
       cercano: !!r.cercano,
+      ...(r.verificada ? { verificada: true } : {}),
       creada: r.creada
     };
   }
 
   const publicas = () => lista.filter((r) => r.visible).map(publica);
-  const todas = () => lista.map((r) => ({ ...publica(r), visible: !!r.visible }));
+  const todas = () => lista.map((r) => ({ ...publica(r), visible: !!r.visible, ...(r.pendiente ? { pendiente: true } : {}) }));
+  const siguePorAprobar = (id) => lista.some((r) => r.id === id && r.pendiente);
 
-  async function crear(datos) {
+  // porAprobar: la mandó un comprador desde su correo (compra verificada). Queda oculta hasta que el dueño la publica.
+  async function crear(datos, { porAprobar = false } = {}) {
     const d = datos || {};
     const autor = limpiar(d.autor, 60);
     const texto = limpiar(d.texto, 600);
@@ -126,8 +133,9 @@ function crearServicio({ load, save, maxCache = MAX_CACHE }) {
       foto: false,
       fotoEditada: false,
       notaFoto: '',
-      cercano: d.cercano === true,
-      visible: true,
+      cercano: !porAprobar && d.cercano === true,
+      visible: !porAprobar,
+      ...(porAprobar ? { pendiente: true, verificada: true } : {}),
       creada: new Date().toISOString()
     };
     if (d.foto) {
@@ -148,6 +156,7 @@ function crearServicio({ load, save, maxCache = MAX_CACHE }) {
     const r = lista.find((x) => x.id === id);
     if (!r) return null;
     r.visible = !!visible;
+    if (r.visible) delete r.pendiente; // la aprobó
     await guardarLista();
     return publica(r);
   }
@@ -195,7 +204,7 @@ function crearServicio({ load, save, maxCache = MAX_CACHE }) {
     return f;
   }
 
-  return { init, publicas, todas, crear, cambiarVisible, borrar, foto, verOrden, guardarOrden };
+  return { init, publicas, todas, siguePorAprobar, crear, cambiarVisible, borrar, foto, verOrden, guardarOrden };
 }
 
 const persist = require('./persist');

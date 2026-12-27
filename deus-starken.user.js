@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         DEUS → Starken: N° de seguimiento solos
 // @namespace    https://deusbrand.cl
-// @version      1.0.0
-// @description  Al pagar tus envíos en Starken, le manda a cada comprador de DEUS Band su N° de seguimiento, sin tocar nada.
+// @version      1.1.0
+// @description  Al pagar tus envíos en Starken, le manda a cada comprador de DEUS Band su N° de seguimiento, sin tocar nada. Y lee solo cuáles ya se entregaron.
 // @match        https://www.starken.cl/*
 // @match        https://starken.cl/*
 // @match        https://deusbrand.cl/admin*
@@ -12,6 +12,7 @@
 // @grant        GM_xmlhttpRequest
 // @connect      deusbrand.cl
 // @run-at       document-idle
+// @noframes
 // @updateURL    https://deusbrand.cl/deus-starken.user.js
 // @downloadURL  https://deusbrand.cl/deus-starken.user.js
 // ==/UserScript==
@@ -25,9 +26,15 @@
    3. Cuando Starken muestra que el pago salió, manda a deusbrand.cl los que
       pagaste ahora (nunca los «Pagar después»: esos son por pagar), y la tienda
       le manda a cada comprador su N° si calza con UN pedido pagado.
+   4. Lee tu Historial, como mucho cada 12 horas, para saber cuáles ya se
+      entregaron (27-dic-2026: «pedirle su reseña a cada comprador, pero solo
+      cuando le llegue la banda a su casa»): N° de orden de flete, fecha,
+      destinatario y en qué va.
    No guarda ni manda nada más (ni RUT, ni teléfonos, ni direcciones). */
 (function () {
   'use strict';
+  if (window.top !== window.self) return; // en el cuadro escondido donde se lee el Historial no corre
+  var VERSION = '1.1.0';
   var API = 'https://deusbrand.cl/admin/starken/pagados';
   var ESPERA = 8; // segundos para cancelar antes de mandar
 
@@ -244,6 +251,130 @@
     }, 1000);
   }
 
+  /* 4. ¿Cuáles ya se entregaron? Eso Starken lo dice solo en tu Historial. Para no cambiarte la pantalla, lo abre en
+     un cuadro escondido de esta misma pestaña, pasa por todas sus páginas (muestra 10 envíos en cada una) y lo cierra.
+     Si algo no sale, no te molesta: prueba de nuevo más tarde y deja anotado el motivo en deusbrand.cl. */
+  var LEER = 'https://deusbrand.cl/admin/envios-starken', CADA = 12 * 3600000, OTRA_VEZ = 2 * 3600000;
+  function plano(s) { return norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+
+  /* La tabla del Historial: qué columna es cada cosa lo dice su encabezado. «Estado de pago» no es el del envío: ese es «Seguimiento». */
+  function columnas(doc) {
+    var c = { of: -1, emision: -1, cliente: -1, estado: -1, titulos: [] };
+    Array.prototype.forEach.call(doc.querySelectorAll('.ant-table-thead th'), function (th, i) {
+      var t = plano(th.textContent);
+      if (t) c.titulos.push(t.slice(0, 24));
+      if (c.of < 0 && /^(n )?of$|orden de flete/.test(t)) c.of = i;
+      else if (c.emision < 0 && /emision/.test(t)) c.emision = i;
+      else if (c.cliente < 0 && /destinatario|cliente/.test(t)) c.cliente = i;
+      else if (c.estado < 0 && /seguimiento|^estado( del? envio)?$/.test(t)) c.estado = i;
+    });
+    return c;
+  }
+  function filasDe(doc, c) {
+    var out = [];
+    Array.prototype.forEach.call(doc.querySelectorAll('.ant-table-tbody > tr.ant-table-row'), function (tr) {
+      var td = function (i) { return i >= 0 && tr.children[i] ? norm(tr.children[i].textContent) : ''; };
+      var of = td(c.of).replace(/\D/g, '');
+      if (/^\d{6,12}$/.test(of) && td(c.estado)) out.push({ of: of, emision: td(c.emision).slice(0, 12), cliente: td(c.cliente).slice(0, 60), estado: td(c.estado).slice(0, 30), alDia: true });
+    });
+    return out;
+  }
+  function pagina(doc) { var a = doc.querySelector('.ant-pagination-item-active'); return a ? norm(a.textContent) : ''; }
+  function siguiente(doc) {
+    var li = doc.querySelector('.ant-pagination-next');
+    if (!li || /disabled/.test(li.className) || li.getAttribute('aria-disabled') === 'true') return null;
+    return li.querySelector('button') || li;
+  }
+  /* Espera a que algo se cumpla (el navegador va más lento con la pestaña atrás). */
+  function esperar(cuando, ms, si, no) {
+    var t0 = Date.now();
+    (function otra() {
+      var v = null;
+      try { v = cuando(); } catch (e) { return no('sin-acceso'); }
+      if (v) return si(v);
+      if (Date.now() - t0 > ms) return no('');
+      setTimeout(otra, 200);
+    })();
+  }
+
+  var leyendo = false;
+  function leerHistorial() {
+    leyendo = true;
+    /* Si cierras la pestaña a medio camino, otra lo intenta en 10 minutos. */
+    GM_setValue('historial', { t: Date.now() - CADA + 10 * 60000 });
+    var m = document.createElement('iframe'), todas = {}, paginas = 0;
+    m.setAttribute('aria-hidden', 'true');
+    m.tabIndex = -1;
+    /* Con ancho de computador: en uno angosto Starken muestra otra tabla. */
+    m.style.cssText = 'position:fixed;left:-20000px;top:0;width:1300px;height:900px;border:0;opacity:0;pointer-events:none;z-index:-1';
+    m.src = '/historial';
+    function cerrar() { m.remove(); leyendo = false; }
+    function falla(motivo, detalle) {
+      cerrar();
+      GM_setValue('historial', { t: Date.now() - CADA + OTRA_VEZ, motivo: motivo });
+      enviarLectura({ filas: [], solo: { v: VERSION, motivo: motivo, detalle: detalle || '' } });
+    }
+    document.body.appendChild(m);
+    var doc = function () { return m.contentDocument; };
+    var fuera = function () { return !/^\/historial/.test(m.contentWindow.location.pathname) && m.contentWindow.location.href !== 'about:blank'; };
+    esperar(function () {
+      var d = doc();
+      if (!d || !d.body) return null;
+      if (fuera()) return 'sin-sesion'; /* sin entrar a tu cuenta, Starken lleva a otra página */
+      if (d.querySelector('.ant-table-tbody > tr.ant-table-row')) return 'lista';
+      return null;
+    }, 60000, function (r) {
+      if (r !== 'lista') return falla(r);
+      var c = columnas(doc());
+      if (c.of < 0 || c.estado < 0) return falla('sin-columnas', c.titulos.join(' | '));
+      (function leer() {
+        var d = doc(), antes = pagina(d);
+        filasDe(d, c).forEach(function (f) { todas[f.of] = f; });
+        paginas++;
+        var b = paginas < 60 && siguiente(d);
+        if (!b) return listo();
+        b.click();
+        esperar(function () { return pagina(doc()) !== antes; }, 8000, function () { setTimeout(leer, 150); }, listo);
+      })();
+    }, function (motivo) { falla(motivo || (doc() && doc().querySelector('.ant-table-placeholder') ? 'vacio' : 'sin-tabla')); });
+    function listo() {
+      var filas = Object.keys(todas).map(function (k) { return todas[k]; });
+      if (!filas.length) return falla('sin-filas');
+      cerrar();
+      GM_setValue('historial', { t: Date.now(), leidos: filas.length });
+      enviarLectura({ filas: filas, haceMin: 0, solo: { v: VERSION, paginas: paginas } }, filas);
+    }
+  }
+  function enviarLectura(cuerpo, filas) {
+    GM_xmlhttpRequest({
+      method: 'POST',
+      url: LEER + '?clave=' + encodeURIComponent(GM_getValue('clave', '')),
+      headers: { 'Content-Type': 'application/json' },
+      data: JSON.stringify(cuerpo),
+      timeout: 60000,
+      onload: function (r) {
+        if (r.status === 403) GM_setValue('clave', '');
+        if (r.status !== 200 && filas) GM_setValue('historial', { t: Date.now() - CADA + OTRA_VEZ, motivo: 'error ' + r.status });
+        if (r.status !== 200 || !filas || enCurso || document.getElementById('deus-solos')) return;
+        var n = filas.filter(function (f) { return /^entregado/i.test(f.estado); }).length;
+        var a = caja('<b>DEUS</b> · puse al día tus envíos: ' + filas.length + ' leídos, ' + n + (n === 1 ? ' entregado.' : ' entregados.'));
+        setTimeout(function () { if (!enCurso && a.parentNode && /puse al día/.test(a.textContent)) a.remove(); }, 7000);
+      },
+      onerror: function () { if (filas) GM_setValue('historial', { t: Date.now() - CADA + OTRA_VEZ, motivo: 'sin-red' }); },
+      ontimeout: function () { if (filas) GM_setValue('historial', { t: Date.now() - CADA + OTRA_VEZ, motivo: 'sin-red' }); }
+    });
+  }
+  /* Nunca en el carro ni pagando. Abrir el Historial no toca lo que tienes en el carro (revisado en el código de Starken). */
+  function quizasLeer() {
+    if (leyendo || enCurso || document.hidden || !GM_getValue('clave', '')) return;
+    if (/cart|checkout|\/error\/pay/i.test(location.pathname)) return;
+    var h = GM_getValue('historial', null) || {};
+    if (Date.now() - (h.t || 0) < CADA) return;
+    leerHistorial();
+  }
+
   revisar();
   setInterval(revisar, 1500);
+  setTimeout(quizasLeer, 12000);
+  setInterval(quizasLeer, 60000);
 })();

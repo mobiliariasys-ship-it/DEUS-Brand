@@ -1194,6 +1194,7 @@ html.mn-quieto,html.mn-quieto body{overflow:hidden;}
 .review-loc svg{flex-shrink:0;opacity:.85;}
 .review-nota{font-size:.62rem;letter-spacing:.4px;color:#79839b;margin:-8px 0 10px;}
 .review-ig{color:#fff;font-weight:600;}
+.review-ok{color:#8fd6a8;font-weight:600;white-space:nowrap;}
 /* El carrusel muestra primero las reseñas con foto o video. Las de solo
    texto (.rv-sin-foto) entran recién al tocar "Ver más reseñas"; el modal de
    las estrellas sigue mostrándolas todas. .review-extra queda solo como
@@ -2972,6 +2973,24 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 .rl-reloj b{color:#f2f2f2;font-variant-numeric:tabular-nums;}
 .rl-card.gano .rl-precio{margin:6px 0 10px;}
 .rl-abajo-cod{margin-top:14px;}
+/* Primero la banda (prueba «premio» de la tienda, 27-dic-2026): después de «Usar mi descuento», qué es la DEUS Band y
+   su precio rebajado. Todo cabe sin bajar en un iPhone (664 px de alto). Fotos: scripts/foto-checkout.py. */
+.rl-card.banda{padding-top:0;}
+.rl-bn-foto{display:block;width:calc(100% + 40px);max-width:none;height:auto;aspect-ratio:900/424;object-fit:cover;margin:0 -20px 14px;background:#46637a;}
+.rl-bn-nom{font-family:'Bebas Neue',sans-serif;font-size:34px;line-height:1;letter-spacing:1.5px;color:#fff;}
+.rl-bn-est{margin-top:3px;font-size:12.5px;color:#a9a9b0;}
+.rl-bn-est b{margin-right:4px;font-weight:400;letter-spacing:1.5px;color:#e9c46a;}
+.rl-card.banda .rl-precio{align-items:center;margin:8px 0 2px;}
+.rl-card.banda .rl-precio b{font-size:38px;line-height:1;}
+.rl-bn-menos{white-space:nowrap;padding:4px 8px;border-radius:999px;border:1px solid rgba(127,201,160,.5);background:rgba(127,201,160,.1);font-size:12px;font-weight:700;color:#7fc9a0;}
+.rl-bn-cuo{font-size:13px;color:#a9a9b0;}
+.rl-bn-cuo b{color:#f2f2f2;}
+.rl-bn-l{display:grid;gap:7px;margin:14px 0 16px;padding:0;list-style:none;text-align:left;font-size:13.5px;line-height:1.35;color:#e4e4e8;}
+.rl-bn-l li{position:relative;padding-left:25px;}
+.rl-bn-l li::before{content:'';position:absolute;left:3px;top:3px;width:6px;height:10px;border:solid #7fc9a0;border-width:0 2px 2px 0;transform:rotate(45deg);}
+.rl-card.banda .rl-no{margin-top:12px;color:#c9ccd3;}
+.rl-card.banda .rl-reloj{margin-top:8px;}
+@media (max-height:600px){.rl-bn-foto{aspect-ratio:auto;height:124px;margin-bottom:10px;}.rl-bn-l{gap:4px;margin:9px 0 11px;font-size:13px;}.rl-card.banda .rl-precio{margin-top:5px;}.rl-card.banda .rl-no{margin-top:8px;}}
 .rl-card.gano .rl-abajo-cod+.rl-sorteo{margin-bottom:0;}
 .rl-sub b{color:#f2f2f2;}
 .rl-ops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 4px;}
@@ -3995,6 +4014,12 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         if (nota) nota.textContent = 'No pudimos traerlo. Revisa tu conexión e intenta de nuevo.';
       });
     });
+    correrReloj(card, venceMs);
+    // La foto de «primero la banda» (ver usarPremio), lista antes de que toque el botón.
+    if (usar && !e.vioBanda) new Image().src = fotoBanda();
+  }
+  // Lo que le queda al premio, segundo a segundo.
+  function correrReloj(card, venceMs) {
     clearInterval(relojTimer);
     var reloj = card.querySelector('#rl-reloj');
     function tic() {
@@ -4049,10 +4074,24 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       });
   }
   // x: el premio elegido cuando lanzó dos veces ({ codigo, color, segundo }).
+  // Prueba «premio» de la tienda (el dueño, 27-dic-2026: «mostrarles primero la banda con su precio rebajado, y que
+  // el sistema diga qué vende más»). a = directo al checkout, como estaba; b = primero la banda. Del 6 al 26-dic
+  // pasaron de la ruleta directo al checkout 718 y compró 1 de cada 10; de los que lo abrieron por su cuenta, 1 de
+  // cada 5: al girar, la mayoría todavía no ha visto qué es. La banda se muestra una vez; después, al checkout.
   function usarPremio(x) {
     var e = leer(), cod = (x && x.codigo) || e.codigo, col = x ? x.color : e.color;
+    var premio = e.otro && e.otro.codigo === cod ? e.otro.premio : e.premio;
     evento('ruleta-usar');
     if (x && x.segundo) evento('ruleta-otro-usar');
+    // Si la abrió desde el checkout, vuelve a ese mismo checkout: ahí la prueba no corre.
+    if (!checkoutAbierto() && !e.vioBanda && premio && window.deusTienda && window.deusTienda.premio && window.deusTienda.premio() === 'b') {
+      e.vioBanda = Date.now(); guardar(e);
+      if (typeof aplicarCodigoRuleta === 'function') aplicarCodigoRuleta(cod, { color: col, silencioso: true });
+      return pantallaBanda(e, premio, cod, col);
+    }
+    alCheckout(e, cod, col);
+  }
+  function alCheckout(e, cod, col) {
     cerrarRuleta();
     setTimeout(function () {
       if (typeof aplicarCodigoRuleta === 'function') aplicarCodigoRuleta(cod, { color: col, silencioso: true });
@@ -4067,6 +4106,34 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         try { em.dispatchEvent(new Event('input', { bubbles: true })); } catch (x) {}
       }
     }, 280);
+  }
+  // La foto de la banda en el color que está eligiendo en la página.
+  function fotoBanda() {
+    var c = ''; try { c = selectedColor; } catch (x) {}
+    return 'img/tu-banda-' + (/^(negra|gris|rosada)$/.test(c) ? c : 'negra') + '.webp';
+  }
+  // Solo lo que dice la página: qué mide, la batería, sin mensualidad, las correas y el envío.
+  function pantallaBanda(e, premio, cod, col) {
+    var p = precio(), menos = ahorroDe(premio), final = p - menos;
+    var n = document.getElementById('rating-count'), resenas = n ? parseInt(n.textContent, 10) || 0 : 0;
+    var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
+      '<img class="rl-bn-foto" src="' + fotoBanda() + '" width="358" height="169" alt="DEUS Band con sus dos correas: silicona y nylon" decoding="async">' +
+      '<div class="rl-bn-nom">DEUS Band</div>' +
+      (resenas ? '<div class="rl-bn-est"><b aria-hidden="true">★★★★★</b>5.0 · ' + resenas + ' reseñas</div>' : '') +
+      '<div class="rl-precio">' + (menos ? '<s>' + clp(p) + '</s>' : '') + '<b>' + clp(final) + '</b>' +
+        (menos ? '<span class="rl-bn-menos">−' + clp(menos) + '</span>' : '') + '</div>' +
+      '<div class="rl-bn-cuo">o 3 cuotas sin interés de <b>' + clp(typeof cuotaDe === 'function' ? cuotaDe(final) : Math.floor(final / 3)) + '</b></div>' +
+      '<ul class="rl-bn-l"><li>Mide sueño, ritmo cardíaco y recuperación</li><li>Hasta 20 días de batería</li>' +
+        '<li>Sin pantalla y sin mensualidad</li><li>' + (premio.tipo === 'correa' ? '3 correas con tu premio' : '2 correas incluidas') + ' y envío gratis' + (premio.tipo === 'tapones' ? ', más tus tapones de regalo' : '') + '</li></ul>' +
+      '<button type="button" class="rl-btn" id="rl-comprar">Comprar ahora</button>' +
+      '<div class="rl-reloj">Tu premio vence en <b id="rl-reloj">--:--:--</b></div>' +
+      '<button type="button" class="rl-no" id="rl-detalles">Ver todos los detalles</button>');
+    card.classList.add('banda');
+    evento('ruleta-banda');
+    card.querySelector('#rl-comprar').addEventListener('click', function () { alCheckout(e, cod, col); });
+    // La página ya muestra su precio rebajado: sube al principio, donde está la banda.
+    card.querySelector('#rl-detalles').addEventListener('click', function () { evento('ruleta-detalles'); cerrarRuleta(); window.scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' }); });
+    correrReloj(card, Date.parse(e.vence));
   }
   window.abrirRuleta = function (origen) {
     var e = leer();
@@ -9936,7 +10003,9 @@ function tarjetaResenaPanel(r){
   var t=document.createElement('p'); t.className='review-text'; t.textContent='"'+r.texto+'"';
   var a=document.createElement('div'); a.className='review-author';
   var ig=document.createElement('span'); ig.className='review-ig'; ig.textContent=r.autor; a.appendChild(ig);
-  if(r.origen) a.appendChild(document.createTextNode(' · '+r.origen));
+  // Las que llegan por el correo que las pide salen de un pedido pagado y entregado (services/pedir-resena.js).
+  if(r.verificada){ var ok=document.createElement('span'); ok.className='review-ok'; ok.textContent='✓ Compra verificada'; a.appendChild(document.createTextNode(' · ')); a.appendChild(ok); }
+  else if(r.origen) a.appendChild(document.createTextNode(' · '+r.origen));
   c.appendChild(s); c.appendChild(t); c.appendChild(a);
   if(r.ubicacion){
     var l=document.createElement('div'); l.className='review-loc';
@@ -10164,14 +10233,16 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //    Webpay en los normales: es donde cada uno falla menos (26-dic-2026).
 //  - cierre (tp1): b = la garantía de 10 días sobre los botones de pago. Entra quien empieza a
 //    escribir sus datos (no cuenta el correo que deja puesto la ruleta) y recién ahí aparece.
+//  - premio (tg1): qué ve quien toca «Usar mi descuento» en la ruleta. a = el checkout; b = primero la
+//    banda con su precio rebajado (pantallaBanda). Entra al tocarlo: hasta ahí las dos son iguales.
 // Se cuenta una vez por persona: <p>-<v> al entrar, <p>-<v>-giro al dar el paso siguiente y
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
 // llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
-// /?tienda=orden:b,usuarios:b,formulario:b,medios:a,cierre:b (formulario también tiene la c)
+// /?tienda=orden:b,usuarios:b,formulario:b,medios:a,cierre:b,premio:b (formulario también tiene la c)
 (function () {
   var CLAVE = 'deus-tienda-prueba';
-  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'b', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] } };
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'b', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, premio: { p: 'tg1', v: ['a', 'b'] } };
   var conf = null, ver = null, lista = false, banda = true;
   try {
     var q = new URLSearchParams(location.search).get('tienda');
@@ -10288,8 +10359,10 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
         return v;
       } catch (e) { return 'a'; }
     },
+    // Tocó «Usar mi descuento» en la ruleta: 'b' = primero ve la banda con su precio rebajado.
+    premio: function () { try { var v = version('premio') || 'a'; entrar('premio'); return v; } catch (e) { return 'a'; } },
     // Apretó pagar (con cómo contactarlo).
-    pagar: function () { ['formulario', 'medios', 'cierre'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
+    pagar: function () { ['formulario', 'medios', 'cierre', 'premio'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
   };
   if (ver) partir();
   else {

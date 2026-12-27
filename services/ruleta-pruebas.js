@@ -191,6 +191,18 @@ const PRUEBAS = {
     cortos: { a: 'A (solo botones)', b: 'B (con garantía)' },
     checkout: { parte: 'Si ayuda la garantía sobre los botones', a: 'sin nada sobre los botones de pago', b: 'con la garantía de 10 días sobre los botones de pago' },
   },
+  // Qué ve quien gana y toca «Usar mi descuento» (el dueño, 27-dic-2026: «mostrarles primero la banda con su precio
+  // rebajado, y que el sistema diga qué vende más»). Del 6 al 26-dic-2026 pasaron de la ruleta directo al checkout
+  // 718 y compraron 74 (1 de cada 10); de los 479 que lo abrieron por su cuenta, 89 (1 de cada 5). Mínimos simulados
+  // con 34 personas al día (48 corridas con una versión peor: nunca la eligió): decide en unas 6 semanas.
+  premio: {
+    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
+    nombre: 'Qué ve quien usa su premio de la ruleta',
+    prefijo: 'tg1', mide: 'ventas por cada 100 que usan su premio', quienes: 'personas que usaron su premio',
+    arranque: 60, decidir: 200, ventasMin: 40,
+    versiones: { a: 'Directo al checkout (como estaba)', b: 'Primero la banda, con su precio rebajado' },
+    cortos: { a: 'A (directo al checkout)', b: 'B (primero la banda)' },
+  },
 };
 // Familias: «ruleta» (las dos de la página), «correos» (las de los correos de la ruleta) y
 // «tienda» (las de la página de la tienda, que deciden con ventas).

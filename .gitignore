@@ -22,6 +22,8 @@ graphify-src/
 *.jpg
 *.jpeg
 !og-image.jpg
+# Las fotos del correo que pide la reseña (scripts/foto-checkout.py): el Outlook de escritorio no muestra WebP.
+!img/correo-banda-*.jpg
 img_*.png
 deus_band_logo_orig*.png
 deus_band_logo_sin_fondo.png
@@ -37,6 +39,8 @@ ruleta.json
 /devoluciones.json
 resena-foto-*.json
 resenas-orden.json
+# El correo que pide la reseña (modo archivo): lleva la clave de cada link.
+pedir-resena.json
 
 # Mockups de diseño (canvas de propuestas para la ficha de producto).
 # Van fuera del repo por dos razones: el archivo publicado del canvas pesa

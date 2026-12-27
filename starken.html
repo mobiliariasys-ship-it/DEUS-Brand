@@ -88,7 +88,8 @@
       1. Instala la extensión <b>Tampermonkey</b> desde la Chrome Web Store. En Chrome → Extensiones → Tampermonkey → <b>Detalles</b>, activa <b>«Permitir scripts de usuario»</b>.<br>
       2. Abre <a class="marcador" href="/deus-starken.user.js" style="cursor:pointer">Instalar el script de DEUS</a> y toca <b>Instalar</b>.<br>
       3. Abre una vez el <b>panel de DEUS</b> en ese mismo Chrome (así el script toma tu clave).<br>
-      Después, cuando Starken diga que el pago salió, abajo a la derecha aparece una cajita verde con los compradores: en 8 segundos les manda su N° (o tocas <b>No mandar</b>). Solo los que pagaste <b>ahora</b> (de contado), nunca los <b>«Pagar después»</b>; y solo si el envío calza con <b>un</b> pedido pagado de la tienda. Si alguno queda en duda, te avisa para que uses «Avisar al cliente» en Pedidos.</div></li>
+      Después, cuando Starken diga que el pago salió, abajo a la derecha aparece una cajita verde con los compradores: en 8 segundos les manda su N° (o tocas <b>No mandar</b>). Solo los que pagaste <b>ahora</b> (de contado), nunca los <b>«Pagar después»</b>; y solo si el envío calza con <b>un</b> pedido pagado de la tienda. Si alguno queda en duda, te avisa para que uses «Avisar al cliente» en Pedidos.<br>
+      <b>También lee solo cuáles ya se entregaron:</b> como mucho cada 12 horas, mientras tienes Starken abierto y con tu cuenta, mira tu <b>Historial</b> sin cambiarte la pantalla (N° de orden, fecha, destinatario y en qué va). Con eso le pide la <b>reseña</b> a cada comprador solo cuando su banda ya llegó. Si ya lo tenías instalado, se actualiza solo.</div></li>
   </ol>
   <div class="nota">
     <p>No toca el paso <b>"¿Desde qué lugar envías?"</b> (son tus datos) ni lo que ya hayas escrito.</p>
@@ -131,7 +132,7 @@
   if (/historial/i.test(location.pathname)) { pasarHistorial(true); return; }
   function pasarHistorial(abrir) {
     var COLS = [['of', /(^| )of( |$)|orden|flete/], ['emision', /emision|fecha/], ['cliente', /cliente|destinatario|nombre/],
-      ['estado', /estado/], ['monto', /monto|valor|total|precio/], ['alerta', /alerta/]];
+      ['estado', /estado(?! de pago)|seguimiento/], ['monto', /monto|valor|total|precio/], ['alerta', /alerta/]];
     var ESTADO = /^(en )?(sucursal )?(de )?(origen|transito|destino|reparto|entregado|contacto( ?termino)?|termino|anulado|devuelto)( .*)?$/;
     var OF = /^(of[-\s]*)?\d{6,12}$/i, FECHA = /^(\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}|\d{4}-\d{2}-\d{2})\b/;
     function texto(c) { return String((c && (c.innerText || c.textContent)) || '').replace(/\s+/g, ' ').trim(); }

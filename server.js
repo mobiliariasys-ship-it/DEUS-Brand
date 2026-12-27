@@ -9,7 +9,7 @@ const flowRoutes = require('./routes/flow');
 const equipoRoutes = require('./routes/equipo');
 const chatRoutes = require('./routes/chat');
 const atletas = require('./services/atletas');
-const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, premioEnPausa, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, alFrenoGmail } = require('./services/email');
+const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, premioEnPausa, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, alFrenoGmail, esperaGmailPara, enviarPedirResena } = require('./services/email');
 const colores_ = require('./services/colores');
 const correo_ = require('./services/correo');
 const datosEnvio = require('./services/datos-envio');
@@ -53,6 +53,7 @@ const avisoSeguimiento_ = require('./services/aviso-seguimiento');
 const starkenPagados_ = require('./services/starken-pagados');
 const buscarPedido_ = require('./services/buscar-pedido');
 const enviosStarken_ = require('./services/envios-starken');
+const pedirResena_ = require('./services/pedir-resena');
 const envioCliente_ = require('./services/envio-cliente');
 const etiquetasStarken_ = require('./services/etiquetas-starken');
 const ideasAnuncios_ = require('./services/ideas-anuncios');
@@ -1850,8 +1851,14 @@ chatRoutes.consultarEnvio = historial => envioCliente_.bloque(envioCliente_.cons
 }));
 app.post('/admin/envios-starken', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
-  try { res.json(await enviosStarken.guardar(req.body && req.body.filas, { haceMin: req.body && req.body.haceMin })); }
-  catch (e) {
+  const b = req.body || {}, solo = b.solo && typeof b.solo === 'object' ? b.solo : null;
+  try {
+    // El script del Chrome del dueño no pudo leer el Historial: queda el motivo en /admin/metricas/envios.
+    if (solo && Array.isArray(b.filas) && !b.filas.length) return res.json(await enviosStarken.anotarLectura(solo, null));
+    const r = await enviosStarken.guardar(b.filas, { haceMin: b.haceMin });
+    if (solo) await enviosStarken.anotarLectura(solo, r);
+    res.json(r);
+  } catch (e) {
     if (!(e instanceof enviosStarken_.ErrorEnvios)) console.error('[envios-starken]', e.message);
     res.status(e instanceof enviosStarken_.ErrorEnvios ? 400 : 500).json({ error: e instanceof enviosStarken_.ErrorEnvios ? e.message : 'No se pudieron guardar los envíos.' });
   }
@@ -1898,6 +1905,29 @@ const avisoSeguimiento = avisoSeguimiento_.crear({
   novedad: n => asistente.novedad(n),
   enHorario: t => ruleta_.enHorarioCorreos(t)
 });
+// El correo que pide la reseña, solo cuando Starken dice que la banda ya llegó (services/pedir-resena.js,
+// 27-dic-2026). La que manda el comprador queda por aprobar en el panel.
+const pedirResena = pedirResena_.crear({
+  load: persist.load, save: persist.save,
+  filas: () => enviosStarken.filasEnMemoria(),
+  pedidos: () => pedidos,
+  ventas: () => metrics.ventasDesde(pedidosPanel.ventasDesdeParaCruzar(pedidos, 250)),
+  enviar: enviarPedirResena,
+  bajas: () => ruleta_.servicio().bajas(),
+  espera: correo => esperaGmailPara(correo),
+  enHorario: t => ruleta_.enHorarioCorreos(t),
+  guardarResena: d => resenas.crear(d, { porAprobar: true }),
+  borrarResena: id => resenas.borrar(id),
+  siguePorAprobar: id => resenas.siguePorAprobar(id)
+});
+app.use(require('./routes/resena')({
+  pedir: pedirResena,
+  alLlegar: (r, foto) => {
+    enviarResena({ name: r.autor + (r.comuna ? ' · ' + r.comuna : ''), rating: r.estrellas, comment: r.texto, photos: foto ? [{ filename: 'resena.jpg', base64: foto }] : [], enPanel: true })
+      .catch(e => console.error('[resena] email:', e.message));
+    asistente.novedad({ tipo: 'resena', texto: 'Un comprador mandó su reseña de ' + r.estrellas + ' estrellas' + (r.foto ? ' con foto' : '') + ': «' + r.texto.slice(0, 160) + '». Está en Reseñas del panel, por aprobar.' });
+  }
+}));
 // Los envíos que el dueño acaba de pagar en starken.cl (services/starken-pagados.js):
 // los manda el script de Tampermonkey de su navegador (deus-starken.user.js)
 // al terminar el pago. Quedan de contado y cada comprador recibe su N° solo.
@@ -2324,6 +2354,10 @@ app.get('/admin/metricas/envios', async (req, res) => {
       avisoSeguimiento: await avisoSeguimiento.estado().catch(() => null),
     pagadosEnStarken: await starkenPagados.estado().catch(() => null),
       envios: { guardados: filas.length, deEtiquetas: filas.filter(f => f.etiqueta).length, conEstadoDelDashboard: filas.filter(f => f.visto).length },
+      // Cuántos hay en cada estado de los emitidos en los últimos 30 días, y cuándo se leyeron por última vez.
+      estados30dias: await enviosStarken.cuentaPorEstado(30).catch(() => null),
+      // El correo que pide la reseña cuando la banda ya llegó (solo cuentas).
+      pedirResena: await pedirResena.estado().catch(e => ({ error: e.message })),
       ultimos60Pedidos: { pagados: pagados.length, conNumeroStarken: pagados.filter(p => p.enStarken).length, sinEnviarNiNumero: pagados.filter(p => !p.enviado).length }
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -2809,5 +2843,6 @@ async function arrancar() {
   if (IS_PROD) vigiaCorreos_.iniciar(vigiaCorreos);
   if (IS_PROD) etiquetasStarken_.iniciar(etiquetasStarken); // lee las etiquetas que quedaron esperando
   if (IS_PROD) avisoSeguimiento_.iniciar(avisoSeguimiento); // correo con el N° de seguimiento, solo
+  if (IS_PROD) pedirResena_.iniciar(pedirResena); // el correo que pide la reseña, cuando ya llegó la banda
 }
 arrancar();
