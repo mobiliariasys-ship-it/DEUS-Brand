@@ -258,6 +258,12 @@ Ahora 1,7 s, y el nombre, el precio y el botón, 1,2. Cómo se mantiene:
 - **El teléfono guarda las fotos 7 días, y las letras y lo que lleva `?v=` un año** (`guardarPor`). Una foto que cambia va con
   otro nombre o sube su `?v=`: nunca encima de una publicada, o la gente sigue viendo la antigua.
 
+## Estrellas doradas y limpias
+
+Opción 1 que eligió el dueño el 27-dic-2026 (descartó seis formas recargadas: diamante, medalla, infladas…). ★ y ☆ salen de
+una letra propia de medio KB («Estrella», metida en `index.html`), así se ven igual en todos los teléfonos; siguen siendo
+texto y el código las cuenta. Una estrella nueva en la tienda lleva la clase `est-oro`. Nunca blancas ni celestes.
+
 ## La reseña se pide cuando la banda ya llegó
 
 Pedido del dueño del 27-dic-2026: «pedirle su reseña a cada comprador… pero solo cuando le llegue la banda a su casa,

@@ -2381,7 +2381,7 @@ html.nvr-oro .rl-flota-giro path[fill="#f0c3ca"]{fill:#9b2335}html.nvr-oro .rl-f
 <style id="paleta-glaciar">
 /* Paleta «Glaciar» (opción 5, elegida por el dueño el 26-dic-2026: «como un sistema integrado de Apple»).
    Un solo tono azul pizarra en fondos y tarjetas (el mismo de la foto principal), el celeste de la marca
-   como único acento, verde solo para lo gratis y las cuotas, estrellas blancas y el dorado solo en la ruleta.
+   como único acento, verde solo para lo gratis y las cuotas, y el dorado solo en las estrellas y en la ruleta.
    Los grises de la hoja de estilos ya se pasaron a este azul; aquí van los acentos y los textos. */
 :root{--black:#16202d;--dark:#1a2533;--card:#1c2735;--border:rgba(150,180,215,.22);--white:#f3f8fc;--silver:rgba(230,240,250,.66);--accent:#f3f8fc;--mint:rgba(230,240,250,.66);--cy:#7cc8f0;--cy-claro:#a9dcf7;--cy-linea:rgba(124,200,240,.4);}
 html body,html.nvp-vidrio body{background:#16202d !important;}
@@ -2402,8 +2402,22 @@ header{background:rgba(32,44,60,.78) !important;border-color:rgba(150,180,215,.2
 .hero-tag{color:#cfe0f0 !important;}
 .hero-name{color:#f3f8fc !important;}
 .proof-line,.proof-line *{color:rgba(230,240,250,.66) !important;}
-.proof-stars{color:#f3f8fc !important;}
 .proof-line b{color:#f3f8fc !important;}
+/* Estrellas doradas y limpias (opción 1, elegida por el dueño el 27-dic-2026). ★ y ☆ salen de una letra propia de
+   medio KB metida aquí mismo, para que se vean igual en iPhone, Android y PC; en la página siguen siendo texto. */
+@font-face{font-family:'Estrella';src:url(data:font/woff2;base64,d09GMgABAAAAAAHcAAoAAAAAA9AAAAGUAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAANAqDEIJCATYCJAMICwgABCAFUQcgG8gCAC4KY2Pl2Jtg6m6ayf50FZnHeAju3bu7v7KxLdqeFmAUcZhoZBEFWj/sz96ojziwzRkMxUpkusS4OV5bKAvl0MHQAGUGj2RB9oIejErdLeRu8pbusQGlZWE0zrzz77NhNMAVfqABRryd9z1gEaXbxEH6DplqR0e/VnURtBpcdQOAK0nBjqKikir/a2QUdADgLUy9MC8izI0t0NSDHfX/f5cLdv6jRVQUYDddeAJvAJrgIQ+Q9CdOMkooNYLBEG+ID8/v9XTspRE/RpmY6ZXZvBsM64X7vMNTzaYB32jHXdMCk14h4/fsrdCoiu0cH+/E8mT4/nwu5C6+SxuiLvQPD/YeBizsHRz2C2rVrQgLrnD++51Dw9w67y+fjAjIJNn2luk9E9GRJKerzCUkHaK4qlsRZCSyACF3fhe/QaQSiRQBEAg+tz9IgtfrEKQL+Pkvlvm18/8RaVmAkiB4T/qPRy2waFd0S7/cESGzszYuEIAHiCUFVK9hQBjDyJspbVz1Ru3bULvBpa6hJqfATqe4kQA=) format('woff2');unicode-range:U+2605-2606;}
+.proof-stars,.review-stars,.est-oro,.rl-bn-est b,.resena-stars{font-family:'Estrella','DM Sans',sans-serif;}
+.proof-line .proof-stars,.proof-stars,.review-stars,.est-oro,.rl-bn-est b{color:#fac650 !important;}
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+.proof-line .proof-stars,.proof-stars,.review-stars,.est-oro,.rl-bn-est b{background:linear-gradient(180deg,#ffd56a calc(50% - .42em),#f4b73a calc(50% + .42em));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+}
+.proof-line{gap:8px;}
+.proof-line .proof-stars{font-size:18px;letter-spacing:3px;margin-right:-3px;line-height:23px;}
+.proof-line b{font-size:16px;font-weight:600;letter-spacing:0;line-height:23px;}
+.proof-line .proof-count{font-size:14px;letter-spacing:0;line-height:23px;}
+.proof-line .proof-arrow{margin-left:-4px;font-size:14px;line-height:23px;}
+.review-stars{font-size:13px;}
+.est-oro{font-size:1.2em;vertical-align:-.08em;}
 .buybox{background:#233142 !important;border:1px solid rgba(150,180,215,.22) !important;box-shadow:none !important;}
 .buybox::before,.buybox::after{display:none !important;}
 .clabel,.color-now,.price-block sup{color:rgba(230,240,250,.66) !important;}
@@ -4951,7 +4965,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       <h1 class="hero-name">DEUS Band</h1>
       <!-- Prueba social ARRIBA: las estrellas convencen antes del precio. -->
       <div class="proof-line" onclick="abrirResenasModal()" role="button" tabindex="0" aria-label="Ver reseñas">
-        <span class="proof-stars">★★★★★</span> <b>5.0</b> <span class="proof-count">(<span id="rating-count">7</span>)</span> · reseñas<span class="proof-long"> de la comunidad</span> <span class="proof-arrow">›</span>
+        <span class="proof-stars">★★★★★</span> <b>5.0</b> <span class="proof-count"><span id="rating-count">19</span> reseñas<span class="proof-long"> de la comunidad</span></span> <span class="proof-arrow">›</span>
       </div>
 
       <!-- CAJA DE COMPRA: color + precio + envío + botón + medios de pago van
@@ -7959,7 +7973,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     <div class="reviews-head">
       <div class="reviews-kicker">Lo que dicen</div>
       <h2 class="reviews-title">Reseñas de la comunidad</h2>
-      <div class="reviews-sub">★★★★★ · Comentarios de Instagram</div>
+      <div class="reviews-sub"><span class="est-oro">★★★★★</span> · <span id="rv-origen">Comentarios de Instagram</span></div>
     </div>
     <div class="rv-hint">Desliza para verlas todas · <b id="rv-count">1 / 13</b></div>
     <div class="reviews-carr">
@@ -8845,7 +8859,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   (function(){
     window._rsRating = 5; window._rsFiles = [];
     var stars = document.getElementById('resenaStars');
-    function paint(){ if(!stars) return; [].forEach.call(stars.querySelectorAll('span'), function(s){ s.style.color = (+s.getAttribute('data-v') <= window._rsRating) ? '#e9c46a' : '#444'; }); }
+    function paint(){ if(!stars) return; [].forEach.call(stars.querySelectorAll('span'), function(s){ s.style.color = (+s.getAttribute('data-v') <= window._rsRating) ? '#fac650' : '#444'; }); }
     if(stars){ [].forEach.call(stars.querySelectorAll('span'), function(s){ s.addEventListener('click', function(){ window._rsRating = +s.getAttribute('data-v'); paint(); }); }); }
     paint();
     // Contador de reseñas: cuenta las tarjetas reales y actualiza el número junto a las estrellas
@@ -10196,7 +10210,7 @@ function sumarResenasPanel(lista){
   var primeraFoto=carr.querySelector('.review-card'), primeraTexto=carr.querySelector('.rv-sin-foto')||carr.querySelector('.rv-arrow');
   lista.forEach(function(r){ carr.insertBefore(tarjetaResenaPanel(r), r.foto ? primeraFoto : primeraTexto); });
   // Con reseñas que llegaron por correo, ya no son solo «Comentarios de Instagram».
-  var sub=document.querySelector('.reviews-sub'); if(sub && lista.some(function(r){ return r.verificada; })) sub.textContent='★★★★★ · Comentarios de la comunidad';
+  var sub=document.getElementById('rv-origen'); if(sub && lista.some(function(r){ return r.verificada; })) sub.textContent='Comentarios de la comunidad';
   rehacerModalResenas();
   armarRolloResenas();
   // Contador junto a las estrellas, promedio y "Ver más reseñas (n)", con las nuevas incluidas.
