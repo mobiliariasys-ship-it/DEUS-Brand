@@ -688,7 +688,7 @@ const hrefSeguro = url => String(url).replace(/&/g, '&amp;').replace(/"/g, '%22'
 function botonWhatsApp(telefono, mensaje, url = linkWhatsApp(telefono, mensaje), texto = 'Escribirle por WhatsApp') {
   return url ? `<p style="margin:14px 0 4px"><a href="${hrefSeguro(url)}" style="background:#25d366;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">💬 ${texto}</a></p>` : '';
 }
-// Comprar con solo el teléfono (26-dic-2026, services/datos-envio.js): lo que todavía falta para despachar.
+// Comprar con pocos datos (26-dic-2026, services/datos-envio.js): lo que todavía falta para despachar.
 // Solo los pedidos que se crearon así llevan clave; a los demás no les cambia nada.
 const porCompletar = pedido => (pedido?.claveDatos ? datosEnvio.faltantes(pedido) : []);
 // El correo del cliente o, si lo escribió mal, lo que puso: el dueño lo puede corregir.
@@ -762,12 +762,12 @@ async function enviarPedidoNuevo(pedido) {
     </div>`;
   // Asunto único por pedido: si se repite el asunto, Gmail agrupa los correos en un solo hilo
   const refPedido = String(pedido.preference_id || Date.now()).slice(-6);
-  await enviarCorreo(`🛒 Nuevo pedido ${pedido.soloCorreas ? 'de correas solas (sin banda)' : 'DEUS Band'}${(!pedido.soloCorreas && (normalizarCorreas(pedido.correas).length || pedido.correaPremio)) ? ' + correas' : ''}${pedido.regaloTapones ? ' + 🎁 tapones' : ''} — ${pedido.customer?.name || dir.commune || pedido.customer?.phone || 'sin nombre'} (${money(pedido.total)}) #${refPedido}`, html);
+  await enviarCorreo(`🛒 Nuevo pedido ${pedido.soloCorreas ? 'de correas solas (sin banda)' : 'DEUS Band'}${(!pedido.soloCorreas && (normalizarCorreas(pedido.correas).length || pedido.correaPremio)) ? ' + correas' : ''}${pedido.regaloTapones ? ' + 🎁 tapones' : ''} — ${pedido.customer?.name || dir.commune || pedido.customer?.phone || pedido.customer?.email || 'sin nombre'} (${money(pedido.total)}) #${refPedido}`, html);
 }
 
 // ── Correo: pago confirmado ──
 // pedido (opcional): trae los datos completos de despacho del comprador.
-// completos: el segundo correo de una compra que se pagó con solo el teléfono, cuando el cliente llenó lo que
+// completos: el segundo correo de una compra que se pagó con pocos datos, cuando el cliente llenó lo que
 // faltaba (routes/datos.js).
 async function enviarPagoConfirmado(payment, pedido, { completos = false } = {}) {
   const c = pedido?.customer || {};
@@ -788,15 +788,16 @@ async function enviarPagoConfirmado(payment, pedido, { completos = false } = {})
   // confirmación, ver services/pedidos-pasarela.js): la plata entró, pero no
   // hay dirección ni color. Se dice primero y con el correo para escribirle.
   const perdido = !pedido || !!pedido.sinDatosEnvio;
-  // Pagó con solo el teléfono: se dice qué falta y el WhatsApp va con el mensaje y el link ya escritos.
+  // Pagó con pocos datos: se dice qué falta y el WhatsApp (o el correo, si dejó solo eso) va con el mensaje y el
+  // link ya escritos.
   const falta = perdido ? [] : porCompletar(pedido);
-  const faltanDatos = perdido || falta.length > 0;
+  const faltanDatos = perdido || falta.length > 0, despachable = datosEnvio.sePuedeDespachar(falta);
   const pedirWa = falta.length ? datosEnvio.mensajeWhatsApp(pedido) : '';
   const avisoFaltan = falta.length ? `
       <div style="background:#fff8e6;border-bottom:3px solid #e0a800;color:#5c4400;padding:14px 24px;font-size:15px;line-height:1.5">
         <b>📱 FALTA SU ${datosEnvio.describir(falta).toUpperCase()}</b><br>
-        Pagó sin dejar su ${datosEnvio.describir(falta)}. La tienda ya se lo está pidiendo: si lo llena, te llega otro correo con todo para despachar. Si pasa un rato y no llega, escríbele con el botón: el mensaje va listo, con el link para completarlo.
-        ${botonWhatsApp(c.phone, pedirWa, undefined, 'Pedirle los datos')}
+        Pagó sin dejar su ${datosEnvio.describir(falta)}. La tienda ya se lo está pidiendo: si lo llena, te llega otro correo con todo para despachar. Si pasa un rato y no llega, escríbele con el botón: el mensaje va listo, con el link para completarlo.${despachable ? ' Con lo demás ya puedes despacharlo: si Starken te pide un teléfono, pon el tuyo.' : ''}
+        ${botonWhatsApp(c.phone, pedirWa, undefined, 'Pedirle los datos') || (datosEnvio.linkCorreo(pedido) ? `<p style="margin:14px 0 4px"><a href="${hrefSeguro(datosEnvio.linkCorreo(pedido))}" style="background:#1b2837;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold;display:inline-block">✉️ Pedirle los datos por correo</a></p>` : '')}
       </div>` : perdido ? `
       <div style="background:#fff1f0;border-bottom:3px solid #d93025;color:#7a1712;padding:14px 24px;font-size:15px;line-height:1.5">
         <b>⚠️ FALTAN LOS DATOS DE ENVÍO</b><br>
@@ -807,7 +808,7 @@ async function enviarPagoConfirmado(payment, pedido, { completos = false } = {})
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #eee">
       ${avisoFaltan}${perdido ? '' : filaColor(pedido)}
       <div style="background:#0a7d2c;color:#fff;padding:20px 24px">
-        <h2 style="margin:0">${completos && !faltanDatos ? '📦 LLEGARON SUS DATOS — DESPACHAR' : `✅ PAGO CONFIRMADO — ${faltanDatos ? 'PEDIR DATOS DE ENVÍO' : 'DESPACHAR'}`}</h2>
+        <h2 style="margin:0">${completos && !faltanDatos ? '📦 LLEGARON SUS DATOS — DESPACHAR' : `✅ PAGO CONFIRMADO — ${perdido || !despachable ? 'PEDIR DATOS DE ENVÍO' : 'DESPACHAR'}`}</h2>
       </div>
       ${pedido?.regaloTapones ? '<div style="background:#fff4d6;border-bottom:2px solid #e0a800;color:#5c4400;padding:12px 24px;font-size:15px;font-weight:bold">🎁 REGALO: + TAPONES DE OÍDO GRATIS — INCLUIR EN EL PAQUETE</div>' : ''}
       ${incluir.length ? `<div style="background:#e8f1ff;border-bottom:2px solid #2f6fd6;color:#183a73;padding:12px 24px;font-size:15px;font-weight:bold">➕ INCLUIR EN EL PAQUETE: ${incluir.map(n => n.toUpperCase()).join(' + ')}</div>` : ''}
@@ -841,25 +842,25 @@ async function enviarPagoConfirmado(payment, pedido, { completos = false } = {})
           ${fila('Dirección', dir.address)}
           ${fila('Costo envío', (envioCosto === 0) ? 'GRATIS' : (envioCosto ? money(envioCosto) : ''))}
         </table>
-        ${falta.length ? '' : botonStarken(pedido)}
+        ${despachable ? botonStarken(pedido) : ''}
 
         <div style="margin-top:20px;padding-top:16px;border-top:2px solid #0a7d2c;display:flex;justify-content:space-between">
           <b style="font-size:16px">TOTAL PAGADO</b>
           <b style="font-size:16px">${money(payment.transaction_amount)}</b>
         </div>
         <p style="margin-top:14px;font-size:12px;color:#999">ID de pago: ${payment.id}${pedido?.method ? ' · ' + pedido.method : ''}</p>
-        <p style="margin-top:14px;color:#0a7d2c"><b>${falta.length ? 'Pago aprobado — espera sus datos para despachar.' : 'Pago aprobado — ya puedes coordinar el envío.'}</b></p>
+        <p style="margin-top:14px;color:#0a7d2c"><b>${despachable ? 'Pago aprobado — ya puedes coordinar el envío.' : 'Pago aprobado — espera sus datos para despachar.'}</b></p>
       </div>
     </div>`;
   // Asunto único por pago para que Gmail no junte pagos distintos en un mismo hilo
   const refPago = String(payment.id || Date.now()).slice(-8);
-  const nombre = c.name ? ` — ${c.name}` : (falta.length && c.phone ? ` — ${c.phone}` : '');
-  await enviarCorreo(`${faltanDatos ? '⚠️ FALTAN DATOS DE ENVÍO · ' : (completos ? '📦 Llegaron sus datos, a despachar · ' : '')}✅ Pago confirmado DEUS Band${incluir.length ? ' + ➕ CORREAS' : ''}${pedido?.regaloTapones ? ' + 🎁 TAPONES GRATIS' : ''}${nombre} (${money(payment.transaction_amount)}) #${refPago}`, html);
+  const nombre = c.name ? ` — ${c.name}` : (falta.length && (c.phone || c.email) ? ` — ${c.phone || c.email}` : '');
+  await enviarCorreo(`${faltanDatos ? (perdido || !despachable ? '⚠️ FALTAN DATOS DE ENVÍO · ' : '📱 Falta su teléfono · ') : (completos ? '📦 Llegaron sus datos, a despachar · ' : '')}✅ Pago confirmado DEUS Band${incluir.length ? ' + ➕ CORREAS' : ''}${pedido?.regaloTapones ? ' + 🎁 TAPONES GRATIS' : ''}${nombre} (${money(payment.transaction_amount)}) #${refPago}`, html);
 }
 
 // ── Correo AL CLIENTE: su compra fue recibida ──
 // datos: { email, name, monto, id, color, carrier, address }
-// completar: el link para dejar lo que falta (compró con solo el teléfono); pide: qué falta, en palabras.
+// completar: el link para dejar lo que falta (compró con pocos datos); pide: qué falta, en palabras.
 async function enviarConfirmacionCliente(datos) {
   const email = (datos.email || '').trim();
   // Sin correo válido no hay a quién escribir (ej: Webpay no entrega el email del comprador)
@@ -867,7 +868,7 @@ async function enviarConfirmacionCliente(datos) {
     console.log('[email] Cliente sin correo válido, no se envía confirmación:', email || '(vacío)');
     return false;
   }
-  const nombre = (datos.name || '').trim().split(' ')[0]; // vacío si compró dejando solo su teléfono
+  const nombre = (datos.name || '').trim().split(' ')[0]; // vacío si compró sin dejarlo
   const dir = datos.address || {};
   const lugar = [dir.address, dir.commune, dir.region].filter(Boolean).join(', ');
   const correas = normalizarCorreas(datos.correas);

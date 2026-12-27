@@ -588,7 +588,7 @@ const HERRAMIENTAS = [
     name: 'tienda_aprende',
     description: 'La tienda que aprende sola (pedido del dueño, 26-dic-2026; tarjeta «🛒 La tienda aprende» en Hoy): pruebas de la página que deciden con VENTAS de bandas (una compra de solo correas no cuenta): ' +
       'orden (qué va a la izquierda: a 20 días de batería, b suscripción $0), usuarios (dónde va «Únete a ' +
-      '+1.000 usuarios»: a al final, b justo bajo la compra), formulario (el checkout: a todos los datos a la vista, b solo nombre y teléfono en una pantalla y lo demás después de pagar; en las dos basta el teléfono para pagar), medios ' +
+      '+1.000 usuarios»: a al final, b justo bajo la compra), formulario (el checkout: a todos los datos a la vista, b solo nombre y teléfono, c solo nombre y correo; lo demás se pide después de pagar y en todas basta un teléfono o un correo para pagar), medios ' +
       '(qué va primero, a Webpay o b Mercado Pago: cada día el sistema analiza cuál termina pagado más veces, por separado en Instagram y en Safari/Chrome, y lo pone primero; «analisis» trae las cuentas) y cierre ' +
       '(entre los que empiezan a llenar sus datos: a solo los botones de pago, b la garantía de 10 días sobre ellos). Por versión: ' +
       'personas, el paso siguiente (abren el checkout o aprietan pagar), ventas, qué parte recibe hoy y la probabilidad de ser la mejor. Si va ganando una con buena seguridad, «impacto» dice cuántas ventas y ' +

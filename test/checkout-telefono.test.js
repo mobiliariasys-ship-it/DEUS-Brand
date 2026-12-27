@@ -1,6 +1,7 @@
 'use strict';
-// Para pagar basta el teléfono (pedido del dueño, 26-dic-2026): nombre, correo y dirección no frenan a nadie y se
-// piden después de pagar. La página; la compra completa contra el servidor está en compra-solo-telefono.test.js.
+// Para pagar basta cómo contactarlo, un teléfono o un correo (pedido del dueño, 26-dic-2026): lo demás no frena a
+// nadie y se pide después de pagar. La página; la compra completa contra el servidor está en
+// compra-solo-telefono.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -22,7 +23,7 @@ function extraer(nombre) {
 function checkout(valores = {}) {
   const eventos = [], nodos = {};
   const nodo = (id, value = '') => ({ id, value, clases: new Set(), attrs: {}, style: {}, textContent: '',
-    classList: { toggle: (c, si) => (si ? nodos[id].clases.add(c) : nodos[id].clases.delete(c)) },
+    classList: { toggle: (c, si) => (si ? nodos[id].clases.add(c) : nodos[id].clases.delete(c)), add: c => nodos[id].clases.add(c), remove: c => nodos[id].clases.delete(c), contains: c => nodos[id].clases.has(c) },
     setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
     before(n) { nodos[n.id] = n; n.remove = () => { delete nodos[n.id]; }; }, focus() { eventos.push('foco:' + id); }, scrollIntoView() { eventos.push('baja:' + (this.id || id)); } });
   for (const id of ['co-fono', 'co-nombre', 'co-email', 'sh-region', 'sh-commune', 'sh-address', 'checkout-overlay']) nodos[id] = nodo(id, valores[id]);
@@ -30,11 +31,12 @@ function checkout(valores = {}) {
     window: { deusEvento: e => eventos.push(e), deusTienda: { pagar: () => eventos.push('tienda') } },
     document: { getElementById: id => nodos[id] || null, createElement: () => Object.assign(nodo('nuevo'), { scrollIntoView() { eventos.push('baja:aviso'); } }) } });
   vm.runInContext('var selectedShipping = null; async function calcularEnvio() { eventos.push("cotiza"); selectedShipping = { price: 0 }; }\n' +
-    ['telefonoUsable', 'avisoTelefono', 'irAlTelefono', 'formularioCorto', 'yaPusoDireccion', 'verTodosLosDatos', 'validarCheckout', 'direccionActual', 'direccionCompleta', 'asegurarEnvio', 'errorDeCorreo'].map(extraer).join('\n'), ctx);
+    HTML.match(/const TLD_IMPOSIBLES = \[[^\]]*\];/)[0] + '\n' +
+    ['normalizarEmail', 'tldImposible', 'telefonoUsable', 'correoUsable', 'campoContacto', 'contactoListo', 'avisoContacto', 'irAlContacto', 'formularioCorto', 'yaPusoDireccion', 'verTodosLosDatos', 'validarCheckout', 'direccionActual', 'direccionCompleta', 'asegurarEnvio', 'errorDeCorreo'].map(extraer).join('\n'), ctx);
   return { eventos, nodos, corre: js => vm.runInContext(js, ctx) };
 }
 
-test('sin teléfono no paga: lo dice sobre el campo y lo lleva ahí', () => {
+test('sin cómo contactarlo no paga: lo dice sobre el campo de su versión y lo lleva ahí', () => {
   const c = checkout();
   assert.strictEqual(c.corre('validarCheckout(msg)'), false);
   assert.deepStrictEqual(c.eventos, ['co:4falta', 'foco:co-fono', 'baja:aviso']);
@@ -42,20 +44,37 @@ test('sin teléfono no paga: lo dice sobre el campo y lo lleva ahí', () => {
   assert.ok(c.nodos['co-fono'].clases.has('falta') && c.nodos['co-fono'].attrs['aria-invalid']);
   c.nodos['co-fono'].value = '1234'; c.corre('validarCheckout(msg)');
   assert.strictEqual(c.nodos['co-falta'].textContent, 'Revisa tu teléfono: tiene que tener al menos 8 números.');
+  // La versión con nombre y correo.
+  const m = checkout({ 'co-nombre': 'Persona' });
+  m.corre('formularioCorto(true, true)');
+  assert.strictEqual(m.corre('validarCheckout(msg)'), false);
+  assert.deepStrictEqual(m.eventos, ['co:4falta', 'foco:co-email', 'baja:aviso']);
+  assert.strictEqual(m.nodos['co-falta'].textContent, 'Escribe tu correo para poder pagar.');
+  assert.ok(m.nodos['co-email'].clases.has('falta') && !m.nodos['co-fono'].clases.has('falta'));
+  m.nodos['co-email'].value = 'persona@gmail.con'; m.corre('validarCheckout(msg)');
+  assert.strictEqual(m.nodos['co-falta'].textContent, 'Revisa tu correo: ¿está bien escrita la terminación (.com)?');
+  m.nodos['co-email'].value = 'persona@gmail.com';
+  assert.strictEqual(m.corre('validarCheckout(msg)'), true);
+  assert.ok(!m.nodos['co-falta'] && !m.nodos['co-email'].clases.has('falta'));
 });
 
-test('con el teléfono paga aunque falte todo lo demás o el correo esté mal escrito', async () => {
-  for (const x of [{}, { 'co-email': 'persona@gmail.con' }, { 'co-nombre': 'Persona', 'sh-region': 'Maule' }]) {
+test('con el teléfono o el correo paga, aunque falte todo lo demás', async () => {
+  for (const x of [{}, { 'co-email': 'persona@gmail.con' }, { 'co-nombre': 'Persona', 'sh-region': 'Maule' }]) for (const forma of ['false', 'true', 'true, true']) {
     const c = checkout(Object.assign({ 'co-fono': '9 1234 5678' }, x));
+    c.corre(`formularioCorto(${forma})`);
     assert.strictEqual(c.corre('validarCheckout(msg)'), true);
     assert.deepStrictEqual(c.eventos, ['co:4pago', 'tienda']);
     assert.ok(!c.nodos['co-falta'] && !c.nodos['co-fono'].clases.size);
     assert.strictEqual(await c.corre('asegurarEnvio(msg)'), true, 'sin la dirección completa no espera ni frena');
     assert.ok(!c.eventos.includes('cotiza'));
   }
+  // Solo el correo: vale donde está a la vista. En la versión del teléfono, el que dejó puesto la ruleta no se ve.
+  const solo = f => { const c = checkout({ 'co-email': ' Persona@Gmail.com ' }); c.corre(`formularioCorto(${f})`); return c.corre('validarCheckout(msg)'); };
+  assert.deepStrictEqual(['false', 'true, true', 'true'].map(solo), [true, true, false]);
   const con = checkout({ 'co-fono': '912345678', 'sh-region': 'Maule', 'sh-commune': 'Talca', 'sh-address': 'Calle 1' });
   assert.strictEqual(await con.corre('asegurarEnvio(msg)'), true);
   assert.ok(con.eventos.includes('cotiza'), 'con la dirección, sigue cotizando');
+  assert.match(HTML, /\['co-fono', 'co-email'\]\.forEach\(id => document\.getElementById\(id\)\.addEventListener\('input', \(\) => \{\s+if \(document\.getElementById\('co-falta'\) && contactoListo\(\)\) avisoContacto\(false\);/, 'el aviso se va solo al corregirlo');
 });
 
 test('si el servidor pide el teléfono o el correo, el campo queda a la vista', () => {
@@ -68,24 +87,34 @@ test('si el servidor pide el teléfono o el correo, el campo queda a la vista', 
   assert.strictEqual(c.corre("errorDeCorreo({ campo: 'email', error: 'x' }, msg)"), true);
   assert.ok(!c.nodos['checkout-overlay'].clases.has('corto'), 'el correo estaba escondido: se abre el formulario');
   assert.strictEqual(c.corre('errorDeCorreo({}, msg)'), false);
+  // En la versión con correo ya está a la vista: no se abre nada más.
+  const m = checkout(); m.corre('formularioCorto(true, true)'); m.nodos['co-email'].select = () => {};
+  m.corre("errorDeCorreo({ campo: 'email', error: 'x' }, msg)");
+  assert.ok(m.nodos['checkout-overlay'].clases.has('corto'));
+  // «Ponerla ahora» deja todo a la vista, también el teléfono que esa versión escondía.
+  m.corre('verTodosLosDatos()');
+  assert.strictEqual(m.nodos['checkout-overlay'].clases.size, 0);
 });
 
 test('quien ya puso su dirección la ve siempre', () => {
   assert.strictEqual(checkout().corre('yaPusoDireccion()'), false);
-  assert.strictEqual(checkout({ 'co-email': 'a@b.cl', 'co-fono': '912345678', 'co-nombre': 'x' }).corre('yaPusoDireccion()'), false, 'nombre y número están en los dos; el correo lo deja puesto la ruleta');
+  assert.strictEqual(checkout({ 'co-email': 'a@b.cl', 'co-fono': '912345678', 'co-nombre': 'x' }).corre('yaPusoDireccion()'), false, 'nombre, número y correo no son la dirección; el correo lo deja puesto la ruleta');
   for (const id of ['sh-region', 'sh-commune', 'sh-address']) assert.strictEqual(checkout({ [id]: 'x' }).corre('yaPusoDireccion()'), true, id);
-  assert.match(HTML, /window\.deusTienda\.checkout\(!checkoutTapones && !checkoutSoloCorreas, yaPusoDireccion\(\)\) === 'b' : false;\n\s+formularioCorto\(corto\);/);
+  assert.match(HTML, /const parte = window\.deusTienda \? window\.deusTienda\.checkout\(!checkoutTapones && !checkoutSoloCorreas, yaPusoDireccion\(\)\) : 'a';\n\s+const corto = parte !== 'a';\n\s+formularioCorto\(corto, parte === 'c'\);/);
   assert.match(HTML, /if \(yaPusoDireccion\(\)\) formularioCorto\(false\);/, 'al seguir en Safari los datos llegan después de abrir');
 });
 
-test('nombre y número van primero, y son los dos que pide el corto (el dueño: «mejor el nombre y el número»)', () => {
-  const i = HTML.indexOf('<span class="co-corto">Tus datos</span>'), form = HTML.slice(i, HTML.indexOf('id="shipping-results"', i));
-  const campos = [...form.matchAll(/<input class="([^"]*)" id="([a-z-]+)"/g)].map(m => [m[2], /co-largo/.test(m[1])]);
-  assert.deepStrictEqual(campos.slice(0, 4), [['co-nombre', false], ['co-fono', false], ['co-rut', true], ['co-email', true]]);
-  assert.match(form, /<div class="field-label co-largo">Dirección de envío<\/div>\s*<div class="shipping-form co-largo">/);
-  assert.match(form, /Para pagar bastan tu nombre y tu teléfono\./);
-  assert.match(form, /Con esto ya puedes pagar\. Tu dirección, al terminar/);
-  assert.match(HTML, /#checkout-overlay\.corto \.co-largo\{display:none!important;\}/);
+test('en dos pasos: los datos primero y la dirección después; cada corto pide el nombre y una forma de contactarlo', () => {
+  const i = HTML.indexOf('<div class="co-paso" id="co-paso1">'), form = HTML.slice(i, HTML.indexOf('id="shipping-results"', i));
+  const campos = [...form.matchAll(/<input class="([^"]*)" id="([a-z-]+)"/g)].map(m => [m[2], (m[1].match(/co-\w+/) || [''])[0]]);
+  assert.deepStrictEqual(campos.slice(0, 4), [['co-nombre', ''], ['co-fono', 'co-tel'], ['co-email', 'co-mail'], ['co-rut', 'co-largo']]);
+  assert.match(form, /id="co-paso2">[\s\S]*?<b>Dirección de envío<\/b><small class="co-largo">Complétala ahora o después de pagar<\/small><small class="co-corto">Al terminar de pagar<\/small>/);
+  assert.match(form, /onclick="verTodosLosDatos\(\)">Ponerla ahora<\/button>\s*<\/div>\s*<div class="shipping-form co-largo">/);
+  // Para qué es cada dato: pedir el teléfono sin decirlo hace abandonar.
+  assert.match(form, /<small class="co-tel">El teléfono es para coordinar tu envío<\/small><small class="co-si-correo">Al correo te llega tu N° de seguimiento<\/small>/);
+  // Qué se esconde: en el del teléfono, el correo; en el del correo, el teléfono.
+  assert.match(HTML, /#checkout-overlay\.corto \.co-largo,#checkout-overlay\.corto:not\(\.con-correo\) \.co-mail,#checkout-overlay\.con-correo \.co-tel\{display:none!important;\}/);
+  assert.match(HTML, /#checkout-overlay:not\(\.con-correo\) \.co-si-correo\{display:none;\}/);
   assert.ok(!/required/.test(form));
   // El código no se pierde: queda detrás de «Tengo código» y, si ya hay uno aplicado, se ve.
   assert.match(HTML, /onclick="verCodigoCheckout\(\)">Tengo código<\/button>/);

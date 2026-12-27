@@ -146,18 +146,20 @@ const PRUEBAS = {
   },
   // ── El checkout aprende (pedido del dueño, 26-dic-2026: «con que tenga el número puedo pedirle los datos
   // después; quiero absorber más ventas y tener un sistema de checkout de testeo para convertir mejor»). Del 12
-  // al 25-dic abrieron el checkout 759, empezaron a llenar sus datos 214 y compraron 104. Desde ese día el
-  // teléfono es lo único obligatorio para todos (services/datos-envio.js); esto prueba cuánto mostrar. La b
-  // partió unas horas con solo el teléfono; el dueño la quiso con «el nombre y el número».
+  // al 25-dic abrieron el checkout 759, empezaron a llenar sus datos 214 y compraron 104. Desde ese día basta
+  // una forma de contactarlo para pagar (services/datos-envio.js); esto prueba qué pedir. El dueño: «unos nombre
+  // y teléfono, otros nombre y correo, y que se mantenga la mejor». Con pocos campos se abandona menos, y el
+  // teléfono sin decir para qué hace abandonar a 14% (Baymard): por eso cada dato dice para qué es. A favor del
+  // correo: el que llega de la ruleta ya lo tiene puesto (6 de cada 10) y permite el rescate a los 10 minutos.
   // Reemplazó a la prueba del teclado de Android (td1), que alcanzó a correr unas horas.
   formulario: {
     familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
     nombre: 'Cuánto pide el checkout antes de pagar',
     prefijo: 'tf1', mide: 'ventas por cada 100 que abren el checkout', quienes: 'personas que abrieron el checkout',
-    arranque: 60, decidir: 300, ventasMin: 80,
-    versiones: { a: 'Todos los datos a la vista (solo el teléfono es obligatorio)', b: 'Solo nombre y teléfono, en una pantalla: la dirección y el correo se piden después de pagar' },
-    cortos: { a: 'A (todos los datos)', b: 'B (nombre y teléfono)' },
-    checkout: { parte: 'Cuántos datos pedir', a: 'con todos los datos a la vista', b: 'con solo nombre y teléfono en una pantalla' },
+    arranque: 60, decidir: 200, ventasMin: 120,
+    versiones: { a: 'Todos los datos a la vista', b: 'Solo nombre y teléfono, en una pantalla: lo demás se pide después de pagar', c: 'Solo nombre y correo, en una pantalla: lo demás se pide después de pagar' },
+    cortos: { a: 'A (todos los datos)', b: 'B (nombre y teléfono)', c: 'C (nombre y correo)' },
+    checkout: { parte: 'Cuántos datos pedir', a: 'con todos los datos a la vista', b: 'con solo nombre y teléfono en una pantalla', c: 'con solo nombre y correo en una pantalla' },
   },
   // Qué medio de pago va primero («que el sistema lo analice: cuál es el sistema de pago que menos problemas
   // ofrece y ponerlo primero»). El orden mueve poco las ventas: con ~50 checkouts al día, decidirlo solo con
@@ -398,7 +400,10 @@ function evaluar(st, hoy, guias = {}) {
     const def = PRUEBAS[k], p = st.pruebas[k], versiones = Object.keys(def.versiones);
     if (p.ganador) continue;
     const ult = p.evaluaciones[p.evaluaciones.length - 1];
-    if (ult && ult.fecha === hoy) continue;
+    if (ult && ult.fecha === hoy) {
+      if (versiones.every(v => v in ult.pesos)) continue;
+      p.evaluaciones.pop(); // entró una versión nueva: se rehace la cuenta de hoy, para que reciba gente desde ya
+    }
     const t = totales(st, k, hoy);
     const semilla = semillaDe(k + hoy);
     // Las de la tienda ya deciden con ventas: no necesitan freno.
@@ -567,9 +572,11 @@ function mejorCheckout(pruebas) {
       detalle = `Recién comparando: van ${Math.min(...p.versiones.map(x => x.n))} de ${def.arranque} personas en la versión con menos gente.`;
     } else if (p.lider.seguridad >= SEGURO_PARA_DECIR) {
       gana = p.lider.version; estado = 'va-ganando';
-      detalle = `Vende ${t(gana)} de cada 100; la otra, ${t(gana === 'a' ? 'b' : 'a')}. Lleva ${pct(p.lider.seguridad)} de seguridad: queda fijo con ${pct(SEGURIDAD)} tres días seguidos y ventas suficientes.`;
+      const resto = p.versiones.filter(x => x.version !== gana);
+      detalle = `Vende ${t(gana)} de cada 100; ${resto.length > 1 ? resto.map(x => `${x.corto}, ${t(x.version)}`).join('; ') : 'la otra, ' + t(resto[0].version)}. Lleva ${pct(p.lider.seguridad)} de seguridad: queda fijo con ${pct(SEGURIDAD)} tres días seguidos y ventas suficientes.`;
     } else {
-      detalle = `Van parejos: ${t('a')} y ${t('b')} ventas de cada 100.`;
+      const l = p.versiones.map(x => t(x.version));
+      detalle = `Van parejos: ${l.slice(0, -1).join(', ')} y ${l[l.length - 1]} ventas de cada 100.`;
     }
     return { clave: p.clave, parte: def.checkout.parte, version: gana, dice: dice || (gana ? def.checkout[gana] : null), estado, detalle };
   });

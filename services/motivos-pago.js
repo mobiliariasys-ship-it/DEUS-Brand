@@ -48,7 +48,7 @@ function huella(email) {
   if (!e.includes('@')) return '';
   return crypto.createHash('sha256').update('deus-intento:' + e).digest('hex').slice(0, 12);
 }
-// Quién es, sin guardar el dato: por su correo o, si compró dejando solo su teléfono (26-dic-2026), por él.
+// Quién es, sin guardar el dato: por su correo o, si no lo dejó (26-dic-2026), por su teléfono.
 // Los últimos 8 dígitos: con o sin el +56 9 es la misma persona.
 function huellaTelefono(tel) {
   const n = String(tel || '').replace(/\D/g, '');

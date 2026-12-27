@@ -29,7 +29,7 @@ test('cada botón: logo en su cuadro, título y subtítulo, y el chevron', () =>
   const wp = bloque.slice(bloque.indexOf('id="wp-btn"'), bloque.indexOf('</div>', bloque.indexOf('id="wp-btn"')));
   assert.match(wp, /onclick="iniciarPagoFlow\(\)"/, 'la misma lógica de pago');
   assert.match(mp, /onclick="iniciarPago\(\)"/);
-  assert.match(wp, /<span class="pay-tit">Pagar con Webpay<\/span><small class="pay-sub">Débito, crédito o prepago · 3 cuotas<\/small>/);
+  assert.match(wp, /<span class="pay-tit">Pagar con Webpay<\/span><small class="pay-sub">Débito, crédito o prepago<span class="co-largo"> · 3 cuotas<\/span><\/small>/);
   assert.match(mp, /<span class="pay-tit">Pagar con Mercado Pago<\/span><small class="pay-sub">Con tu cuenta, saldo o tarjetas<\/small>/);
   for (const b of [wp, mp]) {
     assert.ok(b.indexOf('pay-logo') < b.indexOf('pay-txt') && b.indexOf('pay-txt') < b.indexOf('pay-chev'), 'logo, texto y chevron, en ese orden');

@@ -91,11 +91,12 @@ function armar(pedidos, ventas, n = 15, envios = []) {
     const enviado = String(p.status || '').toLowerCase() === 'enviado';
     const carrier = String((p.shipping && p.shipping.carrier) || '');
     const porStarken = !carrier || /starken/i.test(carrier);
-    // Pagó con solo el teléfono y falta algo: no se puede despachar todavía (services/datos-envio.js).
-    const falta = pagado && !enviado && p.claveDatos ? datosEnvio.describir(datosEnvio.faltantes(p)) : '';
+    // Pagó con pocos datos y falta algo: si es más que el teléfono, no se puede despachar todavía
+    // (services/datos-envio.js).
+    const faltan = pagado && !enviado && p.claveDatos ? datosEnvio.faltantes(p) : [];
     const f = {
       fecha: p.created_at,
-      nombre: p.customer && (p.customer.name || p.customer.phone), // compró dejando solo su teléfono
+      nombre: p.customer && (p.customer.name || p.customer.phone || p.customer.email), // compró sin dejar su nombre
       comuna: p.shipping && p.shipping.address && p.shipping.address.commune,
       color: p.color,
       total: p.total,
@@ -107,8 +108,8 @@ function armar(pedidos, ventas, n = 15, envios = []) {
       // avisado = quedó 'enviado' o tiene su N° anotado.
       email: (p.customer && p.customer.email) || null,
       avisado: enviado || !!(p.envio && p.envio.numero),
-      falta: falta || null,
-      starken: pagado && !enviado && porStarken && !falta ? (linkStarken(p) || null) : null
+      falta: datosEnvio.describir(faltan) || null,
+      starken: pagado && !enviado && porStarken && datosEnvio.sePuedeDespachar(faltan) ? (linkStarken(p) || null) : null
     };
     crudo.set(f, p);
     return f;

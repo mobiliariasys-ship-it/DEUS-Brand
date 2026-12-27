@@ -664,7 +664,7 @@ function reclamarInstagram({ orden, instagram, nombre } = {}) {
   return { ticket, yaTenia };
 }
 
-// El nombre y el correo de una venta que se pagó con solo el teléfono, cuando el cliente los completa
+// El nombre y el correo de una venta que se pagó con pocos datos, cuando el cliente los completa
 // (services/datos-envio.js).
 function completarVenta(orden, { nombre, email } = {}) {
   const venta = buscarVenta(orden), ticket = buscarTicketPorOrden(orden);

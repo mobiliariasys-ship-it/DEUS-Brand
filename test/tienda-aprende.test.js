@@ -147,6 +147,23 @@ test('el formulario corto: entra quien abre el checkout sin haber puesto sus dat
   const lleno = pagina({ conf }); assert.strictEqual(lleno.checkout(true, true), 'a');
   assert.ok(!lleno.enviados.some(e => /tf1/.test(e)), 'con sus datos ya escritos no entra: vería lo mismo');
   const correas = pagina({ conf }); assert.strictEqual(correas.checkout(false, false), 'a', 'solo correas: todos los datos');
+  // La del nombre y el correo, igual (el dueño: «unos nombre y teléfono, otros nombre y correo»).
+  const c = pagina({ conf: reparto({ formulario: 'c' }) }); assert.strictEqual(c.checkout(true, false), 'c');
+  c.paga(); assert.deepStrictEqual(c.enviados.filter(e => /tf1/.test(e)), ['accion:tf1-c', 'accion:tf1-c-giro']);
+  assert.strictEqual(pagina({ url: '?tienda=formulario:c' }).checkout(true, false), 'c', 'para mirarla sin que cuente');
+});
+
+test('una versión nueva recibe gente desde el mismo día en que entra', () => {
+  const st = P.vacio(dia(0));
+  // La prueba venía corriendo con dos versiones y ya tenía la cuenta de hoy.
+  P.evaluar(st, dia(0));
+  st.pruebas.formulario.evaluaciones = [{ fecha: dia(0), pMejor: { a: 0.5, b: 0.5 }, pesos: { a: 0.5, b: 0.5 }, lider: 'a', seguridad: 0.5, minN: 0, arrancando: true }];
+  const otras = plano(st.pruebas.orden.evaluaciones);
+  assert.strictEqual(P.evaluar(st, dia(0)), true);
+  assert.deepStrictEqual(P.configDe(st).formulario.pesos, { a: 0.333, b: 0.333, c: 0.333 });
+  assert.strictEqual(st.pruebas.formulario.evaluaciones.length, 1, 'la cuenta de hoy se rehace, no se suma otra');
+  assert.deepStrictEqual(plano(st.pruebas.orden.evaluaciones), otras);
+  assert.strictEqual(P.evaluar(st, dia(0)), false);
 });
 
 test('el medio de pago que va primero sale del reparto de su navegador', () => {
@@ -308,13 +325,17 @@ test('el mejor checkout hasta ahora: junta lo que va ganando en cada parte, sin 
   assert.deepStrictEqual(m.partes.map(p => [p.clave, p.estado]), [['formulario', 'comparando'], ['medios', 'va-ganando'], ['cierre', 'comparando']]);
   assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con Mercado Pago primero. 2 partes se siguen comparando.');
   // Una va ganando con buena seguridad; la otra está pareja: se dice así.
-  st.pruebas.formulario.dias[dia(0)] = { a: { n: 150, correos: 40, ventas: 18 }, b: { n: 150, correos: 60, ventas: 30 } };
+  st.pruebas.formulario.dias[dia(0)] = { a: { n: 150, correos: 40, ventas: 18 }, b: { n: 150, correos: 60, ventas: 30 }, c: { n: 150, correos: 50, ventas: 15 } };
   st.pruebas.cierre.dias[dia(0)] = { a: { n: 60, correos: 40, ventas: 28 }, b: { n: 60, correos: 41, ventas: 29 } };
   P.evaluar(st, dia(1), g); m = de(st, dia(1));
   assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con solo nombre y teléfono en una pantalla, y con Mercado Pago primero. Una parte se sigue comparando.');
-  assert.match(m.partes[0].detalle, /^Vende 20 de cada 100; la otra, 12\. Lleva \d\d% de seguridad/);
+  assert.match(m.partes[0].detalle, /^Vende 20 de cada 100; A \(todos los datos\), 12; C \(nombre y correo\), 10\. Lleva \d\d% de seguridad/);
   assert.match(m.partes[2].detalle, /^Van parejos: /);
   assert.match(P.resumenDe(st, dia(1), 'tienda').pruebas.find(x => x.clave === 'cierre').texto, /^Van parejos: /);
+  // Si la que va adelante es la del correo, o si las tres van parejas, también se entiende.
+  const con = (b, c) => { const x = P.vacio(dia(0)); x.pruebas.formulario.dias[dia(0)] = { a: { n: 150, correos: 40, ventas: 18 }, b: { n: 150, correos: 60, ventas: b }, c: { n: 150, correos: 60, ventas: c } }; P.evaluar(x, dia(1), g); return de(x, dia(1)); };
+  assert.match(con(18, 33).texto, /^Hasta ahora, el mejor va con solo nombre y correo en una pantalla, y con Mercado Pago primero\./);
+  assert.strictEqual(con(19, 18).partes[0].detalle, 'Van parejos: 12, 12,7 y 12 ventas de cada 100.');
   // Todo decidido.
   for (const [k, v] of [['formulario', 'b'], ['medios', 'a'], ['cierre', 'b']]) st.pruebas[k].ganador = { version: v, fecha: dia(40), seguridad: 0.97 };
   m = de(st, dia(41));

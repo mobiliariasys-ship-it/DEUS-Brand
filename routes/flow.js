@@ -98,11 +98,12 @@ router.post('/flow/crear', async (req, res) => {
   // Un color por unidad. El resumen legible se arma acá, nunca en el navegador.
   const coloresPedido = (soloTapones || soloCorreas) ? [] : colores_.normalizar(colores, cantidad, selectedColor);
   const colorPedido = (soloTapones || soloCorreas) ? null : colores_.resumen(coloresPedido);
-  // Lo único obligatorio es el teléfono (pedido del dueño, 26-dic-2026): lo demás se pide después de pagar.
-  if (!datosEnvio.telefonoUsable(customerPhone)) {
-    return res.status(400).json({ error: datosEnvio.FALTA_TELEFONO, campo: 'telefono' });
-  }
+  // Para pagar basta una forma de contactarlo, teléfono o correo (pedido del dueño, 26-dic-2026): lo demás se
+  // pide después de pagar.
   const { correo: correoCliente, delCodigo, malEscrito } = await datosEnvio.correoDelPedido(customerEmail, soloCorreas ? '' : codigoPremio);
+  if (!datosEnvio.telefonoUsable(customerPhone) && !correoCliente) {
+    return res.status(400).json({ error: datosEnvio.FALTA_CONTACTO, campo: 'telefono' });
+  }
   // Premio de la ruleta: lo valida el servidor (vencido, usado o inventado →
   // se le dice al cliente antes de mandarlo a pagar otro monto).
   let premio = null;
@@ -329,7 +330,7 @@ async function retorno(req, res) {
       const monto = Number(r.body.amount) || '';
       const orden = encodeURIComponent(r.body.commerceOrder || '');
       motivos_.resultado(r.body.commerceOrder, { estado: 'pagado' });
-      // Pagó con solo el teléfono: la página de gracias le pide lo que falta para despachar.
+      // Pagó con pocos datos: la página de gracias le pide lo que falta para despachar.
       const x = await datosEnvio.buscar(r.body.commerceOrder).catch(() => null);
       return res.redirect(`/success.html?monto=${monto}&orden=${orden}${x ? datosEnvio.parametros(x.pedido) : ''}`);
     }

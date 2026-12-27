@@ -117,9 +117,10 @@ test('el teléfono necesita al menos 8 dígitos para coordinar la entrega', () =
 });
 
 // ── El cableado, no solo las funciones ───────────────────────────────────
-test('antes de pagar solo se revisa el teléfono: el correo mal escrito se sugiere, pero no frena (26-dic-2026)', () => {
-  const cuerpo = extraer('validarCheckout');
-  assert.ok(/telefonoUsable\(/.test(cuerpo) && !/mail/i.test(cuerpo));
+test('antes de pagar basta cómo contactarlo: con su teléfono, el correo mal escrito se sugiere pero no frena (26-dic-2026)', () => {
+  assert.ok(/contactoListo\(\)/.test(extraer('validarCheckout')) && !/mail/i.test(extraer('validarCheckout')));
+  assert.match(extraer('contactoListo'), /return tel \|\| \(mail && /);
+  assert.match(extraer('correoUsable'), /!tldImposible\(e\)/, 'gmail.con no sirve para contactarlo');
 });
 
 test('el pedido viaja con el correo normalizado', () => {
@@ -130,5 +131,15 @@ test('el pedido viaja con el correo normalizado', () => {
 test('el campo de correo llama a revisarEmail mientras se escribe', () => {
   const input = SRC.match(/<input[^>]*id="co-email"[^>]*>/);
   assert.ok(input, 'no encontré el input co-email');
-  assert.ok(/oninput="revisarEmail\(\)"/.test(input[0]), 'debe revisar al escribir');
+  assert.ok(/oninput="revisarEmail\(\)[;"]/.test(input[0]), 'debe revisar al escribir');
+});
+
+test('tocar la sugerencia corrige el correo también en el celular (27-dic-2026)', () => {
+  // preventDefault en touchstart anula el clic: el botón no hacía nada al tocarlo.
+  assert.ok(!/ontouchstart/.test(extraer('revisarEmail').replace(/\/\/.*$/gm, '')));
+  assert.match(extraer('revisarEmail'), /onclick="aplicarSugerenciaEmail\(\)"/);
+  const eventos = [], campo = { value: 'persona@gmail.con', dispatchEvent: e => eventos.push(e.type) }, caja = { style: {}, dataset: { sug: 'persona@gmail.com' } };
+  const c = vm.createContext({ Event: function (type) { this.type = type; }, document: { getElementById: id => (id === 'co-email' ? campo : caja) } });
+  vm.runInContext(extraer('aplicarSugerenciaEmail') + '\naplicarSugerenciaEmail();', c);
+  assert.deepStrictEqual([campo.value, caja.style.display, eventos], ['persona@gmail.com', 'none', ['input']], 'y se va el aviso, como si lo hubiera escrito');
 });

@@ -1,5 +1,5 @@
 'use strict';
-// Completar los datos de un pedido pagado con solo el teléfono (services/datos-envio.js). Todo va por
+// Completar los datos de un pedido pagado con pocos datos (services/datos-envio.js). Todo va por
 // POST: la clave del pedido no queda en los registros ni en el historial.
 const express = require('express');
 const router = express.Router();

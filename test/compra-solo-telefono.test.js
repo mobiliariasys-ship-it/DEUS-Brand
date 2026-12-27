@@ -1,6 +1,6 @@
 'use strict';
-// Comprar con solo el teléfono (pedido del dueño, 26-dic-2026: «permite que pase la compra igual; con que tenga
-// el número puedo pedirle los datos después»). El servidor de verdad, con las pasarelas y los correos falsos
+// Comprar con pocos datos (pedido del dueño, 26-dic-2026: «permite que pase la compra igual; con que tenga el
+// número puedo pedirle los datos después»; y «unos nombre y teléfono, otros nombre y correo»). El servidor de verdad, con las pasarelas y los correos falsos
 // (test/apoyo/pasarelas-falsas.js), en una carpeta aparte: no toca los datos de nadie.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -48,7 +48,9 @@ test('Webpay: con solo el teléfono paga, después deja sus datos y al dueño le
     await s.listo();
     for (const ruta of ['/flow/crear', '/crear-preferencia']) {
       const r = await s.pedir('POST', ruta, pedido('123'));
-      assert.deepStrictEqual([r.estado, r.j.campo], [400, 'telefono'], ruta + ': lo único que frena es el teléfono');
+      assert.deepStrictEqual([r.estado, r.j.campo], [400, 'telefono'], ruta + ': lo único que frena es no tener cómo contactarlo');
+      const mal = await s.pedir('POST', ruta, pedido('', { customerName: 'Persona Prueba', customerEmail: 'persona@gmail.con' }));
+      assert.deepStrictEqual([mal.estado, mal.j.campo], [400, 'telefono'], ruta + ': un correo que no existe tampoco sirve');
     }
     const c = await s.pedir('POST', '/flow/crear', pedido('+56 9 1111 1111'));
     assert.strictEqual(c.estado, 200);
@@ -79,6 +81,41 @@ test('Webpay: con solo el teléfono paga, después deja sus datos y al dueño le
     await s.correo(x => x.para === 'persona@example.com' && /Recibimos tu compra/.test(x.asunto), 'la confirmación al correo que recién dejó');
     panel = (await s.pedir('GET', '/admin/stats?clave=clave-prueba')).j.datosPendientes;
     assert.deepStrictEqual([panel.pagaron, panel.completaron, panel.lista], [1, 1, []]);
+  } finally { s.cerrar(); }
+});
+
+test('con solo nombre y correo paga: le llega el link a su correo y después deja su teléfono y su dirección', async () => {
+  const s = servidor();
+  try {
+    await s.listo();
+    const suyo = { customerName: 'Persona Prueba', customerEmail: ' Persona@Example.com ' };
+    const [f, m] = await Promise.all([['/flow/crear', suyo], ['/crear-preferencia', { customerName: 'Otra Prueba', customerEmail: 'otra@example.com', shippingAddress: { region: 'Metropolitana', commune: 'Ñuñoa', address: 'Calle Prueba 456' } }]]
+      .map(([r, x]) => s.pedir('POST', r, pedido('', x))));
+    assert.deepStrictEqual([f.estado, m.estado], [200, 200]);
+    // Con todo menos el teléfono, el dueño puede despachar igual: el botón de Starken va.
+    await s.pedir('POST', '/notificaciones', { type: 'payment', data: { id: s.leidos().find(x => x.mp).mp.slice(4) } });
+    const casi = await s.correo(x => /^📱 Falta su teléfono · ✅ Pago confirmado/.test(x.asunto), 'el que tiene todo menos el teléfono');
+    assert.match(casi.html, /FALTA SU TELÉFONO<\/b>[\s\S]*Con lo demás ya puedes despacharlo: si Starken te pide un teléfono, pon el tuyo\.[\s\S]*✅ PAGO CONFIRMADO — DESPACHAR[\s\S]*Llenar en Starken/);
+    assert.strictEqual(s.leidos().find(x => 'flow' in x).flow, 'persona@example.com', 'a Flow va su propio correo');
+    const token = f.j.url.split('token=')[1];
+    await s.pedir('POST', '/flow/confirmacion', 'token=' + token);
+    const falta = await s.correo(x => /^⚠️ FALTAN DATOS DE ENVÍO/.test(x.asunto), 'el aviso de que faltan datos');
+    assert.match(falta.html, /FALTA SU TELÉFONO Y DIRECCIÓN/);
+    assert.match(falta.html, /href="mailto:persona@example\.com\?subject=[^"]*(?:&|&amp;)body=[^"]*datos\.html%23p%3Ddeus-[^"]*"[^>]*>✉️ Pedirle los datos por correo</, 'sin teléfono, se le piden por correo');
+    assert.ok(!/wa\.me/.test(falta.html) && !/Llenar en Starken/.test(falta.html));
+    const cliente = await s.correo(x => x.para === 'persona@example.com' && /Falta tu teléfono y dirección/.test(x.asunto), 'el correo al cliente');
+    assert.match(cliente.html, /href="https:\/\/deusbrand\.cl\/datos\.html#p=deus-[^"]+&amp;d=[0-9a-f]{32}"/);
+    const panel = (await s.pedir('GET', '/admin/stats?clave=clave-prueba')).j.datosPendientes.lista.find(x => x.nombre === 'Persona Prueba');
+    assert.deepStrictEqual([panel.nombre, panel.telefono, panel.falta], ['Persona Prueba', '', 'teléfono y dirección']);
+    assert.match(panel.porCorreo, /^mailto:persona@example\.com\?/);
+    const k = claves((await s.pedir('GET', '/flow/retorno?token=' + token)).a);
+    assert.deepStrictEqual((await s.pedir('POST', '/pedido/datos', k)).j.pide, ['telefono', 'direccion', 'rut'], 'el nombre y el correo no se piden de nuevo');
+    const casa = { region: CASA.region, comuna: CASA.comuna, direccion: CASA.direccion };
+    assert.strictEqual((await s.pedir('POST', '/pedido/completar', Object.assign({}, k, casa, { telefono: '1234' }))).j.campo, 'telefono', 'Starken necesita un teléfono al que llamar');
+    assert.deepStrictEqual((await s.pedir('POST', '/pedido/completar', Object.assign({}, k, casa, { telefono: '9 3333 3333' }))).j, { ok: true, nombre: 'Persona', comuna: 'Ñuñoa' });
+    const lleg = await s.correo(x => /^📦 Llegaron sus datos/.test(x.asunto), 'el despacho completo');
+    for (const t of ['Persona Prueba', '9 3333 3333', 'Calle Prueba 123, depto 4', 'Llenar en Starken', 'https://wa.me/56933333333']) assert.ok(lleg.html.includes(t), t);
+    assert.ok(!/FALTA/.test(lleg.html));
   } finally { s.cerrar(); }
 });
 

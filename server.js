@@ -220,7 +220,7 @@ app.use(transbankRoutes);
 app.use(flowRoutes);
 app.use(equipoRoutes);
 app.use(chatRoutes);
-app.use(require('./routes/datos')); // completar los datos de un pedido pagado con solo el teléfono
+app.use(require('./routes/datos')); // completar los datos de un pedido pagado con pocos datos
 
 const client = new MercadoPagoConfig({
   accessToken: process.env.ACCESS_TOKEN,
@@ -240,11 +240,12 @@ datosEnvio.fuente({ buscar: async intento => pedidoDelIntento(intento), guardar:
 app.post('/crear-preferencia', async (req, res) => {
   const { customerName, customerRut, customerEmail, customerPhone, selectedColor, shippingCarrier, shippingCost, shippingAddress, cantidad, tapones, correas, soloTapones, soloCorreas, acciones, colores, codigoPremio, colorPremio } = req.body;
   // Un color por unidad. El resumen legible se arma acá, nunca en el navegador.
-  // Lo único obligatorio es el teléfono (pedido del dueño, 26-dic-2026): lo demás se pide después de pagar.
-  if (!datosEnvio.telefonoUsable(customerPhone)) {
-    return res.status(400).json({ error: datosEnvio.FALTA_TELEFONO, campo: 'telefono' });
-  }
+  // Para pagar basta una forma de contactarlo, teléfono o correo (pedido del dueño, 26-dic-2026): lo demás se
+  // pide después de pagar.
   const { correo: correoCliente, delCodigo, malEscrito } = await datosEnvio.correoDelPedido(customerEmail, soloCorreas ? '' : codigoPremio);
+  if (!datosEnvio.telefonoUsable(customerPhone) && !correoCliente) {
+    return res.status(400).json({ error: datosEnvio.FALTA_CONTACTO, campo: 'telefono' });
+  }
   const coloresPedido = (soloTapones || soloCorreas) ? [] : colores_.normalizar(colores, cantidad, selectedColor);
   const colorPedido = (soloTapones || soloCorreas) ? null : colores_.resumen(coloresPedido);
   // Premio de la ruleta: lo valida el servidor (vencido, usado o inventado →
@@ -400,7 +401,7 @@ app.post('/crear-preferencia', async (req, res) => {
     if (!isLocalhost) {
       prefBody.back_urls = {
         // monto: total real (producto + envío) para que el píxel reporte el valor correcto
-        // y, si pagó con solo el teléfono, lo que hace falta para completar sus datos ahí mismo.
+        // y, si pagó con pocos datos, lo que hace falta para completar sus datos ahí mismo.
         success: `${baseUrl}/success.html?monto=${totalPedido}${datosEnvio.parametros(datosDelCliente)}`,
         // Sin pagar vuelve a la tienda (pedido #219): el checkout se abre con
         // sus datos, dice que no se cobró nada y ofrece el otro medio de pago.
@@ -1143,7 +1144,7 @@ app.get('/admin/stats', async (req, res) => {
   const [pagosPerdidos, correosCheckout, datosPendientes] = await Promise.all([
     motivos_.registro().resumen({ dias: 7 }).catch(() => null),
     correosCheckout_.registro().resumen({ dias: 7, compradores: metrics.obtenerTickets().map(t => t.email).filter(Boolean) }).catch(() => null),
-    // Los que pagaron con solo el teléfono y todavía deben algún dato para despachar (services/datos-envio.js).
+    // Los que pagaron con pocos datos y todavía deben algún dato para despachar (services/datos-envio.js).
     datosEnvio.pendientes().catch(() => null)
   ]);
   // Los últimos 15, con si están pagados y su botón a Starken (services/pedidos-panel.js).

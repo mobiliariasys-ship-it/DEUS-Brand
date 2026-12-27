@@ -1,4 +1,4 @@
-// Completar los datos de un pedido que se pagó con solo el teléfono (pedido del dueño, 26-dic-2026: «con que
+// Completar los datos de un pedido que se pagó con pocos datos (pedido del dueño, 26-dic-2026: «con que
 // tenga el número puedo pedirle los datos después»). Lo usan success.html y pending.html (apenas paga) y
 // datos.html (el link que va en su correo y en el WhatsApp del dueño). Cada página deja en window.deusDatos la
 // referencia y la clave de SU pedido; el servidor (routes/datos.js) solo contesta qué falta, nunca los datos
@@ -70,9 +70,12 @@
     var pide = d.pide, falta = function (k) { return pide.indexOf(k) >= 0; }, f = document.createElement('form');
     f.noValidate = true; caja.innerHTML = '';
     var soloCorreo = d.listo;
-    caja.appendChild(nodo('p', 'de-t', soloCorreo ? '¿A qué correo te mandamos tu N° de seguimiento?' : 'Dinos dónde enviártelo'));
-    caja.appendChild(nodo('p', 'de-s', soloCorreo ? 'Ahí te llega también el detalle de tu compra.' : 'Es lo único que falta para despachar tu pedido. El envío es gratis.'));
+    caja.appendChild(nodo('p', 'de-t', soloCorreo ? '¿A qué correo te mandamos tu N° de seguimiento?' : falta('direccion') ? '¿Dónde recibes tu pedido?'
+      : falta('telefono') ? '¿A qué teléfono te llamamos por tu envío?' : '¿A nombre de quién va tu pedido?'));
+    caja.appendChild(nodo('p', 'de-s', soloCorreo ? 'Ahí te llega también el detalle de tu compra.' : falta('direccion') ? 'Con tu dirección lo despachamos. El envío es gratis.'
+      : 'Es lo único que falta para tu envío.'));
     if (falta('nombre')) f.appendChild(campo('nombre', 'Nombre y apellido de quien recibe', false, { autocomplete: 'name', autocapitalize: 'words', maxlength: 90 }));
+    if (falta('telefono')) f.appendChild(campo('telefono', 'Teléfono, para coordinar la entrega', false, { type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: 40, placeholder: '+56 9 1234 5678' }));
     if (falta('direccion')) {
       var dos = nodo('div', 'de-2');
       dos.appendChild(campo('region', 'Región', false, { lista: 1 })); dos.appendChild(campo('comuna', 'Comuna', false, { lista: 1 }));
@@ -96,13 +99,13 @@
       if (i.tagName !== 'SELECT') { i.value = String(v); return; }
       for (var k = 1; k < i.options.length; k++) if (norm(i.options[k].value) === norm(v)) { i.selectedIndex = k; i.dispatchEvent(new Event('change')); }
     };
-    poner('nombre', ya['co-nombre']); poner('region', ya['sh-region']); poner('comuna', ya['sh-commune']); poner('direccion', ya['sh-address']); poner('rut', ya['co-rut']); poner('correo', ya['co-email']);
+    poner('nombre', ya['co-nombre']); poner('telefono', ya['co-fono']); poner('region', ya['sh-region']); poner('comuna', ya['sh-commune']); poner('direccion', ya['sh-address']); poner('rut', ya['co-rut']); poner('correo', ya['co-email']);
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
       if (b.disabled) return;
-      var v = {}, malo = null, DICE = { nombre: 'Escribe el nombre y apellido.', region: 'Elige tu región.', comuna: 'Elige tu comuna.', direccion: 'Escribe tu calle y número.', correo: 'Escribe tu correo.' };
+      var v = {}, malo = null, DICE = { nombre: 'Escribe el nombre y apellido.', telefono: 'Escribe tu teléfono.', region: 'Elige tu región.', comuna: 'Elige tu comuna.', direccion: 'Escribe tu calle y número.', correo: 'Escribe tu correo.' };
       Array.prototype.forEach.call(f.querySelectorAll('input,select'), function (i) { v[i.name] = i.value.trim(); });
-      ['nombre', 'region', 'comuna', 'direccion', 'correo'].forEach(function (k) {
+      ['nombre', 'telefono', 'region', 'comuna', 'direccion', 'correo'].forEach(function (k) {
         if (!(k in v) || (k === 'correo' && !soloCorreo)) return;
         marcar(k, v[k] ? '' : DICE[k]);
         if (!v[k] && !malo) malo = k;

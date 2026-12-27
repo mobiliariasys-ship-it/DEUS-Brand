@@ -675,6 +675,7 @@
   .ped-faltan p{margin:0;font-size:.84rem;line-height:1.45;opacity:.85;}
   .ped-falta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid rgba(242,193,78,.25);font-size:.9rem;line-height:1.4;}
   .ped-falta small{display:block;opacity:.75;}
+  .ped-wa.correo{background:#fff;color:#16212d;}
   .ped-wa{display:inline-block;background:#25d366;color:#08140c;padding:10px 14px;border-radius:9px;font-weight:700;font-size:.84rem;text-decoration:none;white-space:nowrap;}
   #t-pedidos td{white-space:nowrap;}
   #sec-pedidos .hint a{color:#3fd9dc;}
@@ -1792,7 +1793,7 @@
          y el marcador "DEUS → Starken" los pone en el formulario. -->
     <section id="sec-pedidos" class="plegable cerrada">
       <div class="sec-h"><h2>🚚 Pedidos recientes</h2><div class="sec-h-acc"><span class="pill" id="ped-por-enviar"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-pedidos')">Mostrar ▾</button></div></div>
-      <!-- Compraron con solo el teléfono (26-dic-2026) y todavía deben su dirección o su nombre: Webpay y Mercado Pago. -->
+      <!-- Compraron con pocos datos (26-dic-2026) y todavía deben su dirección o su nombre: Webpay y Mercado Pago. -->
       <div class="ped-faltan" id="ped-faltan" hidden></div>
       <div class="scroll"><table id="t-pedidos"><thead><tr><th>Cliente</th><th>Estado</th><th>Fecha</th><th>Comuna</th><th>Color</th><th>Total</th></tr></thead><tbody></tbody></table></div>
       <div class="empty" id="pedidos-empty" style="display:none">Sin pedidos recientes.</div>
@@ -2354,7 +2355,7 @@
     var pasos=[
       {k:'co:1abrio',  lbl:'🛒 Abrió el checkout'},
       {k:'co:2datos',  lbl:'✍️ Empezó a llenar datos'},
-      // «Calculó el envío» ya no es un paso (26-dic-2026): para pagar basta el teléfono. Sale abajo, como nota.
+      // «Calculó el envío» ya no es un paso (26-dic-2026): para pagar basta cómo contactarlo. Sale abajo, como nota.
       {k:'co:4pago',   lbl:'💳 Apretó pagar'},
       {k:'co:45redir', lbl:'🚀 Llegó a la pasarela'},
       {k:'co:5pago',   lbl:'✅ Pagó'}
@@ -2437,12 +2438,12 @@
       .map(function(m){ return {lbl:m[1], n:conducta[m[0]]||0}; })
       .filter(function(m){ return m.n>0; });
     var h='';
-    // Para pagar basta el teléfono (26-dic-2026): los demás datos se piden después.
+    // Para pagar basta cómo contactarlo (26-dic-2026): los demás datos se piden después.
     var falta=conducta['co:4falta']||0, conDir=conducta['co:3envio']||0;
     if(conDir>0 || falta>0){
       h+='<div class="co-note">'+(conDir>0 ? '📍 <b>'+conDir+'</b> '+(conDir===1 ? 'dejó' : 'dejaron')+' su dirección antes de pagar' : '')+
-         (falta>0 ? (conDir>0 ? '<br>' : '')+'📱 <b>'+falta+'</b> '+(falta===1 ? 'apretó' : 'apretaron')+' pagar sin su teléfono' : '')+
-         '<br><small>Desde el 26-dic basta el teléfono para pagar: lo demás se pide después (en Pedidos ves a quién le falta).</small></div>';
+         (falta>0 ? (conDir>0 ? '<br>' : '')+'📱 <b>'+falta+'</b> '+(falta===1 ? 'apretó' : 'apretaron')+' pagar sin dejar cómo contactarlo' : '')+
+         '<br><small>Desde el 26-dic basta un teléfono o un correo para pagar: lo demás se pide después (en Pedidos ves a quién le falta).</small></div>';
     }
     if(datoRoto){
       h+='<div class="co-note"><b style="color:#e7cf9c">Midiendo la llegada a la pasarela…</b>'+
@@ -3371,7 +3372,7 @@
     if (b) { b.textContent = r.bajas ? r.bajas + (r.bajas === 1 ? ' se dio de baja' : ' se dieron de baja') : ''; b.style.display = r.bajas ? '' : 'none'; }
   }
 
-  // ── Pagaron con solo el teléfono y falta su dirección o su nombre (26-dic-2026) ──
+  // ── Pagaron con pocos datos y falta algo para despachar (26-dic-2026) ──
   // La tienda se los pide sola al terminar de pagar (y por correo si lo dejó). Al que no responde, el dueño
   // le escribe con el mensaje y el link ya puestos (services/datos-envio.js).
   function pintarFaltanDatos(r){
@@ -3381,9 +3382,10 @@
     c.hidden = !l.length;
     if (!l.length) { c.innerHTML = ''; return; }
     var tel = function(t){ var n = String(t || '').replace(/\D/g, '').replace(/^00/, ''); return n.length === 9 ? '56' + n : n.length === 8 ? '569' + n : n; };
-    c.innerHTML = '<h3>📱 Pagaron y falta su dirección: ' + l.length + '</h3><p>La tienda ya se los está pidiendo. Si alguno se demora, escríbele: el mensaje va listo con su link.</p>' + l.map(function(p){
-      return '<div class="ped-falta"><div><b>' + esc(p.nombre || p.telefono || 'Sin nombre') + '</b> · ' + money(p.monto) + '<small>' + fecha(p.fecha) + ' · ' + esc(p.medio) + ' · falta su ' + esc(p.falta) + '</small></div>' +
-        '<a class="ped-wa" href="https://wa.me/' + encodeURIComponent(tel(p.telefono)) + '?text=' + encodeURIComponent(p.mensaje || '') + '" target="_blank" rel="noopener">💬 Pedirle los datos</a></div>';
+    c.innerHTML = '<h3>📱 Pagaron y faltan datos: ' + l.length + '</h3><p>La tienda ya se los está pidiendo. Si alguno se demora, escríbele: el mensaje va listo con su link.</p>' + l.map(function(p){
+      return '<div class="ped-falta"><div><b>' + esc(p.nombre || p.telefono || p.correo || 'Sin nombre') + '</b> · ' + money(p.monto) + '<small>' + fecha(p.fecha) + ' · ' + esc(p.medio) + ' · falta su ' + esc(p.falta) + '</small></div>' +
+        (tel(p.telefono).length >= 8 ? '<a class="ped-wa" href="https://wa.me/' + encodeURIComponent(tel(p.telefono)) + '?text=' + encodeURIComponent(p.mensaje || '') + '" target="_blank" rel="noopener">💬 Pedirle los datos</a>'
+          : /^mailto:/.test(p.porCorreo || '') ? '<a class="ped-wa correo" href="' + esc(p.porCorreo) + '">✉️ Pedirle los datos</a>' : '') + '</div>';
     }).join('');
   }
 
@@ -3393,9 +3395,9 @@
   function pintarPedidos(lista){
     if (!document.getElementById('t-pedidos')) return;
     lista = lista || [];
-    var porEnviar = lista.filter(function(p){ return p.pagado && !p.enviado && !p.falta; }).length;
+    var porEnviar = lista.filter(function(p){ return p.pagado && !p.enviado && (!p.falta || p.starken); }).length;
     var pill = document.getElementById('ped-por-enviar');
-    if (pill) pill.textContent = [porEnviar ? porEnviar + ' por enviar' : '', PEND.faltan ? PEND.faltan + ' sin dirección' : ''].filter(Boolean).join(' · ');
+    if (pill) pill.textContent = [porEnviar ? porEnviar + ' por enviar' : '', PEND.faltan ? PEND.faltan + ' con datos pendientes' : ''].filter(Boolean).join(' · ');
     PEND.porEnviar = porEnviar; pintarPendientes();
     // El estado va al lado del nombre (en el celular la tabla se desliza y
     // así el botón se ve sin moverla). Un pedido por enviar muestra el botón

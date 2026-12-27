@@ -169,12 +169,14 @@ de aprendizaje de optimización para ventas en conjunto con los datos del dashbo
 aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, familia «tienda» en
 `services/ruleta-pruebas.js`, pero decide con VENTAS de bandas (una compra de solo correas no cuenta):
 **orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0), **usuarios** (dónde va
-«Únete a +1.000 usuarios»), **formulario** (el checkout con todos los datos a la vista, o uno corto con solo
-nombre y teléfono que cabe en una pantalla; el dueño: «mejor el nombre y el número»), **medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
+«Únete a +1.000 usuarios»), **formulario** (cuántos datos pide el checkout: a = todos a la vista; b = solo
+nombre y teléfono; c = solo nombre y correo; las dos cortas caben en una pantalla. El dueño: «unos nombre y teléfono, otros
+nombre y correo, y que se mantenga la mejor»), **medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
 los que empiezan a llenar sus datos). Las tres últimas arman el checkout y tienen su tarjeta, «💳 El checkout
 aprende» (pedido del dueño: «un sistema de aprendizaje de cuál sería el mejor checkout»): `mejorCheckout` junta lo
-que va ganando en cada parte y no nombra una con menos de 75% de seguridad. Si cambias el checkout corto, los dos
-botones de pago tienen que seguir viéndose sin bajar en un iPhone (664 px de alto). Cada una demora de uno a dos meses. La de los medios va GUIADA (pedido del
+que va ganando en cada parte y no nombra una con menos de 75% de seguridad. Si cambias los checkouts cortos, los dos
+botones de pago tienen que seguir viéndose sin bajar en un iPhone (664 px de alto), también con el premio de la ruleta
+aplicado. Cada dato dice para qué es: exigir el teléfono sin explicarlo hace abandonar a 14% (Baymard). Cada una demora de uno a dos meses. La de los medios va GUIADA (pedido del
 mismo día: «que el sistema lo analice: cuál es el sistema de pago que menos problemas ofrece y ponerlo primero»):
 decidirla solo con ventas tomaría más de un año, así que cada día mira qué medio termina pagado más veces
 (`comparar()` en `services/motivos-pago.js`, por separado en el navegador de Instagram/Facebook/TikTok y en los
@@ -185,20 +187,22 @@ lo que ya está en la página, el checkout), pero descartó probar el texto del 
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
 `curl -sS https://deusbrand.cl/admin/metricas/tienda-aprende`. Para ver una versión sin que cuente:
-`/?tienda=orden:b,usuarios:b,formulario:b,medios:a,cierre:b`. Prueba nueva: en `PRUEBAS` del servicio y en
+`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b`. Prueba nueva: en `PRUEBAS` del servicio y en
 `PRUEBAS_T` de `index.html`; una que se retira, su prefijo a `RETIRADAS`. Al leer el embudo, ojo: 6 de cada 10
 checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta, que lo abre solo.
 
-## Para comprar basta el teléfono
+## Para comprar basta un teléfono o un correo
 
 Pedido del dueño del 26-dic-2026: «permite que pase la compra igual; con que tenga el número puedo pedirle los
-datos después; quiero absorber más ventas». Lo único que frena un pago es un teléfono de 8 dígitos o más, en la
-página (`validarCheckout`) y en el servidor. **No vuelvas a exigir nombre, correo ni dirección antes de pagar**
-(el nombre se pide junto al número, pero si lo dejan vacío la compra pasa igual).
+datos después; quiero absorber más ventas», y después «unos nombre y teléfono, otros nombre y correo». Lo único que
+frena un pago es no tener cómo contactarlo: un teléfono de 8 dígitos o más, o un correo bien escrito. En la página, el
+que pide su versión del checkout (`contactoListo`); en el servidor, cualquiera de los dos. **No vuelvas a exigir más que
+eso antes de pagar** (el nombre se pide en todas, pero si lo dejan vacío la compra pasa igual).
 Lo que falte se pide después (`services/datos-envio.js`, `routes/datos.js`): en la página de pago exitoso
 (`datos.js`, que también usan `pending.html` y el link `datos.html#p=…&d=…`), en el correo del cliente si dejó
-uno, y el dueño con el WhatsApp ya escrito de su correo «⚠️ FALTAN DATOS DE ENVÍO» o de «📱 Pagaron y falta su
-dirección» en Pedidos del panel. Cuando los llena, al dueño le llega «📦 Llegaron sus datos» con el botón de
+uno, y el dueño con el WhatsApp (o el correo, si no dejó teléfono) ya escrito de su correo «⚠️ FALTAN DATOS DE
+ENVÍO» o de «📱 Pagaron y faltan datos» en Pedidos del panel. Si solo falta el teléfono, el botón de Starken va igual.
+Cuando los llena, al dueño le llega «📦 Llegaron sus datos» con el botón de
 Starken. Cada pedido incompleto lleva una clave al azar: con ella se completan los datos de ESE pedido, y nunca
 devuelve los que ya hay. Flow no abre un pago sin correo: si el cliente no dejó uno (o lo escribió mal) va uno de
 la tienda (`RESPALDOS` en `services/correo.js`), que nunca cuenta como correo del cliente (`delCliente`). La
