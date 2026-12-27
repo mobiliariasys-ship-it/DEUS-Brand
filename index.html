@@ -1380,8 +1380,20 @@ body.sb-on .rl-abajo{bottom:72px;}
 .rl-abajo-x:after{content:'';position:absolute;inset:-9px;}
 html.rl-abajo-on .chat-fab{bottom:calc(16px + var(--rlab,78px) + 10px);}
 html.rl-abajo-on body.sb-on .chat-fab{bottom:calc(72px + var(--rlab,78px) + 10px);}
+/* Neón con reloj (mezcla A que eligió el dueño, 27-dic-2026): a quien no ha girado le sale la banda del sorteo, «Gana una
+   DEUS Band» y cuánto falta para que cierre, con el mismo rosado con que se prende la ruleta. Quien ya giró sigue con la
+   tarjeta dorada y su premio. */
+.rl-abajo-banda{display:none;flex:none;width:46px;justify-content:center;}
+.rl-abajo-banda img{display:block;width:auto;height:62px;margin:-10px 0;transform:rotate(-16deg);filter:drop-shadow(0 0 1px rgba(255,255,255,.6)) drop-shadow(0 0 10px rgba(255,143,191,.8));}
+.rl-abajo.neon{background:rgba(28,18,30,.95);border-color:#ff7db8;box-shadow:0 0 0 1px #ff7db8,0 0 18px rgba(255,95,169,.6),0 0 46px rgba(255,63,152,.32),0 14px 34px rgba(0,0,0,.5);}
+.rl-abajo.neon .rl-abajo-rueda{display:none;}
+.rl-abajo.neon .rl-abajo-banda{display:flex;}
+.rl-abajo.neon .rl-abajo-t b{font-size:1.02rem;}
+.rl-abajo.neon .rl-abajo-t em{color:#ff9dca;font-weight:inherit;white-space:nowrap;}
+.rl-abajo.neon .rl-abajo-t strong{color:#fff;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.rl-abajo.neon .rl-abajo-ir{background:linear-gradient(180deg,#ffb3d5,#ff6fb0);color:#2a0d1c;}
 @media (min-width:700px){.rl-abajo{left:20px;right:auto;width:400px;bottom:20px;}html.rl-abajo-on .chat-fab{bottom:20px;}html.rl-abajo-on body.sb-on .chat-fab{bottom:82px;}body.sb-on .rl-abajo{bottom:86px;}}
-@media (max-width:379px){.rl-abajo{gap:10px;padding:10px;}.rl-abajo-rueda,.rl-abajo-rueda svg{width:42px;height:42px;}.rl-abajo-t b{font-size:.86rem;}.rl-abajo-t small{font-size:.7rem;}.rl-abajo-ir{padding:10px 13px;font-size:.8rem;}}
+@media (max-width:379px){.rl-abajo{gap:10px;padding:10px;}.rl-abajo-rueda,.rl-abajo-rueda svg{width:42px;height:42px;}.rl-abajo-t b{font-size:.86rem;}.rl-abajo-t small{font-size:.7rem;}.rl-abajo-ir{padding:10px 13px;font-size:.8rem;}.rl-abajo-banda{width:40px;}.rl-abajo-banda img{height:56px;}.rl-abajo.neon .rl-abajo-t b{font-size:.92rem;}}
 @media (prefers-reduced-motion:reduce){.rl-abajo-rueda svg{animation:none;}.rl-abajo,.rl-abajo.on{transition:opacity .2s;transform:none;}}
 @media (prefers-reduced-motion: reduce){.rl-flota *{animation:none!important;}}
 /* Sorteo mensual: modal */
@@ -4497,8 +4509,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // Solo ~10% de las visitas deja su correo y la meta es 14%. Quien cerró el
   // popup SIN girar (estado 'visto') casi no la volvía a ver: la pestaña del
   // costado la abren ~19 al día. Ahora, 8 s después de cerrarla (o apenas
-  // entra, si es otra visita), le queda abajo una tarjeta oscura «Tu premio
-  // sigue guardado» con la ruletita que gira y un botón «Girar», que abre la
+  // entra, si es otra visita), le queda abajo una tarjeta. Desde el 27-dic-2026
+  // dice «Gana una DEUS Band» con el reloj del sorteo y «Participar» (antes «Tu
+  // premio sigue guardado»: salió 3.168 veces y la abrieron 61), y abre la
   // ruleta con origen 'abajo' («Barra de abajo» en el panel). Se esconde
   // mientras hay otra ventana abierta (ruleta, checkout, chat, menú,
   // correas), y con la ✕ no vuelve por 24 h. No sale si ya giró o si ya trae
@@ -4530,10 +4543,11 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     abajo = document.createElement('div');
     abajo.className = 'rl-abajo';
     abajo.setAttribute('role', 'region');
-    abajo.setAttribute('aria-label', 'Tu giro de la ruleta');
+    abajo.setAttribute('aria-label', 'Sorteo y ruleta');
     abajo.innerHTML = '<span class="rl-abajo-rueda"></span>' +
-      '<span class="rl-abajo-t"><b>Tu premio sigue guardado</b><small>1 giro gratis · <em>hasta ' + esc(MAYOR) + '</em> + sorteo de una DEUS Band</small></span>' +
-      '<button type="button" class="rl-abajo-ir">Girar</button>' +
+      '<span class="rl-abajo-banda"><img src="img/sorteo-banda.webp" width="39" height="62" alt="" aria-hidden="true"></span>' +
+      '<span class="rl-abajo-t"><b></b><small></small></span>' +
+      '<button type="button" class="rl-abajo-ir"></button>' +
       '<button type="button" class="rl-abajo-x" aria-label="Cerrar">✕</button>';
     // La misma ruletita del costado (sin su <defs>: el dorado lo toma de esa).
     var svg = document.querySelector('#ruleta-tab .rl-flota-giro');
@@ -4556,10 +4570,25 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   function textoAbajo(pr) {
     var clave = pr ? pr.id : ''; if (abajo.getAttribute('data-gano') === clave) return;
     abajo.setAttribute('data-gano', clave);
-    abajo.querySelector('.rl-abajo-t b').textContent = !pr ? 'Tu premio sigue guardado' : pr.tipo === 'correa' ? 'Tu correa extra te espera' : pr.tipo === 'tapones' ? 'Tus tapones te esperan' : 'Tu ' + pr.etiqueta + ' te espera';
-    abajo.querySelector('.rl-abajo-t small').innerHTML = pr ? 'Dinos a qué correo te lo mandamos' : '1 giro gratis · <em>hasta ' + esc(MAYOR) + '</em> + sorteo de una DEUS Band';
-    abajo.querySelector('.rl-abajo-ir').textContent = pr ? 'Guardar' : 'Girar';
+    abajo.classList.toggle('neon', !pr);
+    if (!pr) {
+      abajo.querySelector('.rl-abajo-t b').innerHTML = 'Gana una <em>DEUS Band</em>';
+      abajo.querySelector('.rl-abajo-t small').innerHTML = '<span></span> <strong></strong>';
+      abajo.querySelector('.rl-abajo-ir').textContent = 'Participar';
+      return moverRelojAbajo();
+    }
+    abajo.querySelector('.rl-abajo-t b').textContent = pr.tipo === 'correa' ? 'Tu correa extra te espera' : pr.tipo === 'tapones' ? 'Tus tapones te esperan' : 'Tu ' + pr.etiqueta + ' te espera';
+    abajo.querySelector('.rl-abajo-t small').textContent = 'Dinos a qué correo te lo mandamos';
+    abajo.querySelector('.rl-abajo-ir').textContent = 'Guardar';
   }
+  // Lo que falta de verdad para el cierre del sorteo del mes (la misma cuenta de la ruleta).
+  function moverRelojAbajo() {
+    if (!abajo || !abajo.classList.contains('neon')) return;
+    var c = cuentaSorteo(Date.now()), sm = abajo.querySelector('.rl-abajo-t small');
+    sm.children[0].textContent = c.d ? '⏳ Cierra en' : '⏳ Último día:';
+    sm.children[1].textContent = (c.d ? c.d + 'd ' : '') + dosCifras(c.h) + ':' + dosCifras(c.m) + ':' + dosCifras(c.s);
+  }
+  setInterval(function () { if (abajo && abajo.classList.contains('on') && document.visibilityState === 'visible') moverRelojAbajo(); }, 1000);
   function pintarAbajo() {
     var e = leer(), raiz = document.documentElement;
     var puede = sinCorreoAun(e) && !abajoCerrada() && !capa && !otraVentanaAbierta() &&

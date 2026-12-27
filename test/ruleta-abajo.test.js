@@ -1,5 +1,5 @@
 // Barra de abajo de la ruleta (pedido del dueño, 16-dic-2026, «Opción B»):
-// a quien cerró la ruleta sin girar le queda abajo «Tu premio sigue guardado».
+// a quien cerró la ruleta sin girar le queda abajo un aviso (desde el 27-dic-2026, «Gana una DEUS Band» con el reloj).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -24,7 +24,6 @@ test('la barra de abajo sale solo a quien la cerró sin girar y se esconde con o
 test('la barra abre la ruleta con su propio origen y la ✕ la pausa 24 h', () => {
   assert.ok(HTML.includes("window.abrirRuleta('abajo');"));
   assert.ok(HTML.includes('ABAJO_PAUSA_MS = 24 * 60 * 60 * 1000'));
-  assert.ok(HTML.includes('Tu premio sigue guardado'));
   for (const ev of ['accion:ruleta-abajo-vista', 'accion:ruleta-abajo-x', 'accion:ruleta-vista-abajo', 'accion:ruleta-giro-abajo']) assert.match(ev, EVENTO_OK, ev);
 });
 
@@ -38,4 +37,14 @@ test('la barra se va al deslizar y vuelve al quedarse quieto (16-dic-2026)', () 
   assert.ok(HTML.includes("ver = puede && Date.now() - ultimoMov >= QUIETO_MS"));
   assert.ok(HTML.includes("raiz.classList.toggle('rl-abajo-on', puede);"), 'IA DEUS no salta mientras se desliza');
   assert.ok(HTML.includes('{ passive: true, capture: true }'), 'cuenta también los carruseles, sin trabar el scroll');
+});
+
+test('a quien no ha girado le ofrece la DEUS Band del sorteo, con neón y el reloj de verdad (mezcla A, 27-dic-2026)', () => {
+  const f = /function textoAbajo\(pr\) \{[\s\S]*?\n  \}/.exec(HTML)[0];
+  assert.ok(f.includes("'Gana una <em>DEUS Band</em>'") && f.includes("'Participar'"));
+  assert.ok(f.includes("abajo.classList.toggle('neon', !pr);"), 'quien ya ganó sigue con la tarjeta dorada y su premio');
+  const r = /function moverRelojAbajo\(\) \{[\s\S]*?\n  \}/.exec(HTML)[0];
+  assert.ok(r.includes('cuentaSorteo(Date.now())'), 'la misma cuenta de la ruleta, no una inventada');
+  assert.ok(r.includes("'⏳ Último día:'"));
+  assert.ok(!/abajo[^\n]*'Tu premio sigue guardado'/.test(HTML), 'ya no dice que tiene un premio guardado a quien no ha girado');
 });
