@@ -282,7 +282,6 @@ test('el botón de compra no se prueba y el carro de la barra fija no toma su co
 test('el panel la muestra en Hoy', () => {
   assert.match(ADMIN, /<section id="sec-tienda">/);
   assert.match(ADMIN, /el\.id === 'sec-tienda' \|\|/);
-  assert.match(ADMIN, /pintarRuletaAprende\(ruleta\.pruebasTienda, \{ id: 'ti-aprende'/);
 });
 
 test('Pedidos: a quién le falta la dirección, con su WhatsApp listo; y una sola tabla de recientes', () => {
@@ -296,4 +295,35 @@ test('Pedidos: a quién le falta la dirección, con su WhatsApp listo; y una sol
     Object.assign({ customer: { name: '', phone: '922222222' }, shipping: { address: {} }, claveDatos: 'x', refDatos: 'y' }, base)], []);
   assert.deepStrictEqual([sin.falta, sin.starken, sin.nombre], ['nombre y dirección', null, '922222222']);
   assert.ok(!con.falta && /starken\.cl/.test(con.starken));
+});
+
+test('el mejor checkout hasta ahora: junta lo que va ganando en cada parte, sin nombrar uno a la suerte', () => {
+  const g = { medios: P.guiaMedios({ todos: cuentas(81, 58, 196, 100) }) }, de = (st, h) => P.resumenDe(st, h, 'tienda').mejorCheckout;
+  const st = P.vacio(dia(0)); P.evaluar(st, dia(0), g);
+  let m = de(st, dia(0));
+  assert.deepStrictEqual(m.partes.map(p => [p.clave, p.estado]), [['formulario', 'comparando'], ['medios', 'va-ganando'], ['cierre', 'comparando']]);
+  assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con Mercado Pago primero. 2 partes se siguen comparando.');
+  // Una va ganando con buena seguridad; la otra está pareja: se dice así.
+  st.pruebas.formulario.dias[dia(0)] = { a: { n: 150, correos: 40, ventas: 18 }, b: { n: 150, correos: 60, ventas: 30 } };
+  st.pruebas.cierre.dias[dia(0)] = { a: { n: 60, correos: 40, ventas: 28 }, b: { n: 60, correos: 41, ventas: 29 } };
+  P.evaluar(st, dia(1), g); m = de(st, dia(1));
+  assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con solo el teléfono en una pantalla y con Mercado Pago primero. Una parte se sigue comparando.');
+  assert.match(m.partes[0].detalle, /^Vende 20 de cada 100; la otra, 12\. Lleva \d\d% de seguridad/);
+  assert.match(m.partes[2].detalle, /^Van parejos: /);
+  assert.match(P.resumenDe(st, dia(1), 'tienda').pruebas.find(x => x.clave === 'cierre').texto, /^Van parejos: /);
+  // Todo decidido.
+  for (const [k, v] of [['formulario', 'b'], ['medios', 'a'], ['cierre', 'b']]) st.pruebas[k].ganador = { version: v, fecha: dia(40), seguridad: 0.97 };
+  m = de(st, dia(41));
+  assert.match(m.texto, /con Webpay primero y con la garantía de 10 días sobre los botones de pago\. Todas las partes están decididas\.$/);
+  // Si nadie abre el checkout y no hay pagos que mirar, no inventa uno.
+  assert.match(de(P.vacio(dia(0)), dia(0)).texto, /^Todavía no hay uno claramente mejor\. Todas las partes se siguen comparando\.$/);
+});
+
+test('el checkout tiene su propia tarjeta en Hoy, con el mejor arriba', () => {
+  assert.match(ADMIN, /<section id="sec-checkout-aprende">/);
+  assert.match(ADMIN, /el\.id === 'sec-checkout-aprende' \|\|/, 'la pestaña Hoy la pone asignarPestanas');
+  assert.ok(ADMIN.indexOf('id="ti-mejor"') < ADMIN.indexOf('id="ch-aprende-pruebas"'));
+  const r = P.resumenDe(P.vacio(dia(0)), dia(0), 'tienda').pruebas;
+  assert.deepStrictEqual(r.filter(x => x.delCheckout).map(x => x.clave), ['formulario', 'medios', 'cierre']);
+  assert.match(ADMIN, /pintarRuletaAprende\(soloLas\(true\), deVentas\('ch-aprende'\)\);\n\s+pintarRuletaAprende\(soloLas\(false\), deVentas\('ti-aprende'\)\);/);
 });

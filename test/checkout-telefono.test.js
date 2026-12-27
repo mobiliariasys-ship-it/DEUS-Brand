@@ -84,9 +84,12 @@ test('el teléfono va primero y el corto esconde solo lo que no hace falta', () 
   assert.deepStrictEqual(campos.slice(0, 4), [['co-fono', false], ['co-nombre', true], ['co-rut', true], ['co-email', true]]);
   assert.match(form, /<div class="field-label co-largo">Dirección de envío<\/div>\s*<div class="shipping-form co-largo">/);
   assert.match(form, /Para pagar basta tu teléfono\./);
-  assert.match(form, /Tu nombre y dirección te los pedimos al terminar\./);
+  assert.match(form, /Tu nombre y dirección, al terminar/);
   assert.match(HTML, /#checkout-overlay\.corto \.co-largo\{display:none!important;\}/);
   assert.ok(!/required/.test(form));
+  // El código no se pierde: queda detrás de «Tengo código» y, si ya hay uno aplicado, se ve.
+  assert.match(HTML, /onclick="verCodigoCheckout\(\)">Tengo código<\/button>/);
+  assert.match(HTML, /#checkout-overlay\.corto\.con-codigo \.rlc,#checkout-overlay\.corto \.rlc\.ok\{display:block;\}/);
 });
 
 test('la clave del pedido no llega a los píxeles ni a los registros', () => {

@@ -1815,8 +1815,24 @@ body.sb-on .wa-float{bottom:82px;}
 #checkout-overlay.corto .field-label .co-corto{display:inline;}
 #checkout-overlay.corto .co-largo{display:none!important;}
 #checkout-overlay.corto #co-fono{min-height:52px;padding:12px 16px;border-color:#47607c;}
-#checkout-overlay.corto .shipping-form{margin-bottom:10px;}
-.co-ahora{display:inline-block;padding:8px 0;border:0;background:none;color:#9fd0ef;font:600 .84rem 'DM Sans',sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.co-ahora{display:inline;padding:6px 0;border:0;background:none;color:#9fd0ef;font:600 .84rem 'DM Sans',sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+/* Todo en una pantalla: el teléfono y los dos botones de pago se ven sin bajar (iPhone, 664 px de alto). El
+   código queda detrás de un link, salvo que ya haya uno aplicado; el «envío gratis» ya va junto al precio. */
+#checkout-overlay.corto .checkout-head{padding:16px 28px 12px;}
+#checkout-overlay.corto .checkout-title{font-size:1.5rem;}
+#checkout-overlay.corto .co-prod{margin-top:8px;}
+#checkout-overlay.corto #co-qty-fila{margin-top:10px!important;gap:8px!important;}
+#checkout-overlay.corto .co-cod{display:block;margin-left:auto;padding:8px 0;white-space:nowrap;}
+#checkout-overlay.corto .rlc{display:none;margin:10px 0 0;}
+#checkout-overlay.corto.con-codigo .rlc,#checkout-overlay.corto .rlc.ok{display:block;}
+#checkout-overlay.corto .rlc-k,#checkout-overlay.corto.con-codigo .co-cod,#checkout-overlay.corto .checkout-head:has(.rlc.ok) .co-cod{display:none;}
+#checkout-overlay.corto .checkout-body{padding:14px 28px 24px;}
+#checkout-overlay.corto .envio-free{display:none!important;}
+#checkout-overlay.corto .field-label{margin:0 0 8px;}
+#checkout-overlay.corto .shipping-form{margin-bottom:8px;}
+#checkout-overlay.corto .co-nota{margin-bottom:4px;}
+#checkout-overlay.corto .pago-elegido,#checkout-overlay.corto .total-row{margin-top:10px!important;}
+#checkout-overlay.corto .cta-row{margin-top:10px!important;}
 /* Prueba «cierre» de la tienda (PRUEBAS_T): la garantía, sobre los botones de pago. */
 .tp-cierre{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(150,180,215,.2);font-size:.82rem;line-height:1.4;color:#cfdae6;}
 .tp-cierre b{color:#f3f8fc;}
@@ -5034,6 +5050,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
               <button class="cart-qty-btn" id="co-qty-minus" onclick="cambiarCantidadCheckout(-1)">−</button>
               <span style="width:32px;text-align:center;font-size:.95rem;font-weight:600;" id="co-qty-display">1</span>
               <button class="cart-qty-btn" id="co-qty-plus" onclick="cambiarCantidadCheckout(1)">+</button>
+              <button type="button" class="co-ahora co-corto co-cod" onclick="verCodigoCheckout()">Tengo código</button>
             </div>
             <!-- Selector de color POR UNIDAD. Antes, llevar 2 bandas obligaba a
                  que las dos fueran del mismo color: quien quería una negra y
@@ -5119,7 +5136,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
               <input class="shipping-input co-largo" id="co-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="Correo electrónico" placeholder="Correo electrónico" style="grid-column:1/-1" oninput="revisarEmail()" onblur="revisarEmail()" />
               <div class="email-sug co-largo" id="email-sug" style="display:none;grid-column:1/-1"></div>
             </div>
-            <p class="co-nota co-corto">Con esto ya puedes pagar. Tu nombre y dirección te los pedimos al terminar.<br><button type="button" class="co-ahora" onclick="verTodosLosDatos()">Prefiero ponerlos ahora</button></p>
+            <p class="co-nota co-corto">Con esto ya puedes pagar. Tu nombre y dirección, al terminar (o <button type="button" class="co-ahora" onclick="verTodosLosDatos()">ponlos ahora</button>).</p>
 
             <div class="field-label co-largo">Dirección de envío</div>
             <div class="shipping-form co-largo">
@@ -7114,11 +7131,17 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         // El formulario corto (prueba «formulario» de la tienda que aprende): solo el teléfono a la vista.
         function formularioCorto(si) {
           document.getElementById('checkout-overlay').classList.toggle('corto', !!si);
+          document.getElementById('checkout-overlay').classList.toggle('con-codigo', false);
           document.getElementById('co-fono').setAttribute('enterkeyhint', si ? 'done' : 'next');
         }
         // Quien ya puso su nombre o su dirección los ve siempre: nada de lo que escribió se le esconde.
         function yaPusoDatos() {
           return ['co-nombre', 'sh-region', 'sh-commune', 'sh-address'].some(id => document.getElementById(id).value.trim());
+        }
+        // «Tengo código» en el corto: abre la casilla de siempre, con la ruleta al lado.
+        function verCodigoCheckout() {
+          document.getElementById('checkout-overlay').classList.toggle('con-codigo', true);
+          try { document.getElementById('rlc-in').focus({ preventScroll: true }); } catch (e) {}
         }
         function verTodosLosDatos() {
           formularioCorto(false);
@@ -10071,7 +10094,8 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //  - orden (to1): b = el $0 de suscripción a la izquierda y los 20 días de batería a la derecha.
 //  - usuarios (tu1): b = «Únete a +1.000 usuarios» justo bajo la compra. A estas dos entra quien
 //    baja hasta ahí: antes, las dos versiones son iguales.
-//  - formulario (tf1): b = el checkout pide solo el teléfono; nombre y dirección, después de pagar.
+//  - formulario (tf1): b = el checkout corto: pide solo el teléfono y cabe en una pantalla, con los
+//    botones de pago a la vista; nombre y dirección, después de pagar.
 //    Entra al abrir el checkout quien todavía no ha puesto su nombre ni su dirección.
 //  - medios (tm1): qué medio de pago va primero (a = Webpay, b = Mercado Pago). La guía el servidor
 //    con los pagos de verdad: manda un reparto para los navegadores de Instagram, Facebook y TikTok

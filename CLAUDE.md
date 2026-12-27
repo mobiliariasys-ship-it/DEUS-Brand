@@ -169,9 +169,12 @@ de aprendizaje de optimización para ventas en conjunto con los datos del dashbo
 aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, familia «tienda» en
 `services/ruleta-pruebas.js`, pero decide con VENTAS de bandas (una compra de solo correas no cuenta):
 **orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0), **usuarios** (dónde va
-«Únete a +1.000 usuarios»), **formulario** (el checkout con todos los datos a la vista o con solo el teléfono),
-**medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
-los que empiezan a llenar sus datos). Cada una demora de uno a dos meses. La de los medios va GUIADA (pedido del
+«Únete a +1.000 usuarios»), **formulario** (el checkout con todos los datos a la vista, o uno corto con solo el
+teléfono que cabe en una pantalla), **medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
+los que empiezan a llenar sus datos). Las tres últimas arman el checkout y tienen su tarjeta, «💳 El checkout
+aprende» (pedido del dueño: «un sistema de aprendizaje de cuál sería el mejor checkout»): `mejorCheckout` junta lo
+que va ganando en cada parte y no nombra una con menos de 75% de seguridad. Si cambias el checkout corto, los dos
+botones de pago tienen que seguir viéndose sin bajar en un iPhone (664 px de alto). Cada una demora de uno a dos meses. La de los medios va GUIADA (pedido del
 mismo día: «que el sistema lo analice: cuál es el sistema de pago que menos problemas ofrece y ponerlo primero»):
 decidirla solo con ventas tomaría más de un año, así que cada día mira qué medio termina pagado más veces
 (`comparar()` en `services/motivos-pago.js`, por separado en el navegador de Instagram/Facebook/TikTok y en los

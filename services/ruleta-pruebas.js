@@ -30,6 +30,7 @@ const PISO = 0.10;
 const SORTEOS = 4000;
 const SEGURIDAD = 0.95;
 const DIAS_SEGUIDOS = 3;
+const SEGURO_PARA_DECIR = 0.75; // con menos, en las que deciden con ventas se dice que van parejos
 const FRENO = 0.95;
 const FRENO_MIN = 500;
 const FRENO_VENTAS_MIN = 8;
@@ -153,8 +154,9 @@ const PRUEBAS = {
     nombre: 'Cuánto pide el checkout antes de pagar',
     prefijo: 'tf1', mide: 'ventas por cada 100 que abren el checkout', quienes: 'personas que abrieron el checkout',
     arranque: 60, decidir: 300, ventasMin: 80,
-    versiones: { a: 'Todos los datos a la vista (solo el teléfono es obligatorio)', b: 'Solo el teléfono: nombre y dirección se piden después de pagar' },
+    versiones: { a: 'Todos los datos a la vista (solo el teléfono es obligatorio)', b: 'Solo el teléfono, en una pantalla: nombre y dirección se piden después de pagar' },
     cortos: { a: 'A (todos los datos)', b: 'B (solo el teléfono)' },
+    checkout: { parte: 'Cuántos datos pedir', a: 'con todos los datos a la vista', b: 'con solo el teléfono en una pantalla' },
   },
   // Qué medio de pago va primero («que el sistema lo analice: cuál es el sistema de pago que menos problemas
   // ofrece y ponerlo primero»). El orden mueve poco las ventas: con ~50 checkouts al día, decidirlo solo con
@@ -169,6 +171,7 @@ const PRUEBAS = {
     arranque: 60, decidir: 1000, ventasMin: 200,
     versiones: { a: 'Webpay primero (como estaba)', b: 'Mercado Pago primero' },
     cortos: { a: 'A (Webpay primero)', b: 'B (Mercado Pago primero)' },
+    checkout: { parte: 'Qué medio de pago va primero', a: 'con Webpay primero', b: 'con Mercado Pago primero' },
   },
   // El último tramo («que el checkout igual tenga un sistema de aprendizaje para absorber a los que
   // empiezan a rellenar y no terminan»). Del 12 al 25-dic-2026 empezaron a llenar sus datos 214 y
@@ -180,6 +183,7 @@ const PRUEBAS = {
     arranque: 40, decidir: 120, ventasMin: 100,
     versiones: { a: 'Solo los botones (como estaba)', b: '«10 días para probarla. Si no es para ti, te devolvemos tu dinero»' },
     cortos: { a: 'A (solo botones)', b: 'B (con garantía)' },
+    checkout: { parte: 'Si ayuda la garantía sobre los botones', a: 'sin nada sobre los botones de pago', b: 'con la garantía de 10 días sobre los botones de pago' },
   },
 };
 // Familias: «ruleta» (las dos de la página), «correos» (las de los correos de la ruleta) y
@@ -485,6 +489,8 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
       texto = `Ganó ${def.cortos[p.ganador.version]} el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora la ven todos (${def.versiones[p.ganador.version]}).`;
     } else if (estado === 'arrancando') {
       texto = `Arrancó el ${fechaCorta(p.inicio)}. Reparte parejo hasta que cada versión tenga ${def.arranque} ${def.quienes} (la que menos lleva va en ${minN}).`;
+    } else if (def.exito === 'ventas' && pm[lider] < SEGURO_PARA_DECIR) {
+      texto = `Van parejos: ${lista.map(x => `${x.corto}, ${coma(x.ventasPor100)}`).join('; ')} ${def.mide}. Con tan poca diferencia todavía puede ser suerte.`;
     } else if (lider === 'a') {
       texto = `Por ahora gana la de antes: ${coma(tasa(A))} ${def.mide}. Seguridad: ${pct(pm.a)} (para quedar hace falta ${pct(SEGURIDAD)} tres días seguidos).`;
     } else {
@@ -510,7 +516,8 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
         'Cada día la que va ganando recibe más visitas (ninguna baja de 10%) y queda para todos con 95% de seguridad tres días seguidos y un mínimo de personas y de ventas. ' +
         'Con ~8 ventas al día, cada una demora de uno a dos meses. La de los medios de pago va guiada: cada día analiza qué medio termina pagado más veces y lo pone primero, y comprueba con ventas a los que les sale el otro. ' +
         'Antes de eso el líder puede cambiar y no hay que sacar conclusiones. Si dos versiones venden lo mismo, puede quedar cualquiera de las dos. A = la página como estaba.',
-      pruebas: pruebas.map(x => impactoDe(x, contexto, Object.keys(st.pruebas[x.clave].dias).length)),
+      mejorCheckout: mejorCheckout(pruebas),
+      pruebas: pruebas.map(x => Object.assign({ delCheckout: !!PRUEBAS[x.clave].checkout }, impactoDe(x, contexto, Object.keys(st.pruebas[x.clave].dias).length))),
     };
   }
   if (familia === 'correos') {
@@ -528,6 +535,41 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
       'Cada día la que va ganando recibe más visitas (ninguna baja de 10%); cuando una es la mejor con 95% de seguridad tres días seguidos y con datos suficientes, queda para todos. ' +
       'Si una deja claramente menos ventas que la de antes, no gana. «Seguridad» = probabilidad de que sea la mejor con lo juntado hasta ahora.',
     pruebas,
+  };
+}
+
+// ── El mejor checkout hasta ahora (pedido del dueño, 26-dic-2026: «un sistema de aprendizaje de cuál sería el
+// mejor checkout») ── El checkout se arma con las pruebas que traen `checkout`. Corren a la vez y cada persona ve
+// una combinación, así que se comparan todas las formas de armarlo sin repartir la gente en ocho grupos. Junta lo
+// que va ganando en cada parte. Con menos de 75% de seguridad dice que van parejos: no nombra un mejor a la suerte.
+function mejorCheckout(pruebas) {
+  const nom = { a: 'Webpay', b: 'Mercado Pago' };
+  const partes = pruebas.filter(p => PRUEBAS[p.clave].checkout).map(p => {
+    const def = PRUEBAS[p.clave], v = x => p.versiones.find(y => y.version === x), t = x => coma(por100(v(x).ventas, v(x).n));
+    let gana = null, estado = 'comparando', detalle;
+    if (p.ganador) {
+      gana = p.ganador.version; estado = 'decidida';
+      detalle = `Decidido el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora lo ven todos.`;
+    } else if (p.analisis) {
+      gana = v('b').reparto >= 0.5 ? 'b' : 'a'; estado = 'va-ganando';
+      const otro = gana === 'a' ? 'b' : 'a', c = x => p.analisis.todos[x === 'b' ? 'mercadopago' : 'webpay'].pct;
+      detalle = `Da menos problemas: termina pagado ${c(gana)} de cada 100 veces; ${nom[otro]}, ${c(otro)}.`;
+    } else if (p.estado === 'arrancando') {
+      detalle = `Recién comparando: van ${Math.min(...p.versiones.map(x => x.n))} de ${def.arranque} personas en la versión con menos gente.`;
+    } else if (p.lider.seguridad >= SEGURO_PARA_DECIR) {
+      gana = p.lider.version; estado = 'va-ganando';
+      detalle = `Vende ${t(gana)} de cada 100; la otra, ${t(gana === 'a' ? 'b' : 'a')}. Lleva ${pct(p.lider.seguridad)} de seguridad: queda fijo con ${pct(SEGURIDAD)} tres días seguidos y ventas suficientes.`;
+    } else {
+      detalle = `Van parejos: ${t('a')} y ${t('b')} ventas de cada 100.`;
+    }
+    return { clave: p.clave, parte: def.checkout.parte, version: gana, dice: gana ? def.checkout[gana] : null, estado, detalle };
+  });
+  const sabe = partes.filter(p => p.dice).map(p => p.dice), falta = partes.length - sabe.length;
+  const junta = l => (l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l[0]);
+  return {
+    texto: (sabe.length ? `Hasta ahora, el mejor va ${junta(sabe)}.` : 'Todavía no hay uno claramente mejor.') +
+      (falta ? ` ${falta === 1 ? 'Una parte se sigue comparando' : (falta === partes.length ? 'Todas las partes' : falta + ' partes') + ' se siguen comparando'}.` : partes.every(p => p.estado === 'decidida') ? ' Todas las partes están decididas.' : ''),
+    partes,
   };
 }
 
@@ -617,5 +659,5 @@ function servicio({ load, save, hoy = hoyChile, esperaGuardarMs = 5000, guias = 
 
 module.exports = {
   PRUEBAS, PISO, SEGURIDAD, DIAS_SEGUIDOS, ARCHIVO, familiaDe, impactoDe,
-  leerEvento, esEvento, probMejor, probPeor, pesosDe, guiaMedios, conGuia, evaluar, configDe, resumenDe, totales, normalizar, vacio, servicio,
+  leerEvento, esEvento, probMejor, probPeor, pesosDe, guiaMedios, conGuia, mejorCheckout, evaluar, configDe, resumenDe, totales, normalizar, vacio, servicio,
 };
