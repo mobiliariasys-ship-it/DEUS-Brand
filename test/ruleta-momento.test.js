@@ -55,7 +55,7 @@ test('el servidor guarda el momento con el correo nuevo (solo los conocidos) y l
   assert.strictEqual(porCorreo['dos.inventado@ejemplo.cl'], null, 'un momento desconocido no se guarda');
   assert.strictEqual(porCorreo['tres.inventado@ejemplo.cl'], null);
   assert.ok(SERVER.includes("const origen = req.body && typeof req.body.origen === 'string' ? req.body.origen.slice(0, 20) : '';"));
-  assert.ok(SERVER.includes('girar(correo_.normalizar(email), { huella: huellaConexion(ip), origen })'));
+  assert.ok(SERVER.includes('girar(correo_.normalizar(email), { huella: huellaConexion(ip), origen, boleto })'));
 });
 
 test('métricas tiene espacio para las claves nuevas de la ruleta', () => {

@@ -575,6 +575,18 @@ const codigoFalloIp = limitador(10, DIEZ_MIN);
 const colorIp = limitador(20, DIEZ_MIN);
 const MUCHOS = 'Hiciste muchos intentos seguidos. Espera unos minutos e intenta de nuevo.';
 
+// Primero gira, después su correo (27-dic-2026, versión c de la prueba «correo»): sortea el premio sin pedir nada y
+// entrega su boleto firmado. Con él, /ruleta/girar le da a su correo el código de ese premio (services/ruleta.js).
+const tiroIp = limitador(12, HORA), tiroTodos = limitador(240, DIEZ_MIN);
+app.post('/ruleta/tirar', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const ip = ipCliente(req);
+  if (tiroIp.lleno(ip) || tiroTodos.lleno('todos')) return res.status(429).json({ error: MUCHOS });
+  tiroIp.anotar(ip); tiroTodos.anotar('todos');
+  try { res.json(ruleta_.servicio().tirar()); }
+  catch (e) { console.error('[ruleta/tirar]', e.message); res.status(500).json({ error: 'No pudimos girar la ruleta. Intenta de nuevo.' }); }
+});
+
 app.post('/ruleta/girar', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const email = req.body && typeof req.body.email === 'string' ? req.body.email : '';
@@ -588,7 +600,8 @@ app.post('/ruleta/girar', async (req, res) => {
   if (giroNuevoTodos.lleno('todos')) return res.status(429).json({ error: 'Mucha gente girando en este momento. Intenta en unos minutos.' });
   try {
     const origen = req.body && typeof req.body.origen === 'string' ? req.body.origen.slice(0, 20) : '';
-    const r = await ruleta_.servicio().girar(correo_.normalizar(email), { huella: huellaConexion(ip), origen });
+    const boleto = req.body && typeof req.body.boleto === 'string' ? req.body.boleto.slice(0, 160) : '';
+    const r = await ruleta_.servicio().girar(correo_.normalizar(email), { huella: huellaConexion(ip), origen, boleto });
     if (!r.yaGiro) { giroNuevoIp.anotar(ip); giroNuevoTodos.anotar('todos'); }
     // El código viaja SIEMPRE al correo del dueño; si ya había girado, también
     // sale en la pantalla (15-dic-2026: solo sirve comprando con ese correo, y
@@ -610,7 +623,7 @@ app.post('/ruleta/girar', async (req, res) => {
       }).catch(e => console.error('[capi] lead:', e.message));
     }
   } catch (e) {
-    if (e.codigoError) return res.status(400).json({ error: e.message, campo: 'email' });
+    if (e.codigoError) return res.status(400).json({ error: e.message, campo: 'email', ...(e.codigoError === 'boleto' ? { tipo: 'boleto' } : {}) });
     console.error('[ruleta/girar]', e.message);
     res.status(500).json({ error: 'No pudimos girar la ruleta. Intenta de nuevo.' });
   }

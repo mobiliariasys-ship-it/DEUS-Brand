@@ -93,7 +93,7 @@ test('premio a la vista y opción B: los dos premios en el título y «Girar y p
   // la opción B del sorteo: la DEUS Band va en el título, con la banda
   // recortada al final de la línea (sin el cuadrito de la caja ni brillo
   // rosado), y sale el recuadro del sorteo que iba bajo el botón.
-  const ini = HTML.indexOf('  function pantallaInicio(segunda, sinPrueba) {');
+  const ini = HTML.indexOf('  function pantallaInicio(segunda, sinPrueba, conCorreo) {');
   assert.ok(ini > 0, 'falta pantallaInicio');
   const fn = HTML.slice(ini, HTML.indexOf('\n  }\n', ini));
   assert.ok(HTML.includes("var MAYOR = (GAJOS.filter(function (g) { return g.dorado; })[0] || {}).a || '$10.000';"));
@@ -153,7 +153,7 @@ test('segunda oportunidad: al cerrar el checkout sin pagar, una sola vez', () =>
   assert.ok(i > 0, 'falta la segunda oportunidad');
   const fn = HTML.slice(i, HTML.indexOf('};', i));
   assert.match(fn, /if \(e\.estado === 'giro'\) \{ if \(!puedeOtroLanzamiento\(e\)\) return false; otro = true; \}/);
-  assert.match(fn, /else if \(e\.estado !== 'visto'\) return false;/);
+  assert.match(fn, /else if \(!sinCorreoAun\(e\)\) return false;/, 'o giró y no dejó su correo (versión c de la prueba)');
   assert.match(fn, /if \(localStorage\.getItem\(CLAVE_2DA\)\) return false;/);
   assert.match(fn, /if \(!otro && localStorage\.getItem\('deus-ruleta-aplicado'\)\) return false;/);
   assert.match(fn, /localStorage\.setItem\(CLAVE_2DA, '1'\);/);
@@ -863,7 +863,7 @@ test('un solo giro (27-dic-2026): no hay giro de regalo, la letra chica lo dice 
   const pp = HTML.slice(HTML.indexOf('  function pantallaPremio() {'), HTML.indexOf('  // Bajo el premio: si ya participa'));
   assert.match(pp, /var regalo = !dos && !e\.usado && !vencido && !!e\.codigo && puedeOtroLanzamiento\(e\);/);
   assert.ok(pp.includes("'Usar mi descuento' : 'Usar mi premio'"));
-  const ini = HTML.slice(HTML.indexOf('  function pantallaInicio(segunda, sinPrueba) {'), HTML.indexOf('  // «¿Quisiste decir'));
+  const ini = HTML.slice(HTML.indexOf('  function pantallaInicio(segunda, sinPrueba, conCorreo) {'), HTML.indexOf('  // «¿Quisiste decir'));
   assert.ok(ini.includes('Todos los gajos son premio · 1 giro por persona · '));
   assert.ok(!/2 giros|1 de regalo|en cada giro/.test(ini), 'quedó un texto de los dos giros');
   assert.ok(ini.includes("'<b>Premio seguro</b> y quedas participando en el sorteo. Solo con tu correo.'"));

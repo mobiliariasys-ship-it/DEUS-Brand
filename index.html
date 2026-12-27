@@ -2976,6 +2976,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 /* Primero la banda (prueba «premio» de la tienda, 27-dic-2026): después de «Usar mi descuento», qué es la DEUS Band y
    su precio rebajado. Todo cabe sin bajar en un iPhone (664 px de alto). Fotos: scripts/foto-checkout.py. */
 .rl-card.banda{padding-top:0;}
+.rl-card.guardar .rl-envio{margin-bottom:0;}
+.rl-preg{display:block;margin:14px 0 11px;font-size:16px;font-weight:700;line-height:1.3;color:#f2f2f2;}
 .rl-bn-foto{display:block;width:calc(100% + 40px);max-width:none;height:auto;aspect-ratio:900/424;object-fit:cover;margin:0 -20px 14px;background:#46637a;}
 .rl-bn-nom{font-family:'Bebas Neue',sans-serif;font-size:34px;line-height:1;letter-spacing:1.5px;color:#fff;}
 .rl-bn-est{margin-top:3px;font-size:12.5px;color:#a9a9b0;}
@@ -3172,20 +3174,22 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   //    quien no la conoce y se queda 3 s: hasta ahí las tres versiones son iguales.
   //  - correo (rpc): dónde va la casilla del correo (pedido del dueño, 27-dic-2026: «la posición donde va
   //    el correo, en la parte de arriba, como sistema, e identificar cuál le va mejor»). a = bajo la
-  //    ruleta (la de antes), b = arriba, bajo el título. Entra quien ve la pantalla del correo.
+  //    ruleta (la de antes), b = arriba, bajo el título, c = primero gira y después deja su correo para guardar
+  //    lo que ganó (el mismo día: «dale la 1, hagámoslo como sistema para ver cuál es mejor»). Entra quien ve
+  //    la pantalla de girar; en la c se cuenta además cuántos giran (rpc-c-tira).
   // La del mensaje (rpx, anunciar los «2 giros gratis») se retiró ese día junto con el giro de regalo.
   // Se cuenta una vez por persona: rp?-<v> al entrar y rp?-<v>-giro al dejar su correo. En cada
   // visita de alguien que está en una prueba queda rp?-<v>-cli entre las acciones de la sesión
   // (sin mandarse): así su compra suma a su versión, y la que junte correos pero venda menos no
   // gana.
   var CLAVE_PRUEBA = 'deus-ruleta-prueba';
-  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'b', 'c'] }, correo: { p: 'rpc', v: ['a', 'b'] } };
+  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'b', 'c'] }, correo: { p: 'rpc', v: ['a', 'b', 'c'] } };
   var ESPERA_PRUEBA = { a: 3000, b: 10000, c: 20000 };
   var confPrueba = null;
   function leerPrueba() { try { var x = JSON.parse(localStorage.getItem(CLAVE_PRUEBA) || 'null'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
   function guardarPrueba(x) { try { localStorage.setItem(CLAVE_PRUEBA, JSON.stringify(x)); } catch (e) {} }
   function marcaPrueba(t, v) { try { sessionStorage.setItem('deus-ev-accion:' + PRUEBAS_RL[t].p + '-' + v + '-cli', '1'); } catch (e) {} }
-  // Para mirar una versión sin que cuente: /?ruleta=correo:b (o momento:c). Se porta como la ganadora.
+  // Para mirar una versión sin que cuente: /?ruleta=correo:c (o momento:b). Se porta como la ganadora.
   var miraPrueba = {};
   try {
     String(new URLSearchParams(location.search).get('ruleta') || '').split(',').forEach(function (x) {
@@ -3230,6 +3234,18 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     }
     if (cambio) guardarPrueba(x);
   }
+  // En la c: giró antes de dejar su correo (una vez por persona).
+  function tiroPrueba() {
+    evento('ruleta-tiro');
+    var x = leerPrueba();
+    if (!x.en || !x.en.correo || !x.v || x.v.correo !== 'c' || x.tiro || ganadorPrueba('correo')) return;
+    x.tiro = Date.now(); guardarPrueba(x); evento(PRUEBAS_RL.correo.p + '-c-tira');
+  }
+  // Giró y todavía no guarda lo que ganó: el premio lo sorteó el servidor y viaja en un boleto firmado que
+  // dura 24 h (ver tirar en services/ruleta.js). Mientras tanto la ruleta no gira de nuevo: le pide el correo.
+  function porGuardar(e) { e = e || leer(); return e.estado === 'gano' && !!e.premio && !!e.boleto && Date.now() < Date.parse(e.hasta); }
+  // La conoce y no ha dejado su correo: la cerró sin girar, o giró y no guardó su premio.
+  function sinCorreoAun(e) { return e.estado === 'visto' || e.estado === 'gano'; }
   function vioResenas() { try { return !!sessionStorage.getItem('deus-ev-hito:reviews'); } catch (e) { return false; } }
   // ¿Ya toca abrirla sola? Con 3 s visibles en la de antes; en las otras, lo de su versión.
   function tocaAbrirSola(espera, v) {
@@ -3659,15 +3675,15 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // a girar de nuevo (otro código por 24 h); usado, al sorteo del mes.
   function pintarFlota() {
     var b = document.getElementById('ruleta-tab'); if (!b) return;
-    var e = leer(), giro = e.estado === 'giro' && !!e.premio, dos = !!(e.otro && e.otro.premio);
-    var vivo = giro && !e.usado && Date.now() < Date.parse(e.vence);
+    var e = leer(), giro = e.estado === 'giro' && !!e.premio, dos = !!(e.otro && e.otro.premio), falta = porGuardar(e);
+    var vivo = falta || (giro && !e.usado && Date.now() < Date.parse(e.vence));
     var corto = function (p) { return p.tipo === 'correa' ? 'Correa' : p.tipo === 'tapones' ? 'Tapones' : p.etiqueta; };
     var usado = giro && !!e.usado, vencido = giro && !vivo && !usado;
     b.hidden = false;
     b.querySelector('.rl-flota-pre').textContent = vivo ? (dos ? 'Tienes' : 'Tu premio ·') : usado ? 'Sorteo' : 'Gana hasta';
     b.querySelector('.rl-flota-monto').textContent = vivo ? (dos ? '2 premios' : corto(e.premio)) : usado ? 'DEUS Band' : MAYOR;
     b.setAttribute('aria-label', vivo
-      ? (dos ? 'Tus premios de la ruleta: elige uno' : 'Tu premio de la ruleta: ' + nombrePremio(e.premio))
+      ? (dos ? 'Tus premios de la ruleta: elige uno' : 'Tu premio de la ruleta: ' + nombrePremio(e.premio) + (falta ? '. Falta tu correo para mandártelo' : ''))
       : usado ? 'Sorteo mensual de una DEUS Band' : vencido ? 'Tu premio venció: gira de nuevo y gana hasta ' + MAYOR : 'Gira la ruleta gratis: gana hasta ' + MAYOR);
     // La barra de arriba dice «ya estás participando» si se anotó este mes.
     document.documentElement.classList.toggle('rl-participa', e.sorteo === mesActual());
@@ -3692,9 +3708,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   }
   function cerrarRuleta() {
     if (!capa || girando) return;
-    var e = leer(); if (!e.estado) { e.estado = 'visto'; e.cerro = Date.now(); guardar(e); }
+    var e = leer(); if (!e.estado || e.estado === 'gano') { e.estado = e.estado || 'visto'; e.cerro = Date.now(); guardar(e); }
     clearInterval(relojTimer);
-    if (e.estado === 'visto') vigilarInteres();
+    if (sinCorreoAun(e)) vigilarInteres();
     capa.classList.remove('abierta');
     var c = capa; capa = null; lienzo = null; ctx = null; rayos = [];
     setTimeout(function () { if (c.parentNode) c.parentNode.removeChild(c); }, 260);
@@ -3741,16 +3757,24 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // diciembre» y las bases siguen explicando cómo se elige al ganador.
   // sinPrueba: vuelve a girar porque se le venció el premio. Ve la casilla donde la vio antes, pero no
   // cuenta de nuevo en la prueba del correo.
-  function pantallaInicio(segunda, sinPrueba) {
+  // conCorreo: en la c no se pudo girar sin correo (se cortó la conexión): lo pide antes, como en la a.
+  function pantallaInicio(segunda, sinPrueba, conCorreo) {
     gajoApagado = -1;
-    // Prueba del correo (la ruleta aprende): en la b, la casilla va arriba y la ruleta gira debajo.
-    var arriba = (sinPrueba ? versionPrueba('correo') : entrarPrueba('correo')) === 'b';
+    var previo = leer();
+    if (porGuardar(previo)) return pantallaGuardar();
+    if (previo.estado === 'gano') guardar({ estado: 'visto', cerro: previo.cerro || Date.now() }); // venció sin guardarlo: gira de nuevo
+    // Prueba del correo (la ruleta aprende): en la b, la casilla va arriba y la ruleta gira debajo; en la c,
+    // primero gira y después deja su correo (pantallaGuardar).
+    var suya = sinPrueba ? versionPrueba('correo') : entrarPrueba('correo'), arriba = suya === 'b', despues = suya === 'c' && !conCorreo;
     var cuenta = htmlCuentaSorteo() +
       '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>';
-    var texto = '<p class="rl-sub">' + (segunda === true
+    var texto = '<p class="rl-sub">' + (despues
+        ? '<b>Premio seguro.</b> Gira, mira qué ganaste y guárdalo con tu correo.'
+        : segunda === true
         ? 'Tienes otra oportunidad: <b>premio seguro</b> para usar ahora en tu compra y quedas participando en el sorteo.'
         : '<b>Premio seguro</b> y quedas participando en el sorteo. Solo con tu correo.') + '</p>';
-    var form = '<form class="rl-form" id="rl-form" novalidate><input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Tu correo electrónico">' +
+    var form = despues ? '<div class="rl-form"><div class="rl-err" id="rl-err" role="alert"></div><button type="button" class="rl-btn" id="rl-btn">Girar gratis</button></div>'
+      : '<form class="rl-form" id="rl-form" novalidate><input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Tu correo electrónico">' +
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
       htmlBotonGiro() + '</form>';
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
@@ -3769,7 +3793,44 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     // ganador del sorteo. Antes despertaba validando un código inventado, que
     // contaba como un intento fallido de código.
     pedirSorteo();
-    card.querySelector('#rl-form').addEventListener('submit', function (e) { e.preventDefault(); intentarGiro(); });
+    if (despues) card.querySelector('#rl-btn').addEventListener('click', girarPrimero);
+    else card.querySelector('#rl-form').addEventListener('submit', function (e) { e.preventDefault(); intentarGiro(); });
+  }
+  // Versión c: gira sin dejar nada. Lo que sale queda guardado en su navegador hasta que deje su correo.
+  function girarPrimero() {
+    if (girando) return;
+    var btn = document.getElementById('rl-btn');
+    btn.disabled = true; btn.textContent = 'Girando…';
+    var pedido = fetch(base + '/ruleta/tirar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.premio || !d.boleto) throw new Error(d.error || 'error'); return d; }); });
+    girar(pedido, function (d) {
+      tiroPrueba();
+      guardar({ estado: 'gano', premio: d.premio, boleto: d.boleto, hasta: d.hasta, cerro: Date.now() });
+      finalFuerte(indiceDe(d.premio.id));
+      setTimeout(function () { if (capa) pantallaGuardar(); }, quieto ? 300 : 1300); // si la cerró antes, no se abre de nuevo
+    }, function () {
+      if (!capa) return;
+      pantallaInicio(false, true, true);
+      var err = document.getElementById('rl-err'); if (err) err.textContent = 'No pudimos girar. Escribe tu correo e intenta de nuevo.';
+    });
+  }
+  // Ya sabe lo que ganó: con su correo le llega el código. No abre el teclado sola: que alcance a ver el premio.
+  function pantallaGuardar() {
+    gajoApagado = -1;
+    var e = leer(), pr = e.premio;
+    var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' + rueda(rotFinal != null ? rotFinal : destino(pr.id), indiceDe(pr.id)) +
+      '<span class="rl-tag">¡Ganaste!</span>' +
+      '<div class="rl-premio">' + esc(nombrePremio(pr)) + '</div><div class="rl-envio">' + (pr.tipo === 'tapones' ? 'de regalo + envío gratis' : '+ envío gratis') + '</div>' +
+      '<form class="rl-form" id="rl-form" novalidate><label class="rl-preg" for="rl-email">¿A qué correo te lo mandamos?</label>' +
+      '<input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" enterkeyhint="send" placeholder="Tu correo electrónico">' +
+      '<div class="rl-err" id="rl-err" role="alert"></div>' +
+      '<button class="rl-btn" id="rl-btn" type="submit">Guardar mi premio</button></form>' +
+      '<button type="button" class="rl-no" id="rl-no">No, gracias</button>' +
+      '<div class="rl-fino">Dura 24 horas y quedas participando en el sorteo de ' + nombreMes(mesActual()) + ' · ' + BASES + '</div>');
+    card.classList.add('gano', 'guardar');
+    ajustarLienzo();
+    card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
+    card.querySelector('#rl-form').addEventListener('submit', function (ev) { ev.preventDefault(); intentarGiro(); });
   }
   // «¿Quisiste decir …@gmail.com?» (pedido del dueño, 4-dic-2026): si el
   // dominio se parece mucho a uno común sin serlo (gmial.com, hotmal.com,
@@ -3799,8 +3860,10 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     for (var i = 0; i < DOM_COMUNES.length; i++) { var d = distancia(dom, DOM_COMUNES[i]); if (d < dmin) { dmin = d; mejor = DOM_COMUNES[i]; } }
     return mejor ? correo.slice(0, at + 1) + mejor : '';
   }
+  // También guarda el premio de quien ya giró (versión c): mismo correo, mismas cuentas, sin girar de nuevo.
   function intentarGiro() {
     if (girando) return;
+    var gano = leer(), guardando = porGuardar(gano);
     var inp = document.getElementById('rl-email'), err = document.getElementById('rl-err'), btn = document.getElementById('rl-btn');
     var correo = String(inp.value || '').trim().toLowerCase().replace(/\s+/g, '');
     err.textContent = '';
@@ -3815,7 +3878,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     }
     correoUsado = correo;
     var btnAntes = btn.innerHTML;
-    btn.disabled = true; btn.textContent = 'Girando…'; inp.readOnly = true;
+    btn.disabled = true; btn.textContent = guardando ? 'Guardando…' : 'Girando…'; inp.readOnly = true;
     inp.blur();   // baja el teclado: la ruleta gira a la vista, esté arriba o abajo de la casilla
     evento('ruleta-giro');
     evento('ruleta-giro-' + (origenRuleta || 'pestana'));
@@ -3823,10 +3886,14 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     // mismo Lead a Meta (23-dic-2026). El dueño no cuenta.
     var pedido = fetch(base + '/ruleta/girar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: correo, origen: origenRuleta || 'pestana',
       fbp: window.deusCookie ? window.deusCookie('_fbp') : '', fbc: (window.deusCookie && window.deusCookie('_fbc')) || (window.deusFbcGuardado ? window.deusFbcGuardado() : ''),
-      vid: window.deusVisitante || '', esOwner: window.deusEsDueno ? window.deusEsDueno() : false }) })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.premio) { var e = new Error(d.error || 'error'); e.campo = d.campo; throw e; } return d; }); });
-    girar(pedido, function (d) {
-      var e = leer(); e.estado = 'giro'; e.email = correo; e.codigo = d.codigo; e.premio = d.premio; e.color = d.color; e.vence = d.vence; e.yaGiro = !!d.yaGiro; e.usado = !!d.usado; e.giroEn = Date.now(); delete e.otro; e.sorteo = d.sorteo ? d.sorteo.mes : null;
+      vid: window.deusVisitante || '', esOwner: window.deusEsDueno ? window.deusEsDueno() : false, boleto: guardando ? gano.boleto : undefined }) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.premio) { var e = new Error(d.error || 'error'); e.campo = d.campo; e.tipo = d.tipo; e.nuestro = !!d.error; throw e; } return d; }); });
+    // Guardando no hay nada que girar: apenas contesta el servidor (o a los 12 s sin respuesta), su premio.
+    (guardando ? function (p, si, no) {
+      var listo = false, una = function (f) { return function (x) { if (!listo) { listo = true; f(x); } }; };
+      setTimeout(una(function () { no(new Error('tiempo')); }), 12000); p.then(una(si), una(no));
+    } : girar)(pedido, function (d) {
+      var e = leer(); e.estado = 'giro'; e.email = correo; e.codigo = d.codigo; e.premio = d.premio; e.color = d.color; e.vence = d.vence; e.yaGiro = !!d.yaGiro && !d.mejoro; e.usado = !!d.usado; e.giroEn = Date.now(); delete e.otro; delete e.boleto; delete e.hasta; e.sorteo = d.sorteo ? d.sorteo.mes : null;
       if (d.otro && d.otro.codigo) e.otro = { codigo: d.otro.codigo, premio: d.otro.premio, color: d.otro.color };
       // Gmail retiene los correos (freno): el premio no se mandó y el código
       // queda solo en la pantalla, que le pide guardarlo.
@@ -3846,12 +3913,24 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       // El correo del premio ya va en camino: si es un descuento, queda
       // aplicado y la página entera muestra su precio (ver ponerPremioGanado).
       if (d.codigo && !d.usado && typeof ponerPremioGanado === 'function') ponerPremioGanado(d);
+      if (guardando) {
+        if (d.premio.id !== gano.premio.id) rotFinal = null; // con ese correo tenía otro: la rueda muestra el que vale
+        if (capa) pantallaPremio(); else pintarFlota();
+        return;
+      }
       finalFuerte(indiceDe(d.premio.id));
       setTimeout(function () { pantallaPremio(); }, quieto ? 300 : 1300);
     }, function (e) {
+      // El premio que había ganado ya no sirve (venció): gira de nuevo.
+      if (guardando && e && e.tipo === 'boleto') {
+        rotFinal = null; guardar({ estado: 'visto', cerro: Date.now() });
+        if (capa) { pantallaInicio(false, true); var av = document.getElementById('rl-err'); if (av) av.textContent = e.message; }
+        return;
+      }
       btn.disabled = false; btn.innerHTML = btnAntes; inp.readOnly = false;
-      if (!relojSorteo) relojSorteo = setInterval(moverCuentaSorteo, 1000);
-      err.textContent = (e && e.message && e.message !== 'error' && e.message !== 'tiempo') ? e.message : 'No pudimos girar la ruleta. Revisa tu conexión e intenta de nuevo.';
+      if (!guardando && !relojSorteo) relojSorteo = setInterval(moverCuentaSorteo, 1000);
+      // Solo lo que dice el servidor: si se corta la conexión, el navegador trae su mensaje en inglés («Failed to fetch»).
+      err.textContent = e && e.nuestro ? e.message : guardando ? 'No pudimos guardarlo. Revisa tu conexión e intenta de nuevo.' : 'No pudimos girar la ruleta. Revisa tu conexión e intenta de nuevo.';
     });
   }
   // Una de las dos opciones cuando lanzó dos veces: el premio, el precio con
@@ -4288,7 +4367,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     try {
       var e = leer();
       if (e.estado === 'giro') { if (!puedeOtroLanzamiento(e)) return false; otro = true; }
-      else if (e.estado !== 'visto') return false;
+      else if (!sinCorreoAun(e)) return false;
       if (localStorage.getItem(CLAVE_2DA)) return false;
       if (!otro && localStorage.getItem('deus-ruleta-aplicado')) return false;
       if (capa || otraVentanaAbierta()) return false;
@@ -4326,7 +4405,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     vigilando = true; desde = Date.now();
     var visible = 0, PASO = 1000;
     var t = setInterval(function () {
-      if (yaSalio() || leer().estado !== 'visto') { clearInterval(t); return; }
+      if (yaSalio() || !sinCorreoAun(leer())) { clearInterval(t); return; }
       if (document.visibilityState !== 'visible') return;
       visible += PASO;
       if (visible >= INTERES_MS && vioPrecio() && window.ruletaSegundaOportunidad('interes')) clearInterval(t);
@@ -4398,12 +4477,21 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     });
     document.body.appendChild(abajo);
   }
+  // Giró y no guardó su premio (versión c): la barra dice cuál es y que falta su correo.
+  function textoAbajo(pr) {
+    var clave = pr ? pr.id : ''; if (abajo.getAttribute('data-gano') === clave) return;
+    abajo.setAttribute('data-gano', clave);
+    abajo.querySelector('.rl-abajo-t b').textContent = !pr ? 'Tu premio sigue guardado' : pr.tipo === 'correa' ? 'Tu correa extra te espera' : pr.tipo === 'tapones' ? 'Tus tapones te esperan' : 'Tu ' + pr.etiqueta + ' te espera';
+    abajo.querySelector('.rl-abajo-t small').innerHTML = pr ? 'Dinos a qué correo te lo mandamos' : '1 giro gratis · <em>hasta ' + esc(MAYOR) + '</em> + sorteo de una DEUS Band';
+    abajo.querySelector('.rl-abajo-ir').textContent = pr ? 'Guardar' : 'Girar';
+  }
   function pintarAbajo() {
     var e = leer(), raiz = document.documentElement;
-    var puede = e.estado === 'visto' && !abajoCerrada() && !capa && !otraVentanaAbierta() &&
+    var puede = sinCorreoAun(e) && !abajoCerrada() && !capa && !otraVentanaAbierta() &&
       !raiz.classList.contains('mn-quieto') && Date.now() - (e.cerro || 0) >= ABAJO_ESPERA_MS;
     if (puede && !abajo) { armarAbajo(); void abajo.offsetWidth; }
     if (!abajo) return;
+    textoAbajo(porGuardar(e) ? e.premio : null);
     var antes = abajo.classList.contains('on'), ver = puede && Date.now() - ultimoMov >= QUIETO_MS;
     abajo.classList.toggle('on', ver);
     abajo.setAttribute('aria-hidden', ver ? 'false' : 'true');
@@ -4504,7 +4592,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   } else reiniciarSiVencio(function () {
     var ant = leer();
     if (ant.estado === 'giro') { revisarOtroLanzamiento(ant); return; }
-    if (ant.estado === 'visto') {
+    if (sinCorreoAun(ant)) {
       if (yaSalio()) return;
       vigilarInteres();
       // Sin 'cerro' = la cerró antes de que existiera este dato: es otra visita.

@@ -228,7 +228,7 @@ test('el servidor expone el sorteo y lo protege con la clave del panel', () => {
   assert.match(src.slice(i, i + 400), /req\.query\.clave \|\| ''\) !== clave/);
   // La IP no se guarda: solo una huella con sal.
   // (Desde el 3-dic-2026 también viaja el momento que abrió la ruleta, no la IP.)
-  assert.match(src, /girar\(correo_\.normalizar\(email\), \{ huella: huellaConexion\(ip\), origen \}\)/);
+  assert.match(src, /girar\(correo_\.normalizar\(email\), \{ huella: huellaConexion\(ip\), origen, boleto \}\)/);
 });
 
 test('la banda del título (opción B) es liviana, sin cuadro y con su brillo rosado alrededor', () => {
@@ -253,7 +253,7 @@ test('la banda del título (opción B) es liviana, sin cuadro y con su brillo ro
 
 test('el aviso nombra el mes del sorteo ("Sorteo de diciembre"), no "cada mes" ni «1 ganador»', () => {
   const html = leer('index.html');
-  const i = html.indexOf('  function pantallaInicio(segunda, sinPrueba) {');
+  const i = html.indexOf('  function pantallaInicio(segunda, sinPrueba, conCorreo) {');
   assert.ok(i > 0, 'falta pantallaInicio');
   const fn = html.slice(i, html.indexOf('\n  }\n', i));
   // Desde el 23-dic-2026 la línea lleva el contador hasta el cierre (test/ruleta-contador.test.js).

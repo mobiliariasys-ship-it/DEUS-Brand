@@ -11,8 +11,9 @@
 //    personas, y lo que importa son los correos en total.
 //  - correo (desde el 27-dic-2026; el dueño: «la posición donde va el correo, en la parte de arriba,
 //    como sistema, e identificar cuál le va mejor»): a = la casilla bajo la ruleta (la de antes),
-//    b = arriba, bajo el título, y la ruleta gira debajo. Se mide en correos por cada 100 que ven la
-//    ruleta. Reemplazó a la del mensaje (rpx: anunciar los «2 giros gratis»), que se retiró ese día
+//    b = arriba, bajo el título, y la ruleta gira debajo, c = primero gira y después deja su correo para
+//    guardar lo que ganó (el dueño, el mismo día: «dale la 1, hagámoslo como sistema para ver cuál es
+//    mejor»). Se mide en correos por cada 100 que ven la ruleta. Reemplazó a la del mensaje (rpx: anunciar los «2 giros gratis»), que se retiró ese día
 //    porque el dueño dejó un solo giro; iba pareja: 134 correos de 751 personas contra 97 de 575.
 //
 // Cada día reparte las visitas nuevas según la probabilidad de que cada versión sea la mejor
@@ -25,8 +26,8 @@
 //
 // La página cuenta en /track/event, una vez por persona: rpm-<v> (entró a la prueba del momento) y
 // rpm-<v>-giro (dejó su correo); en cada visita de alguien de la prueba, rpm-<v>-cli, para que su
-// compra lo lleve entre sus acciones. Lo mismo con rpc- para la del correo. Solo cuentas: nada
-// de clientes.
+// compra lo lleve entre sus acciones. Lo mismo con rpc- para la del correo; en la c, además,
+// rpc-c-tira cuando gira (antes de dejar su correo). Solo cuentas: nada de clientes.
 
 const ARCHIVO = 'ruleta-pruebas.json';
 const PISO = 0.10;
@@ -57,8 +58,9 @@ const PRUEBAS = {
     cortos: { a: 'A (3 s)', b: 'B (10 s)', c: 'C (reseñas o 20 s)' },
   },
   correo: {
-    nombre: 'Dónde va la casilla del correo en la ruleta',
+    nombre: 'Cómo pide el correo la ruleta',
     prefijo: 'rpc',
+    tira: 'c', // en esta versión gira antes de dejar su correo: se cuenta aparte cuántos giran
     mide: 'correos por cada 100 que ven la ruleta',
     quienes: 'personas que vieron la ruleta',
     arranque: 150,
@@ -66,8 +68,9 @@ const PRUEBAS = {
     versiones: {
       a: 'Abajo de la ruleta (la de antes)',
       b: 'Arriba, bajo el título: la ruleta gira debajo',
+      c: 'Después de girar: ve lo que ganó y deja su correo para guardarlo',
     },
-    cortos: { a: 'A (abajo)', b: 'B (arriba)' },
+    cortos: { a: 'A (abajo)', b: 'B (arriba)', c: 'C (gira primero)' },
   },
   // ── Los correos aprenden (pedido del dueño, 25-dic-2026: «un sistema de aprendizaje de correos
   // para que se autoalimenten de información y aprendan solos»). Cada correo de la ruleta prueba
@@ -210,7 +213,7 @@ const familiaDe = k => PRUEBAS[k].familia || 'ruleta';
 // Lo que cuenta como éxito para decidir: ventas en las de la tienda; en las demás, correos o clics.
 const exitosDe = (k, x) => (PRUEBAS[k].exito === 'ventas' ? x.ventas : x.correos);
 
-const EVENTO = new RegExp('^accion:(' + Object.keys(PRUEBAS).map(k => PRUEBAS[k].prefijo).join('|') + ')-([a-z])(?:-(giro|cli))?(-ig)?$');
+const EVENTO = new RegExp('^accion:(' + Object.keys(PRUEBAS).map(k => PRUEBAS[k].prefijo).join('|') + ')-([a-z])(?:-(giro|cli|tira))?(-ig)?$');
 // ── Instagram manda en el checkout ── (el dueño, 27-dic-2026: «por gente, donde más llega: por Instagram llegan más
 // y tiene la mayoría de las ventas; tómalo como referencia para el sistema del checkout, solo si es aplicable y
 // conveniente»). Llegan por ahí 8 de cada 10 visitas y 469 de las 758 compras registradas. En las pruebas del
@@ -237,12 +240,13 @@ function hoyChile() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
 }
 
-// ¿Es un evento de estas pruebas? { prueba, version, que: 'entra' | 'giro' | 'cli' } o null.
+// ¿Es un evento de estas pruebas? { prueba, version, que: 'entra' | 'giro' | 'cli' | 'tira' } o null.
 function leerEvento(ev) {
   const m = EVENTO.exec(String(ev || '').trim().toLowerCase());
   if (!m) return null;
   const prueba = Object.keys(PRUEBAS).find(k => PRUEBAS[k].prefijo === m[1]);
   if (!prueba || !(m[2] in PRUEBAS[prueba].versiones)) return null;
+  if (m[3] === 'tira' && PRUEBAS[prueba].tira !== m[2]) return null;
   return { prueba, version: m[2], que: m[3] || 'entra', ...(m[4] ? { ig: true } : {}) };
 }
 const esEvento = ev => !!leerEvento(ev) || RETIRADAS.test(String(ev || '').trim().toLowerCase());
@@ -356,6 +360,7 @@ function totales(st, prueba, hasta) {
       const x = d && d[v];
       if (!x) continue;
       for (const c of ['n', 'correos', 'ventas']) { t[v][c] += Number(x[c]) || 0; t[v].ig[c] += Number(x.ig && x.ig[c]) || 0; }
+      if (PRUEBAS[prueba].tira === v) t[v].tiran = (t[v].tiran || 0) + (Number(x.tiran) || 0);
     }
   }
   return t;
@@ -566,6 +571,7 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
     const lista = versiones.map(v => ({
       version: v, nombre: def.versiones[v], corto: def.cortos[v],
       n: t[v].n, correos: t[v].correos, correosPor100: por100(t[v].correos, t[v].n),
+      ...(def.tira === v ? { giraron: t[v].tiran || 0 } : {}),
       ...(def.exito === 'clics' ? { enviados: t[v].n, clics: t[v].correos, clicsPor100: por100(t[v].correos, t[v].n) } : {}),
       ...(def.exito === 'ventas' ? { visitantes: t[v].n, pasos: t[v].correos, pasosPor100: por100(t[v].correos, t[v].n) } : {}),
       // En la tienda van con dos decimales: ahí se compara 1,27 con 1,41.
@@ -631,7 +637,8 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
     ok: true,
     explicacion: 'Dos pruebas de la ruleta que se ajustan solas (pedido del dueño, 23-dic-2026). A cada visitante le toca una versión de cada una. ' +
       'Cada día la que va ganando recibe más visitas (ninguna baja de 10%); cuando una es la mejor con 95% de seguridad tres días seguidos y con datos suficientes, queda para todos. ' +
-      'Si una deja claramente menos ventas que la de antes, no gana. «Seguridad» = probabilidad de que sea la mejor con lo juntado hasta ahora.',
+      'Si una deja claramente menos ventas que la de antes, no gana. «Seguridad» = probabilidad de que sea la mejor con lo juntado hasta ahora. ' +
+      'En la versión C del correo la persona gira primero y deja su correo después: `giraron` es cuántas giraron, y `correos` cuántas lo dejaron.',
     pruebas,
   };
 }
@@ -717,7 +724,8 @@ function servicio({ load, save, hoy = hoyChile, esperaGuardarMs = 5000, guias = 
     if (esOwner || x.que === 'cli') return true;
     const st = await leer();
     const c = cuenta(st, x.prueba, x.version, hoy());
-    sumar(c, x.que === 'entra' ? 'n' : 'correos', x.ig);
+    if (x.que === 'tira') c.tiran = (c.tiran || 0) + 1;
+    else sumar(c, x.que === 'entra' ? 'n' : 'correos', x.ig);
     guardarLuego();
     return true;
   }

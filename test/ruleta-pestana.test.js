@@ -141,6 +141,7 @@ test('dice lo que corresponde: antes de girar, con premio vivo, usado o vencido 
         documentElement: { classList: { toggle: (c, v) => { clases[c] = v; } } },
       },
       leer: () => estado,
+      porGuardar: e => e.estado === 'gano',
     });
     return { hidden: boton.hidden, texto: pre.textContent + ' ' + monto.textContent, aria: attrs['aria-label'], participa: clases['rl-participa'] };
   }
@@ -149,6 +150,8 @@ test('dice lo que corresponde: antes de girar, con premio vivo, usado o vencido 
   let r = pintar({});
   assert.deepStrictEqual(r, { hidden: false, texto: 'Gana hasta $10.000', aria: 'Gira la ruleta gratis: gana hasta $10.000', participa: false });
   assert.strictEqual(pintar({ estado: 'visto' }).texto, 'Gana hasta $10.000');
+  // Giró y todavía no deja su correo (versión c de la prueba, 27-dic-2026).
+  assert.deepStrictEqual(pintar({ estado: 'gano', premio: p10, boleto: 'x' }), { hidden: false, texto: 'Tu premio · 10% OFF', aria: 'Tu premio de la ruleta: 10% OFF. Falta tu correo para mandártelo', participa: false });
   r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, sorteo: '2026-12' });
   assert.deepStrictEqual(r, { hidden: false, texto: 'Tu premio · 10% OFF', aria: 'Tu premio de la ruleta: 10% OFF', participa: true });
   r = pintar({ estado: 'giro', premio: { id: 'correa', etiqueta: 'Correa extra', tipo: 'correa' }, codigo: 'X', vence: luego });

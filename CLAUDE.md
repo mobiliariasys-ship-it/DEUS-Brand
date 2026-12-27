@@ -141,14 +141,20 @@ retroalimente para darme mejores resultados en absorción de datos»; tarjeta
 `ruleta_aprende` de la IA DEUS, modelo en `services/ruleta-pruebas.js`). Corren
 dos pruebas: **momento** (cuándo se abre sola al entrar: a = 3 s, la de antes;
 b = 10 s; c = al bajar a las reseñas o a los 20 s; se mide en correos por cada
-100 visitantes nuevos que se quedan 3 s) y **correo** (dónde va la casilla del
-correo; el dueño, 27-dic-2026: «la posición donde va el correo, en la parte de
+100 visitantes nuevos que se quedan 3 s) y **correo** (cómo pide el correo; el
+dueño, 27-dic-2026: «la posición donde va el correo, en la parte de
 arriba, como sistema, e identificar cuál le va mejor»; a = bajo la ruleta, la de
-antes; b = arriba, bajo el título; correos por cada 100 que ven la ruleta). Desde
+antes; b = arriba, bajo el título; c = primero gira, ve lo que ganó y ahí deja su
+correo para guardarlo («dale la 1, hagámoslo como sistema para ver cuál es mejor»);
+correos por cada 100 que ven la ruleta, y en la c además `giraron`). En la c el
+premio lo sortea `POST /ruleta/tirar`, con las mismas probabilidades, y viaja en un
+boleto firmado que dura 24 h y sirve una vez (`tirar` en `services/ruleta.js`): quien
+giró y no dejó su correo queda en estado `gano` en su navegador, no gira de nuevo, y la
+barra de abajo y la pestaña le recuerdan qué premio le espera. Desde
 ese día es **un solo giro por persona** («deja solo un giro, no dos»): no hay giro
 de regalo ni se anuncia (`OTRO_LANZAMIENTO` en `index.html` y `RULETA_OTRO` en el
 servidor); los pares que ya existían siguen sirviendo. Para mirar una versión sin
-que cuente: `/?ruleta=correo:b`. A cada visitante le toca una versión de cada una y siempre
+que cuente: `/?ruleta=correo:c`. A cada visitante le toca una versión de cada una y siempre
 ve esa (`deus-ruleta-prueba` en su navegador); cada día la que va ganando recibe
 más visitas, ninguna baja de 10%, y con 95% de seguridad tres días seguidos (y
 800 por versión) queda para todos. Si una junta más correos pero vende
@@ -239,6 +245,10 @@ script de Tampermonkey, que se actualiza solo desde deusbrand.cl; como mucho cad
 marcador. En esa tabla el estado del envío es «Seguimiento»; «Estado de pago» es otra cosa. Cómo va (correos mandados,
 respuestas, estados del último mes y si el script pudo leer o por qué no): `curl -sS https://deusbrand.cl/admin/metricas/envios`
 (`pedirResena` y `estados30dias`).
+
+> ⚠️ **Antes de publicar algo que recorra pedidos o envíos, pruébalo con cientos** (hoy 488 y 803), midiendo memoria y tiempo,
+> no con los 3 o 5 de una prueba. El 27-dic-2026 este correo cruzaba todos con todos y armaba un `Intl.DateTimeFormat` por
+> cruce: gastó 1,8 GB y botó el servidor de la tienda (y con él los pagos) unos 2 minutos.
 
 ## Para comprar basta un teléfono o un correo
 

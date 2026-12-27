@@ -4780,7 +4780,8 @@
         var marca = v.frenada ? '<span class="ru-ap-tag fr">🛑 vende menos</span>' : top ? '<span class="ru-ap-tag">' + (p.ganador ? '✓ ganó' : '✓ va ganando') + '</span>' : '';
         // En la tienda, en personas (el dueño, 27-dic-2026: «no por %, por gente») y con los de Instagram aparte.
         var ig = v.instagram && v.instagram.personas ? 'Por Instagram, ' + num0(v.instagram.ventas) + ' de ' + num0(v.instagram.personas) + ' · ' : '';
-        var det = (o.ventas ? ig : num0(v.n) + ' ' + o.quien + ' · ') + num0(v.correos) + ' ' + (p.paso ? esc(p.paso) : o.exito) + (o.ventas ? '' : ' · ' + num0(v.ventas) + (v.ventas === 1 ? ' venta' : ' ventas')) +
+        // En la versión en que gira primero: cuántos giraron y cuántos de ellos dejaron su correo.
+        var det = (o.ventas ? ig : num0(v.n) + ' ' + o.quien + ' · ' + (v.giraron != null ? num0(v.giraron) + ' giraron · ' : '')) + num0(v.correos) + ' ' + (p.paso ? esc(p.paso) : o.exito) + (o.ventas ? '' : ' · ' + num0(v.ventas) + (v.ventas === 1 ? ' venta' : ' ventas')) +
           (p.ganador ? '' : ' · recibe hoy ' + fmtPct((v.reparto || 0) * 100, 0) + ' ' + o.reparto + (arr || v.frenada ? '' : ' · ' + pct0(v.probMejor) + ' de ser la mejor'));
         return '<div class="ru-ap-v' + (top ? ' top' : '') + (v.frenada ? ' fr' : '') + '"><div class="ru-ap-v1"><b>' + esc(v.corto) + '</b>' + marca +
           '<span class="ru-ap-num">' + (o.ventas ? num0(v.ventas) + ' <small>de ' + num0(v.n) + (v.ventas === 1 ? ' compró' : ' compraron') + '</small>' : coma(tasa(v)) + ' <small>' + o.unidad + '</small>') + '</span></div>' +
