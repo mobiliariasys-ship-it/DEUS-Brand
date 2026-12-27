@@ -257,6 +257,66 @@ test('en el Historial el estado de hoy (la tabla de Starken) gana al del dashboa
   assert.match(funcion(codigo, 'pasarHistorial'), /for \(var n in envios\) lista\.push\(alDia\(envios\[n\]\)\);/);
 });
 
+// ── Los estados, solos (27-dic-2026, el dueño: «pedirle su reseña… pero solo cuando le llegue la banda a su casa») ──
+// La tabla del Historial de Starken tiene «Estado de pago» al lado de «Seguimiento», que es el del envío (revisado en su código).
+const HISTORIAL = ['', 'N° OF', 'Fecha emisión', 'Destinatario', 'Estado de pago', 'Seguimiento', 'Monto', 'Acciones', ''];
+
+test('el «Estado de pago» de Starken no es el estado del envío: ni en el marcador, ni en el servidor, ni lo que ya quedó guardado', async () => {
+  const codigo = marcador();
+  const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const COLS = new Function('return ' + /var COLS = (\[[\s\S]*?\]\]);/.exec(codigo)[1])();
+  const mapear = new Function('COLS', 'norm', 'return ' + funcion(codigo, 'mapear'))(COLS, norm);
+  assert.deepStrictEqual(mapear(HISTORIAL), { of: 1, emision: 2, cliente: 3, estado: 5, monto: 6 });
+  for (const t of ['Pagado', 'PAGADA', 'Por pagar', 'Contado', 'Pendiente de pago']) assert.strictEqual(e.estadoCanon(t), '', t);
+  for (const [t, c] of [['Emitido', 'Origen'], ['Transito', 'Tránsito'], ['En Reparto', 'Reparto'], ['Destino', 'Destino'], ['Entregado', 'Entregado']]) assert.strictEqual(e.estadoCanon(t), c, t);
+  const st = almacen();
+  st.datos['envios-starken.json'] = { actualizado: '2026-12-03T10:00:00.000Z', filas: [{ of: '900000101', cliente: 'Tomás Herrera', emision: '2026-12-02', estado: 'Pagado' }, { of: '900000102', cliente: 'Juan Morales', emision: '2026-12-02', estado: 'Entregado' }] };
+  const s = e.servicio({ load: st.load, save: st.save, ahora: () => AHORA });
+  assert.deepStrictEqual((await s.cuentaPorEstado(30)).porEstado, { 'sin estado': 1, Entregado: 1 });
+});
+
+test('el script del Chrome del dueño lee el Historial: N°, fecha, destinatario y en qué va; nada más', () => {
+  const u = leer('deus-starken.user.js');
+  const plano = funcion(u, 'plano'), norm = funcion(u, 'norm');
+  const [columnas, filasDe, siguiente] = new Function(norm + plano + funcion(u, 'columnas') + funcion(u, 'filasDe') + funcion(u, 'siguiente') + 'return [columnas, filasDe, siguiente];')();
+  const celdas = l => l.map(t => ({ textContent: t }));
+  const doc = (titulos, filas) => ({ querySelectorAll: q => (q === '.ant-table-thead th' ? celdas(titulos) : q === '.ant-table-tbody > tr.ant-table-row' ? filas.map(f => ({ children: celdas(f) })) : []) });
+  const d = doc(HISTORIAL, [['', '285356930', '24-12-2026', ' Persona  Uno ', 'PAGADO', 'Entregado', '$5.930', 'Descargar Etiqueta', ''], ['', '285356931', '24-12-2026', 'Persona Dos', 'POR PAGAR', 'En Reparto', '$5.930', '', ''], ['', 'x', '', '', '', '', '', '', '']]);
+  const c = columnas(d);
+  assert.deepStrictEqual([c.of, c.emision, c.cliente, c.estado], [1, 2, 3, 5]);
+  assert.deepStrictEqual(filasDe(d, c), [{ of: '285356930', emision: '24-12-2026', cliente: 'Persona Uno', estado: 'Entregado', alDia: true }, { of: '285356931', emision: '24-12-2026', cliente: 'Persona Dos', estado: 'En Reparto', alDia: true }]);
+  assert.strictEqual(columnas(doc(HISTORIAL.filter(x => x !== 'Seguimiento'), [])).estado, -1, 'sin «Seguimiento» no inventa: no toma el estado de pago');
+  const li = (cls, dis) => ({ querySelector: () => ({ className: cls, getAttribute: () => String(!!dis), querySelector: () => 'boton' }) });
+  assert.deepStrictEqual([siguiente(li('ant-pagination-next')), siguiente(li('ant-pagination-next ant-pagination-disabled', true)), siguiente({ querySelector: () => null })], ['boton', null, null]);
+  // Tiene versión nueva (Tampermonkey lo actualiza solo), no corre dentro del cuadro escondido y no pide permisos nuevos.
+  const v = /@version\s+([\d.]+)/.exec(u)[1];
+  assert.ok(v.split('.').map(Number)[1] >= 1 && u.includes("var VERSION = '" + v + "'"), v);
+  assert.match(u, /if \(window\.top !== window\.self\) return;/);
+  assert.deepStrictEqual(u.match(/@(grant|connect)\s+\S+/g).map(x => x.split(/\s+/)[1]), ['GM_getValue', 'GM_setValue', 'GM_xmlhttpRequest', 'deusbrand.cl']);
+  assert.ok(!/gateway|api\.starken/.test(u), 'solo lee la página que el dueño ve con su cuenta');
+  assert.match(u, /if \(\/cart\|checkout\|\\\/error\\\/pay\/i\.test\(location\.pathname\)\) return;/, 'nunca pagando');
+  assert.doesNotThrow(() => new Function(u));
+});
+
+test('queda anotado cómo le fue leyendo solo, sin nombres, y los entregados quedan con su día', async () => {
+  const st = almacen();
+  let t = AHORA;
+  const s = e.servicio({ load: st.load, save: st.save, ahora: () => t });
+  await s.anotarLectura({ v: '1.1.0', motivo: 'sin-sesion', detalle: '' }, null);
+  assert.deepStrictEqual((await s.cuentaPorEstado(30)).soloDesdeElChrome, { cuando: '2026-12-04T18:40:00.000Z', ok: false, version: '1.1.0', motivo: 'sin-sesion', detalle: '', ultimaBuena: null });
+  const r = await s.guardar([{ of: '900000101', emision: '02-12-2026', cliente: 'Tomás Herrera', estado: 'Entregado', alDia: true }, { of: '900000102', emision: '02-12-2026', cliente: 'Juan Morales', estado: 'Transito', alDia: true }], { haceMin: 0 });
+  await s.anotarLectura({ v: '1.1.0', paginas: 1 }, r);
+  const c = await s.cuentaPorEstado(30);
+  assert.deepStrictEqual(c.porEstado, { Entregado: 1, 'Tránsito': 1 });
+  assert.deepStrictEqual([c.soloDesdeElChrome.ok, c.soloDesdeElChrome.leidos, c.soloDesdeElChrome.entregados, c.soloDesdeElChrome.paginas], [true, 2, 1, 1]);
+  assert.ok(!/Herrera|Morales/.test(JSON.stringify(c)));
+  assert.strictEqual(s.filasEnMemoria().find(f => f.of === '900000101').entregado, '2026-12-04');
+  t += 3 * 86400000;
+  await s.guardar([{ of: '900000101', emision: '02-12-2026', cliente: 'Tomás Herrera', estado: 'Entregado', alDia: true }], { haceMin: 0 });
+  assert.strictEqual(s.filasEnMemoria().find(f => f.of === '900000101').entregado, '2026-12-04', 'el día es el primero en que se vio');
+  assert.match(leer('server.js'), /if \(solo && Array\.isArray\(b\.filas\) && !b\.filas\.length\) return res\.json\(await enviosStarken\.anotarLectura\(solo, null\)\);/);
+});
+
 // ── En la IA ──
 
 const usar = (name, input = {}, id = name) => ({ type: 'tool_use', id: 'tu_' + id, name, input });

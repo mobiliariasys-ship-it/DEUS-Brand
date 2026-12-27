@@ -459,6 +459,8 @@
   .rp-aprobar .rp-item img{width:84px;height:105px;cursor:zoom-in;}
   .rp-aprobar .rp-item img.grande{width:min(100%,320px);height:auto;cursor:zoom-out;}
   .rp-aprobar .rp-item:has(img.grande){flex-wrap:wrap;}
+  .rp-ayuda.rp-correo{max-width:600px;margin:0 0 16px;font-size:.78rem;}
+  .rp-correo b{color:var(--ink);}
   .rp-aprobar .rp-pos,.rp-aprobar .rp-sinfoto{display:none;}
   .rp-aprobar .rp-cuerpo p{display:block;overflow:visible;-webkit-line-clamp:none;}
   .rp-guardar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;padding:10px 12px;border-radius:12px;background:#1d1d1d;border:1px solid var(--cyan);box-shadow:0 8px 24px rgba(0,0,0,.5);}
@@ -1840,6 +1842,7 @@
         <div class="vm-msg" id="rp-aprobar-msg" aria-live="polite"></div>
         <div id="rp-lista-aprobar"></div>
       </div>
+      <p class="rp-ayuda rp-correo" id="rp-correo" hidden></p>
       <div class="rp-form">
         <div class="vm-grid">
           <div class="vm-campo"><label for="rp-autor">Quién la escribió</label><input id="rp-autor" maxlength="60" placeholder="@usuario o nombre" autocomplete="off"></div>
@@ -2262,8 +2265,19 @@
       });
       rpSt.leida=Date.now();
       if(d.orden) rpSt.orden=d.orden;
+      rpPintarCorreo(d.correo);
       rpPintar();
     }).catch(function(){ vacia.style.display='block'; vacia.textContent='No se pudieron cargar las reseñas. Revisa la conexión.'; });
+  }
+  // El correo que pide la reseña (27-dic-2026): cuántos salieron, cuántos respondieron y si Starken está al día.
+  function rpPintarCorreo(c){
+    var p=document.getElementById('rp-correo'); p.hidden=!c; if(!c) return;
+    var h=c.estadosAl ? Math.round((Date.now()-Date.parse(c.estadosAl))/3600000) : null;
+    p.innerHTML='📨 <b>Correo que pide la reseña:</b> '+(c.enviados
+      ? 'le llegó a '+c.enviados+(c.enviados===1?' comprador':' compradores')+' y '+(c.respondieron===1?'respondió 1':'respondieron '+c.respondieron)+(c.conFoto?' ('+c.conFoto+' con foto)':'')+'.'
+      : 'todavía no sale ninguno.')+' Sale solo, 3 días después de que Starken marca la banda como entregada.'+
+      (h===null ? '' : h<72 ? ' Starken leído hace '+(h<1?'menos de una hora':h<48?h+(h===1?' hora':' horas'):Math.round(h/24)+' días')+'.'
+        : '<br>⚠️ Lo último que se sabe de Starken es de hace '+Math.round(h/24)+' días. Abre starken.cl con tu cuenta en el Chrome del PC: se pone al día solo.');
   }
   function rpPintar(){
     var o=rpSt.local||rpSt.orden;

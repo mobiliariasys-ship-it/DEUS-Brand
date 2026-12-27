@@ -177,8 +177,12 @@ aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, fami
 «Únete a +1.000 usuarios»), **formulario** (cuántos datos pide el checkout: a = todos a la vista, con región
 y comuna en listas; b = solo
 nombre y teléfono; c = solo nombre y correo; las dos cortas caben en una pantalla. El dueño: «unos nombre y teléfono, otros
-nombre y correo, y que se mantenga la mejor»), **medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
-los que empiezan a llenar sus datos). Las tres últimas arman el checkout y tienen su tarjeta, «💳 El checkout
+nombre y correo, y que se mantenga la mejor»), **medios** (qué medio de pago va primero), **cierre** (la garantía de 10 días sobre los botones de pago, entre
+los que empiezan a llenar sus datos) y **premio** (qué ve quien toca «Usar mi descuento» en la ruleta: a = el checkout
+directo, como estaba; b = primero la banda con su precio rebajado y «Comprar ahora», `pantallaBanda` en `index.html`; el
+dueño, 27-dic-2026: «probaría mostrarles primero la banda con su precio rebajado, y que el sistema diga qué vende más»,
+porque de los 718 que pasaron de la ruleta directo al checkout compró 1 de cada 10 y de los que lo abrieron por su cuenta 1
+de cada 5). Formulario, medios y cierre arman el checkout y tienen su tarjeta, «💳 El checkout
 aprende» (pedido del dueño: «un sistema de aprendizaje de cuál sería el mejor checkout»): `mejorCheckout` junta lo
 que va ganando en cada parte y no nombra una con menos de 75% de seguridad. Si cambias los checkouts cortos, los dos
 botones de pago tienen que seguir viéndose sin bajar en un iPhone (664 px de alto), también con el premio de la ruleta
@@ -214,9 +218,26 @@ lo que ya está en la página, el checkout), pero descartó probar el texto del 
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
 `curl -sS https://deusbrand.cl/admin/metricas/tienda-aprende`. Para ver una versión sin que cuente:
-`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b`. Prueba nueva: en `PRUEBAS` del servicio y en
+`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,premio:b`. Prueba nueva: en `PRUEBAS` del servicio y en
 `PRUEBAS_T` de `index.html`; una que se retira, su prefijo a `RETIRADAS`. Al leer el embudo, ojo: 6 de cada 10
 checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta, que lo abre solo.
+
+## La reseña se pide cuando la banda ya llegó
+
+Pedido del dueño del 27-dic-2026: «pedirle su reseña a cada comprador… pero solo cuando le llegue la banda a su casa,
+agradeciendo por su compra y con la opción de enviar una foto en el correo». `services/pedir-resena.js` manda UN correo por
+comprador, 3 días después de que Starken marca su envío como «Entregado» (hasta 21 días después). **Nunca por la fecha
+estimada**, y nunca si no se sabe de quién es el envío. Solo compras con banda, de 9:00 a 22:00, sin los que se dieron de baja,
+y parte con los despachados desde 10 días antes de publicarse: no le escribe a los compradores antiguos (si el dueño quiere
+pedírsela también a ellos, que lo diga él). El cliente la deja en `resena.html` (estrellas, foto, opinión y cómo sale su
+nombre) o responde el correo, que le llega al dueño. Entra **por aprobar** en Reseñas del panel y, publicada, sale con
+«✓ Compra verificada»: ese sello es solo para estas, nunca para una que se carga a mano. El promedio de estrellas que muestra
+la tienda se calcula de las tarjetas: no lo escribas fijo en ninguna parte.
+El único lugar donde Starken dice «Entregado» es el Historial de la cuenta del dueño: lo lee solo `deus-starken.user.js` (su
+script de Tampermonkey, que se actualiza solo desde deusbrand.cl; como mucho cada 12 h, mientras tiene Starken abierto) o el
+marcador. En esa tabla el estado del envío es «Seguimiento»; «Estado de pago» es otra cosa. Cómo va (correos mandados,
+respuestas, estados del último mes y si el script pudo leer o por qué no): `curl -sS https://deusbrand.cl/admin/metricas/envios`
+(`pedirResena` y `estados30dias`).
 
 ## Para comprar basta un teléfono o un correo
 

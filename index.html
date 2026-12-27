@@ -4116,10 +4116,11 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   function pantallaBanda(e, premio, cod, col) {
     var p = precio(), menos = ahorroDe(premio), final = p - menos;
     var n = document.getElementById('rating-count'), resenas = n ? parseInt(n.textContent, 10) || 0 : 0;
+    var pb = document.querySelector('.proof-line b'), nota = pb ? parseFloat(pb.textContent) || 0 : 0; // el promedio que muestra la página
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
       '<img class="rl-bn-foto" src="' + fotoBanda() + '" width="358" height="169" alt="DEUS Band con sus dos correas: silicona y nylon" decoding="async">' +
       '<div class="rl-bn-nom">DEUS Band</div>' +
-      (resenas ? '<div class="rl-bn-est"><b aria-hidden="true">★★★★★</b>5.0 · ' + resenas + ' reseñas</div>' : '') +
+      (resenas && nota ? '<div class="rl-bn-est"><b aria-hidden="true">★★★★★</b>' + nota.toFixed(1) + ' · ' + resenas + ' reseñas</div>' : '') +
       '<div class="rl-precio">' + (menos ? '<s>' + clp(p) + '</s>' : '') + '<b>' + clp(final) + '</b>' +
         (menos ? '<span class="rl-bn-menos">−' + clp(menos) + '</span>' : '') + '</div>' +
       '<div class="rl-bn-cuo">o 3 cuotas sin interés de <b>' + clp(typeof cuotaDe === 'function' ? cuotaDe(final) : Math.floor(final / 3)) + '</b></div>' +
@@ -9931,7 +9932,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarTapo
 <div class="reviews-modal" id="reviews-modal" onclick="if(event.target===this)cerrarResenasModal()">
   <div class="reviews-modal-box">
     <button class="reviews-modal-close" onclick="cerrarResenasModal()" aria-label="Cerrar">&times;</button>
-    <div class="reviews-modal-title"><span class="proof-stars">★★★★★</span> 5.0 · Reseñas de la comunidad</div>
+    <div class="reviews-modal-title"><span class="proof-stars">★★★★★</span> <span id="rv-promedio">5.0</span> · Reseñas de la comunidad</div>
     <div class="reviews-modal-body" id="reviews-modal-body"></div>
   </div>
 </div>
@@ -10019,6 +10020,8 @@ function sumarResenasPanel(lista){
   var carr=document.getElementById('reviewsCarr'); if(!carr || !lista.length) return;
   var primeraFoto=carr.querySelector('.review-card'), primeraTexto=carr.querySelector('.rv-sin-foto')||carr.querySelector('.rv-arrow');
   lista.forEach(function(r){ carr.insertBefore(tarjetaResenaPanel(r), r.foto ? primeraFoto : primeraTexto); });
+  // Con reseñas que llegaron por correo, ya no son solo «Comentarios de Instagram».
+  var sub=document.querySelector('.reviews-sub'); if(sub && lista.some(function(r){ return r.verificada; })) sub.textContent='★★★★★ · Comentarios de la comunidad';
   rehacerModalResenas();
   armarRolloResenas();
   // Contador junto a las estrellas, promedio y "Ver más reseñas (n)", con las nuevas incluidas.
@@ -10026,7 +10029,14 @@ function sumarResenasPanel(lista){
   var rc=document.getElementById('rating-count'); if(rc) rc.textContent=tarjetas.length;
   var suma=0, conEstrellas=0;
   tarjetas.forEach(function(x){ var st=x.querySelector('.review-stars'); if(st){ suma+=(st.textContent.match(/★/g)||[]).length; conEstrellas++; } });
-  var pb=document.querySelector('.proof-line b'); if(pb && conEstrellas) pb.textContent=(suma/conEstrellas).toFixed(1);
+  if(conEstrellas){
+    var prom=(suma/conEstrellas).toFixed(1);
+    [document.querySelector('.proof-line b'),document.getElementById('rv-promedio')].forEach(function(x){ if(x) x.textContent=prom; });
+    // Google lee lo mismo que ve la gente.
+    [].forEach.call(document.querySelectorAll('script[type="application/ld+json"]'),function(x){
+      try{ var j=JSON.parse(x.textContent); if(!j.aggregateRating) return; j.aggregateRating.ratingValue=prom; j.aggregateRating.reviewCount=String(conEstrellas); x.textContent=JSON.stringify(j); }catch(e){}
+    });
+  }
   var mas=document.getElementById('rv-mas'), nTexto=carr.querySelectorAll('.rv-sin-foto').length;
   if(mas && nTexto && mas.getAttribute('aria-expanded')!=='true'){ mas.hidden=false; mas.textContent='Ver más reseñas ('+nTexto+')'; }
   if(window.pintarContadorResenas) window.pintarContadorResenas();

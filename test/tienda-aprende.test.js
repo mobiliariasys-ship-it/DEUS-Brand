@@ -102,7 +102,7 @@ function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '',
     pasan2s: () => relojes.forEach(f => f()),
     baja: () => ojo && ojo([{ isIntersecting: true, boundingClientRect: { top: 500 } }]),
     todaviaNo: () => ojo([{ isIntersecting: false, boundingClientRect: { top: 900 } }]),
-    checkout: (b, conDatos) => window.deusTienda.checkout(b, conDatos), paga: () => window.deusTienda.pagar(), garantia: () => garantia,
+    checkout: (b, conDatos) => window.deusTienda.checkout(b, conDatos), premio: () => window.deusTienda.premio(), paga: () => window.deusTienda.pagar(), garantia: () => garantia,
     escribe: (id, sola) => escribe({ isTrusted: !sola, target: { id } }),
     marcas: () => Object.keys(ss).filter(k => /-cli(-ig)?$/.test(k)).map(k => k.slice(15).replace('-cli', '')).sort(),
   };
@@ -153,6 +153,39 @@ test('el formulario corto: entra quien abre el checkout sin haber puesto sus dat
   const c = pagina({ conf: reparto({ formulario: 'c' }) }); assert.strictEqual(c.checkout(true, false), 'c');
   c.paga(); assert.deepStrictEqual(c.enviados.filter(e => /tf1/.test(e)), ['accion:tf1-c', 'accion:tf1-c-giro']);
   assert.strictEqual(pagina({ url: '?tienda=formulario:c' }).checkout(true, false), 'c', 'para mirarla sin que cuente');
+});
+
+// ── Primero la banda, después de girar ── (el dueño, 27-dic-2026: «probaría mostrarles primero la banda con su precio
+// rebajado, y que el sistema diga qué vende más»)
+test('después de girar: entra quien usa su premio, una vez, y lo que cuenta es si compra la banda', () => {
+  const p = pagina({ conf: reparto({ premio: 'b' }) });
+  assert.ok(!p.enviados.some(e => /tg1/.test(e)), 'girar o mirar la página no lo mete en la prueba');
+  assert.strictEqual(p.premio(), 'b'); assert.strictEqual(p.premio(), 'b');
+  assert.deepStrictEqual(p.enviados.filter(e => /tg1/.test(e)), ['accion:tg1-b']);
+  assert.ok(p.marcas().includes('tg1-b'), 'su compra suma a la versión que vio');
+  p.checkout(true, false); p.paga(); p.paga();
+  assert.deepStrictEqual(p.enviados.filter(e => /tg1/.test(e)), ['accion:tg1-b', 'accion:tg1-b-giro'], 'apretar pagar es el paso que viene');
+  // Otro día, con otro reparto: ve la misma.
+  assert.strictEqual(pagina({ conf: reparto({ premio: 'a' }), ls: p.ls }).premio(), 'b');
+  // Sin respuesta del servidor: directo al checkout, como siempre, y sin contar.
+  const sin = pagina(); sin.pasan2s(); assert.strictEqual(sin.premio(), 'a');
+  assert.ok(!sin.enviados.some(e => /tg1/.test(e)));
+  const mira = pagina({ url: '?tienda=premio:b' }); assert.strictEqual(mira.premio(), 'b'); assert.deepStrictEqual(mira.enviados, [], 'mirarla no cuenta');
+  const d = P.PRUEBAS.premio;
+  assert.deepStrictEqual([d.exito, d.decidir, d.ventasMin, d.segunIG], ['ventas', 200, 40, undefined], 'decide con ventas, con todos los que giraron');
+});
+
+test('la pantalla de la banda dice solo lo que la página ya dice, con su precio rebajado, y se muestra una vez', () => {
+  const i = HTML.indexOf('function pantallaBanda('), f = HTML.slice(i, HTML.indexOf('window.abrirRuleta = function', i));
+  assert.match(f, /var p = precio\(\), menos = ahorroDe\(premio\), final = p - menos;/, 'el mismo cálculo que la pantalla del premio');
+  assert.match(f, /id="rl-comprar">Comprar ahora<\/button>/, 'el botón de siempre: blanco y «Comprar ahora»');
+  assert.match(f, /querySelector\('\.proof-line b'\)/, 'el promedio de las reseñas sale de la página, no va escrito a mano');
+  assert.ok(!/5\.0/.test(f));
+  assert.match(f, /#rl-comprar'\)\.addEventListener\('click', function \(\) \{ alCheckout\(e, cod, col\); \}\)/);
+  const u = HTML.slice(HTML.indexOf('function usarPremio(x)'), HTML.indexOf('function alCheckout('));
+  assert.match(u, /if \(!checkoutAbierto\(\) && !e\.vioBanda && premio && [^\n]*window\.deusTienda\.premio\(\) === 'b'\) \{/, 'desde el checkout vuelve a ese checkout');
+  assert.match(u, /e\.vioBanda = Date\.now\(\); guardar\(e\);/, 'la segunda vez, al checkout');
+  for (const c of ['negra', 'gris', 'rosada']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'img', 'tu-banda-' + c + '.webp')), c);
 });
 
 // ── Instagram manda en el checkout ── (el dueño, 27-dic-2026: «por Instagram llegan más y tiene la mayoría de las

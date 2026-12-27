@@ -2738,9 +2738,11 @@ function errorResena(res, e) {
   res.status(500).json({ error: 'No se pudo guardar. Intenta de nuevo.' });
 }
 
-app.get('/admin/resenas', (req, res) => {
+app.get('/admin/resenas', async (req, res) => {
   if (!exigirClave(req, res)) return;
-  res.json({ resenas: resenas.todas(), orden: resenas.verOrden() });
+  // Cómo va el correo que la pide y de cuándo son los estados de Starken (sin eso no se sabe quién ya la recibió).
+  const [correo, envios] = await Promise.all([pedirResena.estado().catch(() => null), enviosStarken.cuentaPorEstado(30).catch(() => null)]);
+  res.json({ resenas: resenas.todas(), orden: resenas.verOrden(), correo: correo && { ...correo, estadosAl: envios && envios.estadosAl } });
 });
 
 // Orden del carrusel: { fotos: [ids], textos: [ids] }.

@@ -371,7 +371,7 @@ function servicio({ load, save, ahora = () => Date.now() } = {}) {
     async cuentaPorEstado(dias) {
       const e = await cargar(), desde = isoDe(ahora() - dias * DIA), porEstado = {};
       for (const f of e.filas) if (f.emision && f.emision >= desde) { const k = f.estado || 'sin estado'; porEstado[k] = (porEstado[k] || 0) + 1; }
-      return { leidos: e.actualizado, porEstado, soloDesdeElChrome: e.solo || null };
+      return { leidos: e.actualizado, estadosAl: e.estadosAl || null, porEstado, soloDesdeElChrome: e.solo || null };
     },
 
     /** Cómo le fue al script del Chrome del dueño leyendo solo el Historial (deus-starken.user.js, 27-dic-2026). Sin datos de nadie. */
