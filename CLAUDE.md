@@ -183,9 +183,11 @@ más de un año, así que cada día mira cuál se usa más y cuál termina pagad
 `services/motivos-pago.js`, por separado en el navegador de Instagram/Facebook/TikTok y en los normales), lo pone
 primero para la mayoría y deja el otro orden a unos pocos para comprobarlo con ventas. Si fallan parecido manda el
 uso; si uno falla mucho más, los errores (`guiaMedios`). El que va primero se elige más solo por ir primero: por eso
-cada pago anota qué medio iba arriba (`medioPrimero`) y el uso se mide en los dos órdenes. Al 27-dic-2026: en
-Instagram Webpay lo elige el 66%, pero termina pagado 34 de cada 100 veces y Mercado Pago 69 (va primero Mercado
-Pago); en Safari o Chrome Webpay lo elige el 68% y termina pagado 78, contra 64 (va primero Webpay). No cambies el orden a mano en `index.html`. El dueño quiere que evalúe más opciones de este tipo (orden y lugar de
+cada pago anota qué medio iba arriba (`medioPrimero`) y el uso se mide en los dos órdenes. **Explícaselo en
+personas, no en porcentajes, y partiendo por Instagram** (el dueño: «no por %, por gente; por Instagram llegan más y
+tiene la mayoría de las ventas»). Del 6 al 26-dic-2026 salieron a pagar 133 personas en Instagram: con Mercado Pago
+pagaron 31 de 45 y con Webpay 30 de 88 (va primero Mercado Pago); y 79 en Safari o Chrome: con Webpay 42 de 54 y con
+Mercado Pago 16 de 25 (va primero Webpay). No cambies el orden a mano en `index.html`. El dueño quiere que evalúe más opciones de este tipo (orden y lugar de
 lo que ya está en la página, el checkout), pero descartó probar el texto del botón de compra (lo quiere blanco y
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):

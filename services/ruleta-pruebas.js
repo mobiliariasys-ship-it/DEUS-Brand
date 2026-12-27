@@ -456,27 +456,28 @@ function configDe(st) {
 }
 
 // La prueba de los medios de pago en palabras: cuál va primero en cada navegador y por qué (cuál se usa más y cuál
-// falla menos), y qué dicen las ventas. Los números van en `analisis`: el panel los muestra en una tabla.
+// falla menos), y qué dicen las ventas. En personas y partiendo por donde llega más gente (el dueño, 27-dic-2026:
+// «no por %, por gente; por Instagram llegan más y tiene la mayoría de las ventas»).
 const NOM_MEDIO = { a: 'Webpay', b: 'Mercado Pago' }, CLAVE_MEDIO = { a: 'webpay', b: 'mercadopago' };
 const otroMedio = v => (v === 'a' ? 'b' : 'a'), ladoDe = p => (p.b >= 0.5 ? 'b' : 'a');
-// completa: con el nombre y los números, para leerla sola; si no, sigue a «va primero X:».
-function porQueVa(g, v, completa) {
-  const o = otroMedio(v), pct = x => g[CLAVE_MEDIO[x]].pct, uso = x => (g.uso ? g.uso[CLAVE_MEDIO[x]] : null);
-  const el = completa ? NOM_MEDIO[v] + ' ' : '', usa = x => (completa ? ` (lo elige el ${uso(x)}%)` : '');
-  const paga = completa ? `: termina pagando el ${pct(v)}%, y con ${NOM_MEDIO[o]} el ${pct(o)}%` : '';
-  const dif = pct(v) - pct(o), ventas = `con ${completa ? NOM_MEDIO[v] : 'él'} primero se cierran más ventas`;
-  if (uso(v) == null) return dif >= 0 ? `${el}falla menos${paga}` : ventas;
-  if (uso(v) >= uso(o)) {
-    return `${el}es el que más se usa${usa(v)}` + (dif >= 5 ? ' y el que menos falla' : dif > -5 ? ' y fallan parecido' : `, y que ${NOM_MEDIO[o]} falle menos todavía puede ser suerte`) + paga;
-  }
-  return dif > 0 ? `${NOM_MEDIO[o]} se usa más${usa(o)}, pero ${NOM_MEDIO[v]} falla menos${paga}` : ventas;
+const gente = g => g.webpay.intentos + g.mercadopago.intentos;
+function porQueVa(g, v) {
+  const o = otroMedio(v), V = g[CLAVE_MEDIO[v]], O = g[CLAVE_MEDIO[o]], dif = V.pct - O.pct, ventas = 'con él primero se cierran más ventas';
+  if (V.intentos >= O.intentos) return 'es el que más se usa' + (dif >= 5 ? ' y el que menos falla' : dif > -5 ? ' y fallan parecido' : `, y que ${NOM_MEDIO[o]} falle menos todavía puede ser suerte`);
+  return dif > 0 ? `${NOM_MEDIO[o]} se usa más, pero falla más` : ventas;
+}
+// Los navegadores que comparar, del que trae más gente al que trae menos. Si en los dos va primero el mismo medio, juntos.
+function gruposDe(analisis, en, pesos) {
+  const app = { g: analisis.app, p: en.app, donde: 'En Instagram' }, normal = { g: analisis.normal, p: en.normal, donde: 'En Safari o Chrome' };
+  if (ladoDe(en.app) === ladoDe(en.normal)) return [{ g: analisis.todos, p: pesos || en.app, donde: 'En todos los navegadores' }];
+  const l = gente(app.g) >= gente(normal.g) ? [app, normal] : [normal, app];
+  l[0].donde += ', donde llega más gente,';
+  return l;
 }
 function textoMedios(ev, lista, estado, pm) {
-  const en = ev.pesosEn;
-  const frase = (g, donde, p) => `${donde} va primero ${NOM_MEDIO[ladoDe(p)]} (para ${pct(p[ladoDe(p)])}): ${porQueVa(ev.analisis[g], ladoDe(p))}.`;
-  const s = ladoDe(en.app) !== ladoDe(en.normal) ? frase('app', 'En Instagram', en.app) + ' ' + frase('normal', 'En Safari o Chrome', en.normal) : frase('todos', 'En todos los navegadores', ev.pesos);
+  const s = gruposDe(ev.analisis, ev.pesosEn, ev.pesos).map(x => `${x.donde} va primero ${NOM_MEDIO[ladoDe(x.p)]}: ${porQueVa(x.g, ladoDe(x.p))}.`).join(' ');
   const [A, B] = ['a', 'b'].map(v => lista.find(x => x.version === v));
-  return s + ' El resto ve el otro orden, para comprobarlo con ventas.' + (estado === 'arrancando' ? ' Las ventas recién se están juntando.'
+  return s + ' A unos pocos les sale el otro orden, para comprobarlo con ventas.' + (estado === 'arrancando' ? ' Las ventas recién se están juntando.'
     : ` Ventas por cada 100 que abren el checkout: ${coma(B.ventasPor100)} con Mercado Pago primero y ${coma(A.ventasPor100)} con Webpay primero (${pct(Math.max(pm.a, pm.b))} de seguridad).`);
 }
 
@@ -574,12 +575,10 @@ function mejorCheckout(pruebas) {
       gana = p.ganador.version; estado = 'decidida';
       detalle = `Decidido el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora lo ven todos.`;
     } else if (p.analisis) {
-      const app = ladoDe(p.repartoEn.app), nor = ladoDe(p.repartoEn.normal);
-      gana = app; estado = 'va-ganando';
-      if (app !== nor) {
-        dice = `con ${NOM_MEDIO[app]} primero en Instagram y ${NOM_MEDIO[nor]} primero en Safari o Chrome`;
-        detalle = `En Instagram, ${porQueVa(p.analisis.app, app, true)}. En Safari o Chrome, ${porQueVa(p.analisis.normal, nor, true)}.`;
-      } else detalle = `En todos los navegadores, ${porQueVa(p.analisis.todos, app, true)}.`;
+      const l = gruposDe(p.analisis, p.repartoEn), pagan = (g, v) => `${g[CLAVE_MEDIO[v]].pagaron} de ${g[CLAVE_MEDIO[v]].intentos}`;
+      gana = ladoDe(l[0].p); estado = 'va-ganando';
+      if (l.length > 1) dice = `con ${l.map(x => `${NOM_MEDIO[ladoDe(x.p)]} primero en ${x === l.find(y => y.g === p.analisis.app) ? 'Instagram' : 'Safari o Chrome'}`).join(' y ')}`;
+      detalle = l.map(x => { const v = ladoDe(x.p), o = otroMedio(v); return `${x.donde.replace(/([^,])$/, '$1,')} con ${NOM_MEDIO[v]} pagaron ${pagan(x.g, v)} personas y con ${NOM_MEDIO[o]}, ${pagan(x.g, o)}.`; }).join(' ');
     } else if (p.estado === 'arrancando') {
       detalle = `Recién comparando: van ${Math.min(...p.versiones.map(x => x.n))} de ${def.arranque} personas en la versión con menos gente.`;
     } else if (p.lider.seguridad >= SEGURO_PARA_DECIR) {
