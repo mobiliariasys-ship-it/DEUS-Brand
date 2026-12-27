@@ -169,7 +169,9 @@ de aprendizaje de optimización para ventas en conjunto con los datos del dashbo
 aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, familia «tienda» en
 `services/ruleta-pruebas.js`, pero decide con VENTAS de bandas (una compra de solo correas no cuenta):
 **orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0), **usuarios** (dónde va
-«Únete a +1.000 usuarios»), **formulario** (cuántos datos pide el checkout: a = todos a la vista; b = solo
+«Únete a +1.000 usuarios»), **formulario** (cuántos datos pide el checkout: a = todos a la vista, con el mismo
+formulario de después de pagar, que eligió el dueño el 27-dic-2026: el nombre de cada dato arriba de su casilla y región
+y comuna en listas; b = solo
 nombre y teléfono; c = solo nombre y correo; las dos cortas caben en una pantalla. El dueño: «unos nombre y teléfono, otros
 nombre y correo, y que se mantenga la mejor»), **medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
 los que empiezan a llenar sus datos). Las tres últimas arman el checkout y tienen su tarjeta, «💳 El checkout

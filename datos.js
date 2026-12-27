@@ -12,10 +12,10 @@
     '.de-s{font-size:.92rem;color:#b9c6d4;line-height:1.5;margin:0 0 18px;letter-spacing:0}' +
     '.de-c{margin:0 0 12px}.de-c label{display:block;font-size:.82rem;color:#b9c6d4;margin:0 0 6px}' +
     '.de-c input,.de-c select{width:100%;min-height:50px;padding:12px 14px;border-radius:12px;border:1px solid #3a4f66;background:#16212d;color:#f3f8fc;font:400 16px "DM Sans",sans-serif;-webkit-appearance:none;appearance:none}' +
-    '.de-c select{background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'8\' fill=\'none\' stroke=\'%23b9c6d4\' stroke-width=\'1.8\'%3E%3Cpath d=\'M1 1.5l5 5 5-5\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}' +
+    '.de-c select{background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'8\' fill=\'none\' stroke=\'%23b9c6d4\' stroke-width=\'1.8\'%3E%3Cpath d=\'M1 1.5l5 5 5-5\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;padding-left:12px;padding-right:25px;text-overflow:ellipsis}' +
     '.de-c input:focus,.de-c select:focus{outline:2px solid #9fd0ef;outline-offset:1px;border-color:transparent}.de-c select:disabled{opacity:.55}' +
     '.de-c.mal input,.de-c.mal select{border-color:#ff9d8c}.de-e{margin:6px 0 0;color:#ffb0a3;font-size:.84rem;line-height:1.4}.de-e:empty{display:none}' +
-    '.de-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:360px){.de-2{grid-template-columns:1fr;gap:0}}' +
+    '.de-2{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:10px}@media(max-width:350px){.de-2{grid-template-columns:1fr;gap:0}}' +
     '.de-b{width:100%;min-height:54px;margin-top:6px;border:0;border-radius:14px;background:#fff;color:#16212d;font:700 1rem "DM Sans",sans-serif;cursor:pointer}.de-b:disabled{opacity:.6}' +
     '.de-ok{padding:18px;border-radius:14px;background:rgba(111,190,137,.12);border:1px solid rgba(111,190,137,.45);color:#e8f5ec;font-size:.95rem;line-height:1.5}.de-ok b{display:block;font-size:1.05rem;color:#fff;margin-bottom:3px}' +
     '.de-o{color:#8fa2b6;font-weight:400}';

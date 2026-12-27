@@ -18,36 +18,11 @@ test('el checkout no le pasa el scroll a la página de atrás', () => {
   assert.match(m[0], /overscroll-behavior:contain/);
 });
 
-test('las listas de región y comuna se cierran al salir del campo, no al tocarlas', () => {
-  const ini = HTML.indexOf("['sh-region', 'sh-commune'].forEach(id => {");
-  assert.ok(ini > 0, 'falta el cierre al salir del campo');
-  const codigo = HTML.slice(ini, HTML.indexOf('});', HTML.indexOf('}, 150));', ini)) + 3);
-  const crear = () => {
-    const clases = new Set(['show']);
-    const list = { classList: { remove: c => clases.delete(c), contains: c => clases.has(c) } };
-    const input = { oyentes: {}, addEventListener(ev, fn) { this.oyentes[ev] = fn; }, parentNode: { querySelector: () => list } };
-    return { input, list };
-  };
-  const region = crear(), comuna = crear();
-  const timers = [];
-  const ctx = vm.createContext({
-    document: { activeElement: null, getElementById: id => ({ 'sh-region': region.input, 'sh-commune': comuna.input })[id] },
-    setTimeout: fn => timers.push(fn)
-  });
-  vm.runInContext(codigo, ctx);
-  // Sigue en el campo (p. ej. volvió a enfocarse): la lista se queda.
-  ctx.document.activeElement = region.input;
-  region.input.oyentes.blur(); timers.shift()();
-  assert.ok(region.list.classList.contains('show'));
-  // Salió del campo: se cierra.
-  ctx.document.activeElement = comuna.input;
-  region.input.oyentes.blur(); timers.shift()();
-  assert.ok(!region.list.classList.contains('show'));
-  assert.ok(comuna.list.classList.contains('show'), 'la otra lista no se toca');
-  // Tocar la lista no saca el foco del campo (si no, se cerraría antes de elegir).
-  assert.match(HTML, /listEl\.onmousedown = e => e\.preventDefault\(\);/);
+test('región y comuna son listas del teléfono: nada propio que quede flotando sobre el formulario', () => {
+  assert.match(HTML, /<select class="shipping-input" id="sh-region" autocomplete="address-level1"><option value="">Elige…<\/option><\/select>/);
+  assert.match(HTML, /<select class="shipping-input" id="sh-commune" autocomplete="address-level2" disabled><option value="">Elige…<\/option><\/select>/);
+  assert.ok(!/ac-list|ac-wrap|filterRegion|filterComuna/.test(HTML), 'el buscador escrito a mano ya no está');
 });
-
 test('en el celular, tocar el borde oscuro no cierra el checkout (en el PC sí)', () => {
   assert.match(HTML, /<div class="checkout-overlay" id="checkout-overlay" onclick="toqueFondoCheckout\(event\)">/);
   const i = HTML.indexOf('function toqueFondoCheckout(');

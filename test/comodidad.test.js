@@ -20,14 +20,25 @@ test('2: en el celular los campos llevan letra de 16px (el iPhone no agranda la 
 
 test('3: los campos del checkout le dicen al teléfono qué dato son', () => {
   for (const [id, ac] of [['co-nombre', 'name'], ['co-email', 'email'], ['co-fono', 'tel'], ['sh-address', 'street-address']]) {
-    assert.match(html, new RegExp('<input class="shipping-input(?: co-(?:largo|tel|mail))?" id="' + id + '"[^>]*autocomplete="' + ac + '"'), id + ' → ' + ac);
+    assert.match(html, new RegExp('<input class="shipping-input" id="' + id + '"[^>]*autocomplete="' + ac + '"'), id + ' → ' + ac);
   }
-  for (const id of ['co-nombre', 'co-rut', 'co-email', 'co-fono']) {
+  for (const id of ['co-nombre', 'co-email', 'co-fono', 'sh-address']) {
     assert.match(html, new RegExp('id="' + id + '"[^>]*enterkeyhint="next"'), id + ' muestra "Siguiente"');
   }
-  // Región y comuna siguen con su lista propia: Enter elige de las sugerencias.
-  assert.match(html, /id="sh-region" autocomplete="off"/);
-  assert.match(script, /var ORDEN = \['co-nombre', 'co-fono', 'co-email', 'co-rut', 'sh-region'\];\s*ORDEN\.slice\(0, -1\)/);
+  // «Siguiente» pasa al que sigue y se ve; el último es el RUT.
+  assert.match(html, /id="co-rut"[^>]*enterkeyhint="done"/);
+  const src = script.slice(script.indexOf("  var SIGUE = {"), script.indexOf("  // Mejora 4: lo escrito en el checkout"));
+  const sigue = (desde, visibles) => {
+    const nodos = {}, foco = [];
+    for (const id of ['co-nombre', 'co-fono', 'co-email', 'sh-region', 'sh-address', 'co-rut']) nodos[id] = { offsetParent: visibles.includes(id) ? {} : null, addEventListener(e, f) { this.tecla = f; }, focus() { foco.push(id); }, blur() { foco.push('cierra el teclado'); } };
+    require('vm').runInNewContext(src, { document: { getElementById: id => nodos[id] || null }, Object });
+    nodos[desde].tecla({ key: 'Enter', preventDefault() {} });
+    return foco.join();
+  };
+  const todos = ['co-nombre', 'co-fono', 'co-email', 'sh-region', 'sh-address', 'co-rut'];
+  assert.deepStrictEqual(['co-nombre', 'co-fono', 'co-email', 'sh-address'].map(x => sigue(x, todos)), ['co-fono', 'co-email', 'sh-region', 'co-rut']);
+  assert.deepStrictEqual([sigue('co-nombre', ['co-nombre', 'co-fono']), sigue('co-fono', ['co-nombre', 'co-fono'])], ['co-fono', 'cierra el teclado']);
+  assert.deepStrictEqual([sigue('co-nombre', ['co-nombre', 'co-email']), sigue('co-email', ['co-nombre', 'co-email'])], ['co-email', 'cierra el teclado'], 'en la del correo salta el teléfono, que no se ve');
 });
 
 test('4: el checkout recuerda lo escrito, solo en el navegador y por 7 días', () => {
@@ -40,7 +51,8 @@ test('4: el checkout recuerda lo escrito, solo en el navegador y por 7 días', (
     const tramo = script.slice(t, m.index);
     assert.ok(t >= 0 && (tramo.match(/\{/g) || []).length > (tramo.match(/\}/g) || []).length, 'localStorage.' + m[1] + ' va dentro de try');
   }
-  assert.match(script, /if \(e && !e\.value && typeof b\.d\[id\] === 'string'\) e\.value = b\.d\[id\];/, 'solo rellena campos vacíos');
+  assert.match(script, /CAMPOS\.forEach\(function \(id\) \{\s+ponerCampo\(id, b\.d\[id\]\);/);
+  assert.match(html, /if \(!e \|\| e\.value \|\| typeof valor !== 'string' \|\| !valor\.trim\(\)\) return false;/, 'solo rellena campos vacíos');
   const abrir = html.slice(html.indexOf('function abrirCheckout('), html.indexOf('function cerrarCheckout('));
   assert.ok(abrir.indexOf('deusReponerBorrador()') > 0 && abrir.indexOf('deusReponerBorrador()') < abrir.indexOf("overlay.classList.add('show')"), 'se repone antes de mostrar el checkout');
   assert.match(leer('success.html'), /if \(ref\) \{ try \{[^}]*localStorage\.removeItem\('deus-checkout-borrador'\)/, 'se borra al pagar con éxito');

@@ -1759,7 +1759,7 @@ body.sb-on .wa-float{bottom:82px;}
   .gal-slider{height:auto;min-height:0;aspect-ratio:1200/1306;max-height:none;}
   .detail{grid-template-columns:minmax(0,1fr);}
 }
-.shipping-section{margin:24px 0;border:1px solid var(--border);padding:20px;}.shipping-title{font-size:.6rem;letter-spacing:4px;text-transform:uppercase;color:#a6a8ae;margin-bottom:16px;}.shipping-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}.shipping-input{background:#151f2b;border:1px solid var(--border);color:var(--white);padding:10px 14px;font-family:"DM Sans",sans-serif;font-size:.78rem;width:100%;}.shipping-input:focus{outline:none;border-color:#464d5d;}.btn-calcular{background:transparent;border:1px solid var(--border);color:var(--silver);padding:10px 20px;font-size:.6rem;letter-spacing:3px;text-transform:uppercase;cursor:pointer;font-family:"DM Sans",sans-serif;transition:all .2s;width:100%;grid-column:1/-1;}.btn-calcular:hover{border-color:#e7e8e9;color:#e7e8e9;}.carrier-list{display:flex;flex-direction:column;gap:8px;margin-top:14px;}.carrier-option{display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--border);cursor:pointer;transition:border-color .2s;}.carrier-option:hover,.carrier-option.selected{border-color:#e7e8e9;}.carrier-name{font-weight:600;font-size:.78rem;flex:1;}.carrier-time{font-size:.65rem;color:#535c6f;margin-top:2px;}.carrier-price{font-family:"Bebas Neue",sans-serif;font-size:1.2rem;color:#e7e8e9;}.total-row{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);}.total-nota{font-size:.62rem;letter-spacing:1px;color:#81c798;text-align:right;margin-top:4px;}.total-label{font-size:.6rem;letter-spacing:3px;text-transform:uppercase;color:#a6a8ae;}.total-price{font-family:"Bebas Neue",sans-serif;font-size:2rem;}.shipping-msg{font-size:.65rem;color:#535c6f;letter-spacing:1px;margin-top:10px;text-align:center;}.shipping-error{color:#c0392b;font-size:.65rem;letter-spacing:1px;margin-top:10px;}.ac-wrap{position:relative;}.ac-list{position:absolute;top:100%;left:0;right:0;background:#151f2b;border:1px solid #464d5d;border-top:none;max-height:200px;overflow-y:auto;z-index:60;display:none;}.ac-list.show{display:block;}.ac-item{padding:9px 14px;font-size:.78rem;color:var(--white);cursor:pointer;border-bottom:1px solid #192533;}.ac-item:last-child{border-bottom:none;}.ac-item:hover{background:#1a2736;}
+.shipping-section{margin:24px 0;border:1px solid var(--border);padding:20px;}.shipping-title{font-size:.6rem;letter-spacing:4px;text-transform:uppercase;color:#a6a8ae;margin-bottom:16px;}.shipping-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}.shipping-input{background:#151f2b;border:1px solid var(--border);color:var(--white);padding:10px 14px;font-family:"DM Sans",sans-serif;font-size:.78rem;width:100%;}.shipping-input:focus{outline:none;border-color:#464d5d;}.btn-calcular{background:transparent;border:1px solid var(--border);color:var(--silver);padding:10px 20px;font-size:.6rem;letter-spacing:3px;text-transform:uppercase;cursor:pointer;font-family:"DM Sans",sans-serif;transition:all .2s;width:100%;grid-column:1/-1;}.btn-calcular:hover{border-color:#e7e8e9;color:#e7e8e9;}.carrier-list{display:flex;flex-direction:column;gap:8px;margin-top:14px;}.carrier-option{display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--border);cursor:pointer;transition:border-color .2s;}.carrier-option:hover,.carrier-option.selected{border-color:#e7e8e9;}.carrier-name{font-weight:600;font-size:.78rem;flex:1;}.carrier-time{font-size:.65rem;color:#535c6f;margin-top:2px;}.carrier-price{font-family:"Bebas Neue",sans-serif;font-size:1.2rem;color:#e7e8e9;}.total-row{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);}.total-nota{font-size:.62rem;letter-spacing:1px;color:#81c798;text-align:right;margin-top:4px;}.total-label{font-size:.6rem;letter-spacing:3px;text-transform:uppercase;color:#a6a8ae;}.total-price{font-family:"Bebas Neue",sans-serif;font-size:2rem;}.shipping-msg{font-size:.65rem;color:#535c6f;letter-spacing:1px;margin-top:10px;text-align:center;}.shipping-error{color:#c0392b;font-size:.65rem;letter-spacing:1px;margin-top:10px;}
 /* Aviso de envío gratis dentro del checkout: se ve desde que se abre, sin
    que el cliente tenga que apretar "Calcular envío". */
 .envio-free{display:flex;align-items:center;gap:12px;margin-top:14px;padding:13px 16px;border:1px solid rgba(111,190,137,.45);background:rgba(111,190,137,.1);border-radius:8px;}
@@ -1801,8 +1801,22 @@ body.sb-on .wa-float{bottom:82px;}
 /* Alineación fina: hay hex escritos a mano (inputs, el punto del color, el
    rescate verde; los botones de pago tienen sus propios colores). Se re-tintan aquí para que no queden más
    oscuros que la pizarra. */
-.checkout-modal .shipping-input,
-.checkout-modal .ac-list{background:#1c2838;border-color:#2b3b4f;}
+.checkout-modal .shipping-input{background:#1c2838;border-color:#2b3b4f;}
+/* Con todos los datos: el formulario de después de pagar (datos.js), con el nombre de cada casilla arriba. */
+#co-paso2{scroll-margin-top:16px;}
+.co-c{grid-column:1/-1;min-width:0;}
+.co-c.co-medio{grid-column:auto;}
+.co-c label{display:block;margin:0 0 6px;font-size:.82rem;line-height:1.35;color:#b9c6d4;}
+.co-c label span{color:#8fa2b6;}
+.co-c .shipping-input{width:100%;}
+.co-c .email-sug{margin-top:6px;}
+/* La región un poco más ancha: «Metropolitana» tiene que caber entera. En los más angostos, una bajo la otra. */
+#checkout-overlay:not(.corto) .shipping-form{gap:12px 10px;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);}
+@media(max-width:374px){#checkout-overlay .co-c.co-medio{grid-column:1/-1;}}
+#checkout-overlay:not(.corto) .co-c .shipping-input{min-height:48px;padding:11px 14px;border-radius:12px;border-color:#3a4f66;background-color:#16212d;color:#f3f8fc;font-size:16px;}
+#checkout-overlay:not(.corto) .co-c .shipping-input:focus{outline:2px solid #9fd0ef;outline-offset:1px;border-color:transparent;}
+.co-c select.shipping-input{-webkit-appearance:none;appearance:none;padding-left:12px!important;padding-right:25px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23b9c6d4' stroke-width='1.8'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;text-overflow:ellipsis;cursor:pointer;}
+.co-c select.shipping-input:disabled{opacity:.55;cursor:default;}
 /* Para pagar basta cómo contactarlo (avisoContacto): si falta, se marca el campo y el aviso va encima. */
 .checkout-modal .shipping-input.falta{border-color:#ff9d8c;box-shadow:0 0 0 1px #ff9d8c;}
 .co-falta{grid-column:1/-1;padding:10px 12px;border-radius:10px;background:rgba(255,157,140,.1);border:1px solid rgba(255,157,140,.4);color:#ffc9bf;font-size:.84rem;line-height:1.4;}
@@ -5151,35 +5165,54 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
                  pide el checkout corto («mejor el nombre y el número»). Lo que falte se pide después de
                  pagar (success.html). -->
             <!-- En dos pasos (pedido del dueño: «que quede mejor redactado y planteado lo de los datos»): con
-                 los del 1 ya se paga; la dirección, ahora o al terminar. Se dice para qué es cada dato: pedir
-                 el teléfono sin explicarlo hace abandonar a 14% (Baymard). La versión b pide nombre y
-                 teléfono y la c nombre y correo (.con-correo); en las dos, el 2 es solo una línea. -->
+                 los del 1 ya se paga; la dirección, ahora o al terminar. Con todos los datos (versión a), cada
+                 casilla lleva su nombre arriba y dice para qué es, y la región y la comuna se eligen de una
+                 lista: el mismo formulario de después de pagar (datos.js), que el dueño eligió para esta
+                 (27-dic-2026: «en el de todos los datos podríamos poner un sistema así»). La b pide nombre y
+                 teléfono y la c nombre y correo (.con-correo), sin nombres arriba para que todo quepa en una
+                 pantalla; en las dos, el 2 es solo una línea. Pedir el teléfono sin decir para qué hace
+                 abandonar a 14% (Baymard). -->
             <div class="co-paso" id="co-paso1">
               <span class="co-num" aria-hidden="true">1</span>
-              <div class="co-paso-t"><b>Tus datos</b><small class="co-tel">El teléfono es para coordinar tu envío</small><small class="co-si-correo">Al correo te llega tu N° de seguimiento</small></div>
+              <div class="co-paso-t"><b>Tus datos</b><small class="co-largo">Con esto ya puedes pagar</small><small class="co-corto co-tel">El teléfono es para coordinar tu envío</small><small class="co-si-correo">Al correo te llega tu N° de seguimiento</small></div>
             </div>
             <div class="shipping-form">
-              <input class="shipping-input" id="co-nombre" autocomplete="name" autocapitalize="words" enterkeyhint="next" aria-label="Nombre y apellido de quien recibe" placeholder="Nombre y apellido" style="grid-column:1/-1" oninput="window.deusEvento && window.deusEvento('co:2datos')" />
-              <input class="shipping-input co-tel" id="co-fono" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" aria-label="Teléfono de contacto" placeholder="Teléfono (ej: +56 9 1234 5678)" style="grid-column:1/-1" oninput="window.deusEvento && window.deusEvento('co:2datos')" />
-              <input class="shipping-input co-mail" id="co-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="Correo electrónico" placeholder="Correo electrónico" style="grid-column:1/-1" oninput="revisarEmail();window.deusEvento && event.isTrusted && window.deusEvento('co:2datos')" onblur="revisarEmail()" />
-              <div class="email-sug co-mail" id="email-sug" style="display:none;grid-column:1/-1"></div>
-              <input class="shipping-input co-largo" id="co-rut" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" aria-label="RUT (opcional)" placeholder="RUT (opcional)" style="grid-column:1/-1" />
+              <div class="co-c">
+                <label class="co-largo" for="co-nombre">Nombre y apellido de quien recibe</label>
+                <input class="shipping-input" id="co-nombre" autocomplete="name" autocapitalize="words" enterkeyhint="next" aria-label="Nombre y apellido de quien recibe" placeholder="Nombre y apellido" oninput="window.deusEvento && window.deusEvento('co:2datos')" />
+              </div>
+              <div class="co-c co-tel">
+                <label class="co-largo" for="co-fono">Teléfono, para coordinar la entrega</label>
+                <input class="shipping-input" id="co-fono" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" aria-label="Teléfono, para coordinar la entrega" placeholder="Teléfono (ej: +56 9 1234 5678)" oninput="window.deusEvento && window.deusEvento('co:2datos')" />
+              </div>
+              <div class="co-c co-mail">
+                <label class="co-largo" for="co-email">Correo, para mandarte tu N° de seguimiento</label>
+                <input class="shipping-input" id="co-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="Correo, para mandarte tu N° de seguimiento" placeholder="Correo electrónico" oninput="revisarEmail();window.deusEvento && event.isTrusted && window.deusEvento('co:2datos')" onblur="revisarEmail()" />
+                <div class="email-sug" id="email-sug" style="display:none"></div>
+              </div>
             </div>
             <div class="co-paso" id="co-paso2">
               <span class="co-num" aria-hidden="true">2</span>
-              <div class="co-paso-t"><b>Dirección de envío</b><small class="co-largo">Complétala ahora o después de pagar</small><small class="co-corto">Al terminar de pagar</small></div>
+              <div class="co-paso-t"><b class="co-largo">¿Dónde recibes tu pedido?</b><small class="co-largo">Puedes ponerlo ahora o después de pagar</small><b class="co-corto">Dirección de envío</b><small class="co-corto">Al terminar de pagar</small></div>
               <button type="button" class="co-ahora co-corto" onclick="verTodosLosDatos()">Ponerla ahora</button>
             </div>
             <div class="shipping-form co-largo">
-              <div class="ac-wrap">
-                <input class="shipping-input" id="sh-region" autocomplete="off" aria-label="Región de envío" placeholder="Región" oninput="filterRegion()" />
-                <div class="ac-list" id="region-list"></div>
+              <div class="co-c co-medio">
+                <label for="sh-region">Región</label>
+                <select class="shipping-input" id="sh-region" autocomplete="address-level1"><option value="">Elige…</option></select>
               </div>
-              <div class="ac-wrap">
-                <input class="shipping-input" id="sh-commune" autocomplete="off" aria-label="Comuna de envío" placeholder="Comuna" oninput="filterComuna()" />
-                <div class="ac-list" id="comuna-list"></div>
+              <div class="co-c co-medio">
+                <label for="sh-commune">Comuna</label>
+                <select class="shipping-input" id="sh-commune" autocomplete="address-level2" disabled><option value="">Elige…</option></select>
               </div>
-              <input class="shipping-input" id="sh-address" autocomplete="street-address" enterkeyhint="done" aria-label="Dirección de envío" placeholder="Calle, número, depto" style="grid-column:1/-1" />
+              <div class="co-c">
+                <label for="sh-address">Calle, número y depto</label>
+                <input class="shipping-input" id="sh-address" autocomplete="street-address" enterkeyhint="next" placeholder="Ej: Los Aromos 1234, depto 56" />
+              </div>
+              <div class="co-c">
+                <label for="co-rut">RUT de quien recibe <span>(opcional)</span></label>
+                <input class="shipping-input" id="co-rut" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" />
+              </div>
               <!-- Sin botón de calcular: el envío es gratis, así que pedirle al
                    cliente que "calcule" solo sembraba la duda de si se cobra.
                    Se cotiza solo (al elegir comuna, al salir de dirección) y
@@ -5352,72 +5385,38 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         // Normaliza texto: minúsculas y sin tildes
         const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-        // ¿Alguna palabra del texto empieza con lo escrito?
-        function matches(option, typed) {
-          const t = norm(typed);
-          const o = norm(option);
-          if (o.startsWith(t)) return true;
-          return o.split(/[\s]+/).some(word => word.startsWith(t));
+        // ── Región y comuna, para elegir de una lista ──
+        function ponerOpciones(sel, lista) {
+          sel.length = 1; // queda «Elige…»
+          lista.forEach(x => sel.add(new Option(x, x)));
         }
-
-        // Render genérico de la lista de sugerencias
-        function renderList(listEl, items, onPick) {
-          listEl.innerHTML = '';
-          if (!items.length) { listEl.classList.remove('show'); return; }
-          items.forEach(it => {
-            const div = document.createElement('div');
-            div.className = 'ac-item';
-            div.textContent = it;
-            div.addEventListener('mousedown', e => { e.preventDefault(); onPick(it); });
-            listEl.appendChild(div);
-          });
-          // Tocar la lista (o su barra en el PC) no saca el foco del campo: si
-          // no, el cierre al salir del campo (abajo) la cerraría antes de usarla.
-          listEl.onmousedown = e => e.preventDefault();
-          listEl.classList.add('show');
+        // Las comunas de la región elegida. Al cambiar de región se parte de nuevo.
+        function pintarComunas() {
+          const region = document.getElementById('sh-region').value, comuna = document.getElementById('sh-commune');
+          ponerOpciones(comuna, CHILE[region] || []);
+          comuna.value = '';
+          comuna.disabled = !region;
         }
-
-        // ── Región ──
-        function filterRegion() {
-          const input = document.getElementById('sh-region');
-          const list = document.getElementById('region-list');
-          const typed = input.value.trim();
-          if (!typed) { list.classList.remove('show'); return; }
-          const items = Object.keys(CHILE).filter(r => matches(r, typed));
-          renderList(list, items, val => {
-            input.value = val;
-            list.classList.remove('show');
-            // limpiar comuna al cambiar de región
-            document.getElementById('sh-commune').value = '';
-          });
+        // Pone un dato que ya se sabía (el borrador, o lo que escribió en Instagram) si la casilla está vacía. En una
+        // lista busca la opción sin fijarse en tildes ni mayúsculas; si no está, queda para elegir.
+        function ponerCampo(id, valor) {
+          const e = document.getElementById(id);
+          if (!e || e.value || typeof valor !== 'string' || !valor.trim()) return false;
+          if (e.tagName !== 'SELECT') { e.value = valor; return true; }
+          const o = Array.from(e.options).find(x => x.value && norm(x.value) === norm(valor.trim()));
+          if (!o) return false;
+          e.value = o.value;
+          if (id === 'sh-region') pintarComunas();
+          return true;
         }
-
-        // ── Comuna (filtra según la región elegida) ──
-        function filterComuna() {
-          const input = document.getElementById('sh-commune');
-          const list = document.getElementById('comuna-list');
-          const region = document.getElementById('sh-region').value.trim();
-          const typed = input.value.trim();
-          if (!typed) { list.classList.remove('show'); return; }
-
-          const key = Object.keys(CHILE).find(r => norm(r) === norm(region))
-            || Object.keys(CHILE).find(r => norm(r).includes(norm(region)) && region.length > 2);
-          // Si no hay región válida, busca en todas las comunas del país
-          const pool = key ? CHILE[key] : Object.values(CHILE).flat();
-          const items = pool.filter(c => matches(c, typed));
-          renderList(list, items, val => {
-            input.value = val;
-            list.classList.remove('show');
-            // Auto-calcular envío al elegir comuna: evita un clic extra y que el
-            // cliente vea el total recién al apretar "Calcular envío" (ya con
-            // región elegida, es el único dato que faltaba para cotizar).
-            if (document.getElementById('sh-region').value.trim()) calcularEnvio();
-          });
-        }
+        ponerOpciones(document.getElementById('sh-region'), Object.keys(CHILE));
+        document.getElementById('sh-region').addEventListener('change', pintarComunas);
+        // Al elegir la comuna se cotiza solo: con la región ya elegida, es lo único que faltaba.
+        document.getElementById('sh-commune').addEventListener('change', () => { if (document.getElementById('sh-commune').value) calcularEnvio(); });
 
         // Respaldo: si el cliente escribe la dirección después de elegir comuna
-        // y aún no se calculó el envío (p. ej. tipeó la comuna exacta sin usar
-        // el listado), lo calculamos igual al salir del campo dirección.
+        // y aún no se calculó el envío, lo calculamos igual al salir del campo
+        // dirección.
         document.getElementById('sh-address').addEventListener('blur', () => {
           const region = document.getElementById('sh-region').value.trim();
           const commune = document.getElementById('sh-commune').value.trim();
@@ -5428,25 +5427,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           // recotiza cuando la calle cambió respecto a la que quedó guardada.
           const guardada = (selectedShipping?.address?.address || '').trim();
           if (!selectedShipping || guardada !== calle) calcularEnvio();
-        });
-
-        // Cerrar las listas al hacer clic fuera
-        document.addEventListener('click', e => {
-          if (!e.target.closest('.ac-wrap')) {
-            document.querySelectorAll('.ac-list').forEach(l => l.classList.remove('show'));
-          }
-        });
-        // Y al salir del campo («Listo» o «Siguiente» del teclado, u otro
-        // campo): antes la lista de región o comuna quedaba abierta flotando
-        // sobre el formulario y, si el dedo caía encima al bajar, se movía la
-        // lista y no el checkout, que se sentía pegado.
-        ['sh-region', 'sh-commune'].forEach(id => {
-          const input = document.getElementById(id);
-          const list = input && input.parentNode.querySelector('.ac-list');
-          if (!list) return;
-          input.addEventListener('blur', () => setTimeout(() => {
-            if (document.activeElement !== input) list.classList.remove('show');
-          }, 150));
         });
 
         const REGION_CODES = {
@@ -7166,7 +7146,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             nota = document.createElement('div');
             nota.id = 'co-falta'; nota.className = 'co-falta'; nota.setAttribute('role', 'alert');
           }
-          campo.before(nota);
+          (campo.closest('.co-c') || campo).before(nota);
           nota.textContent = campo.id === 'co-email'
             ? (puso ? 'Revisa tu correo: ¿está bien escrita la terminación (.com)?' : 'Escribe tu correo para poder pagar.')
             : (puso ? 'Revisa tu teléfono: tiene que tener al menos 8 números.' : 'Escribe tu teléfono para poder pagar.');
@@ -7189,6 +7169,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           ov.classList.toggle('con-correo', !!(si && conCorreo));
           ov.classList.toggle('con-codigo', false);
           ['co-fono', 'co-email'].forEach(id => document.getElementById(id).setAttribute('enterkeyhint', si ? 'done' : 'next'));
+          // Dentro de la casilla: en los cortos dice qué va; con el nombre arriba, solo un ejemplo.
+          const dentro = { 'co-nombre': ['Nombre y apellido', ''], 'co-fono': ['Teléfono (ej: +56 9 1234 5678)', '+56 9 1234 5678'], 'co-email': ['Correo electrónico', ''] };
+          Object.keys(dentro).forEach(id => document.getElementById(id).setAttribute('placeholder', dentro[id][si ? 0 : 1]));
         }
         // Quien ya puso su dirección la ve siempre: nada de lo que escribió se le esconde.
         function yaPusoDireccion() {
@@ -7207,9 +7190,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         }
         function verTodosLosDatos() {
           formularioCorto(false);
-          const n = document.getElementById('sh-region');
-          try { n.focus({ preventScroll: true }); } catch (e) {}
-          n.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          // Sin enfocar la región: en el iPhone abriría su lista encima de todo.
+          document.getElementById('co-paso2').scrollIntoView({ block: 'start', behavior: 'smooth' });
         }
 
         // Revisa que haya cómo contactarlo antes de pagar.
@@ -7619,12 +7601,14 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           const dir = d.shippingAddress || {};
           const campos = { 'co-nombre': d.customerName, 'co-rut': d.customerRut, 'co-email': d.customerEmail, 'co-fono': d.customerPhone, 'sh-region': dir.region, 'sh-commune': dir.commune, 'sh-address': dir.address };
           Object.keys(campos).forEach(k => {
-            const el = document.getElementById(k);
-            if (el && !el.value && typeof campos[k] === 'string' && campos[k]) {
-              el.value = campos[k];
-              try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+            if (k !== 'sh-region' && k !== 'sh-commune' && ponerCampo(k, campos[k])) {
+              try { document.getElementById(k).dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
             }
           });
+          // La región trae sus comunas: van en orden y el aviso de cambio, una vez al final (cotiza el envío).
+          if (ponerCampo('sh-region', campos['sh-region']) && ponerCampo('sh-commune', campos['sh-commune'])) {
+            try { document.getElementById('sh-commune').dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+          }
           verLoYaEscrito();
           if (d.codigoPremio && !premioRuleta && typeof aplicarCodigoRuleta === 'function') {
             aplicarCodigoRuleta(d.codigoPremio, { color: d.colorPremio || undefined, silencioso: true });
@@ -10469,16 +10453,19 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   };
 
   // Mejora 3: "Siguiente" en el teclado del celular salta al campo que sigue.
-  // No en región ni comuna: ahí Enter elige de la lista de sugerencias.
-  var ORDEN = ['co-nombre', 'co-fono', 'co-email', 'co-rut', 'sh-region'];
-  ORDEN.slice(0, -1).forEach(function (id, i) {
+  // Región y comuna son listas: ahí Enter las abre. De la calle se pasa al RUT, que es el último.
+  var SIGUE = { 'co-nombre': 'co-fono', 'co-fono': 'co-email', 'co-email': 'sh-region', 'sh-address': 'co-rut' };
+  Object.keys(SIGUE).forEach(function (id) {
     var e = document.getElementById(id);
     if (!e) return;
     e.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Enter' || ev.isComposing) return;
-      var sig = document.getElementById(ORDEN[i + 1]);
-      // En el formulario corto no hay más campos: se cierra el teclado y quedan a la vista los botones de pago.
-      if (sig) { ev.preventDefault(); if (sig.offsetParent) sig.focus(); else e.blur(); }
+      // El que sigue y se ve: en los cortos hay casillas escondidas. Si no queda ninguna, se cierra el teclado
+      // y aparecen los botones de pago.
+      var sig = null, k = SIGUE[id];
+      while (k && !sig) { var n = document.getElementById(k); if (n && n.offsetParent) sig = n; else k = SIGUE[k]; }
+      ev.preventDefault();
+      if (sig) sig.focus(); else e.blur();
     });
   });
 
@@ -10511,8 +10498,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
       return;
     }
     CAMPOS.forEach(function (id) {
-      var e = document.getElementById(id);
-      if (e && !e.value && typeof b.d[id] === 'string') e.value = b.d[id];
+      ponerCampo(id, b.d[id]); // la región va antes que la comuna: trae su lista
     });
   };
   CAMPOS.forEach(function (id) {
