@@ -10673,9 +10673,10 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //  - triple (ts3): desde el 1-ene-2027 a las 00:00 de Chile, el premio del sorteo es 3 para clientes. b = se lo dice
 //    bajo la compra, al ganar en la ruleta y arriba en el checkout; a = no se lo dice (el premio vale igual para
 //    todos). Entra al llegar a cualquiera de esos tres lugares.
-//  - unmedio (tn1): abrió la compra de la banda. b = se ve solo el medio de pago que va primero (el de la prueba
-//    «medios»: Mercado Pago en Instagram, Webpay en Safari o Chrome) y el otro en un link chico abajo; si el pago se
-//    cae y vuelve, o toca el link, ve los dos. a = los dos (como estaba). El paso es apretar pagar.
+//  - unmedio (tn1): abrió la compra de la banda en el navegador de Instagram, Facebook o TikTok. b = se ve solo el
+//    medio de pago que va primero (el de la prueba «medios») y el otro en un link chico abajo; si el pago se cae y
+//    vuelve, o toca el link, ve los dos. a = los dos (como estaba). El paso es apretar pagar. En Safari o Chrome se
+//    ven siempre los dos (el dueño, 28-dic-2026: «en Safari o Chrome que se muestren los dos»).
 // Se cuenta una vez por persona: <p>-<v> al entrar, <p>-<v>-giro al dar el paso siguiente y
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
 // llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
@@ -10837,7 +10838,9 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
         var v = conDatos ? 'a' : version('formulario') || 'a';
         if (!conDatos) entrar('formulario');
         PINTAR.medios(version('medios') || (typeof EN_APP !== 'undefined' && EN_APP ? 'b' : 'a')); entrar('medios');
-        PINTAR.unmedio(version('unmedio')); entrar('unmedio');
+        // Un solo medio, solo en el navegador de Instagram, Facebook o TikTok: en Safari o Chrome, los dos.
+        var enApp = typeof EN_APP !== 'undefined' && EN_APP;
+        PINTAR.unmedio(ver || enApp ? version('unmedio') : null); if (enApp) entrar('unmedio');
         ['orden', 'usuarios', 'vuelve'].forEach(paso);
         if (ver || ganador('cierre') || leer().en.cierre) PINTAR.cierre(version('cierre'));
         if (!ver) marcar();

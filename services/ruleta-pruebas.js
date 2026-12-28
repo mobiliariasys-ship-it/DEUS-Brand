@@ -242,13 +242,15 @@ const PRUEBAS = {
   // Mercado Pago en Instagram, Webpay en Safari o Chrome. Del 6 al 27-dic, en Instagram con Webpay se perdieron 30 de 88
   // personas y con Mercado Pago 7 de 45; en Safari o Chrome, con Webpay 8 de 54. Mercado Pago deja pagar con tarjeta sin
   // tener cuenta. El otro queda en un link chico abajo y vuelve a verse si el pago se cae. Lo que se mide es si obligar
-  // a uno vende más o hace perder a quien quería el otro.
+  // a uno vende más o hace perder a quien quería el otro. Desde el 28-dic-2026 es solo en el navegador de Instagram,
+  // Facebook o TikTok (el dueño: «en Safari o Chrome que se muestren los dos»); los ~12 que entraron antes desde Safari
+  // o Chrome siguen contando.
   unmedio: {
     familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
     nombre: 'Un solo medio de pago a la vista',
-    prefijo: 'tn1', mide: 'ventas por cada 100 que abren el checkout', quienes: 'personas que abrieron el checkout',
+    prefijo: 'tn1', mide: 'ventas por cada 100 que abren el checkout', quienes: 'personas que abrieron el checkout en el navegador de Instagram, Facebook o TikTok',
     arranque: 60, decidir: 200, ventasMin: 120,
-    versiones: { a: 'Los dos medios de pago (como estaba)', b: 'Solo el que va primero; el otro, en un link chico abajo' },
+    versiones: { a: 'Los dos medios de pago (como estaba)', b: 'Solo el que va primero; el otro, en un link chico abajo (en Safari o Chrome se ven los dos)' },
     cortos: { a: 'A (los dos)', b: 'B (uno solo)' },
     checkout: { parte: 'Si conviene mostrar un solo medio de pago', a: 'con los dos medios de pago a la vista', b: 'con un solo medio de pago y el otro en un link chico' },
   },

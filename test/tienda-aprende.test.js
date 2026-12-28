@@ -130,11 +130,11 @@ test('cada persona entra una vez a cada prueba, cuando llega a lo que cambia, y 
   p.todaviaNo(); assert.deepStrictEqual(p.enviados, [], 'todavía no baja hasta ahí');
   p.baja(); assert.deepStrictEqual(p.enviados, ['accion:to1-b', 'accion:tu1-b']);
   p.checkout(true); p.checkout(true);
-  assert.deepStrictEqual(p.enviados.slice(2), ['accion:tf1-a', 'accion:tm1-a', 'accion:tn1-a', 'accion:to1-b-giro', 'accion:tu1-b-giro'], 'abrir el checkout cuenta una vez');
-  assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tm1-a', 'tn1-a', 'to1-b', 'tu1-b']);
+  assert.deepStrictEqual(p.enviados.slice(2), ['accion:tf1-a', 'accion:tm1-a', 'accion:to1-b-giro', 'accion:tu1-b-giro'], 'abrir el checkout cuenta una vez (en Safari o Chrome no entra a la de un solo medio)');
+  assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tm1-a', 'to1-b', 'tu1-b']);
   // Otra visita, con otro reparto: ve las mismas, no vuelve a entrar y su compra sigue contando.
   const q = pagina({ conf: reparto({}), ls: p.ls });
-  assert.deepStrictEqual([q.orden(), q.movido, q.marcas()], [['cero', 'bat'], ['usuarios sobre las cifras'], ['tf1-a', 'tm1-a', 'tn1-a', 'to1-b', 'tu1-b']]);
+  assert.deepStrictEqual([q.orden(), q.movido, q.marcas()], [['cero', 'bat'], ['usuarios sobre las cifras'], ['tf1-a', 'tm1-a', 'to1-b', 'tu1-b']]);
   q.baja(); assert.deepStrictEqual(q.enviados, []);
 });
 
@@ -142,7 +142,7 @@ test('una compra de solo correas no cuenta como venta de banda (pedido del dueñ
   const p = pagina({ conf: reparto({ orden: 'b' }) });
   p.baja(); assert.deepStrictEqual(p.marcas(), ['to1-b', 'tu1-a']);
   p.checkout(false); assert.deepStrictEqual(p.marcas(), [], 'con el checkout de correas, su compra no suma');
-  p.checkout(true); assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tm1-a', 'tn1-a', 'to1-b', 'tu1-a'], 'si al final compra la banda, sí');
+  p.checkout(true); assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tm1-a', 'to1-b', 'tu1-a'], 'si al final compra la banda, sí');
 });
 
 test('el formulario corto: entra quien abre el checkout sin haber puesto sus datos', () => {
@@ -441,7 +441,7 @@ test('la garantía sobre los botones: entra quien empieza a escribir, y recién 
   p.escribe('co-email', true); assert.deepStrictEqual([p.garantia(), tp1(p)], [false, []], 'el correo que deja puesto la ruleta no cuenta');
   p.escribe('rlc-in'); assert.deepStrictEqual(tp1(p), [], 'el código tampoco es un dato');
   p.escribe('co-fono'); p.escribe('co-nombre');
-  assert.deepStrictEqual([p.garantia(), tp1(p), p.marcas()], [true, ['accion:tp1-b'], ['tf1-a', 'tm1-a', 'tn1-a', 'tp1-b']]);
+  assert.deepStrictEqual([p.garantia(), tp1(p), p.marcas()], [true, ['accion:tp1-b'], ['tf1-a', 'tm1-a', 'tp1-b']]);
   p.paga(); p.paga(); assert.deepStrictEqual(tp1(p).slice(1), ['accion:tp1-b-giro']);
   // Si vuelve otro día, la ve desde que abre el checkout; en la versión de antes, nunca.
   const q = pagina({ conf: reparto({}), ls: p.ls }); q.checkout(true); assert.strictEqual(q.garantia(), true);
@@ -546,7 +546,7 @@ test('el checkout tiene su propia tarjeta en Hoy, con el mejor arriba', () => {
 });
 
 test('un solo medio de pago: el que va primero a la vista y el otro en un link; si lo pide o el pago se cae, los dos', () => {
-  const p = pagina({ conf: reparto({ unmedio: 'b', medios: 'b' }) });
+  const p = pagina({ conf: reparto({ unmedio: 'b', medios: 'b' }), app: true });
   p.checkout(true);
   assert.deepStrictEqual([p.uno(), p.primero(), p.otro().hidden, p.otro().textContent], [true, 'mp-btn', false, '¿Prefieres pagar con Webpay?']);
   assert.ok(p.enviados.includes('accion:tn1-b') && p.marcas().includes('tn1-b'));
@@ -554,12 +554,18 @@ test('un solo medio de pago: el que va primero a la vista y el otro en un link; 
   p.otro().toca();
   assert.deepStrictEqual([p.uno(), p.otro().hidden, p.ss['deus-pago-ambos'], p.enviados.includes('accion:pago-otro')], [false, true, '1', true]);
   p.checkout(true); assert.strictEqual(p.uno(), false, 'el resto de la visita ve los dos');
+  // En Safari o Chrome se ven los dos y no entra a la prueba (el dueño, 28-dic-2026: «en Safari o Chrome que se
+  // muestren los dos»); para mirarla, sí.
+  const safari = pagina({ conf: reparto({ unmedio: 'b' }) }); safari.checkout(true);
+  assert.deepStrictEqual([safari.uno(), safari.otro(), safari.enviados.some(e => /tn1/.test(e)), safari.marcas().some(m => /tn1/.test(m))], [false, null, false, false]);
+  safari.paga(); assert.ok(!safari.enviados.some(e => /tn1/.test(e)));
+  const mira = pagina({ url: '?tienda=unmedio:b' }); mira.checkout(true); assert.strictEqual(mira.uno(), true);
   // Con Webpay primero, el link ofrece Mercado Pago. Una compra de solo correas ve los dos.
-  const q = pagina({ conf: reparto({ unmedio: 'b' }) });
+  const q = pagina({ conf: reparto({ unmedio: 'b' }), app: true });
   q.checkout(false); assert.strictEqual(q.uno(), false);
   q.checkout(true); assert.deepStrictEqual([q.uno(), q.primero(), q.otro().textContent], [true, 'wp-btn', '¿Prefieres pagar con Mercado Pago?']);
   q.ambos(); assert.strictEqual(q.uno(), false, 'el aviso del pago que se cayó los vuelve a mostrar');
-  const r = pagina({ conf: reparto({}) }); r.checkout(true); assert.deepStrictEqual([r.uno(), r.otro()], [false, null], 'la a, como estaba');
+  const r = pagina({ conf: reparto({}), app: true }); r.checkout(true); assert.deepStrictEqual([r.uno(), r.otro()], [false, null], 'la a, como estaba');
   // El aviso al volver sin pagar los muestra, el pago dice si el otro estaba escondido y el segundo botón se esconde.
   assert.match(HTML, /rescatePago = \{ medio: medio, estado: estado \};\n\s+if \(window\.deusPagoAmbos\) window\.deusPagoAmbos\(\);/);
   assert.match(HTML, /medioSolo: !!document\.querySelector\('#checkout-overlay \.pay-buttons\.uno'\),/);
