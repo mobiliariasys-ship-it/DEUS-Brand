@@ -97,6 +97,11 @@ dueño antes de restarla.
 genérica: nunca nombres, RUT ni números de cuenta (lo verifica
 `test/devoluciones.test.js`). El detalle con nombres queda en el artifact.
 
+La publicidad que trajo a un cliente devuelto ya está restada completa en «Ads +IVA»: **no la restes otra
+vez con la devolución** (se contaría dos veces). Lo que sí cambia (pedido del dueño, 28-dic-2026: «es un cliente
+menos») es «Costo por venta» y «Utilidad por venta», que cuentan solo las ventas que se quedaron: las
+devoluciones pagadas esos días (`porDia`, que la utilidad diaria trae como `devolN` y `devolMonto`).
+
 ## Métricas de la tienda (para analizar la conversión)
 
 Lo normal es que la clave esté como **secreto de red** del entorno (host

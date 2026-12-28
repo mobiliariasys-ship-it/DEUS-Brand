@@ -1804,10 +1804,21 @@ app.get('/admin/utilidad-hora', async (req, res) => {
   }
 });
 
+// Las devoluciones pagadas cada día (devolN, devolMonto), en cada fila y en el total: no cambian la utilidad del
+// día (se restan en la del mes), pero con ellas el panel reparte la publicidad entre las ventas que se quedaron
+// (pedido del dueño, 28-dic-2026: cada devolución es un cliente menos).
+async function conDevolucionesDelDia(d) {
+  let pd = {};
+  try { pd = await devoluciones_.servicio().porDia(); } catch (e) { console.error('[devoluciones] por día:', e.message); }
+  const filas = (d.filas || []).map(f => (pd[f.fecha] ? { ...f, devolN: pd[f.fecha].n, devolMonto: pd[f.fecha].monto } : f));
+  const suma = k => filas.reduce((a, f) => a + (f[k] || 0), 0);
+  return { ...d, filas, total: d.total ? { ...d.total, devolN: suma('devolN'), devolMonto: suma('devolMonto') } : d.total };
+}
+
 app.get('/admin/utilidad-diaria', async (req, res) => {
   if (!claveAdsOk(req, res)) return;
   try {
-    res.json(await utilidadDiaria(req.query.dias));
+    res.json(await conDevolucionesDelDia(await utilidadDiaria(req.query.dias)));
   } catch (e) {
     errorAds(res, e);
   }
@@ -2625,7 +2636,7 @@ app.get('/admin/metricas/proyeccion', async (req, res) => {
 app.get('/admin/metricas/utilidad', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try {
-    res.json(await utilidadDiaria(req.query.dias));
+    res.json(await conDevolucionesDelDia(await utilidadDiaria(req.query.dias)));
   } catch (e) {
     errorAds(res, e);
   }

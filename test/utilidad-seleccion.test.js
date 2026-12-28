@@ -317,3 +317,19 @@ test('el % de ganancia de cada día es la utilidad sobre todo lo gastado', async
   const celdas = s => (s.match(/<t[hd][ >]/g) || []).length;
   assert.strictEqual(celdas(filasHtml[0]), celdas(html.split('</thead>')[0]));
 });
+
+test('cada devolución pagada es un cliente menos: el costo por venta reparte los anuncios entre las que se quedaron', async () => {
+  // Pedido del dueño (28-dic-2026). La utilidad no cambia: la devolución se resta en la del mes.
+  const h = montar();
+  run(h, 'cargarUtilidad(30)'); await esperar();
+  const t = u.totalizar(h.filas30), web = t.unidades - t.unidadesExternas;
+  const kpis = () => h.els['util-kpis'].innerHTML;
+  assert.ok(kpis().includes(run(h, 'money0(' + (t.ads / web) + ')')), 'sin devoluciones, anuncios ÷ bandas vendidas');
+  assert.ok(!kpis().includes('devuelta'));
+  const utilAntes = run(h, 'money0(' + t.utilidad + ')');
+  h.filas30[25].devolN = 2; h.filas30[25].devolMonto = 137980;
+  run(h, 'cargarUtilidad(30)'); await esperar();
+  assert.ok(kpis().includes(run(h, 'money0(' + (t.ads / (web - 2)) + ')')), 'con 2 devueltas, anuncios ÷ las que se quedaron');
+  assert.ok(kpis().includes('sin las 2 devueltas'));
+  assert.ok(kpis().includes(utilAntes), 'la utilidad de los días no cambia');
+});

@@ -95,16 +95,29 @@ function crearServicio({ load, save, cartola, ahora = () => Date.now() } = {}) {
     return deCartola.devoluciones.concat(aMano).sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
   }
 
-  // { 'AAAA-MM': { n, monto } } con lo que de verdad se resta: las de la
-  // cartola más las cargadas a mano que NO están ya en la cartola.
-  async function porMes() {
+  // { 'AAAA-MM-DD': { n, monto } } con lo que de verdad se resta, por el día
+  // en que se pagó: las de la cartola más las cargadas a mano que NO están ya
+  // en la cartola. Con esto el panel reparte la publicidad entre las ventas que
+  // se quedaron (pedido del dueño, 28-dic-2026: cada devolución es un cliente
+  // menos, y la publicidad que lo trajo se gastó igual).
+  async function porDia() {
     const mapa = {};
     for (const d of await lista()) {
       if (d.enCartola) continue;
-      const mes = d.fecha.slice(0, 7);
+      if (!mapa[d.fecha]) mapa[d.fecha] = { n: 0, monto: 0 };
+      mapa[d.fecha].n += 1;
+      mapa[d.fecha].monto += d.monto;
+    }
+    return mapa;
+  }
+  // { 'AAAA-MM': { n, monto } }: lo mismo, sumado por mes.
+  async function porMes() {
+    const mapa = {};
+    for (const [dia, x] of Object.entries(await porDia())) {
+      const mes = dia.slice(0, 7);
       if (!mapa[mes]) mapa[mes] = { n: 0, monto: 0 };
-      mapa[mes].n += 1;
-      mapa[mes].monto += d.monto;
+      mapa[mes].n += x.n;
+      mapa[mes].monto += x.monto;
     }
     return mapa;
   }
@@ -136,7 +149,7 @@ function crearServicio({ load, save, cartola, ahora = () => Date.now() } = {}) {
     return q;
   }
 
-  return { lista, porMes, agregar, quitar, mesesRevisados: () => deCartola.meses.slice() };
+  return { lista, porDia, porMes, agregar, quitar, mesesRevisados: () => deCartola.meses.slice() };
 }
 
 // Una sola instancia para server.js. persist.js se carga recién acá para que

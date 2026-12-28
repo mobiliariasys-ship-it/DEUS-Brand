@@ -96,6 +96,23 @@ test('una devolución cargada a mano que después llega en la cartola NO se rest
   assert.deepStrictEqual((await s2.porMes())['2026-09'], { n: 1, monto: 68990 });
 });
 
+test('por día: lo mismo que por mes, y el panel reparte la publicidad entre las ventas que se quedaron', async () => {
+  // Pedido del dueño (28-dic-2026): cada devolución es un cliente menos; la publicidad que lo trajo se gastó igual.
+  const { s } = servicio();
+  await s.agregar({ fecha: '2026-11-03', monto: 68990 });
+  await s.agregar({ fecha: '2026-11-03', monto: 62990 });
+  assert.deepStrictEqual(await s.porDia(), { '2026-10-07': { n: 1, monto: 68990 }, '2026-10-29': { n: 1, monto: 62840 }, '2026-11-03': { n: 2, monto: 131980 } });
+  assert.deepStrictEqual(await s.porMes(), { '2026-10': { n: 2, monto: 131830 }, '2026-11': { n: 2, monto: 131980 } });
+  const SV = leer('server.js'), A = leer('admin.html');
+  assert.match(SV, /pd = await devoluciones_\.servicio\(\)\.porDia\(\)/);
+  assert.match(SV, /devolN: pd\[f\.fecha\]\.n, devolMonto: pd\[f\.fecha\]\.monto/);
+  assert.match(A, /'devolN','devolMonto'/, 'los totales de los días las suman');
+  assert.match(A, /var quedaron = Math\.max\(0, unidadesAds - \(t\.devolN \|\| 0\)\);\n    var cpa = quedaron \? t\.ads \/ quedaron : 0;/);
+  assert.match(A, /kp\('Costo por venta', quedan \? money0\(ads \/ quedan\)/);
+  assert.match(A, /kp\('Utilidad por venta', quedan \? plata\(utilQueda \/ quedan\)/);
+  assert.match(A, /utilQueda = util - \(t\.devolMonto \|\| 0\)/, 'la plata devuelta sale de la utilidad por venta');
+});
+
 test('solo se quitan las cargadas a mano; las de la cartola no', async () => {
   const { s, datos } = servicio();
   const m = await s.agregar({ fecha: '2026-11-03', monto: 68990 });

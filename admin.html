@@ -3255,6 +3255,9 @@
     var filas = todas.slice(-CASCADA_DIAS), ant = todas.slice(-2 * CASCADA_DIAS, -CASCADA_DIAS);
     var t = utilDeDias(filas, filas.map(function(x){ return x.fecha; })).total;
     var ing = t.ingresos || 0, util = t.utilidad || 0, ped = t.pedidos || 0, ads = t.ads || 0;
+    // Por venta, solo las que se quedaron: cada devolución pagada en esos días es un cliente menos y su plata
+    // vuelve al cliente (pedido del dueño, 28-dic-2026). La utilidad de arriba no cambia: se resta en la del mes.
+    var dn = t.devolN || 0, quedan = Math.max(0, ped - dn), utilQueda = util - (t.devolMonto || 0);
     var costos = [['− Bandas', t.costoBandas], ['− Envíos', t.costoEnvios], ['− Pasarela', t.pasarela], ['− Mercado Libre', t.cargosML], ['− Anuncios (con IVA)', ads]];
     // Lo que no calce con las columnas (ajustes de ML del mes) va aparte: la cascada siempre suma exacto.
     var otros = Math.round(ing - costos.reduce(function(a, c){ return a + (Number(c[1]) || 0); }, 0) - util);
@@ -3274,9 +3277,9 @@
     var kp = function(t1, v, sub){ return '<div><span>' + t1 + '</span><b>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
     html += '<div class="cs-kpis">' +
       kp('Margen', ing ? fmtPct(util / ing * 100, 1) : '—', 'de lo vendido') +
-      kp('Costo por venta', ped ? money0(ads / ped) : '—', 'anuncios ÷ ventas') +
+      kp('Costo por venta', quedan ? money0(ads / quedan) : '—', 'anuncios ÷ ventas' + (dn ? ' que se quedaron' : '')) +
       kp('Retorno anuncios', ads ? (ing / ads).toLocaleString('es-CL', { maximumFractionDigits: 1 }) + 'x' : '—', 'vendido por cada $1') +
-      kp('Utilidad por venta', ped ? plata(util / ped) : '—', ped + (ped === 1 ? ' venta' : ' ventas')) + '</div>';
+      kp('Utilidad por venta', quedan ? plata(utilQueda / quedan) : '—', quedan + (quedan === 1 ? ' venta' : ' ventas') + (dn ? ' · sin ' + (dn === 1 ? '1 devuelta' : dn + ' devueltas') : '')) + '</div>';
     var notas = [];
     if (CASCADA_DIAS > 1 && ant.length === CASCADA_DIAS) {
       var uAnt = utilDeDias(ant, ant.map(function(x){ return x.fecha; })).total.utilidad || 0;
@@ -5891,7 +5894,7 @@
     var f = filas.filter(function(x){ return set[x.fecha]; });
     var campos = ['pedidos','unidades','conTapones','conCorreas','devoluciones','pedidosExternos','unidadesExternas','ingresosExternos',
       'ingresos','costoBandas','costoEnvios','pasarela','cargosML','mlPublicidad','mlComision','mlEnvio','mlDevolucion',
-      'adsNeto','ivaAds','ads','comprasMeta','utilidad','ruleta','ruletaUsados','ruletaCorreas','ruletaTapones'];
+      'adsNeto','ivaAds','ads','comprasMeta','utilidad','ruleta','ruletaUsados','ruletaCorreas','ruletaTapones','devolN','devolMonto'];
     var t = {};
     campos.forEach(function(k){ t[k] = 0; });
     f.forEach(function(x){ campos.forEach(function(k){ t[k] += Number(x[k]) || 0; }); });
@@ -6670,7 +6673,10 @@
     // vinieron de un anuncio, así que no entran en la división.
     var unidadesAds = t.unidades - (t.unidadesExternas || 0);
     var pedidosWeb = t.pedidos - (t.pedidosExternos || 0);
-    var cpa = unidadesAds ? t.ads / unidadesAds : 0;
+    // Y cada devolución pagada en esos días es un cliente menos (pedido del dueño, 28-dic-2026): la
+    // publicidad que lo trajo se gastó igual, así que se reparte entre las ventas que se quedaron.
+    var quedaron = Math.max(0, unidadesAds - (t.devolN || 0));
+    var cpa = quedaron ? t.ads / quedaron : 0;
     var hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
     // Hoy todavía no termina: si entra en el promedio, la proyección queda corta.
     var conHoy = f.some(function(r){ return r.fecha === hoy; });
@@ -6693,7 +6699,7 @@
       kpi('Gastado en la ruleta', money0(t.ruleta || 0), '', textoRuleta(t, true)) +
       kpi('Gastado en ads', money0(t.ads), '') +
       kpi('de eso, IVA', money0(t.ivaAds || 0), '') +
-      kpi('Costo por venta', unidadesAds ? money0(cpa) : '—', '') +
+      kpi('Costo por venta', quedaron ? money0(cpa) : '—', '', t.devolN ? 'sin ' + (t.devolN === 1 ? 'la devuelta' : 'las ' + t.devolN + ' devueltas') : '') +
       // Costo por compra SEGÚN META: lo que muestra Ads Manager (gasto sin
       // IVA ÷ compras que Meta atribuye a los anuncios). Distinto del "Costo
       // por venta" de al lado, que divide el gasto con IVA por las bandas que

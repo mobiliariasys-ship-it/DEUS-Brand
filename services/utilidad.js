@@ -131,6 +131,9 @@ function totalizar(filas) {
     ruleta: a.ruleta + (f.ruleta || 0), ruletaUsados: a.ruletaUsados + (f.ruletaUsados || 0),
     ruletaCorreas: a.ruletaCorreas + (f.ruletaCorreas || 0), ruletaTapones: a.ruletaTapones + (f.ruletaTapones || 0),
     devoluciones: a.devoluciones + (f.devoluciones || 0),
+    // Devoluciones pagadas a clientes esos días (las agrega la ruta de la utilidad diaria): con ellas el costo por
+    // venta cuenta solo las ventas que se quedaron. No tocan la utilidad del día (se restan en la del mes).
+    devolN: a.devolN + (f.devolN || 0), devolMonto: a.devolMonto + (f.devolMonto || 0),
     pedidosExternos: a.pedidosExternos + (f.pedidosExternos || 0),
     unidadesExternas: a.unidadesExternas + (f.unidadesExternas || 0),
     ingresosExternos: a.ingresosExternos + (f.ingresosExternos || 0),
@@ -141,7 +144,7 @@ function totalizar(filas) {
     mlDevolucion: a.mlDevolucion + (f.mlDevolucion || 0),
     adsNeto: a.adsNeto + f.adsNeto, ivaAds: a.ivaAds + f.ivaAds,
     ads: a.ads + f.ads, comprasMeta: a.comprasMeta + (f.comprasMeta || 0), utilidad: a.utilidad + f.utilidad
-  }), { pedidos: 0, unidades: 0, conTapones: 0, conCorreas: 0, ruleta: 0, ruletaUsados: 0, ruletaCorreas: 0, ruletaTapones: 0, devoluciones: 0, pedidosExternos: 0, unidadesExternas: 0, ingresosExternos: 0, ingresos: 0, costoBandas: 0, costoEnvios: 0, pasarela: 0, cargosML: 0, mlPublicidad: 0, mlComision: 0, mlEnvio: 0, mlDevolucion: 0, adsNeto: 0, ivaAds: 0, ads: 0, comprasMeta: 0, utilidad: 0 });
+  }), { pedidos: 0, unidades: 0, conTapones: 0, conCorreas: 0, ruleta: 0, ruletaUsados: 0, ruletaCorreas: 0, ruletaTapones: 0, devoluciones: 0, devolN: 0, devolMonto: 0, pedidosExternos: 0, unidadesExternas: 0, ingresosExternos: 0, ingresos: 0, costoBandas: 0, costoEnvios: 0, pasarela: 0, cargosML: 0, mlPublicidad: 0, mlComision: 0, mlEnvio: 0, mlDevolucion: 0, adsNeto: 0, ivaAds: 0, ads: 0, comprasMeta: 0, utilidad: 0 });
 }
 
 // Utilidad por MES calendario (de Chile): suma los días de cada mes con la
