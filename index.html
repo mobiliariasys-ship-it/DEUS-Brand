@@ -4723,7 +4723,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // ── «Tu DEUS Band negra te espera» (idea 3 aprobada por el dueño, 27-dic-2026) ──
   // En 7 días abrieron la compra 264 personas y 184 se fueron sin escribir nada; al volver, la tienda las recibía como
   // si fuera la primera vez. Quien abrió la compra de la banda, no fue a pagar y vuelve (de 3 minutos a 7 días después)
-  // ve su color y su precio, con su premio si tiene, y «Seguir» lo deja donde quedó. Le gana el lugar al aviso del
+  // ve su color y su precio, con su premio si tiene, y «Comprar» lo deja donde quedó. Le gana el lugar al aviso del
   // sorteo; la ruleta se abre sola igual que siempre. Es la prueba «vuelve» de la tienda: la mitad no lo ve.
   var CLAVE_ESPERA = 'deus-te-espera', ESPERA_DE_MS = 3 * 60000, ESPERA_A_MS = 7 * 86400000, ESPERA_ENTRA_MS = 4000;
   var espera = null, versionEspera = null, llegoEn = Date.now();
@@ -4732,6 +4732,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   function xCerrada() { try { return Date.now() - Number(localStorage.getItem(CLAVE_ABAJO_X) || 0) < ABAJO_PAUSA_MS; } catch (x) { return true; } }
   function valeEspera() {
     if (!espera || espera.s || xCerrada()) return null;
+    // Solo con su descuento de la ruleta puesto (el dueño, 28-dic-2026); si no, le toca el de «Gana una DEUS Band».
+    if (typeof premioEnPagina !== 'function' || !premioEnPagina(1)) return null;
     // Lo último que dejó (pudo cambiar el color recién) o nada, si compró en otra pestaña.
     try { var g = JSON.parse(localStorage.getItem(CLAVE_ESPERA) || 'null'); if (!g || !g.p || g.s) return null; espera.p = g.p; } catch (x) { return null; }
     var hace = Date.now() - espera.t, col = (espera.p.colores || [])[0];
@@ -4753,7 +4755,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     abajo.querySelector('.rl-abajo-t b').innerHTML = n > 1
       ? '<span>Tus ' + n + ' DEUS Band' + (igual ? ' ' + COLOR_PLURAL[cs[0]] : '') + '</span> <span>te esperan</span>' : '<span>Tu DEUS Band ' + esc(cs[0]) + '</span> <span>te espera</span>';
     abajo.querySelector('.rl-abajo-t small').innerHTML = pr ? 'Con tu premio: <em>' + clp(total) + '</em>' : '<em>' + clp(total) + '</em> · envío gratis';
-    abajo.querySelector('.rl-abajo-ir').textContent = 'Seguir';
+    abajo.querySelector('.rl-abajo-ir').textContent = 'Comprar';
   }
   // Giró y no guardó su premio (versión c): la barra dice cuál es y que falta su correo.
   function textoAbajo(pr) {
@@ -10664,8 +10666,8 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //    escribir sus datos (no cuenta el correo que deja puesto la ruleta) y recién ahí aparece.
 //  - premio (tg1): qué ve quien toca «Usar mi descuento» en la ruleta. a = el checkout; b = primero la
 //    banda con su precio rebajado (pantallaBanda). Entra al tocarlo: hasta ahí las dos son iguales.
-//  - vuelve (te1): quien abrió la compra, no compró y vuelve. b = abajo le sale «Tu DEUS Band negra te espera»
-//    con «Seguir» (porEsperar, en la ruleta). Entra cuando le tocaría verlo; el paso es abrir la compra de nuevo.
+//  - vuelve (te1): quien abrió la compra, no compró y vuelve con su descuento de la ruleta puesto. b = abajo le sale «Tu DEUS Band negra te espera»
+//    con «Comprar» (porEsperar, en la ruleta). Entra cuando le tocaría verlo; el paso es abrir la compra de nuevo.
 //  - lleva (tl1): terminó de girar la ruleta. b = la compra se le abre sola con el premio puesto; a = se queda en su
 //    premio y decide (como estaba). Entra al terminar de girar.
 //  - triple (ts3): desde el 1-ene-2027 a las 00:00 de Chile, el premio del sorteo es 3 para clientes. b = se lo dice

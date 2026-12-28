@@ -262,14 +262,14 @@ const PRUEBAS = {
     cortos: { a: 'A (directo al checkout)', b: 'B (primero la banda)' },
   },
   // Quien abrió la compra, no compró y vuelve (idea aprobada por el dueño, 27-dic-2026). En 7 días la abrieron 264 y
-  // 184 se fueron sin escribir nada. Entra de 3 minutos a 7 días después de abrirla, cuando le tocaría ver el aviso.
+  // 184 se fueron sin escribir nada. Desde el 28-dic-2026, solo con su descuento de la ruleta puesto. Entra de 3 minutos a 7 días después de abrirla, cuando le tocaría ver el aviso.
   // Simulado con 10 personas al día: nunca eligió la peor (14 de 14) y, si una es mejor, decide en unos dos meses.
   vuelve: {
     familia: 'tienda', exito: 'ventas', paso: 'vuelven a abrir la compra',
     nombre: '«Tu DEUS Band te espera» para quien vuelve sin haber comprado',
-    prefijo: 'te1', mide: 'ventas por cada 100 que vuelven', quienes: 'personas que abrieron la compra, no compraron y volvieron',
+    prefijo: 'te1', mide: 'ventas por cada 100 que vuelven', quienes: 'personas con descuento de la ruleta que abrieron la compra, no compraron y volvieron',
     arranque: 40, decidir: 150, ventasMin: 40,
-    versiones: { a: 'Sin aviso (como estaba)', b: 'Abajo, su banda con su color y su precio, y «Seguir»' },
+    versiones: { a: 'Sin aviso (como estaba)', b: 'Abajo, su banda con su color y su precio, y «Comprar»' },
     cortos: { a: 'A (sin aviso)', b: 'B (te espera)' },
   },
   // Idea del dueño (27-dic-2026: «si el ganador es uno de nuestros compradores o clientes, se lleva 3 DEUS Band»), desde el
