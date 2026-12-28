@@ -162,6 +162,7 @@ test('las ventas y devoluciones se validan: monto completo, fecha real, ni futur
     [{ ...base, unidades: 40 }, /entre 1 y 15/],
     [{ ...base, ordenVenta: 'orden <script>' }, /solo el número/],
     [{ tipo: 'anotar_devolucion', monto: 500, fecha: '2026-12-01', motivo: 'x', ordenDelDueno: true }, /entre \$1\.000/],
+    [{ tipo: 'anotar_devolucion', monto: 68990, fecha: '2026-12-01', bandasVolvieron: 9, motivo: 'x', ordenDelDueno: true }, /bandasVolvieron/],
     [{ tipo: 'stock_sin_contar', motivo: 'x', ordenDelDueno: true }, /ya está como «hay, sin contar»/, { sinContar: true }]
   ];
   for (const [input, error, extra] of casos) {
@@ -175,10 +176,16 @@ test('las ventas y devoluciones se validan: monto completo, fecha real, ni futur
 test('anotar una devolución: nota genérica por defecto, y deshacer la quita por su id', async () => {
   const h = await enChat({ tipo: 'anotar_devolucion', monto: 62990, fecha: '2026-12-02', motivo: 'Le devolví la plata a un cliente.', ordenDelDueno: true },
     { resultado: acc => (acc.tipo === 'anotar_devolucion' ? { id: 'm-abc' } : undefined) }, 'anota una devolución de 62.990 del 2');
-  assert.deepStrictEqual(h.ejecutadas, [{ tipo: 'anotar_devolucion', monto: 62990, fecha: '2026-12-02', nota: 'Devolución a cliente' }]);
+  // Sin decir si volvió la banda, cuenta que volvió 1 (vuelve al stock).
+  assert.deepStrictEqual(h.ejecutadas, [{ tipo: 'anotar_devolucion', monto: 62990, fecha: '2026-12-02', nota: 'Devolución a cliente', bandas: 1 }]);
   assert.strictEqual(h.accion.texto, 'Devolución de $62.990 del 02-12');
   await h.asis.decidirAccion(h.accion.id, 'deshacer');
   assert.deepStrictEqual(h.ejecutadas[1], { tipo: 'quitar_devolucion', id: 'm-abc' });
+  // «La banda llegó rota»: no vuelve al stock.
+  const h2 = await enChat({ tipo: 'anotar_devolucion', monto: 68990, fecha: '2026-12-02', bandasVolvieron: 0, motivo: 'Le devolví la plata; la banda llegó rota.', ordenDelDueno: true },
+    { resultado: () => ({ id: 'm-def' }) }, 'anota una devolución de 68.990 del 2, la banda llegó rota');
+  assert.strictEqual(h2.ejecutadas[0].bandas, 0);
+  assert.strictEqual(h2.accion.texto, 'Devolución de $68.990 del 02-12 (la banda no volvió)');
 });
 
 test('«Deshacer» dura 24 horas; si la orden falla, queda como fallida y la IA lo sabe', async () => {

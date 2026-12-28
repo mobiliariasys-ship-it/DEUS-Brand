@@ -46,7 +46,9 @@ test('la cartola del repositorio: 4 devoluciones en septiembre y 4 en octubre y 
     const crudo = fs.readFileSync(path.join(dir, f), 'utf8');
     const j = JSON.parse(crudo);
     for (const d of j.devoluciones) {
-      assert.deepStrictEqual(Object.keys(d).sort(), ['fecha', 'monto', 'nota'], f + ': solo fecha, monto y nota');
+      const k = Object.keys(d).filter(x => x !== 'bandas').sort();
+      assert.deepStrictEqual(k, ['fecha', 'monto', 'nota'], f + ': solo fecha, monto, nota y (si hace falta) bandas');
+      if ('bandas' in d) assert.ok(Number.isInteger(d.bandas) && d.bandas >= 0 && d.bandas <= 5, f + ': bandas es un número de 0 a 5');
       assert.match(d.nota, /^Devolución( a cliente| completa| con el envío descontado: \$[\d.]+ − \$[\d.]+)$/, f + ': nota genérica, sin nombres');
     }
     assert.ok(!/transf|rut\b|\d{2}-\d{3}-/i.test(crudo), f + ': no lleva datos de la cuenta ni de personas');
@@ -55,7 +57,7 @@ test('la cartola del repositorio: 4 devoluciones en septiembre y 4 en octubre y 
 
 test('lo que se resta por mes: la cartola más lo cargado a mano', async () => {
   const { s } = servicio();
-  assert.deepStrictEqual(await s.porMes(), { '2026-10': { n: 2, monto: 131830 } });
+  assert.deepStrictEqual(await s.porMes(), { '2026-10': { n: 2, monto: 131830, bandas: 2 } });
   const a = await s.agregar({ fecha: '2026-11-03', monto: 68990, nota: 'no le gustó' });
   assert.match(a.id, /^m-/);
   // Mismo monto que la del 29-oct de la cartola y a 10 días: igual es OTRA
@@ -63,7 +65,7 @@ test('lo que se resta por mes: la cartola más lo cargado a mano', async () => {
   // que se pague), así que se cuenta.
   const nueva = await s.agregar({ fecha: '2026-11-08', monto: '62840' });
   assert.strictEqual((await s.lista()).find(x => x.id === nueva.id).enCartola, false);
-  assert.deepStrictEqual(await s.porMes(), { '2026-10': { n: 2, monto: 131830 }, '2026-11': { n: 2, monto: 131830 } });
+  assert.deepStrictEqual(await s.porMes(), { '2026-10': { n: 2, monto: 131830, bandas: 2 }, '2026-11': { n: 2, monto: 131830, bandas: 2 } });
   const l = await s.lista();
   assert.deepStrictEqual(l.map(x => x.fecha), ['2026-11-08', '2026-11-03', '2026-10-29', '2026-10-07'], 'de la más nueva a la más vieja');
   assert.deepStrictEqual(l.map(x => x.origen), ['manual', 'manual', 'cartola', 'cartola']);
@@ -76,7 +78,7 @@ test('una devolución cargada a mano que después llega en la cartola NO se rest
   const m = await s.agregar({ fecha: '2026-10-06', monto: 68990 });
   let l = await s.lista();
   assert.strictEqual(l.find(x => x.id === m.id).enCartola, true);
-  assert.deepStrictEqual(await s.porMes(), { '2026-10': { n: 2, monto: 131830 } }, 'sigue restando solo las 2 de la cartola');
+  assert.deepStrictEqual(await s.porMes(), { '2026-10': { n: 2, monto: 131830, bandas: 2 } }, 'sigue restando solo las 2 de la cartola');
   // Otra del mismo monto ese mes: la cartola tiene UNA de $68.990, así que la
   // segunda cargada a mano sí es una devolución distinta y se cuenta.
   const m2 = await s.agregar({ fecha: '2026-10-12', monto: 68990 });
@@ -93,7 +95,7 @@ test('una devolución cargada a mano que después llega en la cartola NO se rest
   const { s: s2 } = servicio();
   const lejos = await s2.agregar({ fecha: '2026-09-20', monto: 68990 });
   assert.strictEqual((await s2.lista()).find(x => x.id === lejos.id).enCartola, false);
-  assert.deepStrictEqual((await s2.porMes())['2026-09'], { n: 1, monto: 68990 });
+  assert.deepStrictEqual((await s2.porMes())['2026-09'], { n: 1, monto: 68990, bandas: 1 });
 });
 
 test('por día: lo mismo que por mes, y el panel reparte la publicidad entre las ventas que se quedaron', async () => {
@@ -101,16 +103,82 @@ test('por día: lo mismo que por mes, y el panel reparte la publicidad entre las
   const { s } = servicio();
   await s.agregar({ fecha: '2026-11-03', monto: 68990 });
   await s.agregar({ fecha: '2026-11-03', monto: 62990 });
-  assert.deepStrictEqual(await s.porDia(), { '2026-10-07': { n: 1, monto: 68990 }, '2026-10-29': { n: 1, monto: 62840 }, '2026-11-03': { n: 2, monto: 131980 } });
-  assert.deepStrictEqual(await s.porMes(), { '2026-10': { n: 2, monto: 131830 }, '2026-11': { n: 2, monto: 131980 } });
+  assert.deepStrictEqual(await s.porDia(), { '2026-10-07': { n: 1, monto: 68990, bandas: 1 }, '2026-10-29': { n: 1, monto: 62840, bandas: 1 }, '2026-11-03': { n: 2, monto: 131980, bandas: 2 } });
+  assert.deepStrictEqual(await s.porMes(), { '2026-10': { n: 2, monto: 131830, bandas: 2 }, '2026-11': { n: 2, monto: 131980, bandas: 2 } });
   const SV = leer('server.js'), A = leer('admin.html');
   assert.match(SV, /pd = await devoluciones_\.servicio\(\)\.porDia\(\)/);
-  assert.match(SV, /devolN: pd\[f\.fecha\]\.n, devolMonto: pd\[f\.fecha\]\.monto/);
-  assert.match(A, /'devolN','devolMonto'/, 'los totales de los días las suman');
+  assert.match(SV, /devolN: pd\[f\.fecha\]\.n, devolMonto: pd\[f\.fecha\]\.monto,\n\s*devolBandas: pd\[f\.fecha\]\.bandas, devolCostoBandas: pd\[f\.fecha\]\.bandas \* utilidad_\.COSTO_BANDA/);
+  assert.match(A, /'devolN','devolMonto','devolBandas','devolCostoBandas'/, 'los totales de los días las suman');
   assert.match(A, /var quedaron = Math\.max\(0, unidadesAds - \(t\.devolN \|\| 0\)\);\n    var cpa = quedaron \? t\.ads \/ quedaron : 0;/);
   assert.match(A, /kp\('Costo por venta', quedan \? money0\(ads \/ quedan\)/);
   assert.match(A, /kp\('Utilidad por venta', quedan \? plata\(utilQueda \/ quedan\)/);
-  assert.match(A, /utilQueda = util - \(t\.devolMonto \|\| 0\)/, 'la plata devuelta sale de la utilidad por venta');
+  assert.match(A, /utilQueda = util - \(t\.devolMonto \|\| 0\) \+ \(t\.devolCostoBandas \|\| 0\)/, 'la plata devuelta sale de la utilidad por venta, y la banda que volvió no se pierde');
+});
+
+test('las bandas que volvieron: 1 si no se dice, lo que diga la cartola o la cargada a mano que calza', async () => {
+  // Pedido del dueño (28-dic-2026): descontar las bandas que vuelven sanas.
+  const { s } = servicio({ meses: ['2026-10'], devoluciones: [
+    { id: 'c1', fecha: '2026-10-07', monto: 68990, nota: '', origen: 'cartola', bandas: null },
+    { id: 'c2', fecha: '2026-10-20', monto: 68990, nota: '', origen: 'cartola', bandas: 0 },   // llegó mala
+    { id: 'c3', fecha: '2026-10-29', monto: 137980, nota: '', origen: 'cartola', bandas: 2 },
+  ] });
+  assert.deepStrictEqual((await s.lista()).map(x => x.bandas), [2, 0, 1]);
+  // El dueño la había anotado a mano diciendo que no volvió: la de la cartola, que no lo dice, toma eso.
+  const m = await s.agregar({ fecha: '2026-10-06', monto: 68990, bandas: 0 });
+  const l = await s.lista();
+  assert.strictEqual(l.find(x => x.id === m.id).enCartola, true);
+  assert.strictEqual(l.find(x => x.id === 'c1').bandas, 0);
+  assert.deepStrictEqual(await s.porMes(), { '2026-10': { n: 3, monto: 275960, bandas: 2 } });
+  // Una nueva sin decirlo (panel o IA de antes): volvió 1. Y una de antes de este cambio, guardada sin bandas, también.
+  const nueva = await s.agregar({ fecha: '2026-11-02', monto: 62840 });
+  assert.strictEqual(nueva.bandas, 1);
+  const { s: s2, datos } = servicio();
+  await s2.agregar({ fecha: '2026-11-02', monto: 68990, bandas: '0' });
+  assert.strictEqual(datos['devoluciones.json'].manuales[0].bandas, 0, 'el "0" del formulario se guarda como 0');
+  delete datos['devoluciones.json'].manuales[0].bandas;
+  const s3 = dv.crearServicio({ load: async (k, f) => (k in datos ? JSON.parse(JSON.stringify(datos[k])) : f), save: async () => {},
+    ahora: () => Date.parse('2026-11-10T15:00:00Z'), cartola: { meses: [], devoluciones: [] } });
+  assert.deepStrictEqual(await s3.porMes(), { '2026-11': { n: 1, monto: 68990, bandas: 1 } });
+  // La cartola del repositorio: si no lo dice, cada una es 1 banda que volvió.
+  const c = dv.leerCartolas();
+  assert.ok(c.devoluciones.every(d => d.bandas === null || (Number.isInteger(d.bandas) && d.bandas <= 5)));
+});
+
+test('la tabla por mes saca de «Bandas» las que volvieron sanas y deja «Devoluc.» como en la cartola', () => {
+  const vm = require('vm');
+  const A = leer('admin.html');
+  const extraer = nombre => {
+    const i = A.indexOf('function ' + nombre + '(');
+    assert.ok(i >= 0, 'falta function ' + nombre);
+    for (let k = A.indexOf('{', i), prof = 0; k < A.length; k++) {
+      if (A[k] === '{') prof++;
+      else if (A[k] === '}' && --prof === 0) return A.slice(i, k + 1);
+    }
+  };
+  const els = {};
+  const ctx = { console, Date, Math, Number, document: { getElementById: id => els[id] || (els[id] = { style: {}, innerHTML: '', textContent: '' }) } };
+  vm.createContext(ctx);
+  const meses = A.match(/var MESES_ES = \[[^\]]*\];/);
+  assert.ok(meses, 'falta MESES_ES');
+  vm.runInContext('var pubML = {}, pubMLMeses = [];\n' + meses[0] + '\n' + ['pintarUtilMensual', 'nombreMes', 'money0', 'textoPct'].map(extraer).join('\n'), ctx);
+  const filas = [u.calcularDia({ fecha: '2026-10-01', pedidos: 10, unidades: 10, ingresos: 689900 }, 200000)];
+  const [mes] = u.agruparPorMes(filas, { '2026-10': { n: 2, monto: 137980, bandas: 2 } });
+  ctx.D = { meses: [mes], mesesRevisados: ['2026-10'], adsOk: true, costos: { banda: u.COSTO_BANDA } };
+  vm.runInContext('pintarUtilMensual(D)', ctx);
+  const html = els['utilmes-tabla'].innerHTML, din = n => vm.runInContext('money0(' + n + ')', ctx);
+  assert.ok(html.includes('−' + din(mes.costoBandas - 2 * u.COSTO_BANDA) + ' <small'), 'Bandas sin las 2 que volvieron');
+  assert.ok(html.includes('(2 volvieron)</small>'));
+  assert.ok(html.includes('−' + din(137980) + ' <small>(2)</small>'), 'Devoluc. es lo que salió de la cuenta');
+  assert.ok(html.includes(din(mes.utilidad)) && mes.utilidad === mes.utilidadAntesDevol - 137980 + 2 * u.COSTO_BANDA);
+  assert.match(els['utilmes-nota'].textContent, /cada banda que volvió sana sale de «Bandas»/);
+  assert.match(els['utilmes-nota'].textContent, /La publicidad que trajo a ese cliente ya está en «Ads \+IVA»/);
+  // El diálogo pregunta si volvió la banda y lo manda al servidor; la IA también puede decirlo.
+  assert.ok(A.includes('<select id="dv-bandas"><option value="1">Sí, volvió sana</option><option value="0">No volvió, o llegó mala</option>'));
+  assert.ok(A.includes("nota: (document.getElementById('dv-nota').value || '').trim(), bandas: bandas })"));
+  const SV = leer('server.js');
+  assert.ok(SV.includes('const { fecha, monto, nota, bandas } = req.body || {};'));
+  assert.ok(SV.includes("agregar({ fecha: a.fecha, monto: a.monto, nota: a.nota, bandas: a.bandas })"));
+  assert.ok(leer('services', 'asistente.js').includes("bandasVolvieron: { type: 'integer'"));
 });
 
 test('solo se quitan las cargadas a mano; las de la cartola no', async () => {
@@ -133,7 +201,10 @@ test('no acepta fechas futuras o imposibles ni montos sin sentido', async () => 
   await falla({ fecha: '2026-11-05', monto: 68 }, /monto/);              // "68.990" mal tipeado
   await falla({ fecha: '2026-11-05', monto: 99999999 }, /monto/);
   await falla({ fecha: '2026-11-05', monto: 'abc' }, /monto/);
-  assert.deepStrictEqual(await s.porMes(), { '2026-10': { n: 2, monto: 131830 } }, 'nada de eso quedó guardado');
+  await falla({ fecha: '2026-11-05', monto: 68990, bandas: 9 }, /bandas/);
+  await falla({ fecha: '2026-11-05', monto: 68990, bandas: 1.5 }, /bandas/);
+  await falla({ fecha: '2026-11-05', monto: 68990, bandas: 'dos' }, /bandas/);
+  assert.deepStrictEqual(await s.porMes(), { '2026-10': { n: 2, monto: 131830, bandas: 2 } }, 'nada de eso quedó guardado');
   const ok = await s.agregar({ fecha: '2026-11-10', monto: 54990, nota: 'x'.repeat(200) });
   assert.strictEqual(ok.nota.length, 80);
 });
@@ -148,7 +219,14 @@ test('la utilidad del mes resta las devoluciones completas y deja ver la cuenta 
   const meses = u.agruparPorMes(filas, { '2026-10': { n: 2, monto: 131830 } });
   assert.deepStrictEqual(meses.map(m => [m.mes, m.devolN, m.devolMonto]), [['2026-09', 0, 0], ['2026-10', 2, 131830]]);
   assert.strictEqual(meses[1].utilidadAntesDevol, octDias);
-  assert.strictEqual(meses[1].utilidad, octDias - 131830);
+  assert.strictEqual(meses[1].utilidad, octDias - 131830, 'sin decir que volvió una banda, se resta todo lo devuelto');
+  // Las bandas que volvieron sanas vuelven al stock: su costo no se cuenta dos veces (28-dic-2026).
+  const conBandas = u.agruparPorMes(filas, { '2026-10': { n: 2, monto: 131830, bandas: 2 } })[1];
+  assert.deepStrictEqual([conBandas.devolBandas, conBandas.devolCostoBandas], [2, 2 * u.COSTO_BANDA]);
+  assert.strictEqual(conBandas.utilidad, octDias - 131830 + 2 * u.COSTO_BANDA);
+  assert.strictEqual(conBandas.costoBandas, meses[1].costoBandas, 'el costo de las bandas vendidas queda como en los días');
+  assert.strictEqual(conBandas.ads, meses[1].ads, 'la publicidad ya se gastó: no cambia');
+  assert.strictEqual(u.agruparPorMes(filas, { '2026-10': { n: 2, monto: 131830, bandas: 1 } })[1].utilidad, octDias - 131830 + u.COSTO_BANDA, 'una no volvió');
   assert.strictEqual(meses[0].utilidad, filas[0].utilidad, 'un mes sin devoluciones queda igual');
   // Sin devoluciones (o con basura) es la suma de los días, como antes.
   assert.strictEqual(u.agruparPorMes(filas)[1].utilidad, octDias);

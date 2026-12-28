@@ -101,6 +101,10 @@ La publicidad que trajo a un cliente devuelto ya está restada completa en «Ads
 vez con la devolución** (se contaría dos veces). Lo que sí cambia (pedido del dueño, 28-dic-2026: «es un cliente
 menos») es «Costo por venta» y «Utilidad por venta», que cuentan solo las ventas que se quedaron: las
 devoluciones pagadas esos días (`porDia`, que la utilidad diaria trae como `devolN` y `devolMonto`).
+Y cada banda que vuelve sana sale de «Bandas» en «Utilidad por mes» (pedido del mismo día: «descontar las bandas»):
+vuelve al stock y se vende de nuevo, así que su costo no se cuenta dos veces. «Devoluc.» sigue igual a la cartola. Cada
+devolución lleva `bandas` (1 si no se dice; el panel y la IA preguntan si volvió). Al anotar la cartola, pon `"bandas": 0`
+si el dueño dice que no volvió o llegó mala, o `2` si eran dos; si no se sabe, no lo pongas.
 
 ## Métricas de la tienda (para analizar la conversión)
 

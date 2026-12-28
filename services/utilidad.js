@@ -134,6 +134,7 @@ function totalizar(filas) {
     // Devoluciones pagadas a clientes esos días (las agrega la ruta de la utilidad diaria): con ellas el costo por
     // venta cuenta solo las ventas que se quedaron. No tocan la utilidad del día (se restan en la del mes).
     devolN: a.devolN + (f.devolN || 0), devolMonto: a.devolMonto + (f.devolMonto || 0),
+    devolBandas: a.devolBandas + (f.devolBandas || 0), devolCostoBandas: a.devolCostoBandas + (f.devolCostoBandas || 0),
     pedidosExternos: a.pedidosExternos + (f.pedidosExternos || 0),
     unidadesExternas: a.unidadesExternas + (f.unidadesExternas || 0),
     ingresosExternos: a.ingresosExternos + (f.ingresosExternos || 0),
@@ -144,7 +145,7 @@ function totalizar(filas) {
     mlDevolucion: a.mlDevolucion + (f.mlDevolucion || 0),
     adsNeto: a.adsNeto + f.adsNeto, ivaAds: a.ivaAds + f.ivaAds,
     ads: a.ads + f.ads, comprasMeta: a.comprasMeta + (f.comprasMeta || 0), utilidad: a.utilidad + f.utilidad
-  }), { pedidos: 0, unidades: 0, conTapones: 0, conCorreas: 0, ruleta: 0, ruletaUsados: 0, ruletaCorreas: 0, ruletaTapones: 0, devoluciones: 0, devolN: 0, devolMonto: 0, pedidosExternos: 0, unidadesExternas: 0, ingresosExternos: 0, ingresos: 0, costoBandas: 0, costoEnvios: 0, pasarela: 0, cargosML: 0, mlPublicidad: 0, mlComision: 0, mlEnvio: 0, mlDevolucion: 0, adsNeto: 0, ivaAds: 0, ads: 0, comprasMeta: 0, utilidad: 0 });
+  }), { pedidos: 0, unidades: 0, conTapones: 0, conCorreas: 0, ruleta: 0, ruletaUsados: 0, ruletaCorreas: 0, ruletaTapones: 0, devoluciones: 0, devolN: 0, devolMonto: 0, devolBandas: 0, devolCostoBandas: 0, pedidosExternos: 0, unidadesExternas: 0, ingresosExternos: 0, ingresos: 0, costoBandas: 0, costoEnvios: 0, pasarela: 0, cargosML: 0, mlPublicidad: 0, mlComision: 0, mlEnvio: 0, mlDevolucion: 0, adsNeto: 0, ivaAds: 0, ads: 0, comprasMeta: 0, utilidad: 0 });
 }
 
 // Utilidad por MES calendario (de Chile): suma los días de cada mes con la
@@ -154,9 +155,12 @@ function totalizar(filas) {
 //    de que existiera la tienda.
 //  - `incompleto` marca el primer mes cuando la ventana lo corta por la mitad
 //    (el panel pide 400 días: solo pasa si la tienda tiene más de eso).
-//  - `devol` = { 'AAAA-MM': { n, monto } }: plata devuelta a clientes ese mes
+//  - `devol` = { 'AAAA-MM': { n, monto, bandas } }: plata devuelta a clientes ese mes
 //    (services/devoluciones.js). Se resta COMPLETA en el mes en que se pagó,
 //    igual que en la cartola; `utilidadAntesDevol` deja ver la cuenta sin eso.
+//    Las bandas que volvieron sanas vuelven al stock y se venden de nuevo: su
+//    costo (`devolCostoBandas`) se suma de vuelta, o se contaría dos veces
+//    (pedido del dueño, 28-dic-2026). La publicidad no: ya se gastó.
 //    Es lo único que el mes tiene y los días no: la tabla diaria no las resta.
 function agruparPorMes(filas, devol) {
   const grupos = [];
@@ -170,6 +174,8 @@ function agruparPorMes(filas, devol) {
     const t = totalizar(g.filas);
     const dv = (devol && devol[g.mes]) || {};
     const devolMonto = Math.max(0, Math.round(Number(dv.monto) || 0));
+    const devolBandas = Math.max(0, Math.round(Number(dv.bandas) || 0));
+    const devolCostoBandas = devolBandas * COSTO_BANDA;
     return {
       mes: g.mes,
       dias: g.filas.length,
@@ -177,8 +183,9 @@ function agruparPorMes(filas, devol) {
       ...t,
       devolN: Math.max(0, Math.round(Number(dv.n) || 0)),
       devolMonto,
+      devolBandas, devolCostoBandas,
       utilidadAntesDevol: t.utilidad,
-      utilidad: t.utilidad - devolMonto
+      utilidad: t.utilidad - devolMonto + devolCostoBandas
     };
   });
   while (meses.length && !meses[0].pedidos && !meses[0].ingresos && !meses[0].ads && !meses[0].devolMonto) meses.shift();

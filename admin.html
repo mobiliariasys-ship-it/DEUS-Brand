@@ -1651,6 +1651,7 @@
         <div class="vm-grid" style="margin-top:16px">
           <div class="vm-campo"><label>Fecha en que pagaste</label><input id="dv-fecha" type="date"></div>
           <div class="vm-campo"><label>Monto devuelto</label><input id="dv-monto" type="text" inputmode="numeric" autocomplete="off" placeholder="68990"></div>
+          <div class="vm-campo ancho"><label>¿Volvió la banda sana a tu stock?</label><select id="dv-bandas"><option value="1">Sí, volvió sana</option><option value="0">No volvió, o llegó mala</option><option value="2">Sí, volvieron 2 bandas</option><option value="3">Sí, volvieron 3 bandas</option></select></div>
           <div class="vm-campo ancho"><label>Nota (opcional)</label><input id="dv-nota" maxlength="80" placeholder="Ej: no le gustó, pedido de octubre"></div>
         </div>
         <div class="vm-msg" id="dv-msg"></div>
@@ -3257,7 +3258,8 @@
     var ing = t.ingresos || 0, util = t.utilidad || 0, ped = t.pedidos || 0, ads = t.ads || 0;
     // Por venta, solo las que se quedaron: cada devolución pagada en esos días es un cliente menos y su plata
     // vuelve al cliente (pedido del dueño, 28-dic-2026). La utilidad de arriba no cambia: se resta en la del mes.
-    var dn = t.devolN || 0, quedan = Math.max(0, ped - dn), utilQueda = util - (t.devolMonto || 0);
+    // Las bandas que volvieron sanas vuelven al stock: su costo no se pierde.
+    var dn = t.devolN || 0, quedan = Math.max(0, ped - dn), utilQueda = util - (t.devolMonto || 0) + (t.devolCostoBandas || 0);
     var costos = [['− Bandas', t.costoBandas], ['− Envíos', t.costoEnvios], ['− Pasarela', t.pasarela], ['− Mercado Libre', t.cargosML], ['− Anuncios (con IVA)', ads]];
     // Lo que no calce con las columnas (ajustes de ML del mes) va aparte: la cascada siempre suma exacto.
     var otros = Math.round(ing - costos.reduce(function(a, c){ return a + (Number(c[1]) || 0); }, 0) - util);
@@ -5894,7 +5896,7 @@
     var f = filas.filter(function(x){ return set[x.fecha]; });
     var campos = ['pedidos','unidades','conTapones','conCorreas','devoluciones','pedidosExternos','unidadesExternas','ingresosExternos',
       'ingresos','costoBandas','costoEnvios','pasarela','cargosML','mlPublicidad','mlComision','mlEnvio','mlDevolucion',
-      'adsNeto','ivaAds','ads','comprasMeta','utilidad','ruleta','ruletaUsados','ruletaCorreas','ruletaTapones','devolN','devolMonto'];
+      'adsNeto','ivaAds','ads','comprasMeta','utilidad','ruleta','ruletaUsados','ruletaCorreas','ruletaTapones','devolN','devolMonto','devolBandas','devolCostoBandas'];
     var t = {};
     campos.forEach(function(k){ t[k] = 0; });
     f.forEach(function(x){ campos.forEach(function(k){ t[k] += Number(x[k]) || 0; }); });
@@ -6332,13 +6334,22 @@
     var suma = function(k){ return meses.reduce(function(a, m){ return a + (Number(m[k]) || 0); }, 0); };
     var t = { pedidos:suma('pedidos'), unidades:suma('unidades'), ingresos:suma('ingresos'), costoBandas:suma('costoBandas'),
               costoEnvios:suma('costoEnvios'), pasarela:suma('pasarela'), cargosML:suma('cargosML'), ads:suma('ads'),
-              devolMonto:suma('devolMonto'), devolN:suma('devolN'), utilidad:suma('utilidad') };
+              devolMonto:suma('devolMonto'), devolN:suma('devolN'), devolBandas:suma('devolBandas'), devolCostoBandas:suma('devolCostoBandas'),
+              utilidad:suma('utilidad') };
+    // Las bandas que volvieron sanas de una devolución vuelven al stock: su costo sale de «Bandas», o se contaría dos
+    // veces cuando se venden de nuevo (pedido del dueño, 28-dic-2026). «Devoluc.» queda como en la cartola.
+    var bandasNeto = function(m){ return (m.costoBandas || 0) - (m.devolCostoBandas || 0); };
     // % de ganancia del mes: como pctGanancia(), pero la plata devuelta también es gasto.
     var pctMes = function(m){
-      var g = (m.costoBandas || 0) + (m.costoEnvios || 0) + (m.pasarela || 0) + (m.cargosML || 0) + (m.ads || 0) + (m.devolMonto || 0);
+      var g = bandasNeto(m) + (m.costoEnvios || 0) + (m.pasarela || 0) + (m.cargosML || 0) + (m.ads || 0) + (m.devolMonto || 0);
       return g > 0 ? (m.utilidad || 0) / g * 100 : null;
     };
     var celdaDevol = function(m){ return '−' + money0(m.devolMonto || 0) + (m.devolN ? ' <small>(' + m.devolN + ')</small>' : ''); };
+    var celdaBandas = function(m){
+      var n = bandasNeto(m), b = m.devolBandas || 0;
+      return (n >= 0 ? '−' : '+') + money0(Math.abs(n)) + (b ? ' <small title="' + b + (b === 1 ? ' banda volvió sana' : ' bandas volvieron sanas') +
+        ' de una devolución: vuelven a tu stock, así que sus ' + money0(m.devolCostoBandas || 0) + ' no se cuentan dos veces">(' + b + (b === 1 ? ' volvió' : ' volvieron') + ')</small>' : '');
+    };
     var conML = t.cargosML > 0;
     var color = function(n){ return n >= 0 ? '#69c46d' : '#e07a6a'; };
     var plata = function(n){ return (n >= 0 ? '' : '−') + money0(Math.abs(n)); };
@@ -6351,7 +6362,7 @@
         '<td>' + nombreMes(m.mes) + marca + '</td>' +
         '<td>' + m.pedidos + '</td><td>' + m.unidades + '</td>' +
         '<td>' + money0(m.ingresos) + '</td>' +
-        '<td class="gasto">−' + money0(m.costoBandas) + '</td>' +
+        '<td class="gasto">' + celdaBandas(m) + '</td>' +
         '<td class="gasto">−' + money0(m.costoEnvios) + '</td>' +
         '<td class="gasto">−' + money0(m.pasarela) + '</td>' +
         (conML ? '<td class="gasto">−' + money0(m.cargosML) + '</td>' : '') +
@@ -6366,12 +6377,12 @@
     document.getElementById('utilmes-tabla').innerHTML =
       '<table><thead><tr>' +
       '<th>Mes</th><th>Pedidos</th><th>Unid.</th><th>Vendido</th>' +
-      '<th>Bandas</th><th>Envíos</th><th>Pasarela</th>' + (conML ? '<th>Cargos ML</th>' : '') + '<th>Ads +IVA</th>' +
+      '<th title="Lo que costaron las bandas vendidas, sin las que volvieron sanas de una devolución">Bandas</th><th>Envíos</th><th>Pasarela</th>' + (conML ? '<th>Cargos ML</th>' : '') + '<th>Ads +IVA</th>' +
       '<th title="Plata que devolviste a clientes ese mes">Devoluc.</th><th>Utilidad</th>' +
       '<th title="Ganancia sobre gastos: utilidad ÷ todo lo gastado ese mes">% gan.</th><th></th>' +
       '</tr></thead><tbody>' + filas + '</tbody><tfoot><tr>' +
       '<th>Total</th><th>' + t.pedidos + '</th><th>' + t.unidades + '</th><th>' + money0(t.ingresos) + '</th>' +
-      '<th>−' + money0(t.costoBandas) + '</th><th>−' + money0(t.costoEnvios) + '</th><th>−' + money0(t.pasarela) + '</th>' +
+      '<th>' + celdaBandas(t) + '</th><th>−' + money0(t.costoEnvios) + '</th><th>−' + money0(t.pasarela) + '</th>' +
       (conML ? '<th>−' + money0(t.cargosML) + '</th>' : '') +
       '<th>−' + money0(t.ads) + '</th>' +
       '<th>' + celdaDevol(t) + '</th>' +
@@ -6388,7 +6399,8 @@
       'Salen de tu cartola de Banco Falabella' + (con.length ? ' (revisada: ' + con.join(', ') + ')' : '') +
       ' y de las que agregues con el botón ↩.' +
       (sin.length ? ' Falta la cartola de ' + sin.join(', ') + ': ahí solo cuentan las que agregues a mano.' : '') +
-      ' Se restan completas; si la banda volvió y la revendiste, ese mes ganaste ' + money0((d.costos && d.costos.banda) || 17000) + ' más por cada una.' +
+      ' Se restan completas, y cada banda que volvió sana sale de «Bandas» (' + money0((d.costos && d.costos.banda) || 17000) + ' cada una): vuelve a tu stock, así que no se cuenta dos veces cuando la vendes de nuevo.' +
+      ' La publicidad que trajo a ese cliente ya está en «Ads +IVA».' +
       ' El gasto en ads va con IVA en todos los meses.';
     var conPub = meses.filter(function(m){ return pubML[m.mes]; }).map(function(m){ return corto(m.mes); });
     if (conML) nota += ' Publicidad de Mercado Libre: ' + (conPub.length ? 'en ' + conPub.join(', ') + ' se resta la inversión real que anotaste con el botón ML; en los demás meses, ' : 'se estima ') +
@@ -6482,6 +6494,7 @@
     document.getElementById('dv-msg').textContent = '';
     document.getElementById('dv-monto').value = '';
     document.getElementById('dv-nota').value = '';
+    document.getElementById('dv-bandas').value = '1';
     // Fecha por defecto: hoy si es el mes en curso; si no, el último día de ese mes.
     var hoy = new Date().toLocaleDateString('en-CA', { timeZone:'America/Santiago' });
     var p = mes.split('-');
@@ -6514,6 +6527,7 @@
     if (!dvDelMes.length) { el.innerHTML = estado + '<div class="empty">Sin devoluciones este mes.</div>'; return; }
     el.innerHTML = estado + dvDelMes.map(function(d, i){
       var det = d.fecha.slice(8, 10) + '/' + d.fecha.slice(5, 7) + (d.nota ? ' · ' + esc(d.nota) : '') +
+        (d.bandas === 0 ? ' · la banda no volvió' : d.bandas > 1 ? ' · volvieron ' + d.bandas + ' bandas' : d.bandas === 1 ? ' · volvió la banda' : '') +
         (d.origen === 'cartola' ? ' · de la cartola'
           : d.enCartola ? ' · ya está en la cartola: no se resta dos veces, puedes quitarla'
           : ' · agregada a mano');
@@ -6524,19 +6538,21 @@
   function agregarDevolucion(){
     var msg = document.getElementById('dv-msg'), btn = document.getElementById('dv-ok');
     var fecha = document.getElementById('dv-fecha').value, monto = leerMontoDe('dv-monto');
+    var bandas = parseInt(document.getElementById('dv-bandas').value, 10) || 0;
     if (!fecha) { msg.style.color = '#e07a6a'; msg.textContent = 'Pon la fecha en que pagaste la devolución.'; return; }
     if (!monto || monto < 1000) { msg.style.color = '#e07a6a'; msg.textContent = 'Pon el monto completo que devolviste, por ejemplo 68990.'; return; }
     btn.disabled = true; msg.style.color = '#9a9a9a'; msg.textContent = 'Guardando...';
     return fetch(BASE + '/admin/devolucion?clave=' + encodeURIComponent(clave), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fecha: fecha, monto: monto, nota: (document.getElementById('dv-nota').value || '').trim() })
+      body: JSON.stringify({ fecha: fecha, monto: monto, nota: (document.getElementById('dv-nota').value || '').trim(), bandas: bandas })
     })
     .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
     .then(function(res){
       btn.disabled = false;
       if (!res.ok || !res.d.ok) { msg.style.color = '#e07a6a'; msg.textContent = res.d.error || 'No se pudo guardar.'; return; }
-      msg.style.color = '#69c46d'; msg.textContent = 'Listo: se restan ' + money0(monto) + ' en ' + nombreMes(fecha.slice(0, 7)) + '.';
-      document.getElementById('dv-monto').value = ''; document.getElementById('dv-nota').value = '';
+      msg.style.color = '#69c46d'; msg.textContent = 'Listo: se restan ' + money0(monto) + ' en ' + nombreMes(fecha.slice(0, 7)) +
+        (bandas ? ', y ' + (bandas === 1 ? 'la banda vuelve' : 'las ' + bandas + ' bandas vuelven') + ' a tu stock: su costo no se cuenta dos veces.' : '.');
+      document.getElementById('dv-monto').value = ''; document.getElementById('dv-nota').value = ''; document.getElementById('dv-bandas').value = '1';
       cargarDevoluciones();
       cargarUtilMensual();
     })

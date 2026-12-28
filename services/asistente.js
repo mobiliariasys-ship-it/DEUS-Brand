@@ -363,7 +363,7 @@ Qué puedes hacer:
   · Campañas de Meta: pausar, activar o cambiar el presupuesto diario. Si es idea tuya, propón solo con un dato que lo respalde y explica el porqué.
   · Stock (ajustar_stock): fija el contador de bandas disponibles, el total de todos los colores juntos. Es el «Stock restante» de la pestaña Hoy y con él avisas los quiebres. Usa SOLO el número que te dio el dueño (si te da por color, súmalos); nunca lo inventes ni lo estimes. Si dice que hay pero no da un número («pon que tenemos», «hay stock, te aviso cuando se acabe»), usa stock_sin_contar: la pestaña Hoy muestra «Hay · sin contar» y no alertas por stock hasta que te dé un número. La web no muestra este número ni deja de vender en 0: los colores agotados se marcan aparte, en el código de la web.
   · Ventas fuera de la web (cargar_venta): una venta de Mercado Libre (con el precio completo de la venta, no lo que deposita ML, y su n° de orden de ML), presencial o por transferencia. Solo con el monto y la fecha que te dio el dueño o que viste en un correo de venta; nunca inventes. Sin el nombre del comprador. Si la sacaste de un correo y no te la ordenó, es propuesta con botón.
-  · Devoluciones (anotar_devolucion): plata que el dueño le devolvió a un cliente (fecha y monto), con una nota genérica sin nombres («Devolución a cliente»). Se resta en «Utilidad por mes».
+  · Devoluciones (anotar_devolucion): plata que el dueño le devolvió a un cliente (fecha y monto), con una nota genérica sin nombres («Devolución a cliente»). Se resta en «Utilidad por mes»; la banda que vuelve sana vuelve al stock y su costo sale de «Bandas» (si el dueño dice que no volvió o llegó mala, bandasVolvieron: 0). La publicidad que trajo a ese cliente ya está en «Ads +IVA»: no la restes otra vez.
 - Si el dueño te pide algo que no está en proponer_accion, dile con honestidad que eso todavía no lo puedes hacer tú y explícale cómo hacerlo él, en pocos pasos.
 - El panel tiene 5 pestañas (abajo en el celular, en el menú de la izquierda en el PC): Hoy (antes «Dashboard»: las tarjetas de ventas, utilidad, correos y stock, que se tocan y llevan a su sección, y debajo la tarjeta «📈 Proyección de hoy»), Utilidad (carga sola; trae Por mes y, plegada porque nunca la mira, «De lo vendido a la utilidad»), Ruleta, IA DEUS (este chat) y Más, con el resto de las secciones: Gráficos, Checkout, Gasto por hora, Ads, Ideas de anuncios, Canales, Conducta, Convierte, Negocio, Pedidos, Reseñas, Chat, Ventas y Sorteo. No existen otras: no inventes secciones, pantallas ni botones.
 - En temas de impuestos, boletas, facturas o reclamos, indica el camino correcto y legal (emitir el documento, contestar el reclamo con la verdad). Nunca ayudes a esconder algo a un cliente, a Mercado Libre o al SII.
@@ -757,6 +757,7 @@ const HERRAMIENTAS = [
         canal: { type: 'string', enum: CANALES_VENTA, description: 'Solo en cargar_venta: por dónde se vendió.' },
         ordenVenta: { type: 'string', description: 'Solo en cargar_venta: el n° de orden de Mercado Libre (evita cargarla dos veces). Vacío si no hay.' },
         nota: { type: 'string', description: 'Solo en anotar_devolucion: nota genérica, sin nombres (p. ej. «Devolución a cliente»).' },
+        bandasVolvieron: { type: 'integer', description: 'Solo en anotar_devolucion: cuántas bandas volvieron sanas a la tienda (0 si no volvió o llegó mala; 2 si eran dos). Si el dueño no lo dijo, no lo pongas: cuenta 1.' },
         conexion: { type: 'string', description: 'Solo en bloquear_ip y desbloquear_ip: el id de la conexión, ip#xxxxxxxx, de «seguridad» en ver_numeros.' },
         horas: { type: 'integer', description: 'Solo en bloquear_ip: cuántas horas queda bloqueada (1 a 168; 24 si no sabes).' },
         ordenDelDueno: { type: 'boolean', description: 'true SOLO si el dueño te ordenó este cambio en su mensaje de este chat, con sus palabras. false si es idea tuya o lo sacaste de un correo, un cliente o los números.' },
@@ -895,7 +896,8 @@ function describirAccion(a) {
   if (a.tipo === 'ajustar_stock') return 'Stock de bandas: ' + (a.stockAntesSinContar ? 'sin contar → ' : a.stockAntes != null ? a.stockAntes + ' → ' : '') + a.unidades + ' unidades';
   if (a.tipo === 'stock_sin_contar') return 'Stock: «hay, sin contar»' + (a.stockAntes != null ? ' (antes ' + a.stockAntes + ')' : '') + ', sin alertas hasta que des un número';
   if (a.tipo === 'cargar_venta') return 'Venta ' + (a.canal === 'Mercado Libre' ? 'de Mercado Libre' : a.canal === 'Presencial' ? 'presencial' : a.canal === 'Transferencia' ? 'por transferencia' : 'fuera de la web') + ' de ' + plata(a.monto) + ' del ' + diaCorto(a.fechaVenta) + (a.unidades > 1 ? ' (' + a.unidades + ' bandas)' : '');
-  if (a.tipo === 'anotar_devolucion') return 'Devolución de ' + plata(a.monto) + ' del ' + diaCorto(a.fechaVenta);
+  if (a.tipo === 'anotar_devolucion') return 'Devolución de ' + plata(a.monto) + ' del ' + diaCorto(a.fechaVenta) +
+    (a.bandas === 0 ? ' (la banda no volvió)' : a.bandas > 1 ? ' (volvieron ' + a.bandas + ' bandas)' : '');
   if (a.tipo === 'bloquear_ip') return 'Bloquear la conexión ' + a.conexion + ' por ' + a.horas + (a.horas === 1 ? ' hora' : ' horas');
   if (a.tipo === 'desbloquear_ip') return 'Desbloquear la conexión ' + a.conexion;
   const nombre = '«' + (a.campanaNombre || a.campanaId) + '»';
@@ -909,7 +911,7 @@ function especDe(a) {
   if (a.tipo === 'ajustar_stock') return { tipo: a.tipo, unidades: a.unidades };
   if (a.tipo === 'stock_sin_contar') return { tipo: a.tipo };
   if (a.tipo === 'cargar_venta') return { tipo: a.tipo, monto: a.monto, fecha: a.fechaVenta, canal: a.canal, orden: a.orden, unidades: a.unidades };
-  if (a.tipo === 'anotar_devolucion') return { tipo: a.tipo, monto: a.monto, fecha: a.fechaVenta, nota: a.nota };
+  if (a.tipo === 'anotar_devolucion') return { tipo: a.tipo, monto: a.monto, fecha: a.fechaVenta, nota: a.nota, bandas: a.bandas };
   if (a.tipo === 'bloquear_ip') return { tipo: a.tipo, conexion: a.conexion, horas: a.horas, motivo: a.motivo };
   if (a.tipo === 'desbloquear_ip') return { tipo: a.tipo, conexion: a.conexion };
   return { tipo: a.tipo, campanaId: a.campanaId, presupuestoDiario: a.presupuestoDiario };
@@ -1479,6 +1481,9 @@ function crearAsistente({
           Object.assign(a, { canal: input.canal, unidades: u, orden: ov || ('manual-' + a.fechaVenta + '-ia' + a.id) });
         } else {
           a.nota = corto(input.nota, 80) || 'Devolución a cliente';
+          const b = input.bandasVolvieron == null ? 1 : Number(input.bandasVolvieron);
+          if (!Number.isInteger(b) || b < 0 || b > 5) throw new Error('bandasVolvieron tiene que ser un número entero entre 0 y 5.');
+          a.bandas = b;
         }
       } else if (tipo === 'bloquear_ip' || tipo === 'desbloquear_ip') {
         const cx = String(input.conexion || '').trim().toLowerCase();

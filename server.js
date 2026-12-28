@@ -1804,15 +1804,19 @@ app.get('/admin/utilidad-hora', async (req, res) => {
   }
 });
 
-// Las devoluciones pagadas cada día (devolN, devolMonto), en cada fila y en el total: no cambian la utilidad del
-// día (se restan en la del mes), pero con ellas el panel reparte la publicidad entre las ventas que se quedaron
-// (pedido del dueño, 28-dic-2026: cada devolución es un cliente menos).
+// Las devoluciones pagadas cada día (devolN, devolMonto, y las bandas que volvieron sanas: devolBandas y su costo,
+// devolCostoBandas), en cada fila y en el total: no cambian la utilidad del día (se restan en la del mes), pero con
+// ellas el panel reparte la publicidad entre las ventas que se quedaron (pedido del dueño, 28-dic-2026: cada
+// devolución es un cliente menos).
 async function conDevolucionesDelDia(d) {
   let pd = {};
   try { pd = await devoluciones_.servicio().porDia(); } catch (e) { console.error('[devoluciones] por día:', e.message); }
-  const filas = (d.filas || []).map(f => (pd[f.fecha] ? { ...f, devolN: pd[f.fecha].n, devolMonto: pd[f.fecha].monto } : f));
+  const filas = (d.filas || []).map(f => (pd[f.fecha] ? { ...f, devolN: pd[f.fecha].n, devolMonto: pd[f.fecha].monto,
+    devolBandas: pd[f.fecha].bandas, devolCostoBandas: pd[f.fecha].bandas * utilidad_.COSTO_BANDA } : f));
   const suma = k => filas.reduce((a, f) => a + (f[k] || 0), 0);
-  return { ...d, filas, total: d.total ? { ...d.total, devolN: suma('devolN'), devolMonto: suma('devolMonto') } : d.total };
+  const total = d.total && { ...d.total, devolN: suma('devolN'), devolMonto: suma('devolMonto'),
+    devolBandas: suma('devolBandas'), devolCostoBandas: suma('devolCostoBandas') };
+  return { ...d, filas, total: d.total ? total : d.total };
 }
 
 app.get('/admin/utilidad-diaria', async (req, res) => {
@@ -2144,7 +2148,7 @@ const asistente = asistente_.crearAsistente({
       return { orden: q.orden };
     }
     if (a.tipo === 'anotar_devolucion') {
-      const d = await devoluciones_.servicio().agregar({ fecha: a.fecha, monto: a.monto, nota: a.nota });
+      const d = await devoluciones_.servicio().agregar({ fecha: a.fecha, monto: a.monto, nota: a.nota, bandas: a.bandas });
       console.log('[asistente] devolución anotada por la IA:', d.fecha, d.monto);
       return { id: d.id };
     }
@@ -2280,10 +2284,10 @@ app.get('/admin/devoluciones', async (req, res) => {
 app.post('/admin/devolucion', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
   try {
-    const { fecha, monto, nota } = req.body || {};
-    const d = await devoluciones_.servicio().agregar({ fecha, monto, nota });
-    console.log('[admin/devolucion] devolución cargada a mano:', d.fecha, d.monto);
-    res.json({ ok: true, devolucion: { id: d.id, fecha: d.fecha, monto: d.monto, nota: d.nota } });
+    const { fecha, monto, nota, bandas } = req.body || {};
+    const d = await devoluciones_.servicio().agregar({ fecha, monto, nota, bandas });
+    console.log('[admin/devolucion] devolución cargada a mano:', d.fecha, d.monto, 'bandas que volvieron:', d.bandas);
+    res.json({ ok: true, devolucion: { id: d.id, fecha: d.fecha, monto: d.monto, nota: d.nota, bandas: d.bandas } });
   } catch (e) {
     if (e.deUsuario) return res.status(400).json({ error: e.message });
     console.error('[admin/devolucion]', e.message);

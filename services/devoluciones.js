@@ -21,6 +21,13 @@
 // cartola del mes de la cargada a mano ya está revisada, o si el banco la
 // registró el mismo día o después de la fecha que anotó el dueño. Una de
 // noviembre cargada a mano nunca calza con una de la cartola de octubre.
+//
+// Cada devolución dice cuántas bandas volvieron sanas a la tienda (`bandas`;
+// pedido del dueño, 28-dic-2026: «descontar las bandas»). Vuelven al stock y se
+// venden de nuevo, así que la utilidad del mes no cuenta su costo dos veces.
+// Si no se dice, volvió 1 (casi todas son una banda devuelta con la garantía).
+// En la cartola se anota "bandas": 0 si no volvió o llegó mala, o 2 si eran
+// dos; si no lo trae y calza con una cargada a mano, vale lo de esa.
 const fs = require('fs');
 const path = require('path');
 
@@ -29,6 +36,8 @@ const DIR_CARTOLAS = path.join(__dirname, 'datos');
 const DIAS_CALCE = 10;
 const MONTO_MIN = 1000;
 const MONTO_MAX = 2000000;
+const BANDAS_MAX = 5;
+const bandasValidas = b => Number.isInteger(b) && b >= 0 && b <= BANDAS_MAX;
 
 function fechaValida(f) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f))) return false;
@@ -54,7 +63,9 @@ function leerCartolas(dir = DIR_CARTOLAS) {
       if (!fechaValida(x.fecha) || !(monto > 0)) continue;
       devoluciones.push({
         id: 'cartola-' + x.fecha + '-' + monto + '-' + devoluciones.length,
-        fecha: x.fecha, monto, nota: String(x.nota || '').slice(0, 120), origen: 'cartola'
+        fecha: x.fecha, monto, nota: String(x.nota || '').slice(0, 120), origen: 'cartola',
+        // null = la cartola no lo dice (vale el de la cargada a mano que calce, o 1).
+        bandas: bandasValidas(x.bandas) ? x.bandas : null
       });
     }
   }
@@ -84,18 +95,20 @@ function crearServicio({ load, save, cartola, ahora = () => Date.now() } = {}) {
   // a una con las cargadas a mano que calzan (enCartola); ver arriba la regla.
   async function lista() {
     await cargar();
-    const usadas = new Set();
+    const usadas = new Map();   // n° de la de la cartola → la cargada a mano que calza con ella
     const revisado = new Set(deCartola.meses);
     const aMano = manuales.map(m => {
       const i = deCartola.devoluciones.findIndex((c, k) => !usadas.has(k) && c.monto === m.monto &&
         diasEntre(c.fecha, m.fecha) <= DIAS_CALCE && (revisado.has(m.fecha.slice(0, 7)) || c.fecha >= m.fecha));
-      if (i >= 0) usadas.add(i);
-      return { id: m.id, fecha: m.fecha, monto: m.monto, nota: m.nota || '', origen: 'manual', enCartola: i >= 0 };
+      const bandas = bandasValidas(m.bandas) ? m.bandas : 1;
+      if (i >= 0) usadas.set(i, bandas);
+      return { id: m.id, fecha: m.fecha, monto: m.monto, nota: m.nota || '', origen: 'manual', enCartola: i >= 0, bandas };
     });
-    return deCartola.devoluciones.concat(aMano).sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
+    const cartola = deCartola.devoluciones.map((c, k) => ({ ...c, bandas: c.bandas != null ? c.bandas : usadas.has(k) ? usadas.get(k) : 1 }));
+    return cartola.concat(aMano).sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
   }
 
-  // { 'AAAA-MM-DD': { n, monto } } con lo que de verdad se resta, por el día
+  // { 'AAAA-MM-DD': { n, monto, bandas } } con lo que de verdad se resta, por el día
   // en que se pagó: las de la cartola más las cargadas a mano que NO están ya
   // en la cartola. Con esto el panel reparte la publicidad entre las ventas que
   // se quedaron (pedido del dueño, 28-dic-2026: cada devolución es un cliente
@@ -104,34 +117,39 @@ function crearServicio({ load, save, cartola, ahora = () => Date.now() } = {}) {
     const mapa = {};
     for (const d of await lista()) {
       if (d.enCartola) continue;
-      if (!mapa[d.fecha]) mapa[d.fecha] = { n: 0, monto: 0 };
+      if (!mapa[d.fecha]) mapa[d.fecha] = { n: 0, monto: 0, bandas: 0 };
       mapa[d.fecha].n += 1;
       mapa[d.fecha].monto += d.monto;
+      mapa[d.fecha].bandas += d.bandas;
     }
     return mapa;
   }
-  // { 'AAAA-MM': { n, monto } }: lo mismo, sumado por mes.
+  // { 'AAAA-MM': { n, monto, bandas } }: lo mismo, sumado por mes.
   async function porMes() {
     const mapa = {};
     for (const [dia, x] of Object.entries(await porDia())) {
       const mes = dia.slice(0, 7);
-      if (!mapa[mes]) mapa[mes] = { n: 0, monto: 0 };
+      if (!mapa[mes]) mapa[mes] = { n: 0, monto: 0, bandas: 0 };
       mapa[mes].n += x.n;
       mapa[mes].monto += x.monto;
+      mapa[mes].bandas += x.bandas;
     }
     return mapa;
   }
 
-  async function agregar({ fecha, monto, nota } = {}) {
+  async function agregar({ fecha, monto, nota, bandas } = {}) {
     await cargar();
     const f = String(fecha || '').trim();
     const m = Math.round(Number(monto));
+    // Sin decirlo (un panel o una IA de antes), volvió 1 banda.
+    const b = bandas == null || bandas === '' ? 1 : Number(bandas);
     if (!fechaValida(f)) throw error('La fecha no es válida.');
     if (f > hoyChile()) throw error('La fecha no puede ser futura.');
     if (!(m >= MONTO_MIN && m <= MONTO_MAX)) throw error('El monto tiene que estar entre $1.000 y $2.000.000.');
+    if (!bandasValidas(b)) throw error('Las bandas que volvieron tienen que ser un número entre 0 y ' + BANDAS_MAX + '.');
     const reg = {
       id: 'm-' + ahora().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
-      fecha: f, monto: m, nota: String(nota || '').trim().slice(0, 80),
+      fecha: f, monto: m, nota: String(nota || '').trim().slice(0, 80), bandas: b,
       creado: new Date(ahora()).toISOString()
     };
     manuales.push(reg);
