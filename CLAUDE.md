@@ -246,6 +246,29 @@ toque algo (`llevarSolo`). Prueba nueva: en `PRUEBAS` del servicio y en
 `PRUEBAS_T` de `index.html`; una que se retira, su prefijo a `RETIRADAS`. Al leer el embudo, ojo: 6 de cada 10
 checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta, que lo abre solo.
 
+## El sistema aprende en conjunto
+
+Pedido del dueño del 28-dic-2026 («un mejor motor de aprendizaje de cambios en conjunto de nuestro sistema para tratar de
+unificar los datos e identificar cambios positivos»; aprobó las partes 1 y 2: «dale arma las dos»; la 3, «qué probar
+ahora», NO está aprobada). Tarjeta «🧠 El sistema aprende en conjunto» en Hoy, herramienta `sistema_aprende` de la IA DEUS:
+`curl -sS https://deusbrand.cl/admin/metricas/sistema-aprende`.
+- **Fichas** (`services/fichas.js`): una por persona, con un número al azar de su navegador (`deus-ficha`, nunca nombre,
+  correo, teléfono ni IP), 45 días, guardadas por día (`fichas-AAAA-MM-DD.json`). Salen de los mismos eventos de
+  `/track/event` (lleva `fi`), del correo del checkout y de los pagos confirmados (la `ficha` viaja en el pedido de Flow y
+  en la metadata de Mercado Pago; `success.html` la manda y espera a que la pasarela confirme). Las pruebas de los correos
+  no van en la ficha. Una prueba nueva de la ruleta o la tienda entra sola.
+- **El análisis** (`services/sistema-aprende.js`): ventas y contactos por cada 1.000 personas en todas las pruebas,
+  comparando gente parecida (de dónde llegó y si entró por el navegador de Instagram), si dos pruebas se estorban (solo
+  con 99% en los dos lados) y cuántas compras trae un correo. No cambia cómo deciden las pruebas: es una segunda mirada.
+- **La bitácora con números**: los días con cambios de `cambios.json` en tienda, checkout, ruleta y correos (panel, ia y
+  envíos no se miden) van todos juntos en una regresión que descuenta la gente de Meta y Google, el gasto, el día de la
+  semana y las fechas. Dice «subió» o «bajó» solo con 95% de seguridad y si sigue así la semana siguiente; si no, «no se
+  nota», que no es «no sirvió». Simulado con los días reales: casi nunca da una falsa alarma, pero con ~8 ventas al día y
+  cambios casi a diario las ventas de un día no se separan de las de otro: lo que sí se ve son los correos, abrir la
+  compra y apretar pagar. Por eso el área de cada entrada de `cambios.json` importa: decide qué paso se mira.
+- Antes de cambiar lo que recorre las fichas, pruébalo con 50.000 (`test/sistema-aprende.test.js`): hoy el análisis tarda
+  unos 0,3 s y se calcula como mucho cada 15 minutos.
+
 ## La primera pantalla del celular vende
 
 Pedido del dueño del 27-dic-2026: «déjala como oficial, no la dejes como prueba». Del 13 al 26-dic, de cada 1.000 visitas

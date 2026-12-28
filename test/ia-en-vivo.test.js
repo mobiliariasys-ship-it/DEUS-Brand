@@ -296,7 +296,7 @@ test('las instrucciones le dicen cómo ser socio en vivo sin obedecer correos ni
 // ───────────────────────────── Cableado ─────────────────────────────
 
 test('la tienda manda el id de la visita y el servidor pasa todo a la IA', () => {
-  assert.match(INDEX, /JSON\.stringify\(\{ev:ev,sid:sid,esOwner:esOwner\(\)\}\)/);
+  assert.match(INDEX, /JSON\.stringify\(\{ev:ev,sid:sid,fi:fid,esOwner:esOwner\(\)\}\)/);
   assert.match(SUCCESS, /sid:sessionStorage\.getItem\('deus-sid'\)\|\|''/);
   assert.match(SERVER, /if \(!req\.body\?\.esOwner\) actividad\.registrar\(req\.body\?\.sid, req\.body\?\.ev\);/, 'las visitas del dueño no cuentan');
   assert.match(SERVER, /app\.post\('\/admin\/correos', async \(req, res\) => \{\s*if \(!clavePanelOk\(req, res\)\) return;/, 'los correos piden la clave del panel');

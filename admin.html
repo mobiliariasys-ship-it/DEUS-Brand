@@ -688,6 +688,17 @@
   .ped-avisar{display:inline-block;margin-left:6px;background:#fff;color:#0a7d2c;border:1px solid #0a7d2c;padding:5px 9px;border-radius:8px;font-weight:700;font-size:.76rem;text-decoration:none;white-space:nowrap;}
   .ped-avisar:hover{background:#eaf6ee;}
   .ti-mejor{margin:0 0 12px;padding:14px;border-radius:12px;background:rgba(63,217,160,.07);border:1px solid rgba(63,217,160,.35);}
+  /* 🧠 El sistema aprende en conjunto */
+  .si-embudo{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;}
+  .si-paso{flex:1 1 72px;min-width:72px;padding:8px 6px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);text-align:center;}
+  .si-paso b{display:block;font-size:1.05rem;}
+  .si-paso small{display:block;font-size:.68rem;color:#a9b4b4;line-height:1.3;margin-top:2px;}
+  .si-quien{font-size:.78rem;color:#a9b4b4;margin:0 0 6px;}
+  .si-txt{font-size:.86rem;line-height:1.5;margin:0 0 10px;}
+  .si-lista{margin:6px 0 10px;padding:0;list-style:none;font-size:.82rem;line-height:1.45;}
+  .si-lista li{padding:7px 0;border-top:1px solid rgba(255,255,255,.06);}
+  .si-lista li.subio{color:#3fd9a0;} .si-lista li.bajo{color:#ff8a7a;}
+  .si-mas{margin:4px 0 10px;} .si-mas summary{cursor:pointer;font-size:.84rem;color:#d4af37;padding:6px 0;}
   .ti-mejor[hidden]{display:none;}
   .ti-mejor h3{margin:0 0 4px;font-size:.98rem;}
   .ti-mejor p{margin:0;font-size:.88rem;line-height:1.5;}
@@ -1312,6 +1323,15 @@
     <section class="proy" id="sec-proy">
       <div class="sec-h"><h2>📈 Proyección de hoy</h2><span class="pill" id="proy-acierto" role="button" tabindex="0" onclick="abrirProyDet('proy-hist-d')" title="Ver cuánto acierta la proyección"></span></div>
       <div id="proy-cuerpo" aria-live="polite"><p class="hint">Calculando la proyección…</p></div>
+    </section>
+
+    <!-- El sistema aprende en conjunto (pedido del dueño, 28-dic-2026: «un mejor motor de aprendizaje de cambios en
+         conjunto de nuestro sistema para tratar de unificar los datos e identificar cambios positivos»): el embudo por
+         persona (las fichas anónimas) y la bitácora de cambios con números (services/sistema-aprende.js). -->
+    <section id="sec-sistema">
+      <div class="sec-h"><h2>🧠 El sistema aprende en conjunto</h2><span class="pill" id="si-nota" style="display:none"></span></div>
+      <div id="si-cuerpo"><div class="empty">Cargando…</div></div>
+      <div class="ru-gen-nota">Una ficha anónima por persona (sin nombre, correo ni teléfono) une sus visitas, sus pruebas y su compra. Las pruebas se comparan entre gente parecida: de dónde llegó y si entró por el navegador de Instagram. La bitácora mide cada día con cambios en el paso que debía mover, todos juntos, descontando la gente de Meta y Google, el día de la semana y las fechas. Solo dice «subió» o «bajó» con 95% de seguridad; si no, «no se nota», que no es lo mismo que «no sirvió».</div>
     </section>
 
     <!-- El checkout aprende (pedido del dueño, 26-dic-2026: «un sistema de aprendizaje de cuál sería el mejor
@@ -4517,6 +4537,34 @@
   }
   function esc(s){ return String(s==null?'':s).replace(/[<>&]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;'}[c];}); }
 
+  // ── 🧠 El sistema aprende en conjunto (28-dic-2026): fichas por persona y bitácora con números ──
+  function cargarSistema(){
+    fetch(BASE+'/admin/sistema-aprende?clave='+encodeURIComponent(clave), { cache:'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if(d && !d.error) pintarSistema(d); })
+      .catch(function(){});
+  }
+  function pintarSistema(d){
+    var el=document.getElementById('si-cuerpo'); if(!el) return;
+    var f=d.fichas||{}, b=d.bitacora||{}, h='';
+    var nota=document.getElementById('si-nota');
+    if(nota){ nota.textContent=(f.personas||0).toLocaleString('es-CL')+' fichas'; nota.style.display=''; }
+    var ig=(f.embudo||[]).filter(function(g){ return g.clave==='instagram'; })[0], todos=(f.embudo||[]).filter(function(g){ return g.clave==='todos'; })[0];
+    var g=(ig && ig.personas>=50) ? ig : todos;
+    if(g && g.personas>=50){
+      var pm=g.porMil, pasos=[[pm.caja,'bajan a la compra'],[pm.abren,'la abren'],[pm.datos,'escriben sus datos'],[pm.pagar,'aprietan pagar'],[String(pm.compran).replace('.',','),'compran'],[pm.contacto,'dejan su contacto']];
+      h+='<p class="si-quien">De cada 1.000 personas que llegan '+(g===ig?'por Instagram':'a la tienda')+':</p><div class="si-embudo">'+pasos.map(function(p){ return '<div class="si-paso"><b>'+esc(p[0])+'</b><small>'+esc(p[1])+'</small></div>'; }).join('')+'</div>';
+    } else h+='<p class="si-txt">'+esc(f.texto||'')+'</p>';
+    h+='<p class="si-txt">'+esc(b.texto||'')+'</p>';
+    var senales=b.senales||[];
+    if(senales.length) h+='<ul class="si-lista">'+senales.slice(0,5).map(function(x){ return '<li class="'+esc(x.veredicto==='subio'?'subio':'bajo')+'">'+(x.veredicto==='subio'?'▲ ':'▼ ')+esc(x.texto)+'</li>'; }).join('')+'</ul>';
+    var dias=(b.dias||[]).slice(0,12);
+    if(dias.length) h+='<details class="si-mas"><summary>Día por día con cambios</summary><ul class="si-lista">'+dias.map(function(x){ return '<li class="'+(x.veredicto==='subio'?'subio':x.veredicto==='bajo'?'bajo':'')+'">'+esc(x.texto)+'</li>'; }).join('')+'</ul></details>';
+    var pr=(f.pruebas||[]);
+    if(pr.length) h+='<details class="si-mas"><summary>Las pruebas en la misma moneda</summary><ul class="si-lista">'+pr.map(function(p){ return '<li>'+esc(p.texto)+'</li>'; }).join('')+'</ul><p class="si-txt">'+esc((f.combinaciones||{}).texto||'')+' '+esc((f.rapidez||{}).texto||'')+'</p>'+(f.valorContacto&&f.valorContacto.texto?'<p class="si-txt">'+esc(f.valorContacto.texto)+'</p>':'')+'</details>';
+    el.innerHTML=h||'<div class="empty">Todavía no hay datos.</div>';
+  }
+
   // ── Ruleta "Gira y gana": cuánta gente dejó su correo y cuáles ──
   // /admin/ruleta trae los correos (datos personales): pide la misma clave.
   var ruleta = null;
@@ -5506,7 +5554,7 @@
   function cargar(primera){
     return fetch(BASE+'/admin/stats?clave='+encodeURIComponent(clave)).then(respuestaStats).then(function(d){
       intentosStats=0; statsLeidoEn=Date.now();
-      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarProyeccion(); cargarIdeasAnuncios(); cargarResenasPanel(); cargarRuleta(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); else if(location.hash==='#sec-resenas') irA('sec-resenas'); else if(puedeFijarIA() && prefFijaIA()) abrirIA(true); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
+      if(primera && !panelListo){ panelListo=true; clearTimeout(reintentoStats); guardarClave(clave); document.getElementById('login').style.display='none'; document.getElementById('panel').style.display='block'; cargarAds(); cargarGastoHora(); cargarProyeccion(); cargarIdeasAnuncios(); cargarResenasPanel(); cargarRuleta(); cargarSistema(); cargarUtilMensual(); cargarAsistente(); if(location.hash==='#ia') abrirIA(); else if(location.hash==='#sec-resenas') irA('sec-resenas'); else if(puedeFijarIA() && prefFijaIA()) abrirIA(true); pintarAvisoBtn(); activarPush(); try{ adaptarPanel(true); }catch(e){ console.warn("[uso]", e); } }
       // Con el chat de la IA abierto no se repinta el panel cada 5 s (trababa
       // la escritura en la web y en el celular): se guarda lo último y se
       // pinta al cerrarlo (cerrarIA). Los avisos de venta siguen igual.
@@ -7742,7 +7790,7 @@
     var nav=navUso(), o={};
     for(var id in nav){ var b=nav[id], ico=b.querySelector('.ico'), txt=b.textContent.replace(ico?ico.textContent:'','').replace(/\s+/g,' ').trim().slice(0,30); if(txt) o[id]=txt; }
     o.mas='Más';
-    o['sec-proy']='Proyección'; o['sec-tienda']='La tienda aprende'; o['sec-checkout-aprende']='El checkout aprende';
+    o['sec-proy']='Proyección'; o['sec-tienda']='La tienda aprende'; o['sec-checkout-aprende']='El checkout aprende'; o['sec-sistema']='El sistema aprende';
     return o;
   }
   function navUso(){
@@ -7944,7 +7992,7 @@
     Array.prototype.forEach.call(main.children, function(el){
       if (el.hasAttribute('data-pest') || el.tagName === 'HEADER' || el.id === 'alertas' || el.id === 'atajos' || el.classList.contains('vm-fondo')) return;
       var p = 'mas';
-      if (el.id === 'alertas-hoy' || el.id === 'sec-proy' || el.id === 'sec-tienda' || el.id === 'sec-checkout-aprende' || el.classList.contains('bento') || el.classList.contains('rango-bar')) p = 'hoy';
+      if (el.id === 'alertas-hoy' || el.id === 'sec-proy' || el.id === 'sec-sistema' || el.id === 'sec-tienda' || el.id === 'sec-checkout-aprende' || el.classList.contains('bento') || el.classList.contains('rango-bar')) p = 'hoy';
       else if (PEST_DE[el.id]) p = PEST_DE[el.id];
       else if (el.classList.contains('grupo-h')) { var sig = el.nextElementSibling; while (sig && !sig.id) sig = sig.nextElementSibling; p = (sig && PEST_DE[sig.id]) || 'mas'; }
       el.setAttribute('data-pest', p);

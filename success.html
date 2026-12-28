@@ -202,7 +202,7 @@ if (!window.deusDatos) document.getElementById('datos-envio').remove();
     var q=new URLSearchParams(location.search);
     var orden=q.get('orden')||q.get('payment_id')||q.get('collection_id')||'';
     var base=(window.DEUS_API_BASE||'').replace(/\/$/,'');
-    fetch(base+'/track/conversion',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({acciones:acciones,orden:orden,sid:sessionStorage.getItem('deus-sid')||'',esOwner:esOwner()})}).catch(function(){});
+    fetch(base+'/track/conversion',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({acciones:acciones,orden:orden,sid:sessionStorage.getItem('deus-sid')||'',ficha:(function(){try{return localStorage.getItem('deus-ficha')||'';}catch(e){return '';}})(),esOwner:esOwner()})}).catch(function(){});
   }catch(e){}
 })();
 </script>

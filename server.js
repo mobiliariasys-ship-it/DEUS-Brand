@@ -39,6 +39,9 @@ const pruebasRuleta = pruebasRuleta_.servicio({
   // Qué medio de pago termina pagado más veces: con eso la prueba «medios» del checkout pone uno primero.
   guias: async () => ({ medios: pruebasRuleta_.guiaMedios(await motivos_.registro().comparar()) })
 });
+// Una ficha anónima por persona (28-dic-2026, services/fichas.js): sus pasos, sus pruebas y su compra, para que
+// services/sistema-aprende.js lo mire todo junto.
+const fichas_ = require('./services/fichas');
 // Los correos de la ruleta aprenden con el mismo motor (25-dic-2026, services/correos-ganchos.js).
 require('./services/correos-ganchos').conectar(pruebasRuleta);
 const { programarRecuperacion, marcarPagadoPorEmail } = require('./services/recovery');
@@ -401,7 +404,8 @@ app.post('/crear-preferencia', async (req, res) => {
         // El visitante (deus-vid) y, si siguió en Safari, el del navegador de
         // Instagram: el webhook se los manda a Meta junto al RUT (external_id).
         vid: metaCapi.hashListo(req.body && req.body.vid),
-        vid_origen: metaCapi.hashListo(req.body && req.body.vidOrigen)
+        vid_origen: metaCapi.hashListo(req.body && req.body.vidOrigen),
+        ficha: fichas_.idValido(req.body && req.body.ficha)
       }
     };
 
@@ -534,6 +538,7 @@ app.post('/checkout/correo', (req, res) => {
   const b = req.body || {};
   if (!correo_.esUsable(b.email)) return res.status(400).json({ ok: false });
   correosCheckout_.registro().anotar({ email: correo_.normalizar(b.email), nombre: b.nombre });
+  fichas_.anotarContacto(b.fi);
   res.json({ ok: true });
 });
 // 2) «Abrir en Safari/Chrome» desde el navegador de Instagram: el checkout deja
@@ -720,6 +725,37 @@ function tiendaAprende() {
   const utilidadPorVenta = t.n > 0 ? Math.round(t.monto / t.n * (1 - utilidad_.TASA_PASARELA) - utilidad_.COSTO_BANDA - utilidad_.COSTO_ENVIO) : 0;
   return pruebasRuleta.resumen('tienda', { utilidadPorVenta });
 }
+
+// El sistema aprende en conjunto (28-dic-2026, services/sistema-aprende.js): las fichas por persona y la
+// bitácora de cambios con los números de cada día. Se calcula como mucho cada 15 minutos (unos 0,3 s).
+const sistemaAprende_ = require('./services/sistema-aprende');
+const calendarioVentas_ = require('./services/calendario-ventas');
+const sistemaCache = { t: 0, dato: null, prom: null };
+function sistemaAprende() {
+  const c = sistemaCache;
+  if (c.dato && Date.now() - c.t < 15 * 60000) return Promise.resolve(c.dato);
+  if (c.prom) return c.prom;
+  c.prom = (async () => {
+    const hoy = diaChileStr(0), eventos = fechasVentas();
+    const calendario = f => calendarioVentas_.gruposDelDia(f, { eventos }).reduce((p, g) => p * (g.prior || 1), 1);
+    // El gasto de Meta por día, si la proyección ya lo leyó (si falta un día, el modelo va sin gasto).
+    const gasto = proyCache.historia ? Object.fromEntries(proyCache.historia.map(h => [h.fecha, h.gasto])) : null;
+    const dias = sistemaAprende_.diasDeConducta(metrics.snapshot().conductaPorDia, { hoy, gasto, calendario });
+    let cambios = [];
+    try { cambios = JSON.parse(fs.readFileSync(path.join(__dirname, 'services', 'datos', 'cambios.json'), 'utf8')).cambios || []; }
+    catch (e) { console.error('[sistema-aprende] cambios:', e.message); }
+    const r = sistemaAprende_.resumen({ fichas: await fichas_.registro().lista(), dias, cambios, hoy });
+    c.dato = r; c.t = Date.now();
+    return r;
+  })().finally(() => { c.prom = null; });
+  return c.prom;
+}
+app.get('/admin/sistema-aprende', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await sistemaAprende()); }
+  catch (e) { console.error('[sistema-aprende]', e.message); res.status(500).json({ error: 'No se pudo armar el análisis: ' + e.message }); }
+});
 
 // El reparto de las pruebas de la ruleta para la página (sin cuentas): qué versión le toca a cada
 // visitante nuevo y, si ya hay, la que ganó (services/ruleta-pruebas.js).
@@ -1009,6 +1045,7 @@ app.post('/notificaciones', async (req, res) => {
         metrics.registrarConversion(sinMarcasDePrueba(accionesMP), info.id, false);
         pruebasRuleta.anotarVenta(accionesMP.concat((meta.pruebas_ruleta || '').split(',').filter(Boolean)), info.id, false)
           .catch(e => console.error('[ruleta-pruebas] venta:', e.message));
+        fichas_.anotarVenta(meta.ficha, !soloTaponesPago && !soloCorreasPago);
         if (!soloTaponesPago && !soloCorreasPago) decrementStock(info.id, true); // esMP: la sincronización con MP ya cuenta este pago; solo tapones no descuenta stock de banda
         // Registra la venta y asigna automáticamente el ticket del sorteo (1 por compra)
         const ticketMP = metrics.registrarVenta({ monto: info.transaction_amount, metodo: 'MercadoPago', nombre: pedido.customer.name, orden: info.id, email: emailCliente, unidades: pedido.cantidad, soloTapones: pedido.soloTapones, soloCorreas: pedido.soloCorreas, tapones: pedido.tapones, correas: pedido.correas.length });
@@ -1099,6 +1136,7 @@ app.post('/track/checkout', (req, res) => {
 
 // Conducta del visitante: scroll por secciones, clicks, dispositivo, fuente.
 app.post('/track/event', (req, res) => {
+  if (!req.body?.esOwner) fichas_.anotarEvento(req.body?.fi, req.body?.ev, req.headers['user-agent'] || '');
   // Las de las pruebas de la ruleta (rpm-/rpx-) van a su propio contador: no gastan claves de la
   // conducta ni ensucian el recorrido de la visita.
   if (pruebasRuleta_.esEvento(req.body?.ev)) {
@@ -1134,6 +1172,7 @@ app.post('/track/conversion', (req, res) => {
   metrics.registrarConversion(sinMarcasDePrueba(req.body?.acciones), req.body?.orden, !!req.body?.esOwner);
   pruebasRuleta.anotarVenta(req.body?.acciones, req.body?.orden, !!req.body?.esOwner).catch(e => console.error('[ruleta-pruebas] venta:', e.message));
   if (!req.body?.esOwner) actividad.compra(req.body?.sid);
+  if (!req.body?.esOwner) fichas_.anotarVentaPagina(req.body?.ficha, req.body?.orden, metrics.buscarVenta);
   res.sendStatus(204);
 });
 
@@ -1303,6 +1342,8 @@ app.post('/admin/venta/quitar', (req, res) => {
 // ── Aviso de venta por push (al PC del dueño, aunque el panel esté cerrado) ──
 // Con la misma clave del panel. Ver services/avisos-push.js.
 metrics.alVender((v, resumen) => avisosPush.enviar(avisosPush.textoVenta(v, resumen)));
+// Una venta nueva: las fichas que volvieron a la página de pago exitoso antes que el aviso de la pasarela.
+metrics.alVender(() => { fichas_.registro().resolver(metrics.buscarVenta).catch(e => console.error('[fichas] resolver:', e.message)); });
 
 function clavePanelOk(req, res) {
   const clave = (process.env.STOCK_KEY || '').trim();
@@ -2058,6 +2099,8 @@ const asistente = asistente_.crearAsistente({
   pruebasRuleta: () => pruebasRuleta.resumen(),
   correosAprenden: () => pruebasRuleta.resumen('correos'),
   tiendaAprende: () => tiendaAprende(),
+  // Todo junto: fichas por persona y la bitácora con números (28-dic-2026).
+  sistemaAprende: async () => sistemaAprende_.paraLaIA(await sistemaAprende()),
   // Las de la tarea (Higgsfield) o las fotos de sus anuncios en Meta, que baja
   // el servidor (distintas cada hora en «meta_otras»).
   verImagenes: (cuales, cantidad) => /^meta_/.test(cuales)
@@ -2562,6 +2605,11 @@ app.get('/admin/metricas/correos-aprenden', async (req, res) => {
 
 // La tienda aprende (26-dic-2026): las pruebas de la página y del checkout, que deciden con ventas
 // (solo cuentas; services/ruleta-pruebas.js, familia «tienda»).
+app.get('/admin/metricas/sistema-aprende', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await sistemaAprende()); }
+  catch (e) { res.status(500).json({ error: 'No se pudo armar el análisis: ' + e.message }); }
+});
 app.get('/admin/metricas/tienda-aprende', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try { res.json(await tiendaAprende()); }

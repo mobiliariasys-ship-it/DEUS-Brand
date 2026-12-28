@@ -5029,6 +5029,12 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     var nueva=!sid;
     if(!sid){ sid=Date.now().toString(36)+Math.random().toString(36).slice(2,8); sessionStorage.setItem('deus-sid',sid); }
     function esOwner(){ try{ return localStorage.getItem('deus-admin-self')==='true'||!!localStorage.getItem('deus-admin-key'); }catch(e){ return false; } }
+    // La ficha (services/fichas.js): un número al azar que se queda en este navegador, sin ningún dato de la
+    // persona, para que el sistema una sus visitas, sus pruebas y su compra (pedido del dueño, 28-dic-2026).
+    var fid=''; try{ fid=localStorage.getItem('deus-ficha')||''; }catch(e){}
+    if(!/^[a-z0-9]{12}$/.test(fid)){ fid=''; var ab='abcdefghijklmnopqrstuvwxyz0123456789', rn=null; try{ rn=crypto.getRandomValues(new Uint8Array(12)); }catch(e){}
+      for(var k=0;k<12;k++) fid+=ab[rn?rn[k]%36:Math.floor(Math.random()*36)]; try{ localStorage.setItem('deus-ficha',fid); }catch(e){} }
+    window.deusFicha=fid;
     function ping(n){ try{ fetch(base+'/track/ping',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({sid:sid,nueva:!!n,esOwner:esOwner()})}).catch(function(){}); }catch(e){} }
     // Embudo: registra 1 sola vez por sesión que el visitante abrió el checkout.
     window.deusTrackCheckout=function(){ try{ if(sessionStorage.getItem('deus-co-tracked'))return; sessionStorage.setItem('deus-co-tracked','1'); fetch(base+'/track/checkout',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({esOwner:esOwner()})}).catch(function(){}); }catch(e){} };
@@ -5041,7 +5047,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     // Mismo origen (DEUS_API_BASE=''), así que application/json no dispara
     // preflight y el beacon sale directo.
     window.deusEvento=function(ev){ try{ if(!ev)return; var f='deus-ev-'+ev; if(sessionStorage.getItem(f))return; sessionStorage.setItem(f,'1');
-      var url=base+'/track/event', cuerpo=JSON.stringify({ev:ev,sid:sid,esOwner:esOwner()});
+      var url=base+'/track/event', cuerpo=JSON.stringify({ev:ev,sid:sid,fi:fid,esOwner:esOwner()});
       if(navigator.sendBeacon){ try{ if(navigator.sendBeacon(url,new Blob([cuerpo],{type:'application/json'}))) return; }catch(e){} }
       fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:cuerpo}).catch(function(){}); }catch(e){} };
     ping(nueva);
@@ -7479,7 +7485,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             // en Safari, el del navegador de Instagram: el servidor los manda a
             // Meta con el RUT y así une el anuncio, el carrito y la compra.
             vid: window.deusVisitante || '',
-            vidOrigen: (function () { try { return sessionStorage.getItem('deus-vid-origen') || ''; } catch (e) { return ''; } })()
+            vidOrigen: (function () { try { return sessionStorage.getItem('deus-vid-origen') || ''; } catch (e) { return ''; } })(),
+            // La ficha anónima de este navegador: el pago confirmado la marca como compra (services/fichas.js).
+            ficha: window.deusFicha || ''
           };
         }
         // Lee una cookie por nombre (para _fbp / _fbc del píxel).
@@ -8185,7 +8193,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             try { sessionStorage.setItem('deus-co-correo', clave); } catch (x) {}
             try { if (window.deusSumarMatch) window.deusSumarMatch({ em: e.toLowerCase() }); } catch (x) {}
             try {
-              fetch(api('/checkout/correo'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e, nombre: nombre }), keepalive: true }).catch(() => {});
+              fetch(api('/checkout/correo'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e, nombre: nombre, fi: window.deusFicha || '' }), keepalive: true }).catch(() => {});
             } catch (x) {}
             if (window.deusCorreoCompra) window.deusCorreoCompra(e);
           }

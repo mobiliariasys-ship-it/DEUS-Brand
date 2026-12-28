@@ -588,6 +588,16 @@ const HERRAMIENTAS = [
     input_schema: { type: 'object', properties: {}, additionalProperties: false }
   },
   {
+    name: 'sistema_aprende',
+    description: 'El sistema aprende en conjunto (pedido del dueño, 28-dic-2026; tarjeta «🧠 El sistema aprende en conjunto» en Hoy). Dos partes: ' +
+      '1) las fichas, una por persona y anónimas (de dónde llegó, si entró por el navegador de Instagram, hasta qué paso llegó, si dejó su correo o su contacto, si compró y qué versión le tocó en cada prueba): ' +
+      'el embudo de cada 1.000 personas partiendo por Instagram, cada prueba de la ruleta y de la tienda en la misma moneda (ventas y contactos por cada 1.000 personas) comparando gente parecida, ' +
+      'si dos pruebas se estorban y cuántas compras trae un correo de la ruleta. 2) la bitácora con números: cada día con cambios en la tienda, el checkout, la ruleta o los correos, medido en el paso que debía mover, ' +
+      'todos juntos en un mismo modelo que descuenta la gente de Meta y Google, el día de la semana y las fechas; y el nivel de cada semana. Solo dice «subió» o «bajó» con 95% de seguridad. ' +
+      'Úsala cuando el dueño pregunte qué cambios sirvieron, cómo va el embudo por persona o qué le conviene más, y antes de proponer un cambio a la tienda. No reemplaza a ruleta_aprende ni a tienda_aprende: es una segunda mirada.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false }
+  },
+  {
     name: 'tienda_aprende',
     description: 'La tienda que aprende sola (pedido del dueño, 26-dic-2026; tarjeta «🛒 La tienda aprende» en Hoy): pruebas de la página que deciden con VENTAS de bandas (una compra de solo correas no cuenta): ' +
       'orden (qué va a la izquierda: a 20 días de batería, b suscripción $0), usuarios (dónde va «Únete a ' +
@@ -979,6 +989,7 @@ function crearAsistente({
   pruebasRuleta = async () => null,
   correosAprenden = async () => null,
   tiendaAprende = async () => null,
+  sistemaAprende = async () => null,
   verImagenes = async () => [],
   pedirImagenes = async () => { throw new Error('Los pedidos de imágenes no están disponibles.'); },
   web = WEB_ACTIVA, maxBusquedas = MAX_BUSQUEDAS_DIA, horaLectura = HORA_LECTURA, diasLectura = DIAS_LECTURA,
@@ -1192,6 +1203,11 @@ function crearAsistente({
       const r = await correosAprenden();
       if (!r) return { nota: 'Las pruebas de los correos no están disponibles ahora.' };
       return Object.assign({}, r, { nota: 'Cuentas por gancho desde que arrancó cada prueba, con hoy. Con pocos envíos (menos de 150 por versión) reparte parejo: las diferencias todavía pueden ser suerte.' });
+    }
+    if (nombre === 'sistema_aprende') {
+      const r = await sistemaAprende();
+      if (!r) return { nota: 'El análisis en conjunto no está disponible ahora.' };
+      return r;
     }
     if (nombre === 'tienda_aprende') {
       const r = await tiendaAprende();
