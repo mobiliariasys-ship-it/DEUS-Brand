@@ -193,8 +193,9 @@ aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, fami
 `services/ruleta-pruebas.js`, pero decide con VENTAS de bandas (una compra de solo correas no cuenta):
 **orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0), **usuarios** (dónde va
 «Únete a +1.000 usuarios»), **formulario** (cuántos datos pide el checkout: a = todos a la vista, con región
-y comuna en listas; b = solo
-nombre y teléfono; c = solo nombre y correo; las dos cortas caben en una pantalla. El dueño: «unos nombre y teléfono, otros
+y comuna en listas; c = solo
+nombre y correo, que cabe en una pantalla; la b, solo nombre y teléfono, se sacó el 28-dic-2026 porque era la que menos
+vendía: «saca el de nombre y teléfono, es el que menos deja»). El dueño: «unos nombre y teléfono, otros
 nombre y correo, y que se mantenga la mejor»), **medios** (qué medio de pago va primero), **cierre** (la garantía de 10 días sobre los botones de pago, entre
 los que empiezan a llenar sus datos) y **premio** (qué ve quien toca «Usar mi descuento» en la ruleta: a = el checkout
 directo, como estaba; b = primero la banda con su precio rebajado y «Comprar ahora», `pantallaBanda` en `index.html`; el

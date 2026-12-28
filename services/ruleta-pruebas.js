@@ -197,15 +197,18 @@ const PRUEBAS = {
   // y teléfono, otros nombre y correo, y que se mantenga la mejor». Con pocos campos se abandona menos, y el
   // teléfono sin decir para qué hace abandonar a 14% (Baymard): por eso cada dato dice para qué es. A favor del
   // correo: el que llega de la ruleta ya lo tiene puesto (6 de cada 10) y permite el rescate a los 10 minutos.
-  // Reemplazó a la prueba del teclado de Android (td1), que alcanzó a correr unas horas.
+  // Reemplazó a la prueba del teclado de Android (td1), que alcanzó a correr unas horas. La b (solo nombre y teléfono)
+  // se sacó el 28-dic-2026 (el dueño: «saca el de nombre y teléfono, es el que menos deja»): al 27-dic, de 32 personas
+  // que la vieron apretaron pagar 4 y compró 1; con la a, 9 y 4 de 25; con la c, 6 y 5 de 29. Quien la tenía entra de
+  // nuevo a la a o la c (cuenta como persona nueva) y sus marcas se botan (RETIRADAS).
   formulario: {
     familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
     nombre: 'Cuánto pide el checkout antes de pagar',
     prefijo: 'tf1', mide: 'ventas por cada 100 que abren el checkout', quienes: 'personas que abrieron el checkout',
     arranque: 60, decidir: 200, ventasMin: 120,
-    versiones: { a: 'Todos los datos a la vista', b: 'Solo nombre y teléfono, en una pantalla: lo demás se pide después de pagar', c: 'Solo nombre y correo, en una pantalla: lo demás se pide después de pagar' },
-    cortos: { a: 'A (todos los datos)', b: 'B (nombre y teléfono)', c: 'C (nombre y correo)' },
-    checkout: { parte: 'Cuántos datos pedir', a: 'con todos los datos a la vista', b: 'con solo nombre y teléfono en una pantalla', c: 'con solo nombre y correo en una pantalla' },
+    versiones: { a: 'Todos los datos a la vista', c: 'Solo nombre y correo, en una pantalla: lo demás se pide después de pagar' },
+    cortos: { a: 'A (todos los datos)', c: 'C (nombre y correo)' },
+    checkout: { parte: 'Cuántos datos pedir', a: 'con todos los datos a la vista', c: 'con solo nombre y correo en una pantalla' },
   },
   // Qué medio de pago va primero («que el sistema lo analice: cuál es el sistema de pago que menos problemas
   // ofrece y ponerlo primero»; y el 27-dic-2026, «según el que se ocupe más y tenga menos errores»). El orden
@@ -316,7 +319,7 @@ const IG_MIN = 30;      // personas de Instagram por versión para que su opini�
 const IG_PARTE = 0.75;  // con esta parte de los mínimos (personas y ventas), Instagram decide solo
 // Pruebas que ya no corren: sus marcas (de quien quedó con la página abierta) se botan, no se cuentan como
 // una acción más de la visita.
-const RETIRADAS = /^accion:(td1|rpx)-/;
+const RETIRADAS = /^accion:(td1-|rpx-|tf1-b(-|$))/; // tf1-b: la versión b del formulario, sacada el 28-dic-2026
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };
@@ -547,9 +550,10 @@ function mezclar(en, analisis) {
   return out;
 }
 
-// ¿Está hecha la cuenta de hoy? Se rehace si entró una versión nueva (para que reciba gente desde ya) o si el
-// análisis de los medios de pago es de una versión anterior.
-const cuentaHecha = (k, ev, hoy) => !!ev && ev.fecha === hoy && Object.keys(PRUEBAS[k].versiones).every(v => v in ev.pesos) && !(ev.analisis && ev.analisis.version !== ANALISIS);
+// ¿Está hecha la cuenta de hoy? Se rehace si entró una versión nueva (para que reciba gente desde ya), si se sacó
+// una (para que su parte vaya a las que quedan) o si el análisis de los medios de pago es de una versión anterior.
+const mismasVersiones = (k, pesos) => { const vs = Object.keys(PRUEBAS[k].versiones), ps = Object.keys(pesos || {}); return vs.every(v => ps.includes(v)) && ps.every(v => vs.includes(v)); };
+const cuentaHecha = (k, ev, hoy) => !!ev && ev.fecha === hoy && mismasVersiones(k, ev.pesos) && !(ev.analisis && ev.analisis.version !== ANALISIS);
 // ¿Falta la cuenta de hoy en alguna prueba guiada? Recién ahí se busca la guía.
 const faltaGuia = (st, hoy) => Object.keys(PRUEBAS).some(k => {
   const e = st.pruebas[k].evaluaciones;
@@ -607,7 +611,7 @@ function configDe(st) {
   for (const k of Object.keys(PRUEBAS)) {
     const p = st.pruebas[k], versiones = Object.keys(PRUEBAS[k].versiones);
     const ult = p.evaluaciones[p.evaluaciones.length - 1];
-    out[k] = { pesos: p.ganador ? { [p.ganador.version]: 1 } : (ult ? ult.pesos : pesosParejos(versiones)), ganador: p.ganador ? p.ganador.version : null };
+    out[k] = { pesos: p.ganador ? { [p.ganador.version]: 1 } : (ult && mismasVersiones(k, ult.pesos) ? ult.pesos : pesosParejos(versiones)), ganador: p.ganador ? p.ganador.version : null };
     // Las guiadas: un reparto para los navegadores de Instagram, Facebook y TikTok y otro para los normales.
     if (!p.ganador && ult && ult.pesosEn) out[k].pesosEn = ult.pesosEn;
   }

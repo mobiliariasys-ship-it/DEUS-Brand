@@ -10655,9 +10655,9 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //  - orden (to1): b = el $0 de suscripción a la izquierda y los 20 días de batería a la derecha.
 //  - usuarios (tu1): b = «Únete a +1.000 usuarios» justo bajo la compra. A estas dos entra quien
 //    baja hasta ahí: antes, las dos versiones son iguales.
-//  - formulario (tf1): el checkout corto cabe en una pantalla, con los botones de pago a la vista. b pide
-//    nombre y teléfono; c, nombre y correo; lo demás, después de pagar. Entra al abrir el checkout quien
-//    todavía no ha puesto su dirección.
+//  - formulario (tf1): el checkout corto cabe en una pantalla, con los botones de pago a la vista. c pide
+//    nombre y correo; lo demás, después de pagar (la b, nombre y teléfono, se sacó el 28-dic-2026: era la que
+//    menos vendía). Entra al abrir el checkout quien todavía no ha puesto su dirección.
 //  - medios (tm1): qué medio de pago va primero (a = Webpay, b = Mercado Pago). La guía el servidor
 //    con los pagos de verdad: manda un reparto para los navegadores de Instagram, Facebook y TikTok
 //    (pesosEn.app) y otro para los normales. Si no llega, Mercado Pago primero en los de las apps y
@@ -10680,10 +10680,10 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
 // llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
-// /?tienda=orden:b,usuarios:b,formulario:b,medios:a,cierre:b,premio:b,vuelve:b,triple:b,lleva:b,unmedio:b (formulario también tiene la c)
+// /?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,premio:b,vuelve:b,triple:b,lleva:b,unmedio:b
 (function () {
   var CLAVE = 'deus-tienda-prueba';
-  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'b', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, premio: { p: 'tg1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] }, lleva: { p: 'tl1', v: ['a', 'b'] }, unmedio: { p: 'tn1', v: ['a', 'b'] } };
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, premio: { p: 'tg1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] }, lleva: { p: 'tl1', v: ['a', 'b'] }, unmedio: { p: 'tn1', v: ['a', 'b'] } };
   var conf = null, ver = null, lista = false, banda = true;
   try {
     var q = new URLSearchParams(location.search).get('tienda');
@@ -10725,7 +10725,8 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     if (!tot) return null;
     var r = Math.random() * tot, sale = vs[vs.length - 1];
     for (i = 0; i < vs.length; i++) { r -= peso(vs[i]); if (r < 0) { sale = vs[i]; break; } }
-    x.v[t] = sale;
+    // Quien tenía una versión que se sacó (la b del formulario, 28-dic-2026) entra de nuevo, como persona nueva.
+    x.v[t] = sale; delete x.en[t]; delete x.g[t]; delete x.i[t];
     // Sin donde guardarla no entra: en la próxima visita podría ver otra.
     return guardar(x) ? sale : null;
   }

@@ -146,19 +146,25 @@ test('una compra de solo correas no cuenta como venta de banda (pedido del dueñ
 });
 
 test('el formulario corto: entra quien abre el checkout sin haber puesto sus datos', () => {
-  const conf = reparto({ formulario: 'b' });
-  const p = pagina({ conf }); assert.strictEqual(p.checkout(true, false), 'b');
-  assert.ok(p.enviados.includes('accion:tf1-b'));
-  p.paga(); p.paga(); assert.strictEqual(p.enviados.filter(e => e === 'accion:tf1-b-giro').length, 1);
-  assert.strictEqual(p.checkout(true, true), 'a', 'si después puso su dirección, la ve; su compra sigue siendo de la versión b');
-  assert.ok(p.marcas().includes('tf1-b'));
+  const conf = reparto({ formulario: 'c' });
+  const p = pagina({ conf }); assert.strictEqual(p.checkout(true, false), 'c');
+  assert.ok(p.enviados.includes('accion:tf1-c'));
+  p.paga(); p.paga(); assert.strictEqual(p.enviados.filter(e => e === 'accion:tf1-c-giro').length, 1);
+  assert.strictEqual(p.checkout(true, true), 'a', 'si después puso su dirección, la ve; su compra sigue siendo de la versión c');
+  assert.ok(p.marcas().includes('tf1-c'));
   const lleno = pagina({ conf }); assert.strictEqual(lleno.checkout(true, true), 'a');
   assert.ok(!lleno.enviados.some(e => /tf1/.test(e)), 'con sus datos ya escritos no entra: vería lo mismo');
   const correas = pagina({ conf }); assert.strictEqual(correas.checkout(false, false), 'a', 'solo correas: todos los datos');
-  // La del nombre y el correo, igual (el dueño: «unos nombre y teléfono, otros nombre y correo»).
-  const c = pagina({ conf: reparto({ formulario: 'c' }) }); assert.strictEqual(c.checkout(true, false), 'c');
-  c.paga(); assert.deepStrictEqual(c.enviados.filter(e => /tf1/.test(e)), ['accion:tf1-c', 'accion:tf1-c-giro']);
   assert.strictEqual(pagina({ url: '?tienda=formulario:c' }).checkout(true, false), 'c', 'para mirarla sin que cuente');
+  // La de nombre y teléfono se sacó el 28-dic-2026 (el dueño: «es la que menos deja»): quien la tenía entra de nuevo,
+  // como persona nueva, a la a o la c; la b ya no se muestra y sus marcas no cuentan en ninguna parte.
+  const b = pagina({ conf, ls: { 'deus-tienda-prueba': JSON.stringify({ v: { formulario: 'b' }, en: { formulario: 1 }, g: { formulario: 1 }, i: {} }) } });
+  assert.strictEqual(b.checkout(true, false), 'c');
+  b.paga(); assert.deepStrictEqual(b.enviados.filter(e => /tf1/.test(e)), ['accion:tf1-c', 'accion:tf1-c-giro']);
+  assert.ok(b.marcas().includes('tf1-c'));
+  assert.strictEqual(pagina({ url: '?tienda=formulario:b' }).checkout(true, false), 'a', 'la b ya no se muestra');
+  assert.ok(P.esEvento('accion:tf1-b') && P.esEvento('accion:tf1-b-cli-ig') && P.leerEvento('accion:tf1-b') === null);
+  assert.ok(!P.esEvento('accion:tf1-bx') && P.leerEvento('accion:tf1-c').version === 'c');
 });
 
 // ── Primero la banda, después de girar ── (el dueño, 27-dic-2026: «probaría mostrarles primero la banda con su precio
@@ -197,29 +203,29 @@ test('la pantalla de la banda dice solo lo que la página ya dice, con su precio
 // ── Instagram manda en el checkout ── (el dueño, 27-dic-2026: «por Instagram llegan más y tiene la mayoría de las
 // ventas; tómalo como referencia para el sistema del checkout, solo si es aplicable y conveniente»)
 test('cuentan todos y, si no coinciden, manda Instagram: recibe más gente la que gana ahí y ella puede quedar', () => {
-  // B vende más en total, pero a los que llegan por Instagram les vende más C.
-  const dias = { a: dato(400, 56, 280, 28), b: dato(400, 88, 280, 34), c: dato(400, 80, 280, 66) };
+  // A vende más en total, pero a los que llegan por Instagram les vende más C.
+  const dias = { a: dato(400, 88, 280, 34), c: dato(400, 80, 280, 66) };
   const st = P.vacio(dia(0)); st.pruebas.formulario.dias[dia(0)] = dias;
   P.evaluar(st, dia(1));
-  assert.strictEqual(st.pruebas.formulario.evaluaciones[0].lider, 'b');
+  assert.strictEqual(st.pruebas.formulario.evaluaciones[0].lider, 'a');
   assert.ok(P.configDe(st).formulario.pesos.c > 0.7, 'reparte según Instagram');
   const r = P.resumenDe(st, dia(1), 'tienda'), f = r.pruebas.find(x => x.clave === 'formulario');
-  assert.match(f.texto, /^Va ganando C \(nombre y correo\): compraron 80 de 400 personas; con la de antes, 56 de 400\. De los que llegan por Instagram, 66 de 280; con la de antes, 28 de 280: manda Instagram, que es por donde llega más gente\./);
-  assert.match(r.mejorCheckout.partes[0].detalle, /^De los que llegan por Instagram compraron 66 de 280 personas; con A \(todos los datos\), 28 de 280; con B/);
-  assert.deepStrictEqual(f.versiones[2].instagram, { personas: 280, pasos: 0, ventas: 66 });
+  assert.match(f.texto, /^Va ganando C \(nombre y correo\): compraron 80 de 400 personas; con la de antes, 88 de 400\. De los que llegan por Instagram, 66 de 280; con la de antes, 34 de 280: manda Instagram, que es por donde llega más gente\./);
+  assert.match(r.mejorCheckout.partes[0].detalle, /^De los que llegan por Instagram compraron 66 de 280 personas; con A \(todos los datos\), 34 de 280\./);
+  assert.deepStrictEqual(f.versiones.find(v => v.version === 'c').instagram, { personas: 280, pasos: 0, ventas: 66 });
   P.evaluar(st, dia(2)); P.evaluar(st, dia(3));
   assert.deepStrictEqual([st.pruebas.formulario.ganador.version, st.pruebas.formulario.ganador.porInstagram], ['c', true]);
   // La que gana en total no queda si en Instagram va ganando otra, aunque Instagram todavía no alcance a decidir.
-  const duda = P.vacio(dia(0)); duda.pruebas.formulario.dias[dia(0)] = { a: dato(400, 40, 100, 9), b: dato(400, 100, 100, 9), c: dato(400, 40, 100, 14) };
+  const duda = P.vacio(dia(0)); duda.pruebas.formulario.dias[dia(0)] = { a: dato(400, 100, 100, 9), c: dato(400, 40, 100, 14) };
   for (let i = 1; i <= 4; i++) P.evaluar(duda, dia(i));
   assert.strictEqual(duda.pruebas.formulario.ganador, null);
 });
 
 test('si coinciden decide con todos; sin gente de Instagram marcada, también', () => {
-  for (const ig of [[280, 28, 60, 30], [0, 0, 0, 0]]) {
-    const st = P.vacio(dia(0)); st.pruebas.formulario.dias[dia(0)] = { a: dato(400, 44, ig[0], ig[1]), b: dato(400, 92, ig[0], ig[2]), c: dato(400, 44, ig[0], ig[3]) };
+  for (const ig of [[280, 28, 60], [0, 0, 0]]) {
+    const st = P.vacio(dia(0)); st.pruebas.formulario.dias[dia(0)] = { a: dato(400, 44, ig[0], ig[1]), c: dato(400, 92, ig[0], ig[2]) };
     for (let i = 1; i <= 3; i++) P.evaluar(st, dia(i));
-    assert.deepStrictEqual([st.pruebas.formulario.ganador.version, st.pruebas.formulario.ganador.porInstagram], ['b', undefined]);
+    assert.deepStrictEqual([st.pruebas.formulario.ganador.version, st.pruebas.formulario.ganador.porInstagram], ['c', undefined]);
   }
   // Solo en el checkout: las otras de la tienda siguen con todos.
   const st = P.vacio(dia(0)); st.pruebas.orden.dias[dia(0)] = { a: dato(5000, 50, 2500, 45), b: dato(5000, 110, 2500, 20) };
@@ -247,19 +253,31 @@ test('la página marca a quien llegó por Instagram, y su compra suma al mismo g
   const s = P.servicio({ load: async () => null, save: async () => {}, hoy: () => dia(0) });
   for (const e of ['accion:tf1-c-ig', 'accion:tf1-c-giro-ig', 'accion:tf1-c']) assert.strictEqual(await s.anotarEvento(e, false), true);
   await s.anotarVenta(['accion:tf1-c-cli-ig', 'co:4pago'], 'o1', false); await s.anotarVenta(['accion:tf1-c-cli-ig'], 'o1', false);
-  const f = (await s.resumen('tienda')).pruebas.find(x => x.clave === 'formulario').versiones[2];
+  const f = (await s.resumen('tienda')).pruebas.find(x => x.clave === 'formulario').versiones.find(v => v.version === 'c');
   assert.deepStrictEqual([f.n, f.ventas, f.instagram], [2, 1, { personas: 1, pasos: 1, ventas: 1 }]);
   await s.guardarYa();
+});
+
+test('una versión que se saca deja de recibir gente desde el mismo día: su parte va a las que quedan', () => {
+  // Así quedó la del formulario el 28-dic-2026: la cuenta de hoy se había hecho con la b adentro.
+  const st = P.vacio(dia(0));
+  st.pruebas.formulario.dias[dia(0)] = { a: { n: 25, correos: 9, ventas: 4 }, b: { n: 32, correos: 4, ventas: 1 }, c: { n: 29, correos: 6, ventas: 5 } };
+  st.pruebas.formulario.evaluaciones = [{ fecha: dia(1), pMejor: { a: 0.4, b: 0.1, c: 0.5 }, pesos: { a: 0.333, b: 0.333, c: 0.333 }, lider: 'c', seguridad: 0.5, minN: 25, arrancando: true }];
+  assert.deepStrictEqual(P.configDe(st).formulario.pesos, { a: 0.5, c: 0.5 }, 'aunque todavía no se rehaga la cuenta');
+  P.evaluar(st, dia(1));
+  assert.deepStrictEqual(st.pruebas.formulario.evaluaciones.map(e => Object.keys(e.pesos)), [['a', 'c']], 'la cuenta de hoy se rehace');
+  const f = P.resumenDe(st, dia(1), 'tienda').pruebas.find(x => x.clave === 'formulario');
+  assert.deepStrictEqual(f.versiones.map(v => [v.version, v.n, v.ventas]), [['a', 25, 4], ['c', 29, 5]], 'lo de la b no se cuenta');
 });
 
 test('una versión nueva recibe gente desde el mismo día en que entra', () => {
   const st = P.vacio(dia(0));
   // La prueba venía corriendo con dos versiones y ya tenía la cuenta de hoy.
   P.evaluar(st, dia(0));
-  st.pruebas.formulario.evaluaciones = [{ fecha: dia(0), pMejor: { a: 0.5, b: 0.5 }, pesos: { a: 0.5, b: 0.5 }, lider: 'a', seguridad: 0.5, minN: 0, arrancando: true }];
+  st.pruebas.formulario.evaluaciones = [{ fecha: dia(0), pMejor: { a: 1 }, pesos: { a: 1 }, lider: 'a', seguridad: 1, minN: 0, arrancando: true }];
   const otras = plano(st.pruebas.orden.evaluaciones);
   assert.strictEqual(P.evaluar(st, dia(0)), true);
-  assert.deepStrictEqual(P.configDe(st).formulario.pesos, { a: 0.333, b: 0.333, c: 0.333 });
+  assert.deepStrictEqual(P.configDe(st).formulario.pesos, { a: 0.5, c: 0.5 });
   assert.strictEqual(st.pruebas.formulario.evaluaciones.length, 1, 'la cuenta de hoy se rehace, no se suma otra');
   assert.deepStrictEqual(plano(st.pruebas.orden.evaluaciones), otras);
   assert.strictEqual(P.evaluar(st, dia(0)), false);
@@ -485,19 +503,18 @@ test('el mejor checkout hasta ahora: junta lo que va ganando en cada parte, sin 
   assert.deepStrictEqual(m.partes.map(p => [p.clave, p.estado]), [['formulario', 'comparando'], ['medios', 'va-ganando'], ['cierre', 'comparando'], ['unmedio', 'comparando']]);
   assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con Mercado Pago primero. 3 partes se siguen comparando.');
   // Una va ganando con buena seguridad; la otra está pareja: se dice así.
-  st.pruebas.formulario.dias[dia(0)] = { a: { n: 150, correos: 40, ventas: 18 }, b: { n: 150, correos: 60, ventas: 30 }, c: { n: 150, correos: 50, ventas: 15 } };
+  st.pruebas.formulario.dias[dia(0)] = { a: { n: 150, correos: 40, ventas: 18 }, c: { n: 150, correos: 60, ventas: 30 } };
   st.pruebas.cierre.dias[dia(0)] = { a: { n: 60, correos: 40, ventas: 28 }, b: { n: 60, correos: 41, ventas: 29 } };
   P.evaluar(st, dia(1), g); m = de(st, dia(1));
-  assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con solo nombre y teléfono en una pantalla, y con Mercado Pago primero. 2 partes se siguen comparando.');
-  assert.match(m.partes[0].detalle, /^Compraron 30 de 150 personas; con A \(todos los datos\), 18 de 150; con C \(nombre y correo\), 15 de 150\. Lleva \d\d% de seguridad/, 'en personas: así lo pidió');
+  assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con solo nombre y correo en una pantalla, y con Mercado Pago primero. 2 partes se siguen comparando.');
+  assert.match(m.partes[0].detalle, /^Compraron 30 de 150 personas; con A \(todos los datos\), 18 de 150\. Lleva \d\d% de seguridad/, 'en personas: así lo pidió');
   assert.match(m.partes[2].detalle, /^Van parejos\. /);
   assert.match(P.resumenDe(st, dia(1), 'tienda').pruebas.find(x => x.clave === 'cierre').texto, /^Van parejos: /);
-  // Si la que va adelante es la del correo, o si las tres van parejas, también se entiende.
-  const con = (b, c) => { const x = P.vacio(dia(0)); x.pruebas.formulario.dias[dia(0)] = { a: { n: 150, correos: 40, ventas: 18 }, b: { n: 150, correos: 60, ventas: b }, c: { n: 150, correos: 60, ventas: c } }; P.evaluar(x, dia(1), g); return de(x, dia(1)); };
-  assert.match(con(18, 33).texto, /^Hasta ahora, el mejor va con solo nombre y correo en una pantalla, y con Mercado Pago primero\./);
-  assert.strictEqual(con(19, 18).partes[0].detalle, 'Van parejos. Compraron 18 de 150 personas con A (todos los datos); 19 de 150 con B (nombre y teléfono); 18 de 150 con C (nombre y correo).');
+  // Si van parejas, también se entiende.
+  const con = c => { const x = P.vacio(dia(0)); x.pruebas.formulario.dias[dia(0)] = { a: { n: 150, correos: 40, ventas: 18 }, c: { n: 150, correos: 60, ventas: c } }; P.evaluar(x, dia(1), g); return de(x, dia(1)); };
+  assert.strictEqual(con(19).partes[0].detalle, 'Van parejos. Compraron 18 de 150 personas con A (todos los datos); 19 de 150 con C (nombre y correo).');
   // Todo decidido.
-  for (const [k, v] of [['formulario', 'b'], ['medios', 'a'], ['cierre', 'b'], ['unmedio', 'b']]) st.pruebas[k].ganador = { version: v, fecha: dia(40), seguridad: 0.97 };
+  for (const [k, v] of [['formulario', 'c'], ['medios', 'a'], ['cierre', 'b'], ['unmedio', 'b']]) st.pruebas[k].ganador = { version: v, fecha: dia(40), seguridad: 0.97 };
   m = de(st, dia(41));
   assert.match(m.texto, /con Webpay primero, con la garantía de 10 días sobre los botones de pago, y con un solo medio de pago y el otro en un link chico\. Todas las partes están decididas\.$/);
   // Si nadie abre el checkout y no hay pagos que mirar, no inventa uno.
