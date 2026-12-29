@@ -205,10 +205,11 @@ aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, fami
 y comuna para escribir o elegir; c = solo
 nombre y correo, que cabe en una pantalla; la b, solo nombre y teléfono, se sacó el 28-dic-2026 porque era la que menos
 vendía: «saca el de nombre y teléfono, es el que menos deja»). El dueño: «unos nombre y teléfono, otros
-nombre y correo, y que se mantenga la mejor»), **medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
-los que empiezan a llenar sus datos). La de qué ve quien toca «Usar mi descuento» en la ruleta la cerró el dueño el
+nombre y correo, y que se mantenga la mejor») y **medios** (qué medio de pago va primero). **La garantía de 10 días va fija
+sobre los botones de pago** (`.co-garantia`): se probó del 26 al 29-dic-2026 y la cerró el dueño («pone el B, déjalo
+definitivo»): con ella compraron 12 de 24 personas que empezaron a llenar sus datos y sin ella 6 de 14. La de qué ve quien toca «Usar mi descuento» en la ruleta la cerró el dueño el
 29-dic-2026 («A (directo al checkout), ya defínelo»): todos van directo al checkout. Ver primero la banda con su precio
-rebajado vendió menos (1 de 19 personas; directo, 6 de 18): no lo propongas de nuevo. Formulario, medios y cierre arman el checkout y tienen su tarjeta, «💳 El checkout
+rebajado vendió menos (1 de 19 personas; directo, 6 de 18): no lo propongas de nuevo. Formulario y medios arman el checkout y tienen su tarjeta, «💳 El checkout
 aprende» (pedido del dueño: «un sistema de aprendizaje de cuál sería el mejor checkout»): `mejorCheckout` junta lo
 que va ganando en cada parte y no nombra una con menos de 75% de seguridad. Si cambias los checkouts cortos, los dos
 botones de pago tienen que seguir viéndose sin bajar en un iPhone (664 px de alto), también con el premio de la ruleta
@@ -237,14 +238,14 @@ ventas compararía a la gente de Instagram con la de Safari y no un orden con el
 los días, por si uno empieza a fallar.
 **Instagram es la referencia del checkout** (el dueño, mismo día: «por Instagram llegan más y tiene la mayoría de las
 ventas, tómalo como referencia para el sistema del checkout, solo si es aplicable y conveniente»; 469 de las 758
-compras registradas llegaron por ahí): en **formulario** y **cierre** cuentan todas las personas y, si los de Instagram
+compras registradas llegaron por ahí): en **formulario** cuentan todas las personas y, si los de Instagram
 dicen otra cosa, mandan ellos (`segunIG`). Simulado antes de aplicarlo: decide bien más seguido que mirando a todos
 juntos y más rápido que mirando solo a Instagram. La página marca con `-ig` a quien llegó por ahí. El dueño quiere que evalúe más opciones de este tipo (orden y lugar de
 lo que ya está en la página, el checkout), pero descartó probar el texto del botón de compra (lo quiere blanco y
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
 `curl -sS https://deusbrand.cl/admin/metricas/tienda-aprende`. Para ver una versión sin que cuente:
-`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,vuelve:b,triple:b,lleva:b`. Los **dos medios de pago se ven siempre**, también dentro de Instagram: esconder uno se probó del 27 al 29-dic-2026 y el dueño lo cerró («parece que dejar las dos opciones de pago es lo mejor»). No se notó diferencia (con uno solo compraron 5 de 58 personas; con los dos, 3 de 49): no lo propongas de nuevo. **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
+`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,vuelve:b,triple:b,lleva:b`. Los **dos medios de pago se ven siempre**, también dentro de Instagram: esconder uno se probó del 27 al 29-dic-2026 y el dueño lo cerró («parece que dejar las dos opciones de pago es lo mejor»). No se notó diferencia (con uno solo compraron 5 de 58 personas; con los dos, 3 de 49): no lo propongas de nuevo. **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
 compra de la banda, no fue a pagar y vuelve (de 3 minutos a 7 días) ve abajo «Tu DEUS Band negra te espera», con su precio
 y su premio, y «Comprar» lo deja donde quedó; desde el 28-dic-2026 solo si giró y tiene su descuento puesto (pedido del dueño; al resto le toca «Gana una DEUS Band») (`porEsperar` y `recordarCompra` en `index.html`). **triple** (idea del dueño, parte sola el 1-ene-2027 a las
 00:00 de Chile): decir o no que, si ganas el sorteo y eres cliente, te llevas 3 DEUS Band. **lleva** (pedido del dueño, 27-dic-2026,

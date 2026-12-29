@@ -79,15 +79,14 @@ function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '',
   const i = HTML.indexOf("(function () {\n  var CLAVE = 'deus-tienda-prueba';"), j = HTML.indexOf('\n})();\n', i);
   assert.ok(i > 0 && j > i, 'falta el bloque de las pruebas de la tienda');
   const enviados = [], movido = [], relojes = [];
-  let ojo = null, escribe = null, garantia = false;
+  let ojo = null;
   const bat = { id: 'bat' }, cero = { id: 'cero' }, join = { id: 'usuarios' };
   const specs = { children: [bat, cero], insertBefore: (x, y) => { specs.children = [x, y]; }, parentNode: { insertBefore: (x, y) => movido.push(x.id + ' sobre ' + (y === specs ? 'las cifras' : '?')) } };
   const pagos = { hijos: ['mp-btn', 'wp-btn'].map(id => ({ id })), insertBefore: (x, y) => { pagos.hijos = pagos.hijos.filter(h => h !== x); pagos.hijos.splice(pagos.hijos.indexOf(y), 0, x); } };
   pagos.hijos.forEach(h => { h.parentNode = pagos; });
-  const els = { specs, 'mp-btn': pagos.hijos[0], 'wp-btn': pagos.hijos[1], 'checkout-overlay': { addEventListener: (e, f) => { escribe = f; } } };
+  const els = { specs, 'mp-btn': pagos.hijos[0], 'wp-btn': pagos.hijos[1] };
   const clases = new Set();
-  const botones = { classList: { toggle: (c, si) => (si ? clases.add(c) : clases.delete(c)), remove: c => clases.delete(c) }, querySelectorAll: () => pagos.hijos,
-    insertAdjacentHTML: (d, h) => { garantia = d === 'beforebegin' && h.includes('10 días para probarla'); } };
+  const botones = { classList: { toggle: (c, si) => (si ? clases.add(c) : clases.delete(c)), remove: c => clases.delete(c) }, querySelectorAll: () => pagos.hijos };
   const almacen = o => ({ getItem: k => (k in o ? o[k] : null), setItem: (k, v) => { o[k] = String(v); }, removeItem: k => { delete o[k]; } });
   const window = { deusEvento: e => enviados.push(e), IntersectionObserver: function (f) { ojo = f; this.observe = this.disconnect = () => {}; } };
   if (conf) window.deusPruebas = { then: f => { f(conf); return { catch: () => {} }; } };
@@ -95,7 +94,7 @@ function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '',
     window, IntersectionObserver: window.IntersectionObserver, URLSearchParams, location: { search: url }, navigator: { userAgent: ua }, EN_APP: app,
     localStorage: almacen(ls), sessionStorage: almacen(ss),
     document: { referrer, getElementById: id => els[id] || null, createElement: () => ({ style: {}, setAttribute() {} }),
-      querySelector: q => (q === '.join-line' ? join : q === '.buybox' ? { insertAdjacentElement() {} } : q === '#checkout-overlay .pay-buttons' ? botones : q === '.tp-cierre' && garantia ? {} : null) },
+      querySelector: q => (q === '.join-line' ? join : q === '.buybox' ? { insertAdjacentElement() {} } : q === '#checkout-overlay .pay-buttons' ? botones : null) },
     setTimeout: f => { relojes.push(f); },
   });
   vm.runInContext(HTML.slice(i, j + 6), ctx);
@@ -105,8 +104,7 @@ function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '',
     baja: () => ojo && ojo([{ isIntersecting: true, boundingClientRect: { top: 500 } }]),
     todaviaNo: () => ojo([{ isIntersecting: false, boundingClientRect: { top: 900 } }]),
     uno: () => clases.has('uno'),
-    checkout: (b, conDatos) => window.deusTienda.checkout(b, conDatos), paga: () => window.deusTienda.pagar(), garantia: () => garantia,
-    escribe: (id, sola) => escribe({ isTrusted: !sola, target: { id } }),
+    checkout: (b, conDatos) => window.deusTienda.checkout(b, conDatos), paga: () => window.deusTienda.pagar(),
     marcas: () => Object.keys(ss).filter(k => /-cli(-ig)?$/.test(k)).map(k => k.slice(15).replace('-cli', '')).sort(),
   };
 }
@@ -292,7 +290,7 @@ test('va primero el que más termina pagado, por separado en Instagram y en Safa
   assert.ok(!P.configDe(st).orden.pesosEn, 'las demás reparten como siempre');
   const r = P.resumenDe(st, dia(0), 'tienda').pruebas.find(x => x.clave === 'medios');
   assert.match(r.texto, /^En Instagram, donde llega más gente, va primero Mercado Pago: Webpay se usa más, pero falla más\. En Safari o Chrome va primero Webpay: es el que más se usa y el que menos falla\. A unos pocos les sale el otro orden, para comprobarlo con ventas\./);
-  assert.strictEqual(P.resumenDe(st, dia(0), 'tienda').mejorCheckout.texto, 'Hasta ahora, el mejor va con Mercado Pago primero en Instagram y Webpay primero en Safari o Chrome. 2 partes se siguen comparando.');
+  assert.strictEqual(P.resumenDe(st, dia(0), 'tienda').mejorCheckout.texto, 'Hasta ahora, el mejor va con Mercado Pago primero en Instagram y Webpay primero en Safari o Chrome. Una parte se sigue comparando.');
   const igual = P.vacio(dia(0)); P.evaluar(igual, dia(0), { medios: P.guiaMedios({ todos: cuentas(80, 58, 190, 97) }) });
   assert.match(P.resumenDe(igual, dia(0), 'tienda').pruebas.find(x => x.clave === 'medios').texto, /^En todos los navegadores va primero Mercado Pago: Webpay se usa más, pero falla más\. A unos pocos/);
   assert.strictEqual(r.analisis.todos.webpay.intentos, 220);
@@ -416,21 +414,16 @@ test('las marcas de la prueba retirada (td1) no se cuentan en ninguna parte', ()
   assert.ok(!('datos' in P.PRUEBAS));
 });
 
-test('la garantía sobre los botones: entra quien empieza a escribir, y recién ahí aparece', () => {
-  const p = pagina({ conf: reparto({ cierre: 'b' }) });
-  const tp1 = x => x.enviados.filter(e => /tp1/.test(e));
-  p.checkout(true); assert.deepStrictEqual([p.garantia(), tp1(p)], [false, []]);
-  p.escribe('co-email', true); assert.deepStrictEqual([p.garantia(), tp1(p)], [false, []], 'el correo que deja puesto la ruleta no cuenta');
-  p.escribe('rlc-in'); assert.deepStrictEqual(tp1(p), [], 'el código tampoco es un dato');
-  p.escribe('co-fono'); p.escribe('co-nombre');
-  assert.deepStrictEqual([p.garantia(), tp1(p), p.marcas()], [true, ['accion:tp1-b'], ['tf1-a', 'tm1-a', 'tp1-b']]);
-  p.paga(); p.paga(); assert.deepStrictEqual(tp1(p).slice(1), ['accion:tp1-b-giro']);
-  // Si vuelve otro día, la ve desde que abre el checkout; en la versión de antes, nunca.
-  const q = pagina({ conf: reparto({}), ls: p.ls }); q.checkout(true); assert.strictEqual(q.garantia(), true);
-  const a = pagina({ conf: reparto({}) }); a.checkout(true); a.escribe('co-nombre');
-  assert.deepStrictEqual([a.garantia(), tp1(a)], [false, ['accion:tp1-a']]);
-  // Con solo correas en el checkout no corre.
-  const c = pagina({ conf: reparto({ cierre: 'b' }) }); c.checkout(false); c.escribe('co-nombre'); assert.deepStrictEqual(c.enviados, []);
+// Se probó del 26 al 29-dic-2026 y la dejó fija el dueño («pone el B, déjalo definitivo»): con ella compraron 12 de 24
+// personas que empezaron a llenar sus datos y sin ella 6 de 14.
+test('la garantía de 10 días va fija sobre los botones de pago, y lo de esa prueba ya no cuenta en ninguna parte', () => {
+  const caja = HTML.slice(HTML.indexOf('id="total-row"'), HTML.indexOf('id="mp-btn"'));
+  assert.match(caja, /<div class="co-garantia"><svg [^\n]*<b>10 días para probarla\.<\/b> Si no es para ti, te devolvemos tu dinero\.<\/span><\/div>\s*<div class="pay-buttons">/, 'escrita en la página: no espera al servidor');
+  assert.strictEqual(HTML.split('class="co-garantia"').length, 2, 'una sola vez');
+  assert.match(HTML, /#checkout-overlay\.tapones \.co-garantia,#checkout-overlay\.solo-correas \.co-garantia\{display:none;\}/, 'es de la banda');
+  assert.match(HTML, /tienes 10 días desde que recibes tu DEUS Band para probarla/, 'lo mismo que dicen las políticas');
+  assert.ok(!('cierre' in P.PRUEBAS) && !/tp-cierre|tp1/.test(HTML));
+  assert.ok(P.esEvento('accion:tp1-b') && P.esEvento('accion:tp1-a-cli-ig') && P.leerEvento('accion:tp1-b') === null, 'lo que manden las páginas que quedaron abiertas se bota');
 });
 
 test('con ganadora la ven todos sin contar; sin reparto a tiempo, la página de siempre', () => {
@@ -482,23 +475,20 @@ test('el mejor checkout hasta ahora: junta lo que va ganando en cada parte, sin 
   const g = { medios: P.guiaMedios({ todos: cuentas(81, 58, 196, 100) }) }, de = (st, h) => P.resumenDe(st, h, 'tienda').mejorCheckout;
   const st = P.vacio(dia(0)); P.evaluar(st, dia(0), g);
   let m = de(st, dia(0));
-  assert.deepStrictEqual(m.partes.map(p => [p.clave, p.estado]), [['formulario', 'comparando'], ['medios', 'va-ganando'], ['cierre', 'comparando']]);
-  assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con Mercado Pago primero. 2 partes se siguen comparando.');
+  assert.deepStrictEqual(m.partes.map(p => [p.clave, p.estado]), [['formulario', 'comparando'], ['medios', 'va-ganando']]);
+  assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con Mercado Pago primero. Una parte se sigue comparando.');
   // Una va ganando con buena seguridad; la otra está pareja: se dice así.
   st.pruebas.formulario.dias[dia(0)] = { a: { n: 150, correos: 40, ventas: 18 }, c: { n: 150, correos: 60, ventas: 30 } };
-  st.pruebas.cierre.dias[dia(0)] = { a: { n: 60, correos: 40, ventas: 28 }, b: { n: 60, correos: 41, ventas: 29 } };
   P.evaluar(st, dia(1), g); m = de(st, dia(1));
-  assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con solo nombre y correo en una pantalla, y con Mercado Pago primero. Una parte se sigue comparando.');
+  assert.strictEqual(m.texto, 'Hasta ahora, el mejor va con solo nombre y correo en una pantalla, y con Mercado Pago primero.');
   assert.match(m.partes[0].detalle, /^Compraron 30 de 150 personas; con A \(todos los datos\), 18 de 150\. Lleva \d\d% de seguridad/, 'en personas: así lo pidió');
-  assert.match(m.partes[2].detalle, /^Van parejos\. /);
-  assert.match(P.resumenDe(st, dia(1), 'tienda').pruebas.find(x => x.clave === 'cierre').texto, /^Van parejos: /);
   // Si van parejas, también se entiende.
   const con = c => { const x = P.vacio(dia(0)); x.pruebas.formulario.dias[dia(0)] = { a: { n: 150, correos: 40, ventas: 18 }, c: { n: 150, correos: 60, ventas: c } }; P.evaluar(x, dia(1), g); return de(x, dia(1)); };
   assert.strictEqual(con(19).partes[0].detalle, 'Van parejos. Compraron 18 de 150 personas con A (todos los datos); 19 de 150 con C (nombre y correo).');
   // Todo decidido.
-  for (const [k, v] of [['formulario', 'c'], ['medios', 'a'], ['cierre', 'b']]) st.pruebas[k].ganador = { version: v, fecha: dia(40), seguridad: 0.97 };
+  for (const [k, v] of [['formulario', 'c'], ['medios', 'a']]) st.pruebas[k].ganador = { version: v, fecha: dia(40), seguridad: 0.97 };
   m = de(st, dia(41));
-  assert.match(m.texto, /con Webpay primero, y con la garantía de 10 días sobre los botones de pago\. Todas las partes están decididas\.$/);
+  assert.match(m.texto, /en una pantalla, y con Webpay primero\. Todas las partes están decididas\.$/);
   // Si nadie abre el checkout y no hay pagos que mirar, no inventa uno.
   assert.match(de(P.vacio(dia(0)), dia(0)).texto, /^Todavía no hay uno claramente mejor\. Todas las partes se siguen comparando\.$/);
 });
@@ -523,7 +513,7 @@ test('el checkout tiene su propia tarjeta en Hoy, con el mejor arriba', () => {
   assert.match(ADMIN, /el\.id === 'sec-checkout-aprende' \|\|/, 'la pestaña Hoy la pone asignarPestanas');
   assert.ok(ADMIN.indexOf('id="ti-mejor"') < ADMIN.indexOf('id="ch-aprende-pruebas"'));
   const r = P.resumenDe(P.vacio(dia(0)), dia(0), 'tienda').pruebas;
-  assert.deepStrictEqual(r.filter(x => x.delCheckout).map(x => x.clave), ['formulario', 'medios', 'cierre']);
+  assert.deepStrictEqual(r.filter(x => x.delCheckout).map(x => x.clave), ['formulario', 'medios']);
   assert.match(ADMIN, /pintarRuletaAprende\(soloLas\(true\), deVentas\('ch-aprende'\)\);\n\s+pintarRuletaAprende\(soloLas\(false\), deVentas\('ti-aprende'\)\);/);
 });
 

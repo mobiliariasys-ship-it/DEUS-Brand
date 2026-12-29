@@ -118,9 +118,9 @@ function fichas({ n, version, prefijo, tasa, ig = 0.8, rng, extra = null }) {
 
 test('una versión que de verdad vende más va ganando, en ventas por cada 1.000 personas', () => {
   const rng = S.generador(7);
-  const l = fichas({ n: 6000, prefijo: 'tp1', rng, version: i => (i % 2 ? 'b' : 'a'), tasa: v => (v === 'b' ? 0.03 : 0.012) });
+  const l = fichas({ n: 6000, prefijo: 'to1', rng, version: i => (i % 2 ? 'b' : 'a'), tasa: v => (v === 'b' ? 0.03 : 0.012) });
   const r = S.analizarFichas(l);
-  const p = r.pruebas.find(x => x.clave === 'cierre');
+  const p = r.pruebas.find(x => x.clave === 'orden');
   assert.strictEqual(p.lider, 'b');
   assert.strictEqual(p.estado, 'va-ganando');
   assert.match(p.texto, /compraron \d+ de [\d.]+ \([\d,]+ por cada 1\.000\)/);

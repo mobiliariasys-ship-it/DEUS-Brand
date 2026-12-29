@@ -142,7 +142,7 @@ test('el medio que va primero lo dice la prueba «medios»: se mueve el botón',
   // Pedido del dueño, 26-dic-2026: «que el sistema lo analice: cuál es el sistema de pago que menos problemas
   // ofrece y ponerlo primero».
   assert.ok(bloque.indexOf('id="mp-btn"') < bloque.indexOf('id="wp-btn"'));
-  const i = HTML.indexOf('    medios: function (v) {'), medios = HTML.slice(i, HTML.indexOf('\n    },', i) + 6);
+  const i = HTML.indexOf('    medios: function (v) {'), medios = HTML.slice(i, HTML.indexOf('\n    }', i) + 6);
   const orden = v => {
     const padre = {}, mp = { id: 'mp-btn', parentNode: padre }, wp = { id: 'wp-btn', parentNode: padre };
     padre.hijos = [mp, wp];

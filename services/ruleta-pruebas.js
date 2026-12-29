@@ -225,18 +225,6 @@ const PRUEBAS = {
     cortos: { a: 'A (Webpay primero)', b: 'B (Mercado Pago primero)' },
     checkout: { parte: 'Qué medio de pago va primero', a: 'con Webpay primero', b: 'con Mercado Pago primero' },
   },
-  // El último tramo («que el checkout igual tenga un sistema de aprendizaje para absorber a los que
-  // empiezan a rellenar y no terminan»). Del 12 al 25-dic-2026 empezaron a llenar sus datos 214 y
-  // compraron 104: como compra casi la mitad, acá se aprende con mucha menos gente.
-  cierre: {
-    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
-    nombre: 'Garantía sobre los botones de pago',
-    prefijo: 'tp1', mide: 'ventas por cada 100 que empiezan a llenar sus datos', quienes: 'personas que empezaron a llenar sus datos',
-    arranque: 40, decidir: 120, ventasMin: 100,
-    versiones: { a: 'Solo los botones (como estaba)', b: '«10 días para probarla. Si no es para ti, te devolvemos tu dinero»' },
-    cortos: { a: 'A (solo botones)', b: 'B (con garantía)' },
-    checkout: { parte: 'Si ayuda la garantía sobre los botones', a: 'sin nada sobre los botones de pago', b: 'con la garantía de 10 días sobre los botones de pago' },
-  },
   // Quien abrió la compra, no compró y vuelve (idea aprobada por el dueño, 27-dic-2026). En 7 días la abrieron 264 y
   // 184 se fueron sin escribir nada. Desde el 28-dic-2026, solo con su descuento de la ruleta puesto. Entra de 3 minutos a 7 días después de abrirla, cuando le tocaría ver el aviso.
   // Simulado con 10 personas al día: nunca eligió la peor (14 de 14) y, si una es mejor, decide en unos dos meses.
@@ -298,7 +286,10 @@ const IG_PARTE = 0.75;  // con esta parte de los mínimos (personas y ventas), I
 // tn1: un solo medio de pago a la vista en Instagram, Facebook y TikTok, con el otro en un link chico (27 al 29-dic-2026).
 // La cerró el dueño («dejar las dos opciones de pago es lo mejor»): no se notó diferencia. Con los dos compraron 3 de 49
 // personas y apretaron pagar 7; con uno solo, 5 de 58 y 8.
-const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tf1-b(-|$))/;
+// tp1: la garantía de 10 días sobre los botones de pago. La dejó fija el dueño el 29-dic-2026 («pone el B, déjalo
+// definitivo»), antes de que alcanzara a decidir sola: con ella compraron 12 de 24 personas y sin ella 6 de 14 (en
+// Instagram, 7 de 17 y 4 de 12). La ven todos, desde que abren la compra.
+const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tp1-|tf1-b(-|$))/;
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };
