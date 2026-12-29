@@ -5469,6 +5469,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
            porque ya están más abajo (logos de pago bajo el botón, ficha
            técnica, tabla y FAQ) y frenaban la llegada a las reseñas. Quedan el
            envío con seguimiento, la garantía y la app. -->
+      <!-- Justo bajo la compra, fijo para todos (el dueño, 29-dic-2026: «déjalo fijo»; antes iba al final, bajo la app). -->
+      <div class="join-line"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#acd9f0" stroke-width="1.7"><path d="M12 21s-6.55-4.27-9.2-7.4C.83 11.3 1.2 8.2 3.4 6.74c1.94-1.28 4.36-.74 5.62.98L12 11.3l2.98-3.58c1.26-1.72 3.68-2.26 5.62-.98 2.2 1.46 2.57 4.56.6 6.86C18.55 16.73 12 21 12 21z"/></svg><span>Únete a <b>+1.000 usuarios</b> que ya mejoran su rendimiento sin distracciones cada día.</span></div>
+
       <!-- Las dos cifras que más venden, en dos recuadros grandes (con animación
            al aparecer): hasta 20 días de batería y suscripción $0. Van ARRIBA del
            envío y la garantía, justo bajo la compra. Peso y
@@ -5504,7 +5507,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         </div>
       </div>
 
-      <div class="join-line"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#acd9f0" stroke-width="1.7"><path d="M12 21s-6.55-4.27-9.2-7.4C.83 11.3 1.2 8.2 3.4 6.74c1.94-1.28 4.36-.74 5.62.98L12 11.3l2.98-3.58c1.26-1.72 3.68-2.26 5.62-.98 2.2 1.46 2.57 4.56.6 6.86C18.55 16.73 12 21 12 21z"/></svg><span>Únete a <b>+1.000 usuarios</b> que ya mejoran su rendimiento sin distracciones cada día.</span></div>
 
       <!-- ── CHECKOUT (paso 2): se abre al hacer clic en Comprar ── -->
       <div class="checkout-overlay" id="checkout-overlay" onclick="toqueFondoCheckout(event)">
@@ -10759,8 +10761,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 // Pruebas que deciden con VENTAS de bandas (services/ruleta-pruebas.js, familia «tienda»). El
 // servidor manda el reparto de cada día en /ruleta/pruebas; cada persona ve siempre su versión.
 //  - orden (to1): b = el $0 de suscripción a la izquierda y los 20 días de batería a la derecha.
-//  - usuarios (tu1): b = «Únete a +1.000 usuarios» justo bajo la compra. A estas dos entra quien
-//    baja hasta ahí: antes, las dos versiones son iguales.
+//    Entra quien baja hasta ahí: antes, las dos versiones son iguales.
 //  - formulario (tf1): el checkout corto cabe en una pantalla, con los botones de pago a la vista. c pide
 //    nombre y correo; lo demás, después de pagar (la b, nombre y teléfono, se sacó el 28-dic-2026: era la que
 //    menos vendía). Entra al abrir el checkout quien todavía no ha puesto su dirección.
@@ -10780,10 +10781,10 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
 // llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
-// /?tienda=orden:b,usuarios:b,formulario:c,medios:a,vuelve:b,triple:b,lleva:b
+// /?tienda=orden:b,formulario:c,medios:a,vuelve:b,triple:b,lleva:b
 (function () {
   var CLAVE = 'deus-tienda-prueba';
-  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] }, lleva: { p: 'tl1', v: ['a', 'b'] } };
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] }, lleva: { p: 'tl1', v: ['a', 'b'] } };
   var conf = null, ver = null, lista = false, banda = true;
   try {
     var q = new URLSearchParams(location.search).get('tienda');
@@ -10857,10 +10858,6 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
       var c = document.getElementById('specs');
       if (v === 'b' && c && c.children.length === 2) c.insertBefore(c.children[1], c.children[0]);
     },
-    usuarios: function (v) {
-      var c = document.getElementById('specs'), u = document.querySelector('.join-line');
-      if (v === 'b' && c && u) c.parentNode.insertBefore(u, c);
-    },
     medios: function (v) {
       var w = document.getElementById('wp-btn'), m = document.getElementById('mp-btn');
       // Se mueve el botón (no solo se ve arriba): el orden al tabular es el mismo que se ve.
@@ -10869,12 +10866,12 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   };
   function partir() {
     if (lista) return; lista = true;
-    ['orden', 'usuarios'].concat(hayTriple() ? 'triple' : []).forEach(function (t) { try { PINTAR[t](version(t)); } catch (e) {} });
+    ['orden'].concat(hayTriple() ? 'triple' : []).forEach(function (t) { try { PINTAR[t](version(t)); } catch (e) {} });
     if (ver) return;
     var yo = leer(); if (!yo.deIG && porInstagram(yo)) guardar(yo);
     marcar(); // si ya estaba en alguna, su compra de esta visita también cuenta
     // Una raya invisible bajo el recuadro de compra: al asomarse (sobre la barra fija) o quedar
-    // arriba, la persona ya bajó hasta donde cambian el orden y los usuarios.
+    // arriba, la persona ya bajó hasta donde cambia el orden de las cifras.
     var caja = document.querySelector('.buybox');
     if (!caja || !window.IntersectionObserver) return;
     var raya = document.createElement('div');
@@ -10883,7 +10880,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     var ojo = new IntersectionObserver(function (es) {
       var e = es[es.length - 1];
       if (!e.isIntersecting && e.boundingClientRect.top >= 0) return;
-      ojo.disconnect(); entrar('orden'); entrar('usuarios'); if (hayTriple()) entrar('triple');
+      ojo.disconnect(); entrar('orden'); if (hayTriple()) entrar('triple');
     }, { rootMargin: '0px 0px -120px 0px' });
     ojo.observe(raya);
   }
@@ -10899,7 +10896,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
         var v = conDatos ? 'a' : version('formulario') || 'a';
         if (!conDatos) entrar('formulario');
         PINTAR.medios(version('medios') || (typeof EN_APP !== 'undefined' && EN_APP ? 'b' : 'a')); entrar('medios');
-        ['orden', 'usuarios', 'vuelve'].forEach(paso);
+        ['orden', 'vuelve'].forEach(paso);
         if (!ver) marcar();
         return v;
       } catch (e) { return 'a'; }

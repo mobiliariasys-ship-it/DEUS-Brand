@@ -171,9 +171,8 @@ const PRUEBAS = {
   // versiones por prueba a propósito: con ~8 ventas al día, cuatro no se deciden ni en dos meses.
   // Los mínimos salen de simular el motor con el tráfico de diciembre (26-dic-2026): con ellos quedó
   // una versión peor en 0 a 2% de los casos. Para una prueba nueva: acá y en PRUEBAS_T de index.html.
-  // Las dos primeras las pidió el dueño como ejemplo («cuál es mejor que esté a la izquierda, el $0
-  // o los 20 días de batería»; «el únete a más de 1.000 usuarios quizás podría quedar mejor arriba
-  // de lo de batería y suscripción, abajo del botón de comprar»). Entra quien baja hasta ahí.
+  // La primera la pidió el dueño como ejemplo («cuál es mejor que esté a la izquierda, el $0
+  // o los 20 días de batería»). Entra quien baja hasta ahí.
   orden: {
     familia: 'tienda', exito: 'ventas', paso: 'abren el checkout',
     nombre: 'Qué va a la izquierda: 20 días o $0',
@@ -181,14 +180,6 @@ const PRUEBAS = {
     arranque: 200, decidir: 1500, ventasMin: 100,
     versiones: { a: '20 días de batería a la izquierda (como estaba)', b: 'Suscripción $0 a la izquierda' },
     cortos: { a: 'A (20 días primero)', b: 'B ($0 primero)' },
-  },
-  usuarios: {
-    familia: 'tienda', exito: 'ventas', paso: 'abren el checkout',
-    nombre: 'Dónde va «Únete a +1.000 usuarios»',
-    prefijo: 'tu1', mide: 'ventas por cada 100 que bajan hasta ahí', quienes: 'personas que bajaron hasta ahí',
-    arranque: 200, decidir: 1500, ventasMin: 100,
-    versiones: { a: 'Al final, bajo la app (como estaba)', b: 'Justo bajo la compra, arriba de batería y suscripción' },
-    cortos: { a: 'A (al final)', b: 'B (bajo la compra)' },
   },
   // ── El checkout aprende (pedido del dueño, 26-dic-2026: «con que tenga el número puedo pedirle los datos
   // después; quiero absorber más ventas y tener un sistema de checkout de testeo para convertir mejor»). Del 12
@@ -289,7 +280,9 @@ const IG_PARTE = 0.75;  // con esta parte de los mínimos (personas y ventas), I
 // tp1: la garantía de 10 días sobre los botones de pago. La dejó fija el dueño el 29-dic-2026 («pone el B, déjalo
 // definitivo»), antes de que alcanzara a decidir sola: con ella compraron 12 de 24 personas y sin ella 6 de 14 (en
 // Instagram, 7 de 17 y 4 de 12). La ven todos, desde que abren la compra.
-const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tp1-|tf1-b(-|$))/;
+// tu1: dónde va «Únete a +1.000 usuarios». La dejó fija el dueño el mismo día, justo bajo la compra («déjalo fijo»), con
+// 87% de seguridad: ahí compraron 12 de 594 personas y al final de la página, 3 de 324.
+const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tp1-|tu1-|tf1-b(-|$))/;
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };

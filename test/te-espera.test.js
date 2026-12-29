@@ -70,5 +70,5 @@ test('la prueba «vuelve» decide con ventas y su paso es volver a abrir la comp
   const d = P.PRUEBAS.vuelve;
   assert.deepStrictEqual([d.familia, d.exito, d.prefijo, d.paso, Object.keys(d.versiones)], ['tienda', 'ventas', 'te1', 'vuelven a abrir la compra', ['a', 'b']]);
   assert.deepStrictEqual(P.leerEvento('accion:te1-b-giro-ig'), { prueba: 'vuelve', version: 'b', que: 'giro', ig: true });
-  assert.ok(HTML.includes("['orden', 'usuarios', 'vuelve'].forEach(paso);"));
+  assert.ok(HTML.includes("['orden', 'vuelve'].forEach(paso);"));
 });

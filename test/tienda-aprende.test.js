@@ -63,14 +63,14 @@ test('cuánto más dejaría al mes: prudente, y solo con datos suficientes', () 
 
 test('una compra suma una vez a cada versión que vio la persona', async () => {
   const s = P.servicio({ load: async () => null, save: async () => {}, hoy: () => dia(0) });
-  await s.anotarEvento('accion:tu1-b', false);
+  await s.anotarEvento('accion:tl1-b', false);
   await s.anotarEvento('accion:to1-a', false);
   await s.anotarEvento('accion:to1-a', true); // el dueño no cuenta
-  const acc = ['accion:tu1-b-cli', 'accion:to1-a-cli', 'co:4pago'];
+  const acc = ['accion:tl1-b-cli', 'accion:to1-a-cli', 'co:4pago'];
   await s.anotarVenta(acc, 'o1', false);
   await s.anotarVenta(acc, 'o1', false);
   const r = Object.fromEntries((await s.resumen('tienda')).pruebas.map(x => [x.clave, x.versiones]));
-  assert.deepStrictEqual([r.usuarios[1].n, r.usuarios[1].ventas, r.orden[0].n, r.orden[0].ventas], [1, 1, 1, 1]);
+  assert.deepStrictEqual([r.lleva[1].n, r.lleva[1].ventas, r.orden[0].n, r.orden[0].ventas], [1, 1, 1, 1]);
   await s.guardarYa();
 });
 
@@ -78,10 +78,10 @@ test('una compra suma una vez a cada versión que vio la persona', async () => {
 function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '', referrer = '' } = {}) {
   const i = HTML.indexOf("(function () {\n  var CLAVE = 'deus-tienda-prueba';"), j = HTML.indexOf('\n})();\n', i);
   assert.ok(i > 0 && j > i, 'falta el bloque de las pruebas de la tienda');
-  const enviados = [], movido = [], relojes = [];
+  const enviados = [], relojes = [];
   let ojo = null;
-  const bat = { id: 'bat' }, cero = { id: 'cero' }, join = { id: 'usuarios' };
-  const specs = { children: [bat, cero], insertBefore: (x, y) => { specs.children = [x, y]; }, parentNode: { insertBefore: (x, y) => movido.push(x.id + ' sobre ' + (y === specs ? 'las cifras' : '?')) } };
+  const bat = { id: 'bat' }, cero = { id: 'cero' };
+  const specs = { children: [bat, cero], insertBefore: (x, y) => { specs.children = [x, y]; } };
   const pagos = { hijos: ['mp-btn', 'wp-btn'].map(id => ({ id })), insertBefore: (x, y) => { pagos.hijos = pagos.hijos.filter(h => h !== x); pagos.hijos.splice(pagos.hijos.indexOf(y), 0, x); } };
   pagos.hijos.forEach(h => { h.parentNode = pagos; });
   const els = { specs, 'mp-btn': pagos.hijos[0], 'wp-btn': pagos.hijos[1] };
@@ -94,12 +94,12 @@ function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '',
     window, IntersectionObserver: window.IntersectionObserver, URLSearchParams, location: { search: url }, navigator: { userAgent: ua }, EN_APP: app,
     localStorage: almacen(ls), sessionStorage: almacen(ss),
     document: { referrer, getElementById: id => els[id] || null, createElement: () => ({ style: {}, setAttribute() {} }),
-      querySelector: q => (q === '.join-line' ? join : q === '.buybox' ? { insertAdjacentElement() {} } : q === '#checkout-overlay .pay-buttons' ? botones : null) },
+      querySelector: q => (q === '.buybox' ? { insertAdjacentElement() {} } : q === '#checkout-overlay .pay-buttons' ? botones : null) },
     setTimeout: f => { relojes.push(f); },
   });
   vm.runInContext(HTML.slice(i, j + 6), ctx);
   return {
-    enviados, movido, ls, ss, orden: () => specs.children.map(x => x.id), primero: () => pagos.hijos[0].id,
+    enviados, ls, ss, orden: () => specs.children.map(x => x.id), primero: () => pagos.hijos[0].id,
     pasan2s: () => relojes.forEach(f => f()),
     baja: () => ojo && ojo([{ isIntersecting: true, boundingClientRect: { top: 500 } }]),
     todaviaNo: () => ojo([{ isIntersecting: false, boundingClientRect: { top: 900 } }]),
@@ -120,24 +120,24 @@ test('la página y el servidor conocen las mismas pruebas y versiones', () => {
 });
 
 test('cada persona entra una vez a cada prueba, cuando llega a lo que cambia, y siempre ve lo mismo', () => {
-  const p = pagina({ conf: reparto({ orden: 'b', usuarios: 'b' }) });
-  assert.deepStrictEqual([p.orden(), p.movido], [['cero', 'bat'], ['usuarios sobre las cifras']]);
+  const p = pagina({ conf: reparto({ orden: 'b' }) });
+  assert.deepStrictEqual(p.orden(), ['cero', 'bat']);
   p.todaviaNo(); assert.deepStrictEqual(p.enviados, [], 'todavía no baja hasta ahí');
-  p.baja(); assert.deepStrictEqual(p.enviados, ['accion:to1-b', 'accion:tu1-b']);
+  p.baja(); assert.deepStrictEqual(p.enviados, ['accion:to1-b']);
   p.checkout(true); p.checkout(true);
-  assert.deepStrictEqual(p.enviados.slice(2), ['accion:tf1-a', 'accion:tm1-a', 'accion:to1-b-giro', 'accion:tu1-b-giro'], 'abrir el checkout cuenta una vez (en Safari o Chrome no entra a la de un solo medio)');
-  assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tm1-a', 'to1-b', 'tu1-b']);
+  assert.deepStrictEqual(p.enviados.slice(1), ['accion:tf1-a', 'accion:tm1-a', 'accion:to1-b-giro'], 'abrir el checkout cuenta una vez (en Safari o Chrome no entra a la de un solo medio)');
+  assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tm1-a', 'to1-b']);
   // Otra visita, con otro reparto: ve las mismas, no vuelve a entrar y su compra sigue contando.
   const q = pagina({ conf: reparto({}), ls: p.ls });
-  assert.deepStrictEqual([q.orden(), q.movido, q.marcas()], [['cero', 'bat'], ['usuarios sobre las cifras'], ['tf1-a', 'tm1-a', 'to1-b', 'tu1-b']]);
+  assert.deepStrictEqual([q.orden(), q.marcas()], [['cero', 'bat'], ['tf1-a', 'tm1-a', 'to1-b']]);
   q.baja(); assert.deepStrictEqual(q.enviados, []);
 });
 
 test('una compra de solo correas no cuenta como venta de banda (pedido del dueño)', () => {
   const p = pagina({ conf: reparto({ orden: 'b' }) });
-  p.baja(); assert.deepStrictEqual(p.marcas(), ['to1-b', 'tu1-a']);
+  p.baja(); assert.deepStrictEqual(p.marcas(), ['to1-b']);
   p.checkout(false); assert.deepStrictEqual(p.marcas(), [], 'con el checkout de correas, su compra no suma');
-  p.checkout(true); assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tm1-a', 'to1-b', 'tu1-a'], 'si al final compra la banda, sí');
+  p.checkout(true); assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tm1-a', 'to1-b'], 'si al final compra la banda, sí');
 });
 
 test('el formulario corto: entra quien abre el checkout sin haber puesto sus datos', () => {
@@ -414,6 +414,14 @@ test('las marcas de la prueba retirada (td1) no se cuentan en ninguna parte', ()
   assert.ok(!('datos' in P.PRUEBAS));
 });
 
+// También del 26 al 29-dic-2026 («déjalo fijo»): justo bajo la compra compraron 12 de 594 personas y al final, 3 de 324.
+test('«Únete a +1.000 usuarios» va fijo justo bajo la compra, sobre las cifras, y su prueba ya no cuenta', () => {
+  assert.strictEqual(HTML.split('<div class="join-line">').length, 2, 'una sola vez');
+  const u = HTML.indexOf('<div class="join-line">');
+  assert.ok(u > HTML.indexOf('<div class="buybox">') && u < HTML.indexOf('<div class="specs" id="specs">') && u < HTML.indexOf('<div class="app-badge-sub">'));
+  assert.ok(!('usuarios' in P.PRUEBAS) && !/tu1/.test(HTML));
+  assert.ok(P.esEvento('accion:tu1-b') && P.esEvento('accion:tu1-a-cli') && P.leerEvento('accion:tu1-b') === null);
+});
 // Se probó del 26 al 29-dic-2026 y la dejó fija el dueño («pone el B, déjalo definitivo»): con ella compraron 12 de 24
 // personas que empezaron a llenar sus datos y sin ella 6 de 14.
 test('la garantía de 10 días va fija sobre los botones de pago, y lo de esa prueba ya no cuenta en ninguna parte', () => {
@@ -429,14 +437,14 @@ test('la garantía de 10 días va fija sobre los botones de pago, y lo de esa pr
 test('con ganadora la ven todos sin contar; sin reparto a tiempo, la página de siempre', () => {
   const conf = reparto({}); conf.orden = { pesos: { b: 1 }, ganador: 'b' };
   const p = pagina({ conf }); p.baja();
-  assert.deepStrictEqual([p.orden(), p.enviados, p.marcas()], [['cero', 'bat'], ['accion:tu1-a'], ['tu1-a']]);
+  assert.deepStrictEqual([p.orden(), p.enviados, p.marcas()], [['cero', 'bat'], [], []]);
   const s = pagina({}); s.pasan2s(); s.baja(); s.checkout(true);
-  assert.deepStrictEqual([s.orden(), s.movido, s.enviados, s.marcas(), s.ls], [['bat', 'cero'], [], [], [], {}]);
+  assert.deepStrictEqual([s.orden(), s.enviados, s.marcas(), s.ls], [['bat', 'cero'], [], [], {}]);
 });
 
 test('/?tienda=… muestra una versión sin contarla', () => {
   const p = pagina({ conf: reparto({}), url: '?tienda=orden:b,nada:x' });
-  assert.deepStrictEqual([p.orden(), p.movido], [['cero', 'bat'], []]);
+  assert.deepStrictEqual(p.orden(), ['cero', 'bat']);
   p.baja(); p.checkout(true);
   assert.deepStrictEqual([p.enviados, p.marcas(), p.ls], [[], [], {}]);
 });

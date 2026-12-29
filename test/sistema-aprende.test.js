@@ -145,12 +145,12 @@ test('si a una versión le tocó más gente de Instagram, no gana por eso', () =
 
 test('avisa cuando dos pruebas se estorban, y no lo inventa con datos al azar', () => {
   const rng = S.generador(5);
-  const cruz = fichas({ n: 8000, prefijo: 'to1', rng, version: i => (i % 2 ? 'b' : 'a'), extra: { prefijo: 'tu1', version: i => (Math.floor(i / 2) % 2 ? 'b' : 'a') },
-    tasa: v => x => { const u = F.versionesDe(x.v).tu1; return (v === 'a') === (u === 'a') ? 0.04 : 0.008; } });
+  const cruz = fichas({ n: 8000, prefijo: 'to1', rng, version: i => (i % 2 ? 'b' : 'a'), extra: { prefijo: 'tl1', version: i => (Math.floor(i / 2) % 2 ? 'b' : 'a') },
+    tasa: v => x => { const u = F.versionesDe(x.v).tl1; return (v === 'a') === (u === 'a') ? 0.04 : 0.008; } });
   const r = S.analizarFichas(cruz);
   assert.strictEqual(r.combinaciones.sePisan.length, 1);
   assert.match(r.combinaciones.texto, /se estorban/);
-  const azar = fichas({ n: 8000, prefijo: 'to1', rng, version: i => (i % 2 ? 'b' : 'a'), extra: { prefijo: 'tu1', version: () => (rng() < 0.5 ? 'a' : 'b') }, tasa: () => 0.02 });
+  const azar = fichas({ n: 8000, prefijo: 'to1', rng, version: i => (i % 2 ? 'b' : 'a'), extra: { prefijo: 'tl1', version: () => (rng() < 0.5 ? 'a' : 'b') }, tasa: () => 0.02 });
   const r2 = S.analizarFichas(azar);
   assert.strictEqual(r2.combinaciones.sePisan.length, 0);
   assert.match(r2.combinaciones.texto, /ninguna se estorba/);

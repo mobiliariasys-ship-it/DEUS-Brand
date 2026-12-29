@@ -200,14 +200,15 @@ La tienda también aprende (pedido del dueño del 26-dic-2026: «que la página 
 de aprendizaje de optimización para ventas en conjunto con los datos del dashboard»; tarjeta «🛒 La tienda
 aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, familia «tienda» en
 `services/ruleta-pruebas.js`, pero decide con VENTAS de bandas (una compra de solo correas no cuenta):
-**orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0), **usuarios** (dónde va
-«Únete a +1.000 usuarios»), **formulario** (cuántos datos pide el checkout: a = todos a la vista, con región
+**orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0), **formulario** (cuántos datos pide el checkout: a = todos a la vista, con región
 y comuna para escribir o elegir; c = solo
 nombre y correo, que cabe en una pantalla; la b, solo nombre y teléfono, se sacó el 28-dic-2026 porque era la que menos
 vendía: «saca el de nombre y teléfono, es el que menos deja»). El dueño: «unos nombre y teléfono, otros
 nombre y correo, y que se mantenga la mejor») y **medios** (qué medio de pago va primero). **La garantía de 10 días va fija
 sobre los botones de pago** (`.co-garantia`): se probó del 26 al 29-dic-2026 y la cerró el dueño («pone el B, déjalo
-definitivo»): con ella compraron 12 de 24 personas que empezaron a llenar sus datos y sin ella 6 de 14. La de qué ve quien toca «Usar mi descuento» en la ruleta la cerró el dueño el
+definitivo»): con ella compraron 12 de 24 personas que empezaron a llenar sus datos y sin ella 6 de 14. **«Únete a +1.000 usuarios» va
+fijo justo bajo la compra** (`.join-line`, sobre las cifras): lo cerró el dueño el mismo día («déjalo fijo»). Ahí compraron
+12 de 594 personas y al final de la página, bajo la app, 3 de 324. La de qué ve quien toca «Usar mi descuento» en la ruleta la cerró el dueño el
 29-dic-2026 («A (directo al checkout), ya defínelo»): todos van directo al checkout. Ver primero la banda con su precio
 rebajado vendió menos (1 de 19 personas; directo, 6 de 18): no lo propongas de nuevo. Formulario y medios arman el checkout y tienen su tarjeta, «💳 El checkout
 aprende» (pedido del dueño: «un sistema de aprendizaje de cuál sería el mejor checkout»): `mejorCheckout` junta lo
@@ -245,7 +246,7 @@ lo que ya está en la página, el checkout), pero descartó probar el texto del 
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
 `curl -sS https://deusbrand.cl/admin/metricas/tienda-aprende`. Para ver una versión sin que cuente:
-`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,vuelve:b,triple:b,lleva:b`. Los **dos medios de pago se ven siempre**, también dentro de Instagram: esconder uno se probó del 27 al 29-dic-2026 y el dueño lo cerró («parece que dejar las dos opciones de pago es lo mejor»). No se notó diferencia (con uno solo compraron 5 de 58 personas; con los dos, 3 de 49): no lo propongas de nuevo. **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
+`/?tienda=orden:b,formulario:c,medios:a,vuelve:b,triple:b,lleva:b`. Los **dos medios de pago se ven siempre**, también dentro de Instagram: esconder uno se probó del 27 al 29-dic-2026 y el dueño lo cerró («parece que dejar las dos opciones de pago es lo mejor»). No se notó diferencia (con uno solo compraron 5 de 58 personas; con los dos, 3 de 49): no lo propongas de nuevo. **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
 compra de la banda, no fue a pagar y vuelve (de 3 minutos a 7 días) ve abajo «Tu DEUS Band negra te espera», con su precio
 y su premio, y «Comprar» lo deja donde quedó; desde el 28-dic-2026 solo si giró y tiene su descuento puesto (pedido del dueño; al resto le toca «Gana una DEUS Band») (`porEsperar` y `recordarCompra` en `index.html`). **triple** (idea del dueño, parte sola el 1-ene-2027 a las
 00:00 de Chile): decir o no que, si ganas el sorteo y eres cliente, te llevas 3 DEUS Band. **lleva** (pedido del dueño, 27-dic-2026,
