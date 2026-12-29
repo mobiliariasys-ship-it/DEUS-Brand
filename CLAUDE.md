@@ -205,12 +205,10 @@ aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, fami
 y comuna en listas; c = solo
 nombre y correo, que cabe en una pantalla; la b, solo nombre y teléfono, se sacó el 28-dic-2026 porque era la que menos
 vendía: «saca el de nombre y teléfono, es el que menos deja»). El dueño: «unos nombre y teléfono, otros
-nombre y correo, y que se mantenga la mejor»), **medios** (qué medio de pago va primero), **cierre** (la garantía de 10 días sobre los botones de pago, entre
-los que empiezan a llenar sus datos) y **premio** (qué ve quien toca «Usar mi descuento» en la ruleta: a = el checkout
-directo, como estaba; b = primero la banda con su precio rebajado y «Comprar ahora», `pantallaBanda` en `index.html`; el
-dueño, 27-dic-2026: «probaría mostrarles primero la banda con su precio rebajado, y que el sistema diga qué vende más»,
-porque de los 718 que pasaron de la ruleta directo al checkout compró 1 de cada 10 y de los que lo abrieron por su cuenta 1
-de cada 5). Formulario, medios y cierre arman el checkout y tienen su tarjeta, «💳 El checkout
+nombre y correo, y que se mantenga la mejor»), **medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
+los que empiezan a llenar sus datos). La de qué ve quien toca «Usar mi descuento» en la ruleta la cerró el dueño el
+29-dic-2026 («A (directo al checkout), ya defínelo»): todos van directo al checkout. Ver primero la banda con su precio
+rebajado vendió menos (1 de 19 personas; directo, 6 de 18): no lo propongas de nuevo. Formulario, medios y cierre arman el checkout y tienen su tarjeta, «💳 El checkout
 aprende» (pedido del dueño: «un sistema de aprendizaje de cuál sería el mejor checkout»): `mejorCheckout` junta lo
 que va ganando en cada parte y no nombra una con menos de 75% de seguridad. Si cambias los checkouts cortos, los dos
 botones de pago tienen que seguir viéndose sin bajar en un iPhone (664 px de alto), también con el premio de la ruleta
@@ -246,7 +244,7 @@ lo que ya está en la página, el checkout), pero descartó probar el texto del 
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
 `curl -sS https://deusbrand.cl/admin/metricas/tienda-aprende`. Para ver una versión sin que cuente:
-`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,premio:b,vuelve:b,triple:b,lleva:b,unmedio:b`. **unmedio** (pedido del dueño, 27-dic-2026: «dejemos oculto el otro; así obligamos a la gente a ocupar un método de pago y, si se cae, le ofrecemos el otro»): b = se ve solo el medio que pone primero la prueba «medios» y el otro en un link chico («¿Prefieres pagar con…?»), y solo en el navegador de Instagram, Facebook o TikTok (el dueño, 28-dic-2026: «en Safari o Chrome que se muestren los dos»); si toca el link o el pago se cae y vuelve, ve los dos (`ambosPagos`). Su elección no cuenta para saber cuál medio se usa más (`solo` en `services/motivos-pago.js`). **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
+`/?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,vuelve:b,triple:b,lleva:b,unmedio:b`. **unmedio** (pedido del dueño, 27-dic-2026: «dejemos oculto el otro; así obligamos a la gente a ocupar un método de pago y, si se cae, le ofrecemos el otro»): b = se ve solo el medio que pone primero la prueba «medios» y el otro en un link chico («¿Prefieres pagar con…?»), y solo en el navegador de Instagram, Facebook o TikTok (el dueño, 28-dic-2026: «en Safari o Chrome que se muestren los dos»); si toca el link o el pago se cae y vuelve, ve los dos (`ambosPagos`). Su elección no cuenta para saber cuál medio se usa más (`solo` en `services/motivos-pago.js`). **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
 compra de la banda, no fue a pagar y vuelve (de 3 minutos a 7 días) ve abajo «Tu DEUS Band negra te espera», con su precio
 y su premio, y «Comprar» lo deja donde quedó; desde el 28-dic-2026 solo si giró y tiene su descuento puesto (pedido del dueño; al resto le toca «Gana una DEUS Band») (`porEsperar` y `recordarCompra` en `index.html`). **triple** (idea del dueño, parte sola el 1-ene-2027 a las
 00:00 de Chile): decir o no que, si ganas el sorteo y eres cliente, te llevas 3 DEUS Band. **lleva** (pedido del dueño, 27-dic-2026,

@@ -108,7 +108,7 @@ function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '',
     baja: () => ojo && ojo([{ isIntersecting: true, boundingClientRect: { top: 500 } }]),
     todaviaNo: () => ojo([{ isIntersecting: false, boundingClientRect: { top: 900 } }]),
     uno: () => clases.has('uno'), otro: () => els['pay-otro'] || null, ambos: () => window.deusPagoAmbos(),
-    checkout: (b, conDatos) => window.deusTienda.checkout(b, conDatos), premio: () => window.deusTienda.premio(), paga: () => window.deusTienda.pagar(), garantia: () => garantia,
+    checkout: (b, conDatos) => window.deusTienda.checkout(b, conDatos), paga: () => window.deusTienda.pagar(), garantia: () => garantia,
     escribe: (id, sola) => escribe({ isTrusted: !sola, target: { id } }),
     marcas: () => Object.keys(ss).filter(k => /-cli(-ig)?$/.test(k)).map(k => k.slice(15).replace('-cli', '')).sort(),
   };
@@ -167,37 +167,22 @@ test('el formulario corto: entra quien abre el checkout sin haber puesto sus dat
   assert.ok(!P.esEvento('accion:tf1-bx') && P.leerEvento('accion:tf1-c').version === 'c');
 });
 
-// ── Primero la banda, después de girar ── (el dueño, 27-dic-2026: «probaría mostrarles primero la banda con su precio
-// rebajado, y que el sistema diga qué vende más»)
-test('después de girar: entra quien usa su premio, una vez, y lo que cuenta es si compra la banda', () => {
-  const p = pagina({ conf: reparto({ premio: 'b' }) });
-  assert.ok(!p.enviados.some(e => /tg1/.test(e)), 'girar o mirar la página no lo mete en la prueba');
-  assert.strictEqual(p.premio(), 'b'); assert.strictEqual(p.premio(), 'b');
-  assert.deepStrictEqual(p.enviados.filter(e => /tg1/.test(e)), ['accion:tg1-b']);
-  assert.ok(p.marcas().includes('tg1-b'), 'su compra suma a la versión que vio');
-  p.checkout(true, false); p.paga(); p.paga();
-  assert.deepStrictEqual(p.enviados.filter(e => /tg1/.test(e)), ['accion:tg1-b', 'accion:tg1-b-giro'], 'apretar pagar es el paso que viene');
-  // Otro día, con otro reparto: ve la misma.
-  assert.strictEqual(pagina({ conf: reparto({ premio: 'a' }), ls: p.ls }).premio(), 'b');
-  // Sin respuesta del servidor: directo al checkout, como siempre, y sin contar.
-  const sin = pagina(); sin.pasan2s(); assert.strictEqual(sin.premio(), 'a');
-  assert.ok(!sin.enviados.some(e => /tg1/.test(e)));
-  const mira = pagina({ url: '?tienda=premio:b' }); assert.strictEqual(mira.premio(), 'b'); assert.deepStrictEqual(mira.enviados, [], 'mirarla no cuenta');
-  const d = P.PRUEBAS.premio;
-  assert.deepStrictEqual([d.exito, d.decidir, d.ventasMin, d.segunIG], ['ventas', 200, 40, undefined], 'decide con ventas, con todos los que giraron');
-});
-
-test('la pantalla de la banda dice solo lo que la página ya dice, con su precio rebajado, y se muestra una vez', () => {
-  const i = HTML.indexOf('function pantallaBanda('), f = HTML.slice(i, HTML.indexOf('window.abrirRuleta = function', i));
-  assert.match(f, /var p = precio\(\), menos = ahorroDe\(premio\), final = p - menos;/, 'el mismo cálculo que la pantalla del premio');
-  assert.match(f, /id="rl-comprar">Comprar ahora<\/button>/, 'el botón de siempre: blanco y «Comprar ahora»');
-  assert.match(f, /querySelector\('\.proof-line b'\)/, 'el promedio de las reseñas sale de la página, no va escrito a mano');
-  assert.ok(!/5\.0/.test(f));
-  assert.match(f, /#rl-comprar'\)\.addEventListener\('click', function \(\) \{ alCheckout\(e, cod, col\); \}\)/);
-  const u = HTML.slice(HTML.indexOf('function usarPremio(x)'), HTML.indexOf('function alCheckout('));
-  assert.match(u, /if \(!checkoutAbierto\(\) && !e\.vioBanda && premio && [^\n]*window\.deusTienda\.premio\(\) === 'b'\) \{/, 'desde el checkout vuelve a ese checkout');
-  assert.match(u, /e\.vioBanda = Date\.now\(\); guardar\(e\);/, 'la segunda vez, al checkout');
-  for (const c of ['negra', 'gris', 'rosada']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'img', 'tu-banda-' + c + '.webp')), c);
+// ── Usar el premio de la ruleta ── (se probó del 27 al 29-dic-2026: directo al checkout o primero la banda con su precio
+// rebajado. Compraron 6 de 18 y 1 de 19, y la cerró el dueño: «A (directo al checkout), ya defínelo»)
+test('quien usa su premio va directo al checkout, y lo de esa prueba ya no cuenta en ninguna parte', () => {
+  const i = HTML.indexOf('  function usarPremio(x) {'), fue = [], eventos = [];
+  const usar = vm.runInNewContext(HTML.slice(i, HTML.indexOf('  function alCheckout(', i)) + '; usarPremio', {
+    leer: () => ({ codigo: 'UNO', color: 'gris', premio: { id: 'd10000' }, otro: { codigo: 'DOS', premio: { id: 'p7' } } }), evento: x => eventos.push(x), alCheckout: (e, cod, col) => fue.push([cod, col]) });
+  usar(); usar(); usar({ codigo: 'DOS', color: 'negra', segundo: true });
+  assert.deepStrictEqual(fue, [['UNO', 'gris'], ['UNO', 'gris'], ['DOS', 'negra']], 'siempre, también la primera vez');
+  assert.deepStrictEqual(eventos, ['ruleta-usar', 'ruleta-usar', 'ruleta-usar', 'ruleta-otro-usar']);
+  assert.ok(!/pantallaBanda|vioBanda|deusTienda\.premio|rl-bn-/.test(HTML), 'la otra versión ya no está en la página');
+  // Quien había visto la b y vuelve no entra a nada ni deja su marca; la de quien quedó con la página abierta se bota.
+  const p = pagina({ conf: reparto({}), ls: { 'deus-tienda-prueba': JSON.stringify({ v: { premio: 'b' }, en: { premio: 1 }, g: {}, i: {} }) } });
+  p.baja(); p.checkout(true, false); p.paga();
+  assert.ok(p.enviados.length && ![...p.enviados, ...p.marcas()].some(x => /tg1/.test(x)));
+  assert.strictEqual(P.PRUEBAS.premio, undefined);
+  for (const e of ['accion:tg1-a', 'accion:tg1-b', 'accion:tg1-b-giro-ig', 'accion:tg1-b-cli']) assert.ok(P.esEvento(e) && P.leerEvento(e) === null, e);
 });
 
 // ── Instagram manda en el checkout ── (el dueño, 27-dic-2026: «por Instagram llegan más y tiene la mayoría de las

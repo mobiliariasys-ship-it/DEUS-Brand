@@ -2433,10 +2433,10 @@ header{background:rgba(32,44,60,.78) !important;border-color:rgba(150,180,215,.2
 /* Estrellas doradas y limpias (opción 1, elegida por el dueño el 27-dic-2026). ★ y ☆ salen de una letra propia de
    medio KB metida aquí mismo, para que se vean igual en iPhone, Android y PC; en la página siguen siendo texto. */
 @font-face{font-family:'Estrella';src:url(data:font/woff2;base64,d09GMgABAAAAAAHcAAoAAAAAA9AAAAGUAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAANAqDEIJCATYCJAMICwgABCAFUQcgG8gCAC4KY2Pl2Jtg6m6ayf50FZnHeAju3bu7v7KxLdqeFmAUcZhoZBEFWj/sz96ojziwzRkMxUpkusS4OV5bKAvl0MHQAGUGj2RB9oIejErdLeRu8pbusQGlZWE0zrzz77NhNMAVfqABRryd9z1gEaXbxEH6DplqR0e/VnURtBpcdQOAK0nBjqKikir/a2QUdADgLUy9MC8izI0t0NSDHfX/f5cLdv6jRVQUYDddeAJvAJrgIQ+Q9CdOMkooNYLBEG+ID8/v9XTspRE/RpmY6ZXZvBsM64X7vMNTzaYB32jHXdMCk14h4/fsrdCoiu0cH+/E8mT4/nwu5C6+SxuiLvQPD/YeBizsHRz2C2rVrQgLrnD++51Dw9w67y+fjAjIJNn2luk9E9GRJKerzCUkHaK4qlsRZCSyACF3fhe/QaQSiRQBEAg+tz9IgtfrEKQL+Pkvlvm18/8RaVmAkiB4T/qPRy2waFd0S7/cESGzszYuEIAHiCUFVK9hQBjDyJspbVz1Ru3bULvBpa6hJqfATqe4kQA=) format('woff2');unicode-range:U+2605-2606;}
-.proof-stars,.review-stars,.est-oro,.rl-bn-est b,.resena-stars{font-family:'Estrella','DM Sans',sans-serif;}
-.proof-line .proof-stars,.proof-stars,.review-stars,.est-oro,.rl-bn-est b{color:#fac650 !important;}
+.proof-stars,.review-stars,.est-oro,.resena-stars{font-family:'Estrella','DM Sans',sans-serif;}
+.proof-line .proof-stars,.proof-stars,.review-stars,.est-oro{color:#fac650 !important;}
 @supports ((-webkit-background-clip:text) or (background-clip:text)){
-.proof-line .proof-stars,.proof-stars,.review-stars,.est-oro,.rl-bn-est b{background:linear-gradient(180deg,#ffd56a calc(50% - .42em),#f4b73a calc(50% + .42em));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+.proof-line .proof-stars,.proof-stars,.review-stars,.est-oro{background:linear-gradient(180deg,#ffd56a calc(50% - .42em),#f4b73a calc(50% + .42em));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
 }
 .proof-line{gap:8px;}
 .proof-line .proof-stars{font-size:18px;letter-spacing:3px;margin-right:-3px;line-height:23px;}
@@ -3074,26 +3074,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 .rl-reloj b{color:#f2f2f2;font-variant-numeric:tabular-nums;}
 .rl-card.gano .rl-precio{margin:6px 0 10px;}
 .rl-abajo-cod{margin-top:14px;}
-/* Primero la banda (prueba «premio» de la tienda, 27-dic-2026): después de «Usar mi descuento», qué es la DEUS Band y
-   su precio rebajado. Todo cabe sin bajar en un iPhone (664 px de alto). Fotos: scripts/foto-checkout.py. */
-.rl-card.banda{padding-top:0;}
 .rl-card.guardar .rl-envio{margin-bottom:0;}
 .rl-preg{display:block;margin:14px 0 11px;font-size:16px;font-weight:700;line-height:1.3;color:#f2f2f2;}
-.rl-bn-foto{display:block;width:calc(100% + 40px);max-width:none;height:auto;aspect-ratio:900/424;object-fit:cover;margin:0 -20px 14px;background:#46637a;}
-.rl-bn-nom{font-family:'Bebas Neue',sans-serif;font-size:34px;line-height:1;letter-spacing:1.5px;color:#fff;}
-.rl-bn-est{margin-top:3px;font-size:12.5px;color:#a9a9b0;}
-.rl-bn-est b{margin-right:4px;font-weight:400;letter-spacing:1.5px;color:#e9c46a;}
-.rl-card.banda .rl-precio{align-items:center;margin:8px 0 2px;}
-.rl-card.banda .rl-precio b{font-size:38px;line-height:1;}
-.rl-bn-menos{white-space:nowrap;padding:4px 8px;border-radius:999px;border:1px solid rgba(127,201,160,.5);background:rgba(127,201,160,.1);font-size:12px;font-weight:700;color:#7fc9a0;}
-.rl-bn-cuo{font-size:13px;color:#a9a9b0;}
-.rl-bn-cuo b{color:#f2f2f2;}
-.rl-bn-l{display:grid;gap:7px;margin:14px 0 16px;padding:0;list-style:none;text-align:left;font-size:13.5px;line-height:1.35;color:#e4e4e8;}
-.rl-bn-l li{position:relative;padding-left:25px;}
-.rl-bn-l li::before{content:'';position:absolute;left:3px;top:3px;width:6px;height:10px;border:solid #7fc9a0;border-width:0 2px 2px 0;transform:rotate(45deg);}
-.rl-card.banda .rl-no{margin-top:12px;color:#c9ccd3;}
-.rl-card.banda .rl-reloj{margin-top:8px;}
-@media (max-height:600px){.rl-bn-foto{aspect-ratio:auto;height:124px;margin-bottom:10px;}.rl-bn-l{gap:4px;margin:9px 0 11px;font-size:13px;}.rl-card.banda .rl-precio{margin-top:5px;}.rl-card.banda .rl-no{margin-top:8px;}}
 .rl-card.gano .rl-abajo-cod+.rl-sorteo{margin-bottom:0;}
 .rl-sub b{color:#f2f2f2;}
 .rl-ops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 4px;}
@@ -4328,8 +4310,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       });
     });
     correrReloj(card, venceMs);
-    // La foto de «primero la banda» (ver usarPremio), lista antes de que toque el botón.
-    if (usar && !e.vioBanda) new Image().src = fotoBanda();
   }
   // Lo que le queda al premio, segundo a segundo.
   function correrReloj(card, venceMs) {
@@ -4387,21 +4367,12 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       });
   }
   // x: el premio elegido cuando lanzó dos veces ({ codigo, color, segundo }).
-  // Prueba «premio» de la tienda (el dueño, 27-dic-2026: «mostrarles primero la banda con su precio rebajado, y que
-  // el sistema diga qué vende más»). a = directo al checkout, como estaba; b = primero la banda. Del 6 al 26-dic
-  // pasaron de la ruleta directo al checkout 718 y compró 1 de cada 10; de los que lo abrieron por su cuenta, 1 de
-  // cada 5: al girar, la mayoría todavía no ha visto qué es. La banda se muestra una vez; después, al checkout.
+  // Directo al checkout. Del 27 al 29-dic-2026 se probó mostrar antes la banda con su precio rebajado (prueba «premio»,
+  // tg1): así compró 1 de 19 personas y directo 6 de 18. El dueño, 29-dic: «A (directo al checkout), ya defínelo».
   function usarPremio(x) {
     var e = leer(), cod = (x && x.codigo) || e.codigo, col = x ? x.color : e.color;
-    var premio = e.otro && e.otro.codigo === cod ? e.otro.premio : e.premio;
     evento('ruleta-usar');
     if (x && x.segundo) evento('ruleta-otro-usar');
-    // Si la abrió desde el checkout, vuelve a ese mismo checkout: ahí la prueba no corre.
-    if (!checkoutAbierto() && !e.vioBanda && premio && window.deusTienda && window.deusTienda.premio && window.deusTienda.premio() === 'b') {
-      e.vioBanda = Date.now(); guardar(e);
-      if (typeof aplicarCodigoRuleta === 'function') aplicarCodigoRuleta(cod, { color: col, silencioso: true });
-      return pantallaBanda(e, premio, cod, col);
-    }
     alCheckout(e, cod, col);
   }
   function alCheckout(e, cod, col) {
@@ -4420,35 +4391,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         try { em.dispatchEvent(new Event('input', { bubbles: true })); } catch (x) {}
       }
     }, 280);
-  }
-  // La foto de la banda en el color que está eligiendo en la página.
-  function fotoBanda() {
-    var c = ''; try { c = selectedColor; } catch (x) {}
-    return 'img/tu-banda-' + (/^(negra|gris|rosada)$/.test(c) ? c : 'negra') + '.webp';
-  }
-  // Solo lo que dice la página: qué mide, la batería, sin mensualidad, las correas y el envío.
-  function pantallaBanda(e, premio, cod, col) {
-    var p = precio(), menos = ahorroDe(premio), final = p - menos;
-    var n = document.getElementById('rating-count'), resenas = n ? parseInt(n.textContent, 10) || 0 : 0;
-    var pb = document.querySelector('.proof-line b'), nota = pb ? parseFloat(pb.textContent) || 0 : 0; // el promedio que muestra la página
-    var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
-      '<img class="rl-bn-foto" src="' + fotoBanda() + '" width="358" height="169" alt="DEUS Band con sus dos correas: silicona y nylon" decoding="async">' +
-      '<div class="rl-bn-nom">DEUS Band</div>' +
-      (resenas && nota ? '<div class="rl-bn-est"><b aria-hidden="true">★★★★★</b>' + nota.toFixed(1) + ' · ' + resenas + ' reseñas</div>' : '') +
-      '<div class="rl-precio">' + (menos ? '<s>' + clp(p) + '</s>' : '') + '<b>' + clp(final) + '</b>' +
-        (menos ? '<span class="rl-bn-menos">−' + clp(menos) + '</span>' : '') + '</div>' +
-      '<div class="rl-bn-cuo">o 3 cuotas sin interés de <b>' + clp(typeof cuotaDe === 'function' ? cuotaDe(final) : Math.floor(final / 3)) + '</b></div>' +
-      '<ul class="rl-bn-l"><li>Mide sueño, ritmo cardíaco y recuperación</li><li>Hasta 20 días de batería</li>' +
-        '<li>Sin pantalla y sin mensualidad</li><li>' + (premio.tipo === 'correa' ? '3 correas con tu premio' : '2 correas incluidas') + ' y envío gratis' + (premio.tipo === 'tapones' ? ', más tus tapones de regalo' : '') + '</li></ul>' +
-      '<button type="button" class="rl-btn" id="rl-comprar">Comprar ahora</button>' +
-      '<div class="rl-reloj">Tu premio vence en <b id="rl-reloj">--:--:--</b></div>' +
-      '<button type="button" class="rl-no" id="rl-detalles">Ver todos los detalles</button>');
-    card.classList.add('banda');
-    evento('ruleta-banda');
-    card.querySelector('#rl-comprar').addEventListener('click', function () { alCheckout(e, cod, col); });
-    // La página ya muestra su precio rebajado: sube al principio, donde está la banda.
-    card.querySelector('#rl-detalles').addEventListener('click', function () { evento('ruleta-detalles'); cerrarRuleta(); window.scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' }); });
-    correrReloj(card, Date.parse(e.vence));
   }
   window.abrirRuleta = function (origen) {
     var e = leer();
@@ -10693,8 +10635,6 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //    Webpay en los normales: es donde cada uno falla menos (26-dic-2026).
 //  - cierre (tp1): b = la garantía de 10 días sobre los botones de pago. Entra quien empieza a
 //    escribir sus datos (no cuenta el correo que deja puesto la ruleta) y recién ahí aparece.
-//  - premio (tg1): qué ve quien toca «Usar mi descuento» en la ruleta. a = el checkout; b = primero la
-//    banda con su precio rebajado (pantallaBanda). Entra al tocarlo: hasta ahí las dos son iguales.
 //  - vuelve (te1): quien abrió la compra, no compró y vuelve con su descuento de la ruleta puesto. b = abajo le sale «Tu DEUS Band negra te espera»
 //    con «Comprar» (porEsperar, en la ruleta). Entra cuando le tocaría verlo; el paso es abrir la compra de nuevo.
 //  - lleva (tl1): terminó de girar la ruleta. b = la compra se le abre sola con el premio puesto; a = se queda en su
@@ -10710,10 +10650,10 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
 // llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
-// /?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,premio:b,vuelve:b,triple:b,lleva:b,unmedio:b
+// /?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,vuelve:b,triple:b,lleva:b,unmedio:b
 (function () {
   var CLAVE = 'deus-tienda-prueba';
-  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, premio: { p: 'tg1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] }, lleva: { p: 'tl1', v: ['a', 'b'] }, unmedio: { p: 'tn1', v: ['a', 'b'] } };
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] }, lleva: { p: 'tl1', v: ['a', 'b'] }, unmedio: { p: 'tn1', v: ['a', 'b'] } };
   var conf = null, ver = null, lista = false, banda = true;
   try {
     var q = new URLSearchParams(location.search).get('tienda');
@@ -10876,8 +10816,6 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
         return v;
       } catch (e) { return 'a'; }
     },
-    // Tocó «Usar mi descuento» en la ruleta: 'b' = primero ve la banda con su precio rebajado.
-    premio: function () { try { var v = version('premio') || 'a'; entrar('premio'); return v; } catch (e) { return 'a'; } },
     // Abrió la compra otro día (o hace un rato), no compró y volvió: 'b' = le sale «Tu DEUS Band negra te espera».
     vuelve: function () { try { var v = version('vuelve'); if (v) entrar('vuelve'); return v; } catch (e) { return null; } },
     // Terminó de girar: ¿se le abre sola la compra? Con `mirar`, sin entrar a la prueba.
@@ -10885,7 +10823,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     // Desde enero de 2027: ¿se le dice que, si compra y gana el sorteo, se lleva 3? (prueba «triple»)
     triple: verTriple,
     // Apretó pagar (con cómo contactarlo).
-    pagar: function () { ['formulario', 'medios', 'cierre', 'unmedio', 'premio', 'triple', 'lleva'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
+    pagar: function () { ['formulario', 'medios', 'cierre', 'unmedio', 'triple', 'lleva'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
   };
   if (ver) partir();
   else {

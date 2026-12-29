@@ -254,18 +254,6 @@ const PRUEBAS = {
     cortos: { a: 'A (los dos)', b: 'B (uno solo)' },
     checkout: { parte: 'Si conviene mostrar un solo medio de pago', a: 'con los dos medios de pago a la vista', b: 'con un solo medio de pago y el otro en un link chico' },
   },
-  // Qué ve quien gana y toca «Usar mi descuento» (el dueño, 27-dic-2026: «mostrarles primero la banda con su precio
-  // rebajado, y que el sistema diga qué vende más»). Del 6 al 26-dic-2026 pasaron de la ruleta directo al checkout
-  // 718 y compraron 74 (1 de cada 10); de los 479 que lo abrieron por su cuenta, 89 (1 de cada 5). Mínimos simulados
-  // con 34 personas al día (48 corridas con una versión peor: nunca la eligió): decide en unas 6 semanas.
-  premio: {
-    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
-    nombre: 'Qué ve quien usa su premio de la ruleta',
-    prefijo: 'tg1', mide: 'ventas por cada 100 que usan su premio', quienes: 'personas que usaron su premio',
-    arranque: 60, decidir: 200, ventasMin: 40,
-    versiones: { a: 'Directo al checkout (como estaba)', b: 'Primero la banda, con su precio rebajado' },
-    cortos: { a: 'A (directo al checkout)', b: 'B (primero la banda)' },
-  },
   // Quien abrió la compra, no compró y vuelve (idea aprobada por el dueño, 27-dic-2026). En 7 días la abrieron 264 y
   // 184 se fueron sin escribir nada. Desde el 28-dic-2026, solo con su descuento de la ruleta puesto. Entra de 3 minutos a 7 días después de abrirla, cuando le tocaría ver el aviso.
   // Simulado con 10 personas al día: nunca eligió la peor (14 de 14) y, si una es mejor, decide en unos dos meses.
@@ -292,7 +280,7 @@ const PRUEBAS = {
   // El dueño, 27-dic-2026: «que los lleve al checkout cuando terminen de girar la ruleta… el 50% de las veces, para
   // testear». En 7 días 449 dejaron su correo en la ruleta y 145 usaron su premio. Ojo al leerla: del 6 al 26-dic, de los
   // que pasaban de la ruleta al checkout compraba 1 de cada 10, y de los que lo abrían por su cuenta, 1 de cada 5. Por eso
-  // decide la venta, no cuántos lo abren. Quien está en la b no entra a «usar» ni a «premio».
+  // decide la venta, no cuántos lo abren. Quien está en la b no entra a «usar».
   lleva: {
     familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
     nombre: 'Al terminar de girar, ¿lo lleva solo a la compra?',
@@ -321,7 +309,10 @@ const IG_MIN = 30;      // personas de Instagram por versión para que su opini�
 const IG_PARTE = 0.75;  // con esta parte de los mínimos (personas y ventas), Instagram decide solo
 // Pruebas que ya no corren: sus marcas (de quien quedó con la página abierta) se botan, no se cuentan como
 // una acción más de la visita.
-const RETIRADAS = /^accion:(td1-|rpx-|tf1-b(-|$))/; // tf1-b: la versión b del formulario, sacada el 28-dic-2026
+// tf1-b: la versión b del formulario, sacada el 28-dic-2026. tg1: qué ve quien usa su premio de la ruleta (a = directo
+// al checkout, b = primero la banda con su precio rebajado). La cerró el dueño el 29-dic-2026 («A, ya defínelo») antes
+// de que alcanzara a decidir sola: compraron 6 de 18 personas con la a y 1 de 19 con la b. Todos van directo.
+const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tf1-b(-|$))/;
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };

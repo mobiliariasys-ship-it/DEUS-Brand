@@ -6,8 +6,8 @@
    iba la portada encogida a 64 px, con letras que no se alcanzaban a leer. La
    franja de abajo queda tapada por el texto «2 correas», que va en el HTML: por
    eso el dispositivo se centra más arriba.
-2. img/tu-banda-<color>.webp: la foto ancha de «primero la banda» después de girar
-   la ruleta (prueba «premio» de la tienda, 27-dic-2026).
+2. img/tu-banda-<color>.webp: la foto ancha. La mostraba la prueba «premio» de la
+   tienda, que se cerró el 29-dic-2026: hoy solo sirve de base para la del correo.
 3. img/correo-banda-<color>.jpg: la misma, para el correo que pide la reseña. En JPG
    porque el Outlook de escritorio no muestra WebP.
 

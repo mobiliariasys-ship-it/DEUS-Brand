@@ -6,7 +6,7 @@ const path = require('path');
 const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 test('todas las estrellas son doradas: junto al precio, en las reseñas y en la ruleta', () => {
-  assert.match(HTML, /\.proof-line \.proof-stars,\.proof-stars,\.review-stars,\.est-oro,\.rl-bn-est b\{color:#fac650 !important;\}/);
+  assert.match(HTML, /\.proof-line \.proof-stars,\.proof-stars,\.review-stars,\.est-oro\{color:#fac650 !important;\}/);
   assert.ok(!/\.proof-stars\{color:#f3f8fc/.test(HTML), 'ya no quedan blancas junto al precio');
   const regla = HTML.indexOf('.proof-line .proof-stars,.proof-stars,.review-stars');
   assert.ok(regla > HTML.indexOf('.proof-line,.proof-line *{color:rgba('), 'va después de la que pinta gris toda la línea');
