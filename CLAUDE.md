@@ -533,6 +533,8 @@ correos masivos a Gmail por hora los dos primeros días (`vuelveDeAPoco`,
 `rampa`; el dueño eligió 25 el 5-dic-2026 y esa tarde lo subió a 50) y desde el tercero sin tope
 (`FRENO_GMAIL=0` apaga todo esto). Si se estancan, el vigía de correos
 (`services/vigia-correos.js`) le avisa al dueño por la IA DEUS. La ruleta además
-pregunta «¿Quisiste decir …@gmail.com?» si el dominio parece mal escrito.
+pregunta «¿Quisiste decir …@gmail.com?» si el dominio parece mal escrito; el checkout también, pero solo cuando la persona lleva
+un segundo sin escribir. Nunca a un correo que existe (`CORREO_REAL`: yahoo.es, hotmail.fr…): el dueño lo vio bajo un
+yahoo.es y dijo que está de más (29-dic-2026).
 Si el Gmail de respaldo conecta (`gmailSmtpDesdeServidor.ok`), los avisos al
 dueño salen por su propio Gmail (`AVISOS_POR_GMAIL=0` lo apaga).

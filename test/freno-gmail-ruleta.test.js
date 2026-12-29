@@ -156,9 +156,13 @@ test('no sugiere nada a un dominio real, aunque se parezca a uno común', () => 
   const sugerir = sugeridor();
   for (const ok of ['nombre@gmail.com', 'nombre@hotmail.com', 'nombre@mail.com', 'nombre@email.com', 'nombre@ymail.com',
     'nombre@live.cl', 'nombre@hotmail.cl', 'nombre@outlook.cl', 'nombre@hotmail.es', 'nombre@yahoo.es', 'nombre@outlook.es',
-    'nombre@me.com', 'nombre@gmx.com', 'nombre@uc.cl', 'nombre@empresa.cl', 'nombre@vtr.net', 'nombre@hotmail.com.ar', 'nombre@live.co.uk']) {
+    'nombre@me.com', 'nombre@gmx.com', 'nombre@uc.cl', 'nombre@empresa.cl', 'nombre@vtr.net', 'nombre@hotmail.com.ar', 'nombre@live.co.uk',
+    'nombre@yahoo.cl', 'nombre@yahoo.ca', 'nombre@hotmail.ca', 'nombre@mac.com', 'nombre@aol.com']) {
     assert.strictEqual(sugerir(ok), '', ok);
   }
+  // La ruleta y la compra reconocen los mismos correos de verdad.
+  const l = [...HTML.matchAll(/(?:var|const) CORREO_REAL = (.+);/g)].map(m => m[1]);
+  assert.ok(l.length === 2 && l[0] === l[1]);
 });
 
 test('la sugerencia no traba: un toque la corrige y gira, y si vuelve a apretar «Girar» va tal como lo escribió', () => {

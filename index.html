@@ -4078,8 +4078,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // y gira; si vuelve a apretar «Girar», va tal como lo escribió. Un correo mal
   // escrito rebota y le baja la reputación al dominio.
   var DOM_COMUNES = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'icloud.com', 'live.com'];
-  // Reales y parecidos a uno común: a estos no se les sugiere nada.
-  var DOM_REALES = ['mail.com', 'email.com', 'ymail.com', 'live.cl', 'live.ca', 'hotmail.cl', 'outlook.cl'];
+  // Reales, aunque se parezcan a uno común (yahoo.es, yahoo.cl, hotmail.fr): a estos no se les sugiere nada.
+  var CORREO_REAL = /^((yahoo|hotmail|outlook|live|msn)\.(com|com?\.[a-z]{2}|(?!c[mo]$|om$)[a-z]{2})|(mail|email|ymail|me|mac|aol|gmx)\.com)$/;
   var correoSinSugerir = '';
   function distancia(a, b) {
     var fila = [], i, j, previo, tmp;
@@ -4096,7 +4096,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   }
   function sugerirCorreo(correo) {
     var at = correo.lastIndexOf('@'), dom = correo.slice(at + 1), mejor = '', dmin = 3;
-    if (at < 1 || DOM_COMUNES.indexOf(dom) >= 0 || DOM_REALES.indexOf(dom) >= 0) return '';
+    if (at < 1 || DOM_COMUNES.indexOf(dom) >= 0 || CORREO_REAL.test(dom)) return '';
     for (var i = 0; i < DOM_COMUNES.length; i++) { var d = distancia(dom, DOM_COMUNES[i]); if (d < dmin) { dmin = d; mejor = DOM_COMUNES[i]; } }
     return mejor ? correo.slice(0, at + 1) + mejor : '';
   }
@@ -5655,7 +5655,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
                 <label for="co-fono">Teléfono, para coordinar tu envío</label>
               </div>
               <div class="co-c co-mail">
-                <input class="shipping-input" id="co-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" placeholder="nombre@correo.cl" oninput="revisarEmail();window.deusEvento && event.isTrusted && window.deusEvento('co:2datos')" onblur="revisarEmail()" />
+                <input class="shipping-input" id="co-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" placeholder="nombre@correo.cl" oninput="emailEscrito();window.deusEvento && event.isTrusted && window.deusEvento('co:2datos')" />
                 <label for="co-email">Correo, para tu N° de seguimiento</label>
                 <div class="email-sug" id="email-sug" style="display:none"></div>
               </div>
@@ -7590,8 +7590,11 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         const DOMINIOS_COMUNES = [
           'gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'icloud.com',
           'live.com', 'live.cl', 'hotmail.cl', 'outlook.cl', 'yahoo.cl',
-          'vtr.net', 'me.com', 'terra.cl'
+          'vtr.net', 'terra.cl'
         ];
+        // Correos de verdad que se parecen a uno de esos: Yahoo, Hotmail, Outlook y Live existen en muchos países.
+        // A yahoo.es se le preguntaba «¿Quisiste decir yahoo.cl?» y el dueño lo vio (29-dic-2026: «está de más»).
+        const CORREO_REAL = /^((yahoo|hotmail|outlook|live|msn)\.(com|com?\.[a-z]{2}|(?!c[mo]$|om$)[a-z]{2})|(mail|email|ymail|me|mac|aol|gmx)\.com)$/;
         // TLD que NO EXISTEN: escribirlos es siempre un error de tipeo. Ojo con
         // .co (Colombia), .cm (Camerún), .om (Omán) y .cl — esos SÍ existen y
         // bloquearlos botaría correos válidos. Por eso la lista es corta y
@@ -7627,16 +7630,17 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           const i = e.lastIndexOf('@');
           if (i < 1 || i === e.length - 1) return null;
           const usuario = e.slice(0, i), dominio = e.slice(i + 1);
-          if (DOMINIOS_COMUNES.indexOf(dominio) >= 0) return null;
+          if (DOMINIOS_COMUNES.indexOf(dominio) >= 0 || CORREO_REAL.test(dominio)) return null;
           let mejor = null, mejorD = 99;
           for (const d of DOMINIOS_COMUNES) {
             const dist = distanciaTexto(dominio, d);
-            if (dist < mejorD) { mejorD = dist; mejor = d; }
+            // En los cortos (live.com, vtr.net) dos letras ya son otro dominio.
+            if (dist < mejorD && dist <= (d.length > 8 ? 2 : 1)) { mejorD = dist; mejor = d; }
           }
           // Hasta 2 cambios sobre dominios de 9-12 letras es un tipeo. Más que
           // eso ya es otro dominio (una empresa, una universidad) y sugerir
           // ahí sería molestar a quien escribió bien.
-          return (mejor && mejorD > 0 && mejorD <= 2) ? usuario + '@' + mejor : null;
+          return mejor ? usuario + '@' + mejor : null;
         }
 
         // TLD inexistente: acá sí frenamos, porque un falso positivo es
@@ -7652,16 +7656,26 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           return String(t || '').replace(/\D/g, '').length >= 8;
         }
 
-        function revisarEmail() {
+        // Mientras escribe no se corrige nada: «@gmail.co» va a medio camino de «.com». Se mira cuando lleva un
+        // segundo sin escribir; si lo que ya se sugirió dejó de servir, se saca al tiro.
+        let esperaEmail = 0;
+        function emailEscrito() {
+          const input = document.getElementById('co-email'), caja = document.getElementById('email-sug');
+          clearTimeout(esperaEmail);
+          if (!input || !caja) return;
+          if (caja.dataset.sug && caja.dataset.sug !== sugerenciaEmail(input.value)) revisarEmail(true);
+          esperaEmail = setTimeout(revisarEmail, 1000);
+        }
+
+        function revisarEmail(soloSacar) {
           const input = document.getElementById('co-email');
           const caja = document.getElementById('email-sug');
           if (!input || !caja) return;
-          const sug = sugerenciaEmail(input.value);
+          const sug = soloSacar === true ? null : sugerenciaEmail(input.value);
           if (!sug) { caja.style.display = 'none'; caja.innerHTML = ''; caja.dataset.sug = ''; return; }
-          // Si la sugerencia no cambió, NO se rehace el HTML. El campo llama a
-          // esta función también en su blur, y tocar el botón dispara ese blur
-          // primero: reescribir el innerHTML ahí destruía el botón justo
-          // mientras el dedo bajaba, y el toque no aterrizaba en nada.
+          // Si la sugerencia no cambió, NO se rehace el HTML: reescribirlo
+          // destruía el botón justo mientras el dedo bajaba, y el toque no
+          // aterrizaba en nada.
           if (caja.dataset.sug === sug) { caja.style.display = 'block'; return; }
           caja.dataset.sug = sug;
           caja.style.display = 'block';

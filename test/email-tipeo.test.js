@@ -40,6 +40,7 @@ vm.createContext(ctx);
 vm.runInContext(
   extraerConst('DOMINIOS_COMUNES') + '\n' +
   extraerConst('TLD_IMPOSIBLES') + '\n' +
+  SRC.match(/const CORREO_REAL = [^\n]+;/)[0] + '\n' +
   extraer('distanciaTexto') + '\n' +
   extraer('normalizarEmail') + '\n' +
   extraer('sugerenciaEmail') + '\n' +
@@ -79,6 +80,30 @@ test('los dominios propios no se confunden con tipeos', () => {
   for (const e of ['contacto@deusbrand.cl', 'a@miempresa.cl', 'a@universidad.edu']) {
     assert.strictEqual(sugerir(e), null, e + ' no debe recibir sugerencia');
   }
+});
+
+// El dueño, 29-dic-2026, con «¿Quisiste decir …@yahoo.cl?» bajo un correo de yahoo.es: «está de más».
+test('a un correo que existe no se le corrige nada, sea del país que sea', () => {
+  for (const d of ['yahoo.es', 'yahoo.fr', 'yahoo.com.ar', 'yahoo.co.uk', 'hotmail.es', 'hotmail.fr', 'hotmail.it', 'outlook.es', 'outlook.com.br', 'live.com.mx', 'live.ca',
+    'msn.com', 'mail.com', 'email.com', 'ymail.com', 'me.com', 'mac.com', 'aol.com', 'gmx.com', 'uc.cl', 'mi.com', 'terra.com', 'usach.cl', 'lan.com']) assert.strictEqual(sugerir('persona@' + d), null, d);
+  // Lo que no existe se sigue avisando: por «gmail.con» se perdió una venta.
+  const casos = { 'gmail.con': 'gmail.com', 'gmial.com': 'gmail.com', 'hotmail.co': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'yahoo.con': 'yahoo.com', 'yahoo.co': 'yahoo.com', 'hotmial.cl': 'hotmail.cl', 'icloud.co': 'icloud.com', 'outlok.com': 'outlook.com', 'live.con': 'live.com' };
+  for (const [mal, bien] of Object.entries(casos)) assert.strictEqual(sugerir('persona@' + mal), 'persona@' + bien, mal);
+});
+
+test('mientras escribe no aparece: recién cuando lleva un segundo sin escribir, y se va si ya no sirve', () => {
+  const relojes = {}; let n = 0;
+  const campo = { value: '' }, caja = { style: {}, dataset: {}, innerHTML: '' };
+  const c = vm.createContext({ Math, Array, String, setTimeout: (f, ms) => { relojes[++n] = [f, ms]; return n; }, clearTimeout: x => { delete relojes[x]; },
+    document: { getElementById: id => (id === 'co-email' ? campo : caja) } });
+  vm.runInContext([extraerConst('DOMINIOS_COMUNES'), SRC.match(/const CORREO_REAL = [^\n]+;/)[0], 'let esperaEmail = 0;', ...['distanciaTexto', 'normalizarEmail', 'sugerenciaEmail', 'emailEscrito', 'revisarEmail'].map(extraer)].join('\n'), c);
+  const teclea = t => { campo.value = t; vm.runInContext('emailEscrito()', c); }, pasa = () => { for (const k of Object.keys(relojes)) { const [f, ms] = relojes[k]; delete relojes[k]; assert.strictEqual(ms, 1000); f(); } };
+  for (const t of ['persona@gmai', 'persona@gmail.c', 'persona@gmail.co']) { teclea(t); assert.ok(!caja.dataset.sug, t); }
+  assert.strictEqual(Object.keys(relojes).length, 1, 'un solo reloj');
+  teclea('persona@gmail.com'); pasa(); assert.ok(!caja.dataset.sug && !caja.innerHTML);
+  teclea('persona@gmail.con'); pasa(); assert.deepStrictEqual([caja.dataset.sug, caja.style.display], ['persona@gmail.com', 'block']);
+  teclea('persona@gmail.co'); assert.strictEqual(caja.style.display, 'block', 'la misma sugerencia: no parpadea');
+  teclea('persona@gmail.com'); assert.deepStrictEqual([caja.dataset.sug, caja.style.display, caja.innerHTML], ['', 'none', '']);
 });
 
 // ── Tipeos frecuentes ────────────────────────────────────────────────────
@@ -128,10 +153,10 @@ test('el pedido viaja con el correo normalizado', () => {
     'datosPedido debe normalizar el correo antes de mandarlo al backend');
 });
 
-test('el campo de correo llama a revisarEmail mientras se escribe', () => {
+test('el campo de correo se revisa al escribir', () => {
   const input = SRC.match(/<input[^>]*id="co-email"[^>]*>/);
   assert.ok(input, 'no encontré el input co-email');
-  assert.ok(/oninput="revisarEmail\(\)[;"]/.test(input[0]), 'debe revisar al escribir');
+  assert.ok(/oninput="emailEscrito\(\)[;"]/.test(input[0]), 'debe revisar al escribir');
 });
 
 test('tocar la sugerencia corrige el correo también en el celular (27-dic-2026)', () => {
