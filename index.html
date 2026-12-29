@@ -5183,6 +5183,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/gris-800.webp?v=18 800w, img/portada/gris-1200.webp?v=18 1200w" data-src="img/portada/gris-800.webp?v=18" data-color="gris" alt="DEUS Band gris"><div class="sl-arte" data-color="gris" aria-hidden="true"></div></div>
         <div class="slide-w"><img class="slide" loading="lazy" width="600" height="600" sizes="(max-width:900px) 100vw, 600px" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/portada/rosada-800.webp?v=18 800w, img/portada/rosada-1200.webp?v=18 1178w" data-src="img/portada/rosada-800.webp?v=18" data-color="rosada" alt="DEUS Band rosada con el dispositivo oro rosa (Gold Rose)"><div class="sl-arte" data-color="rosada" aria-hidden="true"></div></div>
       </div>
+      <!-- Link de anuncio con color (?color=rosada): la galería parte en esa
+           foto, sin mostrar antes la negra. El color lo elige colorDelLink(). -->
+      <script>(function(){try{var q=new URLSearchParams(location.search),i=['negra','gris','rosada'].indexOf(q.get('color'));if(i<1||q.get('premio'))return;var s=document.getElementById('slides'),f=s.querySelectorAll('img.slide')[i];s.style.transition='none';s.style.transform='translateX(-'+i*100+'%)';f.loading='eager';f.srcset=f.dataset.srcset;f.src=f.dataset.src}catch(e){}})()</script>
       <div class="slider-dots">
         <span class="sdot active" onclick="goSlide(0,true)"></span>
         <span class="sdot" onclick="goSlide(1,true)"></span>
@@ -9946,6 +9949,24 @@ var bandasHero = (function () {
 })();
 // Los otros dos colores, con la página ya tranquila.
 setTimeout(function () { colorOrder.forEach(function (c) { bandasHero.armar(c); }); }, 3500);
+
+// Color que trae el link: ?color=rosada (o gris). Pedido del dueño (29-dic-2026):
+// el anuncio muestra la rosada y la página abría en la negra. Deja ese color
+// elegido, igual que tocar el círculo; después se puede cambiar como siempre.
+// Los links de correo (?premio=…&color=…) siguen su propio camino.
+function colorDelLink(busqueda) {
+  try {
+    const q = new URLSearchParams(busqueda), c = q.get('color');
+    return !q.get('premio') && colorOrder.indexOf(c) > 0 ? c : null;
+  } catch (e) { return null; }
+}
+(function () {
+  const c = colorDelLink(location.search);
+  if (!c) return;
+  setColor(c);
+  const s = document.getElementById('slides');
+  if (s) setTimeout(function () { s.style.transition = ''; }, 100);
+})();
 
 // Swipe con el dedo
 (function() {
