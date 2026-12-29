@@ -18,10 +18,15 @@ test('el checkout no le pasa el scroll a la página de atrás', () => {
   assert.match(m[0], /overscroll-behavior:contain/);
 });
 
-test('región y comuna son listas del teléfono: nada propio que quede flotando sobre el formulario', () => {
-  assert.match(HTML, /<select class="shipping-input" id="sh-region" autocomplete="address-level1"><option value="">Elige tu región<\/option><\/select>/);
-  assert.match(HTML, /<select class="shipping-input" id="sh-commune" autocomplete="address-level2" disabled><option value="">Elige tu comuna<\/option><\/select>/);
-  assert.ok(!/ac-list|ac-wrap|filterRegion|filterComuna/.test(HTML), 'el buscador escrito a mano ya no está');
+test('región y comuna se escriben o se eligen, y nada queda flotando ni atrapa el dedo', () => {
+  for (const [id, nivel] of [['sh-region', 1], ['sh-commune', 2]]) assert.match(HTML, new RegExp('<input class="shipping-input" id="' + id + '" autocomplete="address-level' + nivel + '"[^>]* enterkeyhint="next" placeholder="[^"]+"'));
+  // Las sugerencias no tienen scroll propio (el dedo movía la lista y no el checkout) y son pocas: caben sobre el teclado.
+  const css = HTML.match(/\.lug-s\{[^}]*\}/)[0];
+  assert.ok(!/overflow|max-height/.test(css), css);
+  assert.ok(HTML.includes('l.slice(0, 4).forEach(function (x, i) {'));
+  // La lista completa es la del teléfono, sobre la flecha: 16 px, para que el iPhone no agrande la página.
+  assert.match(HTML, /\.lug-f\{position:absolute;top:0;right:0;width:40px;height:52px;[^}]*opacity:0;font-size:16px;/);
+  assert.ok(!/ac-list|ac-wrap|filterRegion|filterComuna/.test(HTML), 'el buscador antiguo ya no está');
 });
 test('al abrir el checkout, el cursor no se pone solo: en Android el teclado tapaba los botones de pago', () => {
   const abrir = HTML.slice(HTML.indexOf('function abrirCheckout('), HTML.indexOf('let rescateMostrado = false;'));

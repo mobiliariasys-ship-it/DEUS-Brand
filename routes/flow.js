@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarPagoFallido } = require('../services/email');
 const correo_ = require('../services/correo');
 const datosEnvio = require('../services/datos-envio');
+const lugar_ = require('../services/lugar');
 const colores_ = require('../services/colores');
 const { decrementStock, getStock } = require('../services/stock');
 const { programarRecuperacion, marcarPagado } = require('../services/recovery');
@@ -95,7 +96,9 @@ async function crearEnFlow(params, correoCliente) {
 
 // Iniciar pago con Flow
 router.post('/flow/crear', async (req, res) => {
-  const { customerName, customerRut, customerEmail, customerPhone, selectedColor, shippingCarrier, shippingCost, shippingAddress, cantidad, tapones, correas, soloTapones, soloCorreas, colores, codigoPremio, colorPremio } = req.body;
+  const { customerName, customerRut, customerEmail, customerPhone, selectedColor, shippingCarrier, shippingCost, cantidad, tapones, correas, soloTapones, soloCorreas, colores, codigoPremio, colorPremio } = req.body;
+  // La región y la comuna que escribió, con su nombre oficial si se reconocen (services/lugar.js).
+  const shippingAddress = lugar_.direccion(req.body.shippingAddress);
   // Un color por unidad. El resumen legible se arma acá, nunca en el navegador.
   const coloresPedido = (soloTapones || soloCorreas) ? [] : colores_.normalizar(colores, cantidad, selectedColor);
   const colorPedido = (soloTapones || soloCorreas) ? null : colores_.resumen(coloresPedido);

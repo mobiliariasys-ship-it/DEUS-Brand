@@ -12,13 +12,13 @@
 const crypto = require('crypto');
 const correo_ = require('./correo');
 const { CHILE } = require('./comunas-chile');
+const lugar_ = require('./lugar');
 
 const SITIO = 'https://deusbrand.cl';
 const FALTA_CONTACTO = 'Escribe tu teléfono o tu correo para poder pagar: con eso te contactamos por tu pedido.';
 const MAX_VECES = 6; // cuántas veces se pueden corregir los datos de un pedido
 
 const texto = (x, max) => String(x == null ? '' : x).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
-const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const telefonoUsable = t => String(t || '').replace(/\D/g, '').length >= 8;
 const direccionCompleta = a => !!(a && texto(a.region, 90) && texto(a.commune, 90) && texto(a.address, 200));
 
@@ -154,13 +154,14 @@ function revisar(b, pedido) {
     if (!telefonoUsable(out.phone)) throw new ErrorDatos('Escribe tu teléfono, con al menos 8 números.', 'telefono');
   }
   if (pide.includes('direccion') || texto(b.direccion, 200)) {
-    const region = Object.keys(CHILE).find(r => norm(r) === norm(b.region));
-    if (!region) throw new ErrorDatos('Elige tu región.', 'region');
-    const comuna = CHILE[region].find(c => norm(c) === norm(b.comuna));
-    if (!comuna) throw new ErrorDatos('Elige tu comuna.', 'comuna');
+    // Se escriben a mano (services/lugar.js): si no se reconocen quedan como las puso, y con la comuna basta para
+    // saber la región.
+    const { region, commune } = lugar_.direccion({ region: b.region, commune: b.comuna });
+    if (region.length < 3) throw new ErrorDatos('Escribe tu región.', 'region');
+    if (commune.length < 3) throw new ErrorDatos('Escribe tu comuna.', 'comuna');
     const calle = texto(b.direccion, 200);
     if (calle.length < 4) throw new ErrorDatos('Escribe tu calle y número.', 'direccion');
-    out.address = { region, commune: comuna, address: calle };
+    out.address = { region, commune, address: calle };
   }
   const escrito = texto(b.correo, 254);
   if (escrito) {

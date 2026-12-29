@@ -73,8 +73,9 @@ test('Webpay: con solo el teléfono paga, después deja sus datos y al dueño le
     assert.ok(!JSON.stringify(q.j).includes('1111'), 'nunca devuelve un dato del cliente');
     assert.strictEqual((await s.pedir('POST', '/pedido/datos', { p: k.p, d: 'f'.repeat(32) })).estado, 404, 'sin la clave, nada');
     assert.strictEqual((await s.pedir('POST', '/pedido/completar', Object.assign({}, k, CASA, { d: '' }))).estado, 404);
-    assert.deepStrictEqual((await s.pedir('POST', '/pedido/completar', Object.assign({}, k, CASA, { comuna: 'Valdivia' }))).j.campo, 'comuna', 'la comuna tiene que ser de la región');
-    const ok = await s.pedir('POST', '/pedido/completar', Object.assign({}, k, CASA, { correo: 'persona@example.com' }));
+    assert.deepStrictEqual((await s.pedir('POST', '/pedido/completar', Object.assign({}, k, CASA, { comuna: ' ' }))).j.campo, 'comuna');
+    // Escritas a mano, quedan con su nombre oficial (services/lugar.js).
+    const ok = await s.pedir('POST', '/pedido/completar', Object.assign({}, k, CASA, { region: 'rm', comuna: 'nunoa', correo: 'persona@example.com' }));
     assert.deepStrictEqual(ok.j, { ok: true, nombre: 'Persona', comuna: 'Ñuñoa' });
     const lleg = await s.correo(x => /^📦 Llegaron sus datos/.test(x.asunto), 'el despacho completo');
     for (const t of ['Persona Prueba', 'Calle Prueba 123, depto 4', 'Ñuñoa', 'Llenar en Starken', 'persona@example.com']) assert.ok(lleg.html.includes(t), t);
@@ -90,13 +91,14 @@ test('con solo nombre y correo paga: le llega el link a su correo y después dej
   try {
     await s.listo();
     const suyo = { customerName: 'Persona Prueba', customerEmail: ' Persona@Example.com ' };
-    const [f, m] = await Promise.all([['/flow/crear', suyo], ['/crear-preferencia', { customerName: 'Otra Prueba', customerEmail: 'otra@example.com', shippingAddress: { region: 'Metropolitana', commune: 'Ñuñoa', address: 'Calle Prueba 456' } }]]
+    const [f, m] = await Promise.all([['/flow/crear', suyo], ['/crear-preferencia', { customerName: 'Otra Prueba', customerEmail: 'otra@example.com', shippingAddress: { region: '', commune: 'nunoa', address: 'Calle Prueba 456' } }]]
       .map(([r, x]) => s.pedir('POST', r, pedido('', x))));
     assert.deepStrictEqual([f.estado, m.estado], [200, 200]);
     // Con todo menos el teléfono, el dueño puede despachar igual: el botón de Starken va.
     await s.pedir('POST', '/notificaciones', { type: 'payment', data: { id: s.leidos().find(x => x.mp).mp.slice(4) } });
     const casi = await s.correo(x => /^📱 Falta su teléfono · ✅ Pago confirmado/.test(x.asunto), 'el que tiene todo menos el teléfono');
     assert.match(casi.html, /FALTA SU TELÉFONO<\/b>[\s\S]*Con lo demás ya puedes despacharlo: si Starken te pide un teléfono, pon el tuyo\.[\s\S]*✅ PAGO CONFIRMADO — DESPACHAR[\s\S]*Llenar en Starken/);
+    assert.ok(casi.html.includes('Ñuñoa') && casi.html.includes('Metropolitana'), 'escribió solo «nunoa»: la región se pone sola');
     assert.strictEqual(s.leidos().find(x => 'flow' in x).flow, 'persona@example.com', 'a Flow va su propio correo');
     const token = f.j.url.split('token=')[1];
     await s.pedir('POST', '/flow/confirmacion', 'token=' + token);

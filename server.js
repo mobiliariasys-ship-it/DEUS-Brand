@@ -13,6 +13,7 @@ const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, envi
 const colores_ = require('./services/colores');
 const correo_ = require('./services/correo');
 const datosEnvio = require('./services/datos-envio');
+const lugar_ = require('./services/lugar');
 const ruleta_ = require('./services/ruleta');
 const promo_ = require('./services/promo');
 const intentos_ = require('./services/intentos');
@@ -249,7 +250,9 @@ const pedidoDelIntento = intento => (intento && pedidos.find(p => p.intento === 
 datosEnvio.fuente({ buscar: async intento => pedidoDelIntento(intento), guardar: async () => guardarPedidos(), todos: async () => pedidos });
 
 app.post('/crear-preferencia', async (req, res) => {
-  const { customerName, customerRut, customerEmail, customerPhone, selectedColor, shippingCarrier, shippingCost, shippingAddress, cantidad, tapones, correas, soloTapones, soloCorreas, acciones, colores, codigoPremio, colorPremio } = req.body;
+  const { customerName, customerRut, customerEmail, customerPhone, selectedColor, shippingCarrier, shippingCost, cantidad, tapones, correas, soloTapones, soloCorreas, acciones, colores, codigoPremio, colorPremio } = req.body;
+  // La región y la comuna que escribió, con su nombre oficial si se reconocen (services/lugar.js).
+  const shippingAddress = lugar_.direccion(req.body.shippingAddress);
   // Un color por unidad. El resumen legible se arma acá, nunca en el navegador.
   // Para pagar basta una forma de contactarlo, teléfono o correo (pedido del dueño, 26-dic-2026): lo demás se
   // pide después de pagar.

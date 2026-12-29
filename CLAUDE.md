@@ -202,7 +202,7 @@ aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, fami
 `services/ruleta-pruebas.js`, pero decide con VENTAS de bandas (una compra de solo correas no cuenta):
 **orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0), **usuarios** (dónde va
 «Únete a +1.000 usuarios»), **formulario** (cuántos datos pide el checkout: a = todos a la vista, con región
-y comuna en listas; c = solo
+y comuna para escribir o elegir; c = solo
 nombre y correo, que cabe en una pantalla; la b, solo nombre y teléfono, se sacó el 28-dic-2026 porque era la que menos
 vendía: «saca el de nombre y teléfono, es el que menos deja»). El dueño: «unos nombre y teléfono, otros
 nombre y correo, y que se mantenga la mejor»), **medios** (qué medio de pago va primero) y **cierre** (la garantía de 10 días sobre los botones de pago, entre
@@ -345,6 +345,12 @@ datos después; quiero absorber más ventas», y después «unos nombre y teléf
 frena un pago es no tener cómo contactarlo: un teléfono de 8 dígitos o más, o un correo bien escrito. En la página, el
 que pide su versión del checkout (`contactoListo`); en el servidor, cualquiera de los dos. **No vuelvas a exigir más que
 eso antes de pagar** (el nombre se pide en todas, pero si lo dejan vacío la compra pasa igual).
+La región y la comuna se escriben o se eligen (el dueño, 29-dic-2026: «dar la opción de poder escribir en comuna o región sin
+seleccionar»): al escribir salen hasta 4 sugerencias y la flecha abre la lista completa. `services/lugar.js` las deja con su
+nombre oficial en el servidor («rm», «viña», «pto montt»), pone la región si basta la comuna y no adivina las que pueden ser
+varias; lo que no reconoce pasa tal cual. La casilla es `deusLugar`, con el MISMO texto en `index.html` y `datos.js`
+(`test/lugar.test.js`). Las sugerencias se cierran al salir y no llevan scroll propio: las de antes quedaban abiertas y tapaban
+el formulario (4-dic-2026).
 Lo que falte se pide después (`services/datos-envio.js`, `routes/datos.js`): en la página de pago exitoso
 (`datos.js`, que también usan `pending.html` y el link `datos.html#p=…&d=…`), en el correo del cliente si dejó
 uno, y el dueño con el WhatsApp (o el correo, si no dejó teléfono) ya escrito de su correo «⚠️ FALTAN DATOS DE

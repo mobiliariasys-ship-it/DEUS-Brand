@@ -19,10 +19,10 @@ test('2: en el celular los campos llevan letra de 16px (el iPhone no agranda la 
 });
 
 test('3: los campos del checkout le dicen al teléfono qué dato son', () => {
-  for (const [id, ac] of [['co-nombre', 'name'], ['co-email', 'email'], ['co-fono', 'tel'], ['sh-address', 'street-address']]) {
+  for (const [id, ac] of [['co-nombre', 'name'], ['co-email', 'email'], ['co-fono', 'tel'], ['sh-region', 'address-level1'], ['sh-commune', 'address-level2'], ['sh-address', 'street-address']]) {
     assert.match(html, new RegExp('<input class="shipping-input" id="' + id + '"[^>]*autocomplete="' + ac + '"'), id + ' → ' + ac);
   }
-  for (const id of ['co-nombre', 'co-email', 'co-fono', 'sh-address']) {
+  for (const id of ['co-nombre', 'co-email', 'co-fono', 'sh-region', 'sh-commune', 'sh-address']) {
     assert.match(html, new RegExp('id="' + id + '"[^>]*enterkeyhint="next"'), id + ' muestra "Siguiente"');
   }
   // «Siguiente» pasa al que sigue y se ve; el último es el RUT.
@@ -30,13 +30,13 @@ test('3: los campos del checkout le dicen al teléfono qué dato son', () => {
   const src = script.slice(script.indexOf("  var SIGUE = {"), script.indexOf("  // Mejora 4: lo escrito en el checkout"));
   const sigue = (desde, visibles) => {
     const nodos = {}, foco = [];
-    for (const id of ['co-nombre', 'co-fono', 'co-email', 'sh-region', 'sh-address', 'co-rut']) nodos[id] = { offsetParent: visibles.includes(id) ? {} : null, addEventListener(e, f) { this.tecla = f; }, focus() { foco.push(id); }, blur() { foco.push('cierra el teclado'); } };
+    for (const id of ['co-nombre', 'co-fono', 'co-email', 'sh-region', 'sh-commune', 'sh-address', 'co-rut']) nodos[id] = { offsetParent: visibles.includes(id) ? {} : null, addEventListener(e, f) { this.tecla = f; }, focus() { foco.push(id); }, blur() { foco.push('cierra el teclado'); } };
     require('vm').runInNewContext(src, { document: { getElementById: id => nodos[id] || null }, Object });
     nodos[desde].tecla({ key: 'Enter', preventDefault() {} });
     return foco.join();
   };
-  const todos = ['co-nombre', 'co-fono', 'co-email', 'sh-region', 'sh-address', 'co-rut'];
-  assert.deepStrictEqual(['co-nombre', 'co-fono', 'co-email', 'sh-address'].map(x => sigue(x, todos)), ['co-fono', 'co-email', 'sh-region', 'co-rut']);
+  const todos = ['co-nombre', 'co-fono', 'co-email', 'sh-region', 'sh-commune', 'sh-address', 'co-rut'];
+  assert.deepStrictEqual(['co-nombre', 'co-fono', 'co-email', 'sh-region', 'sh-commune', 'sh-address'].map(x => sigue(x, todos)), ['co-fono', 'co-email', 'sh-region', 'sh-commune', 'sh-address', 'co-rut']);
   assert.deepStrictEqual([sigue('co-nombre', ['co-nombre', 'co-fono']), sigue('co-fono', ['co-nombre', 'co-fono'])], ['co-fono', 'cierra el teclado']);
   assert.deepStrictEqual([sigue('co-nombre', ['co-nombre', 'co-email']), sigue('co-email', ['co-nombre', 'co-email'])], ['co-email', 'cierra el teclado'], 'en la del correo salta el teléfono, que no se ve');
 });

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const https = require('https');
+const lugar_ = require('../services/lugar');
 
 // Cache simple sin dependencias externas
 const cache = new Map();
@@ -168,8 +169,8 @@ function normRegion(r) {
 
 // ── Ruta principal: solo Starken, tarifa fija por región ─────
 router.post('/calcular-envio', (req, res) => {
-  const { region, commune, city } = req.body;
-  const destCommune = commune || city;
+  // Como las haya escrito: «V región», «bio bio» o solo la comuna (services/lugar.js).
+  const { region, commune: destCommune } = lugar_.direccion({ region: req.body.region, commune: req.body.commune || req.body.city });
 
   if (!destCommune) {
     return res.status(400).json({ error: 'Debes ingresar la comuna de destino.' });
