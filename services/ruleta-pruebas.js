@@ -237,23 +237,6 @@ const PRUEBAS = {
     cortos: { a: 'A (solo botones)', b: 'B (con garantía)' },
     checkout: { parte: 'Si ayuda la garantía sobre los botones', a: 'sin nada sobre los botones de pago', b: 'con la garantía de 10 días sobre los botones de pago' },
   },
-  // Un solo medio de pago a la vista (el dueño, 27-dic-2026: «dejemos oculto el otro; así obligamos a la gente a ocupar
-  // un método de pago y, si se cae el principal, le ofrecemos el otro»). Se ve el que pone primero la prueba «medios»:
-  // Mercado Pago en Instagram, Webpay en Safari o Chrome. Del 6 al 27-dic, en Instagram con Webpay se perdieron 30 de 88
-  // personas y con Mercado Pago 7 de 45; en Safari o Chrome, con Webpay 8 de 54. Mercado Pago deja pagar con tarjeta sin
-  // tener cuenta. El otro queda en un link chico abajo y vuelve a verse si el pago se cae. Lo que se mide es si obligar
-  // a uno vende más o hace perder a quien quería el otro. Desde el 28-dic-2026 es solo en el navegador de Instagram,
-  // Facebook o TikTok (el dueño: «en Safari o Chrome que se muestren los dos»); los ~12 que entraron antes desde Safari
-  // o Chrome siguen contando.
-  unmedio: {
-    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
-    nombre: 'Un solo medio de pago a la vista',
-    prefijo: 'tn1', mide: 'ventas por cada 100 que abren el checkout', quienes: 'personas que abrieron el checkout en el navegador de Instagram, Facebook o TikTok',
-    arranque: 60, decidir: 200, ventasMin: 120,
-    versiones: { a: 'Los dos medios de pago (como estaba)', b: 'Solo el que va primero; el otro, en un link chico abajo (en Safari o Chrome se ven los dos)' },
-    cortos: { a: 'A (los dos)', b: 'B (uno solo)' },
-    checkout: { parte: 'Si conviene mostrar un solo medio de pago', a: 'con los dos medios de pago a la vista', b: 'con un solo medio de pago y el otro en un link chico' },
-  },
   // Quien abrió la compra, no compró y vuelve (idea aprobada por el dueño, 27-dic-2026). En 7 días la abrieron 264 y
   // 184 se fueron sin escribir nada. Desde el 28-dic-2026, solo con su descuento de la ruleta puesto. Entra de 3 minutos a 7 días después de abrirla, cuando le tocaría ver el aviso.
   // Simulado con 10 personas al día: nunca eligió la peor (14 de 14) y, si una es mejor, decide en unos dos meses.
@@ -312,7 +295,10 @@ const IG_PARTE = 0.75;  // con esta parte de los mínimos (personas y ventas), I
 // tf1-b: la versión b del formulario, sacada el 28-dic-2026. tg1: qué ve quien usa su premio de la ruleta (a = directo
 // al checkout, b = primero la banda con su precio rebajado). La cerró el dueño el 29-dic-2026 («A, ya defínelo») antes
 // de que alcanzara a decidir sola: compraron 6 de 18 personas con la a y 1 de 19 con la b. Todos van directo.
-const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tf1-b(-|$))/;
+// tn1: un solo medio de pago a la vista en Instagram, Facebook y TikTok, con el otro en un link chico (27 al 29-dic-2026).
+// La cerró el dueño («dejar las dos opciones de pago es lo mejor»): no se notó diferencia. Con los dos compraron 3 de 49
+// personas y apretaron pagar 7; con uno solo, 5 de 58 y 8.
+const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tf1-b(-|$))/;
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };

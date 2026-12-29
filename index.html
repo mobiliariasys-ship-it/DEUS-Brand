@@ -1920,10 +1920,6 @@ body.sb-on .wa-float{bottom:82px;}
 .tp-cierre b{color:#f3f8fc;}
 .tp-cierre svg{flex-shrink:0;}
 #checkout-overlay.tapones .tp-cierre,#checkout-overlay.solo-correas .tp-cierre{display:none;}
-/* Prueba «unmedio» de la tienda (PRUEBAS_T): se ve solo el medio de pago que va primero; el otro, en un link chico. */
-.pay-buttons.uno .btn-pay~*{display:none;}
-.pay-otro{display:block;margin:10px auto 0;padding:6px 10px;background:none;border:0;color:#aebccb;font:inherit;font-size:.84rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
-.pay-otro[hidden]{display:none;}
 .checkout-modal .co-foto{background:#1e2d3e;border-color:#2b3b4f;}
 .checkout-modal .rescue-bar{background:#132a1b;border-color:#285838;}
 @keyframes slideUp{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
@@ -7415,8 +7411,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             // Qué medio de pago iba primero en la pantalla: el sistema lo necesita para saber cuál se usa más de
             // verdad y no solo por ir primero (services/motivos-pago.js).
             medioPrimero: (document.querySelector('#checkout-overlay .pay-buttons .btn-pay') || {}).id === 'mp-btn' ? 'mercadopago' : 'webpay',
-            // Prueba «unmedio»: el otro medio estaba escondido, así que no eligió entre los dos.
-            medioSolo: !!document.querySelector('#checkout-overlay .pay-buttons.uno'),
             // Cookies del píxel de Facebook (_fbp / _fbc): las manda el backend a
             // la Conversions API para emparejar la compra con la sesión que vio
             // el anuncio. Mejora mucho la calidad del evento (EMQ).
@@ -7933,7 +7927,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           const otro = medio ? OTRO_MEDIO[medio] : '';
           const estado = opc.estado || 'volvio';
           rescatePago = { medio: medio, estado: estado };
-          if (window.deusPagoAmbos) window.deusPagoAmbos(); // prueba «unmedio»: vuelven a verse los dos
           const nombreOtro = otro ? MEDIOS_PAGO[otro].nombre : '';
           let tit, sub;
           if (estado === 'seguir') {
@@ -10632,7 +10625,8 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //  - medios (tm1): qué medio de pago va primero (a = Webpay, b = Mercado Pago). La guía el servidor
 //    con los pagos de verdad: manda un reparto para los navegadores de Instagram, Facebook y TikTok
 //    (pesosEn.app) y otro para los normales. Si no llega, Mercado Pago primero en los de las apps y
-//    Webpay en los normales: es donde cada uno falla menos (26-dic-2026).
+//    Webpay en los normales: es donde cada uno falla menos (26-dic-2026). Los dos se ven siempre: esconder el
+//    otro se probó dos días y el dueño lo cerró («dejar las dos opciones de pago es lo mejor», 29-dic-2026).
 //  - cierre (tp1): b = la garantía de 10 días sobre los botones de pago. Entra quien empieza a
 //    escribir sus datos (no cuenta el correo que deja puesto la ruleta) y recién ahí aparece.
 //  - vuelve (te1): quien abrió la compra, no compró y vuelve con su descuento de la ruleta puesto. b = abajo le sale «Tu DEUS Band negra te espera»
@@ -10642,18 +10636,14 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //  - triple (ts3): desde el 1-ene-2027 a las 00:00 de Chile, el premio del sorteo es 3 para clientes. b = se lo dice
 //    bajo la compra, al ganar en la ruleta y arriba en el checkout; a = no se lo dice (el premio vale igual para
 //    todos). Entra al llegar a cualquiera de esos tres lugares.
-//  - unmedio (tn1): abrió la compra de la banda en el navegador de Instagram, Facebook o TikTok. b = se ve solo el
-//    medio de pago que va primero (el de la prueba «medios») y el otro en un link chico abajo; si el pago se cae y
-//    vuelve, o toca el link, ve los dos. a = los dos (como estaba). El paso es apretar pagar. En Safari o Chrome se
-//    ven siempre los dos (el dueño, 28-dic-2026: «en Safari o Chrome que se muestren los dos»).
 // Se cuenta una vez por persona: <p>-<v> al entrar, <p>-<v>-giro al dar el paso siguiente y
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
 // llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
-// /?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,vuelve:b,triple:b,lleva:b,unmedio:b
+// /?tienda=orden:b,usuarios:b,formulario:c,medios:a,cierre:b,vuelve:b,triple:b,lleva:b
 (function () {
   var CLAVE = 'deus-tienda-prueba';
-  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] }, lleva: { p: 'tl1', v: ['a', 'b'] }, unmedio: { p: 'tn1', v: ['a', 'b'] } };
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, usuarios: { p: 'tu1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, cierre: { p: 'tp1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] }, lleva: { p: 'tl1', v: ['a', 'b'] } };
   var conf = null, ver = null, lista = false, banda = true;
   try {
     var q = new URLSearchParams(location.search).get('tienda');
@@ -10718,34 +10708,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   window.deusTira3 = tira3;
   function hayTriple() { return ver ? !!ver.triple : Date.now() >= TRIPLE_DESDE; }
   function verTriple() { try { if (!hayTriple()) return false; var v = version('triple'); entrar('triple'); return v === 'b'; } catch (e) { return false; } }
-  // Quien tocó «¿Prefieres pagar con…?» o volvió sin pagar ve los dos medios el resto de la visita.
-  function ambosPagos() {
-    try { sessionStorage.setItem('deus-pago-ambos', '1'); } catch (e) {}
-    var b = document.querySelector('#checkout-overlay .pay-buttons'), l = document.getElementById('pay-otro');
-    if (b && b.classList) b.classList.remove('uno');
-    if (l) l.hidden = true;
-  }
-  window.deusPagoAmbos = ambosPagos;
   var PINTAR = {
-    // b = se ve solo el medio que va primero (lo elige la prueba «medios» en cada navegador) y el otro queda en un
-    // link chico abajo. v null = una compra que no es de la banda: los dos, como siempre.
-    unmedio: function (v) {
-      var b = document.querySelector('#checkout-overlay .pay-buttons'), l = document.getElementById('pay-otro'), ambos = false;
-      if (!b || !b.classList) return;
-      try { ambos = sessionStorage.getItem('deus-pago-ambos') === '1'; } catch (e) {}
-      var uno = v === 'b' && !ambos;
-      b.classList.toggle('uno', uno);
-      if (!uno) { if (l) l.hidden = true; return; }
-      if (!l) {
-        b.insertAdjacentHTML('afterend', '<button type="button" class="pay-otro" id="pay-otro"></button>');
-        l = document.getElementById('pay-otro');
-        if (!l) return;
-        l.addEventListener('click', function () { ambosPagos(); evento('pago-otro'); });
-      }
-      var seg = b.querySelectorAll('.btn-pay')[1];
-      l.textContent = '¿Prefieres pagar con ' + (seg && seg.id === 'mp-btn' ? 'Mercado Pago' : 'Webpay') + '?';
-      l.hidden = false;
-    },
     triple: function (v) {
       var c = document.querySelector('.buybox');
       if (v === 'b' && c && !document.querySelector('.s3-pag')) c.insertAdjacentHTML('afterend', '<div class="s3-pag">' + tira3('Cómprala hoy: si ganas el sorteo, <em>te llevas 3</em>', 'Sin comprar también participas, por 1. <a href="/bases-sorteo.html" target="_blank" rel="noopener">Bases</a>') + '</div>');
@@ -10803,13 +10766,10 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
         banda = !!esBanda;
         var co3 = document.getElementById('co-triple'), con3 = banda && verTriple();
         if (co3) { co3.hidden = !con3; if (con3 && !co3.firstChild) co3.innerHTML = tira3('Con tu compra ya participas', 'Si ganas el sorteo, <em>te llevas 3 DEUS Band</em>'); }
-        if (!banda) { PINTAR.unmedio(null); if (!ver) marcar(); return 'a'; }
+        if (!banda) { if (!ver) marcar(); return 'a'; }
         var v = conDatos ? 'a' : version('formulario') || 'a';
         if (!conDatos) entrar('formulario');
         PINTAR.medios(version('medios') || (typeof EN_APP !== 'undefined' && EN_APP ? 'b' : 'a')); entrar('medios');
-        // Un solo medio, solo en el navegador de Instagram, Facebook o TikTok: en Safari o Chrome, los dos.
-        var enApp = typeof EN_APP !== 'undefined' && EN_APP;
-        PINTAR.unmedio(ver || enApp ? version('unmedio') : null); if (enApp) entrar('unmedio');
         ['orden', 'usuarios', 'vuelve'].forEach(paso);
         if (ver || ganador('cierre') || leer().en.cierre) PINTAR.cierre(version('cierre'));
         if (!ver) marcar();
@@ -10823,7 +10783,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     // Desde enero de 2027: ¿se le dice que, si compra y gana el sorteo, se lleva 3? (prueba «triple»)
     triple: verTriple,
     // Apretó pagar (con cómo contactarlo).
-    pagar: function () { ['formulario', 'medios', 'cierre', 'unmedio', 'triple', 'lleva'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
+    pagar: function () { ['formulario', 'medios', 'cierre', 'triple', 'lleva'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
   };
   if (ver) partir();
   else {

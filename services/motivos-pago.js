@@ -154,7 +154,8 @@ function crearRegistro({ load, save, ahora = () => Date.now() }) {
       fecha: new Date(ahora()).toISOString(),
       medio: MEDIOS.includes(medio) ? medio : 'otro',
       ...(MEDIOS.includes(primero) ? { primero } : {}),
-      // Prueba «unmedio»: el otro medio estaba escondido. Su elección no dice cuál prefiere la gente.
+      // El otro medio estaba escondido (prueba «unmedio», del 27 al 29-dic-2026; puede quedar una página abierta de
+      // antes): su elección no dice cuál prefiere la gente.
       ...(solo === true ? { solo: true } : {}),
       navegador: navegadorDe(ua),
       aparato: aparatoDe(ua),
@@ -281,7 +282,7 @@ function crearRegistro({ load, save, ahora = () => Date.now() }) {
   //     pagan en otro van en `despues`: no están perdidos (al 27-dic-2026, casi la mitad de los que fallan);
   //   - uso: de cada 100 que salen a pagar, cuántos eligen cada uno. Con USO_MIN personas en cada orden es el
   //     promedio de los dos (`justo`): si no, el que va primero parecería el más usado solo por ir primero. Quien
-  //     tenía el otro escondido (prueba «unmedio», `solo`) no eligió: cuenta para los pagos, no para el uso.
+  //     tenía el otro escondido (prueba «unmedio», ya cerrada; `solo`) no eligió: cuenta para los pagos, no para el uso.
   // Por separado para los navegadores de Instagram, Facebook y TikTok («app»), donde se caen más pagos, y los
   // normales. Las usa la prueba «medios» de services/ruleta-pruebas.js.
   async function comparar({ dias = 45 } = {}) {
