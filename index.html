@@ -964,9 +964,23 @@ main{max-width:1280px;margin:0 auto;padding:48px 24px 100px;}
 .pb-premio{font-family:'DM Sans',sans-serif;font-size:.8rem;font-weight:600;letter-spacing:.3px;color:#81c798;margin-top:7px;line-height:1.3;white-space:normal;}
 .fc-premio{display:block;font-family:'DM Sans',sans-serif;font-size:.8rem;font-weight:600;letter-spacing:.3px;color:#81c798;margin-top:7px;}
 .reassure-item small{display:block;color:#7f899f;font-size:.63rem;font-weight:400;margin-top:3px;line-height:1.45;}
-.join-line{margin-top:18px;display:flex;align-items:center;gap:11px;font-size:.84rem;color:#ccced2;line-height:1.5;}
-.join-line svg{flex-shrink:0;}
-.join-line b{color:#fff;font-size:.95rem;font-weight:600;}
+/* «Únete a +1.000 usuarios»: una píldora con luz celeste montada en el borde de la caja de compra. Dos diseños a prueba
+   («pildora»; el dueño, 30-dic-2026: «testeemos la 12 y la 13»): de lado a lado con el número grande, que es lo que se ve si no
+   llega el reparto, o con la banda asomada (.con-banda), que cambia al color elegido (pintarPildora). La luz va quieta. */
+.buybox{padding-bottom:56px!important;}
+.join-line{position:relative;z-index:3;box-sizing:border-box;width:100%;height:60px;margin:-46px auto 26px;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:11px;border-radius:99px;white-space:nowrap;
+  background:linear-gradient(180deg,#14283a,#0d1a26);border:2px solid #acdcf4;box-shadow:0 0 26px rgba(129,206,240,.5),inset 0 0 20px rgba(129,206,240,.16);}
+.join-line span{font-size:.75rem;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:#acd9f0;}
+.join-line b{font:400 2.4rem/1 'Bebas Neue',sans-serif;letter-spacing:.03em;color:#fff;text-shadow:0 0 18px rgba(129,206,240,.75);transform:translateY(2px);}
+.join-line .jl-banda{display:none;}
+.join-line.con-banda{display:grid;width:max-content;max-width:100%;grid-template-columns:auto auto;align-content:center;justify-content:start;gap:1px 6px;padding:0 26px 0 80px;}
+.join-line.con-banda .jl-a{grid-column:1/-1;font-size:.72rem;letter-spacing:.16em;line-height:1.2;}
+.join-line.con-banda b,.join-line.con-banda .jl-u{font:700 1.1rem/1.2 'DM Sans',sans-serif;letter-spacing:.03em;color:#fff;text-shadow:none;transform:none;}
+.join-line.con-banda .jl-banda{display:block;position:absolute;left:15px;top:50%;width:54px;height:84px;margin-top:-43px;transform:rotate(-9deg);filter:drop-shadow(0 6px 12px rgba(0,0,0,.5));}
+.jl-banda img{position:absolute;inset:0;width:100%;height:100%;transition:opacity .35s ease;}
+.jl-banda .jl-rosada,.join-line.rosada .jl-banda img{opacity:0;}
+.join-line.rosada .jl-banda .jl-rosada{opacity:1;}
+@media (max-width:339px){.join-line{padding:0 10px;gap:8px;}.join-line span{letter-spacing:.06em;}.join-line b{font-size:2rem;}.join-line.con-banda{padding:0 16px 0 66px;}.join-line.con-banda .jl-banda{left:6px;}.join-line.con-banda b,.join-line.con-banda .jl-u{font-size:.95rem;}}
 /* Línea de cuotas bajo el precio, dentro de un recuadro verde suave (opción
    2, 26-oct-2026): el precio sigue siendo el único número grande y las cuotas
    quedan agrupadas aparte. El monto NO está escrito a mano: lo pinta cuota3()
@@ -3091,6 +3105,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 .s3-t small{display:block;margin-top:2px;font-size:13px;line-height:1.35;color:#d3dbe5;letter-spacing:0;text-transform:none;}
 .s3-t a{color:inherit;text-decoration:underline;text-underline-offset:2px;}
 .s3-pag{margin:14px 0 0;}
+.join-line+.s3-pag{margin-top:0;}
 .rl-card.guardar .s3{margin-top:10px;padding:7px 11px;}
 .rl-card.guardar .s3-t b{font-size:14px;}
 .rl-card.guardar .s3-f{height:34px;width:56px;} .rl-card.guardar .s3-f img{height:30px;} .rl-card.guardar .s3-f img:nth-child(2){left:31px;} .rl-card.guardar .s3-f img:nth-child(3){left:15px;height:34px;}
@@ -5560,8 +5575,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
            porque ya están más abajo (logos de pago bajo el botón, ficha
            técnica, tabla y FAQ) y frenaban la llegada a las reseñas. Quedan el
            envío con seguimiento, la garantía y la app. -->
-      <!-- Justo bajo la compra, fijo para todos (el dueño, 29-dic-2026: «déjalo fijo»; antes iba al final, bajo la app). -->
-      <div class="join-line"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#acd9f0" stroke-width="1.7"><path d="M12 21s-6.55-4.27-9.2-7.4C.83 11.3 1.2 8.2 3.4 6.74c1.94-1.28 4.36-.74 5.62.98L12 11.3l2.98-3.58c1.26-1.72 3.68-2.26 5.62-.98 2.2 1.46 2.57 4.56.6 6.86C18.55 16.73 12 21 12 21z"/></svg><span>Únete a <b>+1.000 usuarios</b> que ya mejoran su rendimiento sin distracciones cada día.</span></div>
+      <!-- Justo bajo la compra, fijo para todos (el dueño, 29-dic-2026: «déjalo fijo»; antes iba al final, bajo la app). Su
+           diseño está a prueba (PRUEBAS_T → pildora). -->
+      <div class="join-line"><span class="jl-banda" aria-hidden="true"><img src="img/pildora-negra.webp" width="54" height="84" alt="" loading="lazy" decoding="async"><img class="jl-rosada" src="img/pildora-rosada.webp" width="54" height="84" alt="" loading="lazy" decoding="async"></span><span class="jl-a">Únete a</span> <b>+1.000</b> <span class="jl-u">usuarios</span></div>
 
       <!-- Las dos cifras que más venden, en dos recuadros grandes (con animación
            al aparecer): hasta 20 días de batería y suscripción $0. Van ARRIBA del
@@ -9900,6 +9916,7 @@ function goSlide(i, elegir) {
   document.querySelectorAll('.sdot').forEach((d,idx) => d.classList.toggle('active', idx===currentSlide));
   // Los círculos marcan el color ELEGIDO, no la foto visible.
   document.querySelectorAll('.cdot').forEach((d,idx) => d.classList.toggle('active', colorOrder[idx]===selectedColor));
+  pintarPildora();
   updateStockUI();
   // Si ya vio el precio, el color al que pasó cuenta como «vio el producto».
   if (window.deusVioProducto) window.deusVioProducto();
@@ -9940,6 +9957,13 @@ window.deusVioProducto = (function () {
   } else precio = true;
   return disparar;
 })();
+
+// La banda de «Únete a +1.000 usuarios» va del color elegido (el dueño, 30-dic-2026). La gris trae la misma banda
+// negra de silicona: lo gris es su correa de tela.
+function pintarPildora() {
+  const c = document.querySelector('.join-line');
+  if (c) c.classList.toggle('rosada', selectedColor === 'rosada');
+}
 
 // Única vía para cambiar el color del pedido: tocar un círculo.
 function setColor(color, el) {
@@ -10862,6 +10886,8 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 // servidor manda el reparto de cada día en /ruleta/pruebas; cada persona ve siempre su versión.
 //  - orden (to1): b = el $0 de suscripción a la izquierda y los 20 días de batería a la derecha.
 //    Entra quien baja hasta ahí: antes, las dos versiones son iguales.
+//  - pildora (tj1): cómo se ve «Únete a +1.000 usuarios» bajo la compra. a = con la banda asomada, del color elegido;
+//    b = de lado a lado, con el número grande. Entra igual que la de orden.
 //  - formulario (tf1): el checkout corto cabe en una pantalla, con los botones de pago a la vista. c pide
 //    nombre y correo; lo demás, después de pagar (la b, nombre y teléfono, se sacó el 28-dic-2026: era la que
 //    menos vendía). Entra al abrir el checkout quien todavía no ha puesto su dirección.
@@ -10882,10 +10908,10 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
 // llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
-// /?tienda=orden:b,formulario:c,medios:a,vuelve:b,triple:b,lleva:b
+// /?tienda=orden:b,pildora:a,formulario:c,medios:a,vuelve:b,triple:b,lleva:b
 (function () {
   var CLAVE = 'deus-tienda-prueba';
-  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] }, lleva: { p: 'tl1', v: ['a', 'b'] } };
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'] }, pildora: { p: 'tj1', v: ['a', 'b'] }, formulario: { p: 'tf1', v: ['a', 'c'] }, medios: { p: 'tm1', v: ['a', 'b'] }, vuelve: { p: 'te1', v: ['a', 'b'] }, triple: { p: 'ts3', v: ['a', 'b'] }, lleva: { p: 'tl1', v: ['a', 'b'] } };
   var conf = null, ver = null, lista = false, banda = true;
   try {
     var q = new URLSearchParams(location.search).get('tienda');
@@ -10952,12 +10978,17 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   function verTriple() { try { if (!hayTriple()) return false; var v = version('triple'); entrar('triple'); return v === 'b'; } catch (e) { return false; } }
   var PINTAR = {
     triple: function (v) {
-      var c = document.querySelector('.buybox');
+      // Después de la píldora de los usuarios, que va montada en el borde de la caja.
+      var c = document.querySelector('.join-line');
       if (v === 'b' && c && !document.querySelector('.s3-pag')) c.insertAdjacentHTML('afterend', '<div class="s3-pag">' + tira3('Cómprala hoy: si ganas el sorteo, <em>te llevas 3</em>', 'Sin comprar también participas, por 1. <a href="/bases-sorteo.html" target="_blank" rel="noopener">Bases</a>') + '</div>');
     },
     orden: function (v) {
       var c = document.getElementById('specs');
       if (v === 'b' && c && c.children.length === 2) c.insertBefore(c.children[1], c.children[0]);
+    },
+    pildora: function (v) {
+      var c = document.querySelector('.join-line');
+      if (c) c.classList.toggle('con-banda', v === 'a');
     },
     medios: function (v) {
       var w = document.getElementById('wp-btn'), m = document.getElementById('mp-btn');
@@ -10967,7 +10998,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   };
   function partir() {
     if (lista) return; lista = true;
-    ['orden'].concat(hayTriple() ? 'triple' : []).forEach(function (t) { try { PINTAR[t](version(t)); } catch (e) {} });
+    ['orden', 'pildora'].concat(hayTriple() ? 'triple' : []).forEach(function (t) { try { PINTAR[t](version(t)); } catch (e) {} });
     if (ver) return;
     var yo = leer(); if (!yo.deIG && porInstagram(yo)) guardar(yo);
     marcar(); // si ya estaba en alguna, su compra de esta visita también cuenta
@@ -10981,7 +11012,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     var ojo = new IntersectionObserver(function (es) {
       var e = es[es.length - 1];
       if (!e.isIntersecting && e.boundingClientRect.top >= 0) return;
-      ojo.disconnect(); entrar('orden'); if (hayTriple()) entrar('triple');
+      ojo.disconnect(); entrar('orden'); entrar('pildora'); if (hayTriple()) entrar('triple');
     }, { rootMargin: '0px 0px -120px 0px' });
     ojo.observe(raya);
   }
@@ -10997,7 +11028,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
         var v = conDatos ? 'a' : version('formulario') || 'a';
         if (!conDatos) entrar('formulario');
         PINTAR.medios(version('medios') || 'b'); entrar('medios'); // si no llega el reparto, Mercado Pago primero (30-dic-2026)
-        ['orden', 'vuelve'].forEach(paso);
+        ['orden', 'pildora', 'vuelve'].forEach(paso);
         if (!ver) marcar();
         return v;
       } catch (e) { return 'a'; }

@@ -615,7 +615,7 @@ const HERRAMIENTAS = [
   {
     name: 'tienda_aprende',
     description: 'La tienda que aprende sola (pedido del dueño, 26-dic-2026; tarjeta «🛒 La tienda aprende» en Hoy): pruebas de la página que deciden con VENTAS de bandas (una compra de solo correas no cuenta): ' +
-      'orden (qué va a la izquierda: a 20 días de batería, b suscripción $0), ' +
+      'orden (qué va a la izquierda: a 20 días de batería, b suscripción $0), pildora (cómo se ve «Únete a +1.000 usuarios» bajo la compra: a con la banda asomada, que cambia al color elegido, b de lado a lado con el número grande; las eligió el dueño el 30-dic-2026), ' +
       'formulario (el checkout: a todos los datos a la vista, c solo nombre y correo; la b, solo nombre y teléfono, se sacó el 28-dic-2026 porque era la que menos vendía; lo demás se pide después de pagar y en todas basta un teléfono o un correo para pagar) y medios ' +
       '(qué va primero, a Webpay o b Mercado Pago: cada día el sistema mira cuál se usa más y cuál falla menos, por separado en Instagram y en Safari/Chrome, y lo pone primero; «analisis» trae las cuentas: cuántas personas eligieron cada uno, intentos, y cuántas pagaron; explícaselo en personas y partiendo por Instagram, no en porcentajes: así lo pidió; en formulario cuentan todos y, si no coinciden, manda «instagram», los que llegaron por ahí). ' +
       'Ya decididas por el dueño el 29-dic-2026: quien toca «Usar mi descuento» en la ruleta va directo al checkout (compraron 6 de 18 así y 1 de 19 viendo primero la banda), la garantía de 10 días va siempre sobre los botones de pago (compraron 12 de 24 con ella y 6 de 14 sin ella), y «Únete a +1.000 usuarios» va justo bajo la compra (compraron 12 de 594 así y 3 de 324 con la línea al final). Por versión: ' +

@@ -235,7 +235,11 @@ nombre y correo, y que se mantenga la mejor») y **medios** (qué medio de pago 
 sobre los botones de pago** (`.co-garantia`): se probó del 26 al 29-dic-2026 y la cerró el dueño («pone el B, déjalo
 definitivo»): con ella compraron 12 de 24 personas que empezaron a llenar sus datos y sin ella 6 de 14. **«Únete a +1.000 usuarios» va
 fijo justo bajo la compra** (`.join-line`, sobre las cifras): lo cerró el dueño el mismo día («déjalo fijo»). Ahí compraron
-12 de 594 personas y al final de la página, bajo la app, 3 de 324. La de qué ve quien toca «Usar mi descuento» en la ruleta la cerró el dueño el
+12 de 594 personas y al final de la página, bajo la app, 3 de 324. **pildora** (30-dic-2026, «testeemos la 12 y la 13»): cómo se ve
+esa línea, una píldora luminosa montada en el borde de la caja de compra: a = con la banda asomada, b = de lado a lado con el
+número grande (la que se ve si no llega el reparto). La banda va del color elegido (`pintarPildora`,
+`img/pildora-negra.webp` y `img/pildora-rosada.webp`, en la misma pose; con la gris va la negra, porque trae la misma banda de
+silicona). No hay una «de antes»: `sinAntes`. La de qué ve quien toca «Usar mi descuento» en la ruleta la cerró el dueño el
 29-dic-2026 («A (directo al checkout), ya defínelo»): todos van directo al checkout. Ver primero la banda con su precio
 rebajado vendió menos (1 de 19 personas; directo, 6 de 18): no lo propongas de nuevo. Formulario y medios arman el checkout y tienen su tarjeta, «💳 El checkout
 aprende» (pedido del dueño: «un sistema de aprendizaje de cuál sería el mejor checkout»): `mejorCheckout` junta lo
@@ -276,7 +280,7 @@ lo que ya está en la página, el checkout), pero descartó probar el texto del 
 con «Comprar ahora») y una reseña junto al botón. Con ~8 ventas al día, máximo 2 o 3 versiones por prueba. Antes
 de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prueba):
 `curl -sS https://deusbrand.cl/admin/metricas/tienda-aprende`. Para ver una versión sin que cuente:
-`/?tienda=orden:b,formulario:c,medios:a,vuelve:b,triple:b,lleva:b`. Los **dos medios de pago se ven siempre**, también dentro de Instagram: esconder uno se probó del 27 al 29-dic-2026 y el dueño lo cerró («parece que dejar las dos opciones de pago es lo mejor»). No se notó diferencia (con uno solo compraron 5 de 58 personas; con los dos, 3 de 49): no lo propongas de nuevo. **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
+`/?tienda=orden:b,pildora:a,formulario:c,medios:a,vuelve:b,triple:b,lleva:b`. Los **dos medios de pago se ven siempre**, también dentro de Instagram: esconder uno se probó del 27 al 29-dic-2026 y el dueño lo cerró («parece que dejar las dos opciones de pago es lo mejor»). No se notó diferencia (con uno solo compraron 5 de 58 personas; con los dos, 3 de 49): no lo propongas de nuevo. **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
 compra de la banda, no fue a pagar y vuelve (de 3 minutos a 7 días) ve abajo «Tu DEUS Band negra te espera», con su precio
 y su premio, y «Comprar» lo deja donde quedó; desde el 28-dic-2026 solo si giró y tiene su descuento puesto (pedido del dueño; al resto le toca «Gana una DEUS Band») (`porEsperar` y `recordarCompra` en `index.html`). **Desde el 30-dic-2026 no le
 sale a nadie**: la sacó el dueño («saca eso… no está funcionando, ¿o sí?»), con `elegida` en la prueba. Con el aviso, de 15
