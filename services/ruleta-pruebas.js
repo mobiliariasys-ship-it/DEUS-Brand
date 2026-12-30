@@ -20,8 +20,8 @@
 //    sacaron el 30-dic-2026 (el dueño: «armar las cuatro»): juntaban la mitad de correos (29 de 304 y 22 de 246
 //    personas, contra 104 de 546 la a y 96 de 469 la b) y vendieron 3 de 550, contra 12 de 1.015. Quedan a y b.
 //  - aviso (desde el 30-dic-2026): qué dice el aviso de abajo a quien cerró la ruleta sin dejar su correo. a = «Gana una
-//    DEUS Band» con la banda y «Participar» (como estaba), b = «🎁 Te queda 1 giro gratis» con la ruletita girando y
-//    «Girar». Del 24 al 30-dic lo vieron 1.744 personas y lo tocaron 47. Se mide en correos por cada 100 que lo ven.
+//    DEUS Band» con la banda y «Participar» (como estaba), b = «🎁 1 giro gratis» con la ruletita girando y
+//    «Girar». La cerró el dueño ese mismo día con la a, que ahora dice «gratis». Del 24 al 30-dic lo vieron 1.744 personas y lo tocaron 47. Se mide en correos por cada 100 que lo ven.
 //  - interes (desde el 30-dic-2026): a quien lleva un minuto en la página después de ver el precio sin dejar su correo.
 //    a = se le abre la ruleta encima (como estaba; del 24 al 30-dic la vieron así 278 y dejaron su correo 13), b = se
 //    ilumina la pestaña dorada, sin tapar la banda que está mirando. Correos por cada 100 que llegan a ese momento, con
@@ -100,10 +100,13 @@ const PRUEBAS = {
     arranque: 300,
     decidir: 2000,
     versiones: {
-      a: '«Gana una DEUS Band», con la banda y «Participar» (como estaba)',
-      b: '«🎁 Te queda 1 giro gratis», con la ruletita girando y «Girar»',
+      a: '«Gana una DEUS Band gratis», con la banda y «Participar» (como estaba)',
+      b: '«🎁 1 giro gratis», con la ruletita girando y «Girar»',
     },
     cortos: { a: 'A (Gana una DEUS Band)', b: 'B (1 giro gratis)' },
+    // La cerró el dueño el mismo día que partió: «queda raro giro gratis, mejor solo deja gana una DEUS Band gratis en las
+    // dos situaciones». La página ya no reparte la b.
+    elegida: { version: 'a', fecha: '2026-12-30' },
   },
   // La de antes interrumpe a quien está mirando la banda: por eso el freno va en las dos (frenoParejo).
   interes: {

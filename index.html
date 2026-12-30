@@ -1402,9 +1402,6 @@ html.rl-abajo-on body.sb-on .chat-fab{bottom:calc(72px + var(--rlab,78px) + 10px
 .rl-abajo.neon .rl-abajo-t em{color:#ff9dca;font-weight:inherit;white-space:nowrap;}
 .rl-abajo.neon .rl-abajo-t strong{color:#fff;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .rl-abajo.neon .rl-abajo-ir{background:linear-gradient(180deg,#ffb3d5,#ff6fb0);color:#2a0d1c;}
-/* Prueba «aviso» b (30-dic-2026): «🎁 Te queda 1 giro gratis», con la ruletita girando en vez de la banda. */
-.rl-abajo.neon.giro1 .rl-abajo-rueda{display:block;box-shadow:0 0 0 2px #ff7db8,0 0 16px rgba(255,95,169,.55);}
-.rl-abajo.neon.giro1 .rl-abajo-banda{display:none;}
 /* «Tu DEUS Band negra te espera» (idea 3 aprobada por el dueño, 27-dic-2026): para quien abrió la compra, no pagó y vuelve.
    En el celeste de la tienda, para que no se confunda con el sorteo (rosado) ni con un premio (dorado). */
 .rl-abajo-foto{display:none;flex:none;width:54px;height:54px;border-radius:12px;overflow:hidden;background:#233142;}
@@ -3301,8 +3298,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   //    apenas se abre, sin apretar nada (el mismo día: «dale la 1 con una versión de testeo»). La c y la d se
   //    sacaron el 30-dic-2026 (juntaban la mitad de correos); su código queda para quien ya giró y tiene su
   //    premio por guardar (pantallaGuardar, que no depende de la versión).
-  //  - aviso (rpa, 30-dic-2026): qué dice el aviso de abajo. a = «Gana una DEUS Band» (como estaba), b = «🎁 Te
-  //    queda 1 giro gratis» con la ruletita girando. Entra quien lo ve.
+  //  - aviso (rpa, 30-dic-2026): qué dice el aviso de abajo. La cerró el dueño el mismo día: «queda raro giro gratis, mejor
+  //    solo deja gana una DEUS Band gratis en las dos situaciones» (el aviso y la pestaña cuando se ilumina).
   //  - interes (rpi, 30-dic-2026): al minuto de ver el precio sin dejar su correo, a = se abre la ruleta encima
   //    (como estaba), b = se ilumina la pestaña dorada (momentoInteres). Entra cuando pasa una de las dos.
   //  - usar (rpu): a quien ganó sin dejar su correo, ¿se le ofrece «Usarlo ahora»? a = solo guardarlo con su
@@ -3319,7 +3316,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   function leerPrueba() { try { var x = JSON.parse(localStorage.getItem(CLAVE_PRUEBA) || 'null'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
   function guardarPrueba(x) { try { localStorage.setItem(CLAVE_PRUEBA, JSON.stringify(x)); } catch (e) {} }
   function marcaPrueba(t, v) { try { sessionStorage.setItem('deus-ev-accion:' + PRUEBAS_RL[t].p + '-' + v + '-cli', '1'); } catch (e) {} }
-  // Para mirar una versión sin que cuente: /?ruleta=correo:b (o aviso:b, interes:b). Se porta como la ganadora.
+  // Para mirar una versión sin que cuente: /?ruleta=correo:b (o interes:b). Se porta como la ganadora.
   var miraPrueba = {};
   try {
     String(new URLSearchParams(location.search).get('ruleta') || '').split(',').forEach(function (x) {
@@ -4645,7 +4642,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     } catch (x) { return false; }
     var dice = tab.querySelector('.rl-flota-dice');
     if (!dice) { dice = document.createElement('span'); dice.className = 'rl-flota-dice'; dice.setAttribute('aria-hidden', 'true'); tab.appendChild(dice); }
-    dice.textContent = porGuardar(e) ? '🎁 Tu premio te espera' : '🎁 Te queda 1 giro gratis';
+    dice.textContent = porGuardar(e) ? '🎁 Tu premio te espera' : '🎁 Gana una DEUS Band gratis';
     tab.classList.add('llama');
     setTimeout(function () { tab.classList.remove('llama'); }, LLAMA_MS);
     evento('ruleta-brilla');
@@ -4767,20 +4764,17 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     abajo.querySelector('.rl-abajo-t small').innerHTML = pr ? 'Con tu premio: <em>' + clp(total) + '</em>' : '<em>' + clp(total) + '</em> · envío gratis';
     abajo.querySelector('.rl-abajo-ir').textContent = 'Comprar';
   }
-  // Giró y no guardó su premio (versión c): la barra dice cuál es y que falta su correo. Si no, invita a girar: en la
-  // prueba «aviso» (30-dic-2026), a = «Gana una DEUS Band» con la banda; b = «🎁 Te queda 1 giro gratis» con la ruletita
-  // girando y «Girar». Los dos con el reloj del sorteo.
+  // Giró y no guardó su premio (versión c): la barra dice cuál es y que falta su correo. Si no, invita al sorteo:
+  // «Gana una DEUS Band gratis» con la banda y el reloj (el dueño, 30-dic-2026; nada de «giro gratis»: hay uno solo).
   function textoAbajo(pr) {
-    var va = pr ? '' : asignarPrueba('aviso') === 'b' ? 'b' : 'a';
-    var clave = pr ? pr.id : 'invita-' + va; if (abajo.getAttribute('data-gano') === clave) return;
+    var clave = pr ? pr.id : 'invita'; if (abajo.getAttribute('data-gano') === clave) return;
     abajo.setAttribute('data-gano', clave);
     abajo.classList.remove('espera');
     abajo.classList.toggle('neon', !pr);
-    abajo.classList.toggle('giro1', va === 'b');
     if (!pr) {
-      abajo.querySelector('.rl-abajo-t b').innerHTML = va === 'b' ? '🎁 Te queda <em>1 giro gratis</em>' : 'Gana una <em>DEUS Band</em>';
+      abajo.querySelector('.rl-abajo-t b').innerHTML = 'Gana una <em>DEUS Band gratis</em>';
       abajo.querySelector('.rl-abajo-t small').innerHTML = '<span></span> <strong></strong>';
-      abajo.querySelector('.rl-abajo-ir').textContent = va === 'b' ? 'Girar' : 'Participar';
+      abajo.querySelector('.rl-abajo-ir').textContent = 'Participar';
       return moverRelojAbajo();
     }
     abajo.querySelector('.rl-abajo-t b').textContent = pr.tipo === 'correa' ? 'Tu correa extra te espera' : pr.tipo === 'tapones' ? 'Tus tapones te esperan' : 'Tu ' + pr.etiqueta + ' te espera';
@@ -4812,7 +4806,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       var h = abajo.offsetHeight;
       if (h && h !== abajoAlto) { abajoAlto = h; raiz.style.setProperty('--rlab', h + 'px'); }
       if (!antes) evento(w ? 'espera-vista' : 'ruleta-abajo-vista');
-      if (!antes && !w && !porGuardar(e)) entrarPrueba('aviso');
     }
   }
   setInterval(function () { if (document.visibilityState === 'visible') pintarAbajo(); }, 700);
