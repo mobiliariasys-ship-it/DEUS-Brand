@@ -974,7 +974,8 @@ async function enviarEnvioDespachado(datos) {
 // opción de enviar una foto en el correo». Lo manda services/pedir-resena.js. La foto: con el botón (resena.html)
 // o respondiendo el correo, que le llega al dueño (reply_to). Las estrellas abren la página ya marcadas.
 const asuntoPedirResena = nombre => `🖤 ${nombre ? nombre + ', ¿cómo' : '¿Cómo'} te ha ido con tu DEUS Band?`;
-function htmlPedirResena({ email, nombre, color, link }) {
+// antiguo (30-dic-2026): la vuelta a los compradores de antes de que existiera este correo (services/pedir-resena.js).
+function htmlPedirResena({ email, nombre, color, link, antiguo }) {
   const n = String(nombre || '').replace(/[<>&"]/g, '').slice(0, 30);
   const c = /rosad/i.test(color || '') ? 'rosada' : /gris/i.test(color || '') && !/negr/i.test(color || '') ? 'gris' : 'negra';
   const estrella = e => `<a href="${link}&e=${e}" style="display:inline-block;padding:4px 5px;font-size:36px;line-height:1;color:#e2b04a;text-decoration:none" title="${e} de 5">★</a>`;
@@ -987,7 +988,7 @@ function htmlPedirResena({ email, nombre, color, link }) {
       <img src="${SITIO}/img/correo-banda-${c}.jpg" alt="Tu DEUS Band" width="600" style="display:block;width:100%;height:auto;border:0">
       <div style="padding:26px 24px 24px;text-align:center;color:#222">
         <h1 style="font-size:25px;line-height:1.25;margin:0 0 10px;color:#111">¡Gracias por tu compra${n ? ', ' + n : ''}! 🖤</h1>
-        <p style="font-size:15.5px;color:#444;line-height:1.55;margin:0 0 16px">Ya llevas unos días con tu DEUS Band.<br><b style="color:#111">¿Cómo te ha ido con ella?</b></p>
+        <p style="font-size:15.5px;color:#444;line-height:1.55;margin:0 0 16px">${antiguo ? 'Ya llevas un tiempo' : 'Ya llevas unos días'} con tu DEUS Band.<br><b style="color:#111">¿Cómo te ha ido con ella?</b></p>
         <div style="margin:0 0 4px;white-space:nowrap">${[1, 2, 3, 4, 5].map(estrella).join('')}</div>
         <p style="font-size:12.5px;color:#666;margin:0 0 20px">Toca las estrellas que le das</p>
         <a href="${link}" style="display:block;background:#111111;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;border-radius:12px;padding:17px 14px">📷 Enviar mi foto y mi opinión</a>
@@ -1005,7 +1006,8 @@ async function enviarPedirResena(datos) {
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !datos.link) return { ok: false, status: 0, cuerpo: 'faltan datos' };
   // Su nombre solo si de verdad es un nombre: «CAMILA» → «Camila»; «+569…» o «.» → sin nombre.
   const n = nombreParaSaludo(datos.nombre), nombre = /^[a-záéíóúñü'-]{2,20}$/i.test(n) ? n : '';
-  return resendDetallado(asuntoPedirResena(nombre), htmlPedirResena({ ...datos, nombre, email }), null, email, require('./baja').cabeceras(email), 'masivo');
+  const asunto = (datos.prueba ? '[Prueba] ' : '') + asuntoPedirResena(nombre);
+  return resendDetallado(asunto, htmlPedirResena({ ...datos, nombre, email }), null, email, require('./baja').cabeceras(email), datos.prueba ? 'marketing' : 'masivo');
 }
 
 // ── Correo AL DUEÑO: alguien canjeó un ticket del sorteo mensual ──
@@ -1535,6 +1537,42 @@ async function enviarRescate(datos) {
   return r;
 }
 
+// ── «¿Qué te faltó?» (pedido del dueño, 30-dic-2026; services/que-falto.js) ──
+// Una sola pregunta y seis respuestas de un toque, a quien dejó su correo y no compró. Al responder, su 10% por 48
+// horas. Cada botón abre opinion.html con, después del «#», el número de esa persona (nunca su correo) y su
+// respuesta. Reglas del dueño para el asunto: el gancho y el premio en las primeras palabras, emoji al principio y
+// una vista previa que sigue al asunto sin repetirlo.
+const ASUNTO_QUE_FALTO = '🤔 ¿Qué te faltó? Te regalamos 10% OFF';
+const PREVIA_QUE_FALTO = 'Toca una respuesta y tu descuento queda listo por 48 horas.';
+function htmlQueFalto({ email, id }) {
+  const { RESPUESTAS, ORDEN } = require('./que-falto');
+  const boton = k => `<a href="${SITIO}/opinion.html#i=${encodeURIComponent(id)}&r=${k}" style="display:block;margin:0 0 10px;padding:15px 16px;border:1.5px solid #d6d6dc;border-radius:12px;background:#ffffff;color:#111111;text-decoration:none;font-size:16.5px;font-weight:bold;line-height:1.2;text-align:left">${RESPUESTAS[k]}</a>`;
+  return `
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${PREVIA_QUE_FALTO}</div>
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eee">
+      <div style="background:#080808;padding:22px 24px 18px;text-align:center">
+        <img src="${SITIO}/img/logo-email.png" alt="DEUS BRAND" width="190" style="width:190px;max-width:72%;height:auto;display:inline-block;border:0;outline:none;text-decoration:none;">
+      </div>
+      <div style="padding:26px 22px 22px;color:#222">
+        <h1 style="font-size:25px;line-height:1.25;margin:0 0 10px;color:#111;text-align:center">¿Qué te faltó para tu DEUS Band?</h1>
+        <p style="font-size:15.5px;color:#444;line-height:1.55;margin:0 0 18px;text-align:center">Dejaste tu correo en deusbrand.cl y todavía no te llevas la tuya. Queremos saber por qué, para mejorar.<br><b style="color:#111">Toca la que más se acerque:</b></p>
+        ${ORDEN.map(boton).join('\n        ')}
+        <div style="background:#fbf6ec;border:1px solid #f0dfb8;border-radius:12px;padding:13px 15px;margin:8px 0 0;font-size:14.5px;color:#5c4210;line-height:1.5;text-align:center">🎁 Al responder te damos un <b>10% de descuento</b> en tu DEUS Band, por 48 horas.</div>
+        <p style="font-size:13.5px;color:#666;line-height:1.55;margin:16px 0 0;text-align:center">¿Prefieres contarlo con tus palabras? Responde este correo: lo leemos.</p>
+      </div>
+      <div style="border-top:1px solid #eee;padding:14px 20px 18px;font-size:11.5px;color:#999;text-align:center;line-height:1.6">
+        Recibiste este correo porque dejaste tu correo en deusbrand.cl.${pieBaja(email, 'correos como este')}<br>DEUS Brand · Santiago, Chile
+      </div>
+    </div>`;
+}
+async function enviarQueFalto(datos) {
+  const email = (datos && datos.email || '').trim();
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !datos.id) return { ok: false, status: 0, cuerpo: 'faltan datos' };
+  const asunto = (datos.prueba ? '[Prueba] ' : '') + ASUNTO_QUE_FALTO;
+  // La prueba al dueño sale como el premio de la ruleta (no espera el freno de Gmail ni cuenta como venta).
+  return resendDetallado(asunto, htmlQueFalto({ email, id: datos.id }), null, email, require('./baja').cabeceras(email), datos.prueba ? 'marketing' : 'masivo');
+}
+
 // ── Ganador del sorteo mensual de una DEUS Band ───────────────────────────
 // Lo manda el panel al sortear (POST /admin/ruleta/sortear). El ganador
 // RESPONDE este correo con sus datos (llega al correo de respuesta de la
@@ -1585,4 +1623,4 @@ async function enviarGanadorSorteo(datos) {
   return ok;
 }
 
-module.exports = { enviarPedirResena, htmlPedirResena, asuntoPedirResena, alFrenoGmail, frenadoPara, esperaGmailPara, premioEnPausa, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, linkWhatsAppPedido, nombreParaSaludo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };
+module.exports = { enviarPedirResena, htmlPedirResena, asuntoPedirResena, enviarQueFalto, htmlQueFalto, ASUNTO_QUE_FALTO, PREVIA_QUE_FALTO, alFrenoGmail, frenadoPara, esperaGmailPara, premioEnPausa, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, linkWhatsAppPedido, nombreParaSaludo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };

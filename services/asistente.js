@@ -592,6 +592,16 @@ const HERRAMIENTAS = [
     input_schema: { type: 'object', properties: {}, additionalProperties: false }
   },
   {
+    name: 'correos_a_todos',
+    description: 'Los dos correos a toda la lista que el dueño manda desde Ruleta del panel («📣 Correos a todos», 30-dic-2026). 1) «¿Qué te faltó?» a quien dejó ' +
+      'su correo y no compró: una pregunta con seis respuestas de un toque (precio, no sé si me sirve, el envío, no confío todavía, la compro más adelante, otra cosa) ' +
+      'y, al responder, su 10% por 48 horas. Trae cuántos faltan, cuántos salieron, cuántos respondieron cada cosa, lo que escribieron y cuántos compraron con su 10%. ' +
+      '2) La reseña a los compradores antiguos (los que compraron antes de que existiera el correo de reseñas, o pagaron con Webpay o Flow): enviados, respondieron, ' +
+      'con foto y estrellas. Úsala cuando el dueño pregunte qué le falta a la gente para comprar, por qué no compran o cómo van esos correos. Explícalo en personas, ' +
+      'no en porcentajes. Nada sale hasta que el dueño aprieta «Enviar».',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false }
+  },
+  {
     name: 'sistema_aprende',
     description: 'El sistema aprende en conjunto (pedido del dueño, 28-dic-2026; tarjeta «🧠 El sistema aprende en conjunto» en Hoy). Dos partes: ' +
       '1) las fichas, una por persona y anónimas (de dónde llegó, si entró por el navegador de Instagram, hasta qué paso llegó, si dejó su correo o su contacto, si compró y qué versión le tocó en cada prueba): ' +
@@ -995,6 +1005,7 @@ function crearAsistente({
   pruebasRuleta = async () => null,
   embudoCorreos = async () => null,
   correosAprenden = async () => null,
+  correosATodos = async () => null,
   tiendaAprende = async () => null,
   sistemaAprende = async () => null,
   verImagenes = async () => [],
@@ -1210,6 +1221,13 @@ function crearAsistente({
       const r = await correosAprenden();
       if (!r) return { nota: 'Las pruebas de los correos no están disponibles ahora.' };
       return Object.assign({}, r, { nota: 'Cuentas por gancho desde que arrancó cada prueba, con hoy. Con pocos envíos (menos de 150 por versión) reparte parejo: las diferencias todavía pueden ser suerte.' });
+    }
+    if (nombre === 'correos_a_todos') {
+      const r = await correosATodos();
+      if (!r) return { nota: 'Los correos a todos no están disponibles ahora.' };
+      return Object.assign({}, r, { nota: 'queFalto: listos = a quiénes les puede llegar ya; esperan = dejaron su correo hace menos de 4 días o tienen un código vigente; ' +
+        'porRespuesta cuenta personas (la última respuesta de cada una); textos son sus palabras, sin su correo. antiguos: compradores con banda que nunca recibieron el correo de ' +
+        'reseñas; esperan = compraron hace menos de 12 días. Sin «inicio», el dueño todavía no apretó «Enviar».' });
     }
     if (nombre === 'sistema_aprende') {
       const r = await sistemaAprende();

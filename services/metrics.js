@@ -676,6 +676,20 @@ function completarVenta(orden, { nombre, email } = {}) {
 }
 
 function obtenerTickets() { return tickets; }
+// Las compras de la web con el correo de su ticket y si llevaban banda (30-dic-2026: la reseña a los compradores
+// antiguos, services/pedir-resena.js). Todas las pasarelas: los pedidos de Flow y Webpay no quedan en pedidos.json.
+function comprasConCorreo() {
+  const porOrden = new Map();
+  for (const v of ventas) if (v && v.orden) porOrden.set(String(v.orden), v);
+  const out = [];
+  for (const t of tickets) {
+    if (!t || !t.email) continue;
+    const v = porOrden.get(String(t.orden || ''));
+    out.push({ email: t.email, nombre: t.nombre || (v && v.nombre) || '', orden: String(t.orden || ''), fecha: (v && v.fecha) || t.fecha,
+      conBanda: !(v && (v.soloTapones || v.soloCorreas)) });
+  }
+  return out;
+}
 function ticketsTotal() { return tickets.length; }
 
 // ¿Ese n° de orden corresponde a un pago ya confirmado? Cubre los 3 métodos
@@ -973,7 +987,7 @@ function snapshot() {
 
 module.exports = {
   init, ping, registrarVenta, ordenConfirmada, buscarVenta, snapshot, visitantesEnVivo, ventasPorDia, minutoChile,
-  asignarTicket, reclamarInstagram, completarVenta, obtenerTickets, ticketsTotal, buscarTicketPorOrden, ventaYaRegistrada, importarMercadoLibre,
+  asignarTicket, reclamarInstagram, completarVenta, obtenerTickets, comprasConCorreo, ticketsTotal, buscarTicketPorOrden, ventaYaRegistrada, importarMercadoLibre,
   quitarMLNetasCargadasAMano, ML_PRECIO_COMPLETO_DESDE, ventasManualesDelDia, quitarVentaManual, resetTiempoPromedio, resetConducta, registrarCheckout, registrarEvento, registrarConversion,
   registrarFalloChat, ventasPorHora, alVender, resumenVentas, ventasDesde, ultimaHora, promedioDeLaHora,
   ventasPorMomento, sesionesPorDia, perfilVisitasPorHora, FUENTES_META

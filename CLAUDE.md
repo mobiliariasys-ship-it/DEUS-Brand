@@ -349,8 +349,10 @@ agradeciendo por su compra y con la opción de enviar una foto en el correo». `
 comprador, 2 días después de que Starken marca su envío como «Entregado» (hasta 21 días después; el dueño: «unos dos días
 después de que les llegue la banda, para que tengan tiempo de ponérsela y usarla un poco»). **Nunca por la fecha
 estimada**, y nunca si no se sabe de quién es el envío. Solo compras con banda, de 9:00 a 22:00, sin los que se dieron de baja,
-y parte con los despachados desde 10 días antes de publicarse: no le escribe a los compradores antiguos (si el dueño quiere
-pedírsela también a ellos, que lo diga él). El cliente la deja en `resena.html` (estrellas, foto, opinión y cómo sale su
+y parte con los despachados desde 10 días antes de publicarse: no le escribe a los compradores antiguos (a ellos va una vuelta
+aparte, una sola vez, ver «Correos a todos»). **Hoy solo les llega a los que pagaron con Mercado Pago**: los pedidos de Flow y
+Webpay no quedan en `pedidos.json` (viven 10 días en `pedidos-pasarela.json`). Arreglarlo cambia a quién le llega solo:
+pregúntale al dueño antes. El cliente la deja en `resena.html` (estrellas, foto, opinión y cómo sale su
 nombre) o responde el correo, que le llega al dueño. Entra **por aprobar** en Reseñas del panel y, publicada, sale con
 «✓ Compra verificada»: ese sello es solo para estas, nunca para una que se carga a mano. El promedio de estrellas que muestra
 la tienda se calcula de las tarjetas: no lo escribas fijo en ninguna parte.
@@ -363,6 +365,38 @@ respuestas, estados del último mes y si el script pudo leer o por qué no): `cu
 > ⚠️ **Antes de publicar algo que recorra pedidos o envíos, pruébalo con cientos** (hoy 488 y 803), midiendo memoria y tiempo,
 > no con los 3 o 5 de una prueba. El 27-dic-2026 este correo cruzaba todos con todos y armaba un `Intl.DateTimeFormat` por
 > cruce: gastó 1,8 GB y botó el servidor de la tienda (y con él los pagos) unos 2 minutos.
+
+Las reseñas de la tienda salen **en otro orden en cada visita** (pedido del dueño del 30-dic-2026: «que las reseñas queden
+aleatorias cada vez que alguien entre»; `barajarResenas` en `index.html`): las con foto o video primero y las de solo texto
+con «Ver más reseñas», cada grupo barajado aparte, al armarse la página (están más abajo: no se mueve nada en pantalla). Las
+del panel entran en un lugar al azar de su grupo. El panel ya no las ordena: el orden que guardaba (`/admin/resenas/orden`) no
+se usa.
+
+## Correos a todos: «¿Qué te faltó?» y la reseña a compradores antiguos
+
+Pedido del dueño del 30-dic-2026 («sacarle más provecho a los correos enviando a todos los correos que tenemos almacenados sin
+contar a los que nos hayan comprado»; aprobó la propuesta con «arma los dos»). Tarjeta «📣 Correos a todos» en Ruleta del
+panel, bajo el rescate: con cada uno, «Ver el correo», «Mandarme una prueba» (llega solo al dueño) y «Enviar». **Nada sale
+hasta que el dueño aprieta «Enviar»**: no lo aprietes tú ni lo actives por otro lado. Se puede pausar; lo que salió no se
+deshace. Cómo van, solo cuentas: `curl -sS https://deusbrand.cl/admin/metricas/correos-todos`; la IA DEUS los lee con
+`correos_a_todos` (ahí sí van las líneas que escribieron, sin correos). Cuando esa ruta muestre su `inicio`, agrega en
+`cambios.json` una entrada «correos» con esa fecha (la IA cruza el día con los números; antes de «Enviar» no cambió nada).
+- **«¿Qué te faltó?»** (`services/que-falto.js`, asunto «🤔 ¿Qué te faltó? Te regalamos 10% OFF»): una pregunta con seis
+  respuestas de un toque (el precio, no sé si me sirve, el envío, no confío todavía, la compro más adelante, otra cosa). A los
+  mismos del 11:11 (`promo.audiencia`: dejó su correo en la ruleta o en un pago y no compró), sin bajas, sin quien está
+  pagando, sin el dueño ni los correos de respaldo. Quien dejó su correo hace menos de **4 días** o tiene un premio vigente
+  espera: le están llegando su premio, los recordatorios y el rescate (termina al tercer día). La lista queda fija al apretar
+  «Enviar». Sale de 9:00 a 22:00, de a 20 cada 10 minutos, hasta 500 al día mientras no hayan salido 500 y después 1.000, los
+  más nuevos primero, con el freno de Gmail. Cada correo lleva un número al azar de esa persona (nunca su correo) y la
+  respuesta va después del «#» de `opinion.html`, que la manda por `POST /ruleta/opinion`: así un revisor de enlaces no
+  responde por nadie. Al responder, su 10% por 48 h, solo con su correo (`ruleta.generar('p10', { campana: 'que-falto' })`,
+  una sola vez aunque cambie la respuesta). Lo que dice la página a cada respuesta son solo promesas reales de la tienda. No
+  habla del sorteo de 3 bandas: ensuciaría la prueba «triple».
+- **Reseña a compradores antiguos** (`elegirAntiguos` en `services/pedir-resena.js`): una vuelta, una vez por persona, a
+  quien compró una banda en la web y nunca recibió el correo de reseñas, de todas las pasarelas (los tickets de `metrics.js`,
+  `comprasConCorreo`), si su última compra fue hace al menos 12 días. De a 12 cada 30 minutos, hasta 150 al día, con su propio
+  tope (no le quita al correo de siempre). Dice «Ya llevas un tiempo». Lo guardado no lleva correos: cada fila anota una
+  huella (`h`), con la que el correo de siempre tampoco le escribe de nuevo.
 
 ## Para comprar basta un teléfono o un correo
 

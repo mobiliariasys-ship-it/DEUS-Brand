@@ -358,6 +358,23 @@
   .promo-cifra{font-size:.8rem;color:#e8e8ee;margin:10px 0 8px;line-height:1.5;}
   .promo-cifra b{color:#e7cf9c;font-size:1rem;}
   .promo-ok{margin-top:8px;font-size:.72rem;color:#7fd589;line-height:1.5;}
+  /* 📣 Correos a todos (30-dic-2026) */
+  .at-bloque{border-top:1px solid var(--border);padding-top:10px;margin-top:10px;}
+  .ru-gen-h + .at-bloque{border-top:0;padding-top:0;margin-top:0;}
+  .at-t{font-size:.74rem;font-weight:700;color:#e7cf9c;margin-bottom:4px;}
+  .at-resp{display:grid;gap:7px;margin:10px 0 4px;}
+  .at-fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;font-size:.74rem;color:#e8e8ee;}
+  .at-fila b{font-variant-numeric:tabular-nums;color:#fff;}
+  .at-fila .ru-ap-barra{grid-column:1 / -1;margin:0;}
+  .at-fila .ru-ap-barra i{display:block;height:100%;border-radius:3px;background:#e7cf9c;}
+  .at-textos{margin-top:8px;font-size:.72rem;color:#c9c9d1;}
+  .at-textos summary{cursor:pointer;color:#9fd0ef;min-height:40px;display:flex;align-items:center;}
+  .at-textos li{list-style:none;padding:7px 0;border-top:1px solid var(--border);line-height:1.45;}
+  .at-textos li small{display:block;color:#8a8a92;}
+  .at-ver{margin-top:12px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;}
+  .at-ver-h{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;background:#141414;font-size:.74rem;color:#e8e8ee;line-height:1.4;}
+  .at-ver-h span{display:block;color:#9a9aa3;font-size:.68rem;}
+  .at-ver iframe{display:block;width:100%;height:640px;border:0;background:#fff;}
   .ru-manual{background:rgba(120,170,255,.14);color:#8fb4ff;}
   .ru-estado{display:inline-block;font-size:.66rem;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap;}
   .ru-usado{background:rgba(105,196,109,.14);color:#69c46d;}
@@ -451,10 +468,6 @@
   .rp-tag{display:inline-block;font-size:.58rem;letter-spacing:.4px;text-transform:uppercase;color:var(--faint);border:1px solid var(--border);border-radius:5px;padding:1px 5px;margin-left:6px;vertical-align:middle;}
   .rp-botones{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
   .rp-botones .btn{padding:7px 11px;}
-  .rp-flecha{min-width:40px;font-size:.9rem;line-height:1;}
-  .rp-flecha:disabled{opacity:.3;cursor:default;}
-  .rp-movida{animation:rpMovida .5s ease-out;}
-  @keyframes rpMovida{from{background:rgba(30,200,240,.14);}to{background:transparent;}}
   .rp-aprobar{max-width:600px;margin:0 0 22px;padding:14px 14px 4px;border:1px solid var(--cyan);border-radius:12px;}
   .rp-aprobar .rp-item img{width:84px;height:105px;cursor:zoom-in;}
   .rp-aprobar .rp-item img.grande{width:min(100%,320px);height:auto;cursor:zoom-out;}
@@ -463,10 +476,6 @@
   .rp-correo b{color:var(--ink);}
   .rp-aprobar .rp-pos,.rp-aprobar .rp-sinfoto{display:none;}
   .rp-aprobar .rp-cuerpo p{display:block;overflow:visible;-webkit-line-clamp:none;}
-  .rp-guardar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;padding:10px 12px;border-radius:12px;background:#1d1d1d;border:1px solid var(--cyan);box-shadow:0 8px 24px rgba(0,0,0,.5);}
-  .rp-guardar[hidden]{display:none;}
-  .rp-guardar span{font-size:.74rem;color:#ddd;margin-right:auto;}
-  @media (prefers-reduced-motion: reduce){.rp-movida{animation:none;}}
   .util-tabla table{width:100%;border-collapse:collapse;font-size:.72rem;}
   .util-tabla th,.util-tabla td{padding:6px 9px;text-align:right;border-bottom:1px solid var(--border-soft,#2a2a32);font-variant-numeric:tabular-nums;color:#bbb;}
   .util-tabla th{color:#9a9a9a;font-weight:600;}
@@ -1576,6 +1585,39 @@
         </div>
         <div id="resc-res"></div>
       </div>
+      <!-- Correos a todos (pedido del dueño, 30-dic-2026: «sacarle más provecho a los correos… sin contar a los que nos
+           hayan comprado»; «arma los dos»): «¿Qué te faltó?» a quien dejó su correo y no compró, y la reseña a los
+           compradores antiguos. Nada sale hasta apretar «Enviar»; «Mandarme una prueba» llega solo al correo del dueño.
+           Ver services/que-falto.js y services/pedir-resena.js. -->
+      <div class="ru-gen" id="a-todos">
+        <div class="ru-gen-h">📣 Correos a todos · salen solo al apretar «Enviar»</div>
+        <div class="at-bloque">
+          <div class="at-t">🤔 ¿Qué te faltó? · a quien dejó su correo y no compró</div>
+          <div class="ru-gen-nota">Una pregunta con seis respuestas de un toque; al responder, su 10% por 48 horas. Una vez por persona, de 9:00 a 22:00, los más nuevos primero: hasta 500 al día al principio y después 1.000.</div>
+          <div class="promo-cifra" id="at-falto-cifra">Calculando a quiénes les llega…</div>
+          <div class="ru-acc">
+            <button class="btn ghost" type="button" onclick="verCorreoATodos('falto', this)">Ver el correo</button>
+            <button class="btn ghost" type="button" onclick="probarCorreoATodos('falto', this)">Mandarme una prueba</button>
+            <button class="btn" type="button" id="at-falto-btn" onclick="enviarCorreoATodos('falto', this)" disabled>Enviar</button>
+          </div>
+          <div id="at-falto-res"></div>
+        </div>
+        <div class="at-bloque">
+          <div class="at-t">⭐ Reseña a compradores antiguos</div>
+          <div class="ru-gen-nota">A quien compró una banda y nunca recibió el correo de reseñas, también a los que pagaron con Webpay o Flow. Una vez por persona, si su última compra fue hace al menos 12 días, hasta 150 al día. Lo que manden queda por aprobar en Reseñas.</div>
+          <div class="promo-cifra" id="at-antiguos-cifra">Calculando a quiénes les llega…</div>
+          <div class="ru-acc">
+            <button class="btn ghost" type="button" onclick="verCorreoATodos('antiguos', this)">Ver el correo</button>
+            <button class="btn ghost" type="button" onclick="probarCorreoATodos('antiguos', this)">Mandarme una prueba</button>
+            <button class="btn" type="button" id="at-antiguos-btn" onclick="enviarCorreoATodos('antiguos', this)" disabled>Enviar</button>
+          </div>
+          <div id="at-antiguos-res"></div>
+        </div>
+        <div class="at-ver" id="at-ver" hidden>
+          <div class="at-ver-h"><div><b id="at-ver-asunto"></b><span id="at-ver-previa"></span></div><button class="btn ghost" type="button" onclick="cerrarCorreoATodos()">Cerrar</button></div>
+          <iframe id="at-ver-marco" title="Así se ve el correo" sandbox="" loading="lazy"></iframe>
+        </div>
+      </div>
       <div class="ru-acc">
         <input id="ru-buscar" type="search" placeholder="Buscar correo o código…" oninput="buscarRuleta()" aria-label="Buscar correo o código">
         <button class="btn ghost" onclick="copiarCorreosRuleta(this)">Copiar correos</button>
@@ -1918,20 +1960,16 @@
         <div class="vm-msg" id="rp-msg" aria-live="polite"></div>
         <div class="vm-pie"><button class="btn" id="rp-ok" onclick="publicarResena()">Publicar reseña</button></div>
       </div>
-      <h3 class="rp-h">Orden en la web</h3>
-      <p class="rp-ayuda">Así se ven en el carrusel, de izquierda a derecha. Muévelas con ↑ ↓ y toca <b>Guardar orden</b>. Las nuevas entran primero hasta que las muevas.</p>
-      <div class="vm-msg" id="rp-orden-msg" aria-live="polite"></div>
+      <h3 class="rp-h">En la web</h3>
+      <!-- Desde el 30-dic-2026 la tienda las baraja en cada visita (pedido del dueño: «que las reseñas queden aleatorias
+           cada vez que alguien entre»; barajarResenas en index.html): ya no se ordenan acá. -->
+      <p class="rp-ayuda">Cada visita las ve en otro orden, al azar: las con foto o video primero y las de solo texto con «Ver más reseñas».</p>
       <h4 class="rp-sub">Con foto o video · se ven primero</h4>
       <div id="rp-lista-fotos"></div>
       <h4 class="rp-sub">Solo texto · aparecen con "Ver más reseñas"</h4>
       <div id="rp-lista-textos"></div>
       <div id="rp-ocultas-caja" style="display:none"><h4 class="rp-sub">Ocultas · no se ven en la web</h4><div id="rp-lista-ocultas"></div></div>
       <div class="empty" id="rp-vacia" style="display:none">Cargando reseñas…</div>
-      <div class="rp-guardar" id="rp-guardar" hidden>
-        <span>Cambiaste el orden</span>
-        <button class="btn ghost" onclick="rpDescartar()">Descartar</button>
-        <button class="btn" id="rp-guardar-ok" onclick="rpGuardarOrden()">Guardar orden</button>
-      </div>
     </section>
 
     <section id="sec-chat">
@@ -2282,12 +2320,11 @@
       .catch(function(e){ rpMsg(e.message, 'var(--red)'); })
       .then(function(){ btn.disabled=false; });
   }
-  // ── Orden del carrusel ──
+  // ── Las que están en la web ──
   // Junta las reseñas fijas del HTML de la web (se leen de index.html, con su
-  // data-rid) con las subidas desde el panel, y las ordena con la MISMA regla que
-  // aplicarOrdenResenas() en index.html: las subidas que no están en el orden
-  // guardado van primero, después el orden guardado, y al final las fijas nuevas.
-  var rpSt={ panel:[], fijas:null, orden:{fotos:[],textos:[]}, local:null, vista:{fotos:[],textos:[]} };
+  // data-rid) con las subidas desde el panel. En la tienda salen al azar en cada visita
+  // (30-dic-2026): acá se listan en el último orden que se guardó, solo para verlas.
+  var rpSt={ panel:[], fijas:null, orden:{fotos:[],textos:[]}, vista:{fotos:[],textos:[]} };
   function rpLeerFijas(){
     if(rpSt.fijas) return Promise.resolve(rpSt.fijas);
     return fetch('/index.html', {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(html){
@@ -2338,7 +2375,7 @@
         : '<br>⚠️ Lo último que se sabe de Starken es de hace '+Math.round(h/24)+' días. Abre starken.cl con tu cuenta en el Chrome del PC: se pone al día solo.');
   }
   function rpPintar(){
-    var o=rpSt.local||rpSt.orden;
+    var o=rpSt.orden;
     var todas=rpSt.panel.concat(rpSt.fijas||[]);
     var vis=todas.filter(function(x){ return x.visible; });
     rpSt.vista={ fotos:rpOrdenar(vis.filter(function(x){ return x.conFoto; }), o.fotos||[]),
@@ -2356,15 +2393,13 @@
     document.getElementById('rp-vacia').textContent='Todavía no hay reseñas para mostrar.';
     var subidas=rpSt.panel.filter(function(x){ return x.visible; }).length;
     document.getElementById('rp-total').textContent=(porAprobar.length?porAprobar.length+' por aprobar · ':'')+vis.length+' en la web'+(subidas?' · '+subidas+' subidas acá':'')+(ocultas.length?' · '+ocultas.length+' ocultas':'');
-    document.getElementById('rp-guardar').hidden=!rpSt.local;
   }
   // Se arma con nodos y textContent: lo que escribe un cliente nunca se interpreta como HTML.
   function rpLista(idCont, arr, grupo){
     var cont=document.getElementById(idCont); cont.textContent='';
     arr.forEach(function(x, i){
       var it=document.createElement('div'); it.className='rp-item'+(x.visible||x.pendiente?'':' rp-oculta');
-      if(rpSt.ultimaMovida===x.rid){ it.classList.add('rp-movida'); }
-      var pos=document.createElement('span'); pos.className='rp-pos'; pos.textContent=grupo?(i+1):'–'; it.appendChild(pos);
+      var pos=document.createElement('span'); pos.className='rp-pos'; pos.textContent='–'; it.appendChild(pos);
       if(x.thumb){
         var im=document.createElement('img'); im.src=x.thumb; im.alt=''; im.loading='lazy'; it.appendChild(im);
         if(x.pendiente){ im.alt='Foto de '+x.autor; im.onclick=function(){ this.classList.toggle('grande'); }; }
@@ -2381,10 +2416,6 @@
         cu.appendChild(m);
       }
       var bt=document.createElement('div'); bt.className='rp-botones';
-      if(grupo){
-        bt.appendChild(rpBoton('↑', 'Subir', i===0, function(){ rpMover(grupo, i, -1); }, 'rp-flecha'));
-        bt.appendChild(rpBoton('↓', 'Bajar', i===arr.length-1, function(){ rpMover(grupo, i, 1); }, 'rp-flecha'));
-      }
       if(x.pendiente){
         var ok=rpBoton('Publicar', 'Publicar la reseña de '+x.autor, false, function(){ rpAccion(x.rid, 'visible', {visible:true}, 'Publicada. Aparece en la web en menos de un minuto.'); });
         ok.className='btn'; bt.appendChild(ok);
@@ -2399,27 +2430,6 @@
   function rpBoton(txt, etiqueta, deshabilitado, fn, clase){
     var b=document.createElement('button'); b.type='button'; b.className='btn ghost'+(clase?' '+clase:'');
     b.textContent=txt; if(etiqueta) b.setAttribute('aria-label', etiqueta); b.disabled=deshabilitado; b.onclick=fn; return b;
-  }
-  function rpMover(grupo, i, d){
-    var arr=rpSt.vista[grupo].map(function(x){ return x.rid; }), j=i+d;
-    if(j<0 || j>=arr.length) return;
-    var t=arr[i]; arr[i]=arr[j]; arr[j]=t;
-    rpSt.local={ fotos: grupo==='fotos'?arr:rpSt.vista.fotos.map(function(x){ return x.rid; }),
-                 textos: grupo==='textos'?arr:rpSt.vista.textos.map(function(x){ return x.rid; }) };
-    rpSt.ultimaMovida=t; rpOrdenMsg('');
-    rpPintar();
-    rpSt.ultimaMovida=null;
-  }
-  function rpOrdenMsg(txt, color){ var m=document.getElementById('rp-orden-msg'); m.style.color=color||'var(--muted)'; m.textContent=txt; }
-  function rpDescartar(){ rpSt.local=null; rpPintar(); rpOrdenMsg(''); }
-  function rpGuardarOrden(){
-    var btn=document.getElementById('rp-guardar-ok'); btn.disabled=true;
-    var cuerpo={ fotos:rpSt.vista.fotos.map(function(x){ return x.rid; }), textos:rpSt.vista.textos.map(function(x){ return x.rid; }) };
-    fetch(BASE+'/admin/resenas/orden?clave='+encodeURIComponent(clave), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(cuerpo) })
-      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error||'No se pudo guardar el orden.'); return j; }); })
-      .then(function(d){ rpSt.orden=d.orden; rpSt.local=null; rpPintar(); rpOrdenMsg('Orden guardado. La web lo muestra en menos de un minuto.', 'var(--green)'); })
-      .catch(function(e){ alert(e.message); })
-      .then(function(){ btn.disabled=false; });
   }
   function rpAccion(id, accion, body, listo){
     fetch(BASE+'/admin/resenas/'+encodeURIComponent(id)+'/'+accion+'?clave='+encodeURIComponent(clave), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) })
@@ -4600,6 +4610,7 @@
       .then(function(d){ if(!d || d.error) return; ruleta = d; pintarRuleta(); })
       .catch(function(){});
     cargarRescate();
+    cargarCorreosATodos();
     cargarAnunciosCorreos();
   }
   // 📩 Qué anuncio junta más correos: la fila de cada anuncio con gasto, del que más juntó al que menos.
@@ -5216,6 +5227,106 @@
       btn.disabled = false; btn.textContent = 'Enviar ahora';
     });
   }
+
+  // 📣 Correos a todos (30-dic-2026): «¿Qué te faltó?» y la reseña a compradores antiguos. Nada sale hasta «Enviar».
+  var aTodos = null;
+  var AT_RESP = [['precio','💸 El precio'],['sirve','🤷 No sé si me sirve'],['envio','📦 El envío'],['confianza','🤨 No confío todavía'],['despues','⏳ La compro más adelante'],['otra','💬 Otra cosa']];
+  var atN = function(n){ return Number(n||0).toLocaleString('es-CL'); };
+  var atPersonas = function(n){ return atN(n) + ' persona' + (Number(n) === 1 ? '' : 's'); };
+  function cargarCorreosATodos(ver){
+    if(!document.getElementById('a-todos')) return;
+    return fetch(BASE+'/admin/correos-todos?clave='+encodeURIComponent(clave)+(ver?'&ver=1':''), { cache:'no-store' })
+      .then(function(r){ return r.json(); }).then(function(d){ if(!d || d.error) throw new Error(d && d.error); aTodos = d; pintarCorreosATodos(); return d; })
+      .catch(function(){
+        ['falto','antiguos'].forEach(function(k){ var c=document.getElementById('at-'+k+'-cifra'); if(c) c.textContent='No se pudo calcular. Revisa la conexión.'; });
+      });
+  }
+  function pintarCorreosATodos(){
+    if(!aTodos) return;
+    var f = aTodos.queFalto || {}, a = aTodos.antiguos || {};
+    var cf = document.getElementById('at-falto-cifra'), bf = document.getElementById('at-falto-btn'), rf = document.getElementById('at-falto-res');
+    if(f.error){ cf.textContent = 'No se pudo calcular: ' + f.error; bf.disabled = true; }
+    else {
+      var h = '';
+      if(!f.inicio){
+        h = f.listos ? 'Le llegaría a <b>' + atN(f.listos) + '</b> persona' + (f.listos === 1 ? '' : 's') + ' (' + atN(f.gmail) + ' de Gmail).' : 'Ahora no hay a quién mandárselo.';
+        if(f.esperan) h += '<br><small>' + atPersonas(f.esperan) + ' más esperan: dejaron su correo hace menos de 4 días o tienen un premio vigente.</small>';
+      } else {
+        h = (f.terminado ? '✅ Terminó: salieron <b>' : 'Van <b>') + atN(f.enviados) + '</b>' + (f.terminado ? '' : ' de ' + atN(f.enviados + f.listos + f.esperan)) + ' correos' + (f.pausa ? ' · ⏸ en pausa' : '') + '.';
+        if(!f.terminado) h += '<br><small>Hoy ' + atN(f.hoy) + ' de ' + atN(f.topeHoy) + '. Sale de 9:00 a 22:00, de a poco.' + (f.ultimaVuelta && f.ultimaVuelta.frenados ? ' ' + atN(f.ultimaVuelta.frenados) + ' de Gmail esperan su turno.' : '') + '</small>';
+      }
+      cf.innerHTML = h;
+      bf.disabled = !f.inicio && !f.listos;
+      bf.textContent = !f.inicio ? 'Enviar' : f.terminado ? 'Terminado' : f.pausa ? 'Seguir enviando' : 'Pausar';
+      if(f.terminado) bf.disabled = true;
+      var r = '';
+      if(f.respondieron || f.inicio){
+        var max = 1; AT_RESP.forEach(function(x){ max = Math.max(max, (f.porRespuesta||{})[x[0]]||0); });
+        r += '<div class="promo-cifra">Respondieron <b>' + atN(f.respondieron) + '</b>' + (f.enviados ? ' de ' + atN(f.enviados) : '') + ' · compraron con su 10%: <b>' + atN(f.compraron) + '</b></div>';
+        r += '<div class="at-resp">' + AT_RESP.map(function(x){ var n = (f.porRespuesta||{})[x[0]]||0;
+          return '<div class="at-fila"><span>' + x[1] + '</span><b>' + atN(n) + '</b><div class="ru-ap-barra"><i style="width:' + Math.round(n / max * 100) + '%"></i></div></div>'; }).join('') + '</div>';
+        if(f.textos && f.textos.length) r += '<details class="at-textos"><summary>Lo que escribieron (' + atN(f.escribieron) + ')</summary><ul>' + f.textos.map(function(t){
+          var dijo = AT_RESP.filter(function(x){ return x[0] === t.r; })[0];
+          return '<li>' + esc(t.texto) + '<small>' + (dijo ? dijo[1] + ' · ' : '') + esc(String(t.fecha||'').slice(0,10)) + '</small></li>'; }).join('') + '</ul></details>';
+      }
+      if(f.ultimaVuelta && f.ultimaVuelta.motivo && f.ultimaVuelta.motivo !== 'terminado') r += '<div class="ru-gen-err">' + esc(f.ultimaVuelta.motivo) + '</div>';
+      rf.innerHTML = r;
+    }
+    var ca = document.getElementById('at-antiguos-cifra'), ba = document.getElementById('at-antiguos-btn'), ra = document.getElementById('at-antiguos-res');
+    if(a.error){ ca.textContent = 'No se pudo calcular: ' + a.error; ba.disabled = true; }
+    else {
+      var g = '';
+      if(!a.inicio){
+        g = a.listos ? 'Le llegaría a <b>' + atN(a.listos) + '</b> comprador' + (a.listos === 1 ? '' : 'es') + '.' : 'Ahora no hay a quién mandárselo.';
+        if(a.esperan) g += '<br><small>' + atPersonas(a.esperan) + ' más compraron hace menos de 12 días: les llega cuando se cumplan.</small>';
+      } else {
+        g = (a.terminado ? '✅ Terminó: salieron <b>' : 'Van <b>') + atN(a.enviados) + '</b>' + (a.terminado ? '' : ' de ' + atN(a.enviados + a.listos + a.esperan)) + ' correos' + (a.pausa ? ' · ⏸ en pausa' : '') + '.';
+        if(!a.terminado) g += '<br><small>Hoy ' + atN(a.hoy) + ' de ' + atN(a.topeHoy) + '.</small>';
+      }
+      ca.innerHTML = g;
+      ba.disabled = (!a.inicio && !a.listos) || !!a.terminado;
+      ba.textContent = !a.inicio ? 'Enviar' : a.terminado ? 'Terminado' : a.pausa ? 'Seguir enviando' : 'Pausar';
+      ra.innerHTML = a.inicio || a.respondieron ? '<div class="promo-cifra">Dejaron su reseña: <b>' + atN(a.respondieron) + '</b>' + (a.conFoto ? ' (' + atN(a.conFoto) + ' con foto)' : '') + (a.estrellas ? ' · promedio ' + String(a.estrellas).replace('.', ',') + ' ★' : '') + '</div>' : '';
+    }
+  }
+  function enviarCorreoATodos(que, btn){
+    var d = aTodos && (que === 'falto' ? aTodos.queFalto : aTodos.antiguos); if(!d) return;
+    var ruta = '/admin/correos-todos/enviar', cuerpo = { que: que };
+    if(d.inicio){ ruta = '/admin/correos-todos/pausa'; cuerpo.pausa = !d.pausa; }
+    else {
+      var n = d.listos || 0, texto = que === 'falto'
+        ? '¿Enviar «¿Qué te faltó?» a ' + atPersonas(n) + '? Sale de a poco, de 9:00 a 22:00: hasta 500 al día al principio y después 1.000. Se puede pausar, pero lo que salió no se puede deshacer.'
+        : '¿Enviar la reseña a ' + atN(n) + ' comprador' + (n === 1 ? '' : 'es') + ' antiguos? Sale de a poco, hasta 150 al día. Se puede pausar, pero lo que salió no se puede deshacer.';
+      if(!n || !confirm(texto)) return;
+    }
+    btn.disabled = true;
+    fetch(BASE+ruta+'?clave='+encodeURIComponent(clave), { method:'POST', cache:'no-store', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(cuerpo) })
+      .then(function(r){ return r.json(); }).then(function(x){ if(x && !x.error){ aTodos = x; } pintarCorreosATodos(); setTimeout(cargarCorreosATodos, 4000); })
+      .catch(function(){ btn.disabled = false; alert('No hubo conexión con el servidor. Intenta de nuevo.'); });
+  }
+  function probarCorreoATodos(que, btn){
+    var antes = btn.textContent; btn.disabled = true; btn.textContent = 'Mandando…';
+    fetch(BASE+'/admin/correos-todos/prueba?clave='+encodeURIComponent(clave), { method:'POST', cache:'no-store', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ que: que }) })
+      .then(function(r){ return r.json(); }).then(function(x){
+        btn.textContent = x && x.ok ? '✓ Te llegó a tu correo' : 'No salió';
+        if(!(x && x.ok)) alert((x && x.error) || 'No se pudo mandar la prueba.');
+        setTimeout(function(){ btn.textContent = antes; btn.disabled = false; }, 4000);
+      }).catch(function(){ btn.textContent = antes; btn.disabled = false; alert('No hubo conexión con el servidor.'); });
+  }
+  function verCorreoATodos(que, btn){
+    var pintar = function(d){
+      var v = d && d.vistas && (que === 'falto' ? d.vistas.queFalto : d.vistas.antiguos); if(!v) return;
+      document.getElementById('at-ver-asunto').textContent = v.asunto;
+      document.getElementById('at-ver-previa').textContent = v.previa;
+      document.getElementById('at-ver-marco').srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"></head><body style="margin:0;background:#f4f4f4">' + v.html + '</body></html>';
+      var c = document.getElementById('at-ver'); c.hidden = false;
+      try { c.scrollIntoView({ behavior:'smooth', block:'start' }); } catch(e){}
+    };
+    if(aTodos && aTodos.vistas) return pintar(aTodos);
+    btn.disabled = true;
+    cargarCorreosATodos(true).then(function(d){ btn.disabled = false; pintar(d); });
+  }
+  function cerrarCorreoATodos(){ var c = document.getElementById('at-ver'); c.hidden = true; document.getElementById('at-ver-marco').srcdoc = ''; }
 
   // 🎨 Ideas de anuncios con imágenes de Higgsfield (services/ideas-anuncios.js).
   var ideasAnuncios = [];
@@ -8287,7 +8398,7 @@
   // pone al día aunque no esté a la vista (solo si lo último tiene más de un minuto).
   document.addEventListener('visibilitychange', function(){ if (!document.hidden && panelListo && enFlujo(PEST.actual)) utilidadAlDia(); });
   // Una reseña puede llegar con el panel abierto atrás: al volver se leen de nuevo (si no está ordenándolas).
-  document.addEventListener('visibilitychange', function(){ if (!document.hidden && panelListo && !rpSt.local && Date.now() - (rpSt.leida || 0) > 120000) cargarResenasPanel(); });
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden && panelListo && Date.now() - (rpSt.leida || 0) > 120000) cargarResenasPanel(); });
   try { matchMedia(MQ_MOVIL).addEventListener('change', function(){ pestanaIA(IA.abierto); }); } catch (e) {}
   asignarPestanas();
   ordenarFlujo();

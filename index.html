@@ -4831,8 +4831,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   var qs = new URLSearchParams(location.search), codigoUrl = qs.get('premio'), colorUrl = qs.get('color');
   // De qué correo vino el clic (&c=, 3-dic-2026): premio, premio2 (los dos
   // códigos), rec1 (recordatorio), rec2 (último aviso), promo (correo 11:11) o
-  // resc1 / resc2 (los dos correos del rescate).
-  var correoUrl = /^(premio|premio2|rec1|rec2|promo|resc1|resc2)$/.test(qs.get('c') || '') ? qs.get('c') : '';
+  // resc1 / resc2 (los dos correos del rescate) o falto (la página de gracias de «¿Qué te faltó?», 30-dic-2026).
+  var correoUrl = /^(premio|premio2|rec1|rec2|promo|resc1|resc2|falto)$/.test(qs.get('c') || '') ? qs.get('c') : '';
   // Los correos aprenden (25-dic-2026): &g= es el gancho con que salió el correo (asunto y vista
   // previa, ver services/correos-ganchos.js). El clic suma a esa versión (<prueba>-<g>-giro) y la
   // marca <prueba>-<g>-cli va con la compra de esta visita y de las próximas 72 h, para que la
@@ -8386,8 +8386,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     <div class="rv-hint">Desliza para verlas todas · <b id="rv-count">1 / 13</b></div>
     <div class="reviews-carr">
     <div class="reviews-grid" id="reviewsCarr">
-      <!-- Este es el orden por defecto. El que se elige en el panel (admin → Reseñas)
-           lo reemplaza al cargar la página; cada tarjeta se identifica por data-rid. -->
+      <!-- Cada visita las ve en otro orden, al azar (barajarResenas, más abajo; pedido del dueño,
+           30-dic-2026): las con foto o video primero y las de solo texto con «Ver más reseñas».
+           Cada tarjeta se identifica por data-rid. -->
       <div class="review-card" data-rid="f-marcelo.rojas_">
         <video class="review-photo review-video" src="img/resena-marcelo.mp4" data-poster="img/resena-marcelo-poster.webp"
                muted loop playsinline preload="none" disablepictureinpicture
@@ -10560,6 +10561,20 @@ function scrollResenas(dir){
   if(!card) return;
   c.scrollBy({ left: dir * (card.offsetWidth + 12), behavior: 'smooth' });
 }
+// Orden al azar en cada visita (pedido del dueño, 30-dic-2026: «que las reseñas queden aleatorias cada vez que
+// alguien entre»). Las con foto o video y las de solo texto se barajan aparte: las de texto siguen saliendo recién
+// con «Ver más reseñas». Corre al armarse la página, antes de que nadie llegue a verlas (están más abajo), así que no
+// mueve nada en pantalla ni corta el video. Las que llegan después del panel entran en un lugar al azar de su grupo
+// (sumarResenasPanel): el orden sigue siendo al azar sin mover las que ya están.
+function barajar(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function barajarResenas(){
+  var carr=document.getElementById('reviewsCarr'); if(!carr) return;
+  var cards=[].slice.call(carr.querySelectorAll(':scope > .review-card')), flecha=carr.querySelector(':scope > .rv-arrow');
+  var fotos=barajar(cards.filter(function(c){ return !c.classList.contains('rv-sin-foto'); }));
+  var textos=barajar(cards.filter(function(c){ return c.classList.contains('rv-sin-foto'); }));
+  fotos.concat(textos).forEach(function(c){ carr.insertBefore(c, flecha); });
+}
+try{ barajarResenas(); }catch(e){}
 (function(){
   var c=document.getElementById('reviewsCarr'), lbl=document.getElementById('rv-count');
   if(!c||!lbl) return;
@@ -10597,8 +10612,8 @@ function verMasResenas(btn){
 }
 // Reseñas subidas desde el panel (admin → Reseñas, services/resenas.js). Se piden
 // con la página ya cargada, para no competir con lo de arriba, y se suman al
-// carrusel: las con foto al principio (las más nuevas primero) y las de solo
-// texto junto a las otras de texto, que se ven con "Ver más reseñas".
+// carrusel en un lugar al azar: las con foto entre las con foto y las de solo
+// texto entre las otras de texto, que se ven con "Ver más reseñas".
 // Todo lo que escribió el cliente entra con textContent: nunca como HTML.
 function tarjetaResenaPanel(r){
   var base=(window.DEUS_API_BASE||'').replace(/\/$/,'');
@@ -10633,8 +10648,13 @@ function tarjetaResenaPanel(r){
 }
 function sumarResenasPanel(lista){
   var carr=document.getElementById('reviewsCarr'); if(!carr || !lista.length) return;
-  var primeraFoto=carr.querySelector('.review-card'), primeraTexto=carr.querySelector('.rv-sin-foto')||carr.querySelector('.rv-arrow');
-  lista.forEach(function(r){ carr.insertBefore(tarjetaResenaPanel(r), r.foto ? primeraFoto : primeraTexto); });
+  lista.forEach(function(r){
+    // Un lugar al azar de su grupo, contando el final (antes de la primera de texto o de las flechas).
+    var grupo=[].slice.call(carr.querySelectorAll(r.foto ? ':scope > .review-card:not(.rv-sin-foto)' : ':scope > .review-card.rv-sin-foto'));
+    var fin=r.foto ? (carr.querySelector(':scope > .rv-sin-foto')||carr.querySelector(':scope > .rv-arrow')) : carr.querySelector(':scope > .rv-arrow');
+    var i=Math.floor(Math.random()*(grupo.length+1));
+    carr.insertBefore(tarjetaResenaPanel(r), grupo[i]||fin);
+  });
   // Con reseñas que llegaron por correo, ya no son solo «Comentarios de Instagram».
   var sub=document.getElementById('rv-origen'); if(sub && lista.some(function(r){ return r.verificada; })) sub.textContent='Comentarios de la comunidad';
   rehacerModalResenas();
@@ -10661,44 +10681,19 @@ function rehacerModalResenas(){
   var mb=document.getElementById('reviews-modal-body'), modal=document.getElementById('reviews-modal');
   if(mb && !(modal && modal.classList.contains('show'))) mb.innerHTML='';
 }
-// Orden elegido en el panel: { fotos:[ids], textos:[ids] } con los data-rid de las
-// tarjetas. Con foto y solo texto se ordenan aparte (las de texto se ven recién con
-// "Ver más reseñas"). Las subidas que todavía no están en el orden van primero (la
-// más nueva arriba) y las fijas que no figuran quedan al final, como estaban.
-// Es la misma regla que muestra el panel (rpOrdenar en admin.html).
-function aplicarOrdenResenas(orden){
-  var carr=document.getElementById('reviewsCarr'); if(!carr || !orden) return;
-  function grupo(sel, ids){
-    ids=Array.isArray(ids)?ids:[];
-    var cards=[].slice.call(carr.querySelectorAll(':scope > .review-card'+sel)), porId={}, usados={}, res=[];
-    cards.forEach(function(c){ porId[c.getAttribute('data-rid')]=c; });
-    cards.forEach(function(c){ var id=c.getAttribute('data-rid'); if(c.hasAttribute('data-panel') && ids.indexOf(id)<0){ res.push(c); usados[id]=1; } });
-    ids.forEach(function(id){ if(porId[id] && !usados[id]){ res.push(porId[id]); usados[id]=1; } });
-    cards.forEach(function(c){ if(!usados[c.getAttribute('data-rid')]) res.push(c); });
-    return res;
-  }
-  var nuevo=grupo(':not(.rv-sin-foto)', orden.fotos).concat(grupo('.rv-sin-foto', orden.textos));
-  var actual=[].slice.call(carr.querySelectorAll(':scope > .review-card'));
-  if(nuevo.every(function(c,i){ return c===actual[i]; })) return; // ya está así: no se toca (no corta el video)
-  var flecha=carr.querySelector('.rv-arrow');
-  nuevo.forEach(function(c){ carr.insertBefore(c, flecha); });
-  rehacerModalResenas();
-  armarRolloResenas();
-  if(window.pintarContadorResenas) window.pintarContadorResenas();
-}
-// Se pide apenas se arma la página: es un JSON chico y las fotos van con carga diferida.
+// Se pide apenas se arma la página: es un JSON chico y las fotos van con carga diferida. El orden que trae
+// (el que se guardaba en el panel) ya no se usa: desde el 30-dic-2026 salen al azar (barajarResenas).
 (function(){
   var base=(window.DEUS_API_BASE||'').replace(/\/$/,'');
   fetch(base+'/resenas/lista').then(function(r){ return r.ok ? r.json() : null; })
     .then(function(d){
       if(!d) return;
       if(Array.isArray(d.resenas) && d.resenas.length) sumarResenasPanel(d.resenas);
-      if(d.orden) aplicarOrdenResenas(d.orden);
     })
     .catch(function(){});
 })();
 // ── Rollo de fotos de las reseñas (encima de la tarjeta "Materiales y sensor") ──
-// Toma las fotos del carrusel en el orden en que se ven, incluidas las subidas
+// Toma las fotos del carrusel en el orden en que se ven (al azar en cada visita), incluidas las subidas
 // desde el panel, y las pasa en chico, corriendo despacio. Las fijas usan
 // su copia liviana de img/rollo/ (mismo nombre de archivo); las del panel, su
 // foto. El rollo no lleva textos, así que de una reseña con foto editada se usa

@@ -9,7 +9,7 @@ const flowRoutes = require('./routes/flow');
 const equipoRoutes = require('./routes/equipo');
 const chatRoutes = require('./routes/chat');
 const atletas = require('./services/atletas');
-const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, premioEnPausa, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, alFrenoGmail, esperaGmailPara, enviarPedirResena } = require('./services/email');
+const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, premioEnPausa, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, alFrenoGmail, esperaGmailPara, enviarPedirResena, enviarQueFalto, htmlQueFalto, htmlPedirResena, ASUNTO_QUE_FALTO, PREVIA_QUE_FALTO, asuntoPedirResena } = require('./services/email');
 const colores_ = require('./services/colores');
 const correo_ = require('./services/correo');
 const datosEnvio = require('./services/datos-envio');
@@ -604,6 +604,26 @@ app.post('/ruleta/tirar', (req, res) => {
 
 // «Usarlo ahora» (el dueño, 27-dic-2026): ganó y va directo a comprar sin dejar su correo antes. Cambia su boleto por un
 // código que sirve una vez (usarBoleto en services/ruleta.js).
+// «¿Qué te faltó?» (30-dic-2026): la respuesta que manda opinion.html. Devuelve su 10% (se crea una sola vez) y nunca
+// un dato de la persona. Sin el número del correo no hay nada que responder.
+const opinionIp = limitador(30, DIEZ_MIN);
+app.post('/ruleta/opinion', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const ip = ipCliente(req);
+  if (opinionIp.lleno(ip)) return res.status(429).json({ error: MUCHOS });
+  opinionIp.anotar(ip);
+  const b = req.body || {}, txt = (x, n) => (typeof x === 'string' ? x.slice(0, n) : null);
+  try {
+    const r = await queFalto.responder({ i: txt(b.i, 40), r: txt(b.r, 20), texto: txt(b.texto, 2000) });
+    if (!r) return res.status(404).json({ error: 'Este link no está completo. Ábrelo de nuevo desde tu correo.' });
+    const { precioBanda } = require('./services/precio'), precio = precioBanda();
+    res.json({ ...r, precio, conDescuento: precio - Math.ceil(precio * 10 / 100) });
+  } catch (e) {
+    if (e instanceof queFalto_.ErrorFalto) return res.status(400).json({ error: e.message });
+    console.error('[ruleta/opinion]', e.message);
+    res.status(500).json({ error: 'No pudimos guardar tu respuesta. Intenta de nuevo.' });
+  }
+});
 app.post('/ruleta/usar', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const ip = ipCliente(req);
@@ -931,6 +951,76 @@ app.post('/admin/promo-1111/enviar', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try { res.json(await promo_.campana().iniciar(await fuentesPromo(), { maximo: req.body && req.body.maximo })); }
   catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Correos a todos (pedido del dueño, 30-dic-2026; tarjeta «📣 Correos a todos» en Ruleta del panel) ──
+// «¿Qué te faltó?» a quien dejó su correo y no compró (services/que-falto.js) y la reseña a los compradores
+// antiguos (services/pedir-resena.js). Nada sale hasta que el dueño aprieta «Enviar» en el panel.
+const queFalto_ = require('./services/que-falto');
+const correosDelDueno = () => [process.env.MAIL_TO, process.env.GMAIL_USER, process.env.MAIL_REPLY_TO].filter(Boolean);
+const queFalto = queFalto_.servicio({
+  load: persist.load, save: persist.save,
+  ruleta: ruleta_.servicio(),
+  enviar: enviarQueFalto,
+  fuentes: fuentesPromo,
+  propios: correosDelDueno,
+  frenadoPara: correo => esperaGmailPara(correo),
+  enHorario: t => ruleta_.enHorarioCorreos(t)
+});
+// Lo que verá la persona: el asunto, la línea de vista previa y el correo tal cual (con un número de muestra).
+function vistasCorreosATodos() {
+  return {
+    queFalto: { asunto: ASUNTO_QUE_FALTO, previa: PREVIA_QUE_FALTO, html: htmlQueFalto({ email: '', id: 'muestra' }) },
+    antiguos: { asunto: asuntoPedirResena(''), previa: 'Gracias por tu compra. Cuéntanos en un minuto y mándanos tu foto 📷',
+      html: htmlPedirResena({ email: '', nombre: '', color: null, link: 'https://deusbrand.cl/resena.html#p=muestra', antiguo: true }) }
+  };
+}
+async function correosATodos({ textos = 0, conCorreos = false } = {}) {
+  const [qf, an] = await Promise.all([
+    fuentesPromo().then(f => queFalto.vistaPrevia(f, { textos })).catch(e => ({ error: e.message })),
+    pedirResena.vistaAntiguos().catch(e => ({ error: e.message }))
+  ]);
+  return { queFalto: qf, antiguos: an, ...(conCorreos ? { vistas: vistasCorreosATodos() } : {}) };
+}
+app.get('/admin/correos-todos', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await correosATodos({ textos: 40, conCorreos: req.query.ver === '1' })); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+const queCampana = req => (req.body && req.body.que) === 'antiguos' ? 'antiguos' : (req.body && req.body.que) === 'falto' ? 'falto' : null;
+// Al correo del dueño, para que lo vea en su celular antes de mandarlo a todos.
+app.post('/admin/correos-todos/prueba', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  const que = queCampana(req), para = process.env.MAIL_TO || process.env.GMAIL_USER;
+  if (!que) return res.status(400).json({ error: 'Falta cuál correo.' });
+  if (!para) return res.status(400).json({ error: 'No hay correo del dueño configurado (MAIL_TO).' });
+  try {
+    const r = que === 'falto' ? await queFalto.prueba(para) : await pedirResena.probarAntiguo(para);
+    res.json(r && r.ok ? { ok: true } : { ok: false, error: 'Resend no lo mandó (' + ((r && r.status) || 'sin respuesta') + ').' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/admin/correos-todos/enviar', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  const que = queCampana(req);
+  if (!que) return res.status(400).json({ error: 'Falta cuál correo.' });
+  try {
+    if (que === 'falto') await queFalto.iniciar(); else await pedirResena.iniciarAntiguos();
+    console.log('[correos-todos] El dueño apretó Enviar:', que);
+    res.json(await correosATodos({ textos: 40 }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/admin/correos-todos/pausa', async (req, res) => {
+  if (!clavePanelOk(req, res)) return;
+  res.set('Cache-Control', 'no-store');
+  const que = queCampana(req), si = !!(req.body && req.body.pausa);
+  if (!que) return res.status(400).json({ error: 'Falta cuál correo.' });
+  try {
+    if (que === 'falto') await queFalto.pausar(si); else await pedirResena.pausarAntiguos(si);
+    res.json(await correosATodos({ textos: 40 }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/notificaciones', async (req, res) => {
@@ -2036,7 +2126,8 @@ const pedirResena = pedirResena_.crear({
   enHorario: t => ruleta_.enHorarioCorreos(t),
   guardarResena: d => resenas.crear(d, { porAprobar: true }),
   borrarResena: id => resenas.borrar(id),
-  siguePorAprobar: id => resenas.siguePorAprobar(id)
+  siguePorAprobar: id => resenas.siguePorAprobar(id),
+  compras: () => metrics.comprasConCorreo() // compradores antiguos, de todas las pasarelas (30-dic-2026)
 });
 app.use(require('./routes/resena')({
   pedir: pedirResena,
@@ -2124,6 +2215,7 @@ const asistente = asistente_.crearAsistente({
   // Las pruebas de la ruleta que se ajustan solas (tarjeta «🎯 La ruleta aprende», 23-dic-2026).
   pruebasRuleta: () => pruebasRuleta.resumen(),
   embudoCorreos: () => embudoCorreos(),
+  correosATodos: () => correosATodos({ textos: 30 }),
   correosAprenden: () => pruebasRuleta.resumen('correos'),
   tiendaAprende: () => tiendaAprende(),
   // Todo junto: fichas por persona y la bitácora con números (28-dic-2026).
@@ -2632,6 +2724,12 @@ app.get('/admin/metricas/correos-aprenden', async (req, res) => {
 
 // La tienda aprende (26-dic-2026): las pruebas de la página y del checkout, que deciden con ventas
 // (solo cuentas; services/ruleta-pruebas.js, familia «tienda»).
+// Correos a todos (30-dic-2026): solo cuentas, sin correos ni lo que escribieron.
+app.get('/admin/metricas/correos-todos', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await correosATodos()); }
+  catch (e) { res.status(500).json({ error: 'No se pudo leer: ' + e.message }); }
+});
 app.get('/admin/metricas/embudo-correos', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try { res.json(await embudoCorreos()); }
@@ -2977,5 +3075,6 @@ async function arrancar() {
   if (IS_PROD) etiquetasStarken_.iniciar(etiquetasStarken); // lee las etiquetas que quedaron esperando
   if (IS_PROD) avisoSeguimiento_.iniciar(avisoSeguimiento); // correo con el N° de seguimiento, solo
   if (IS_PROD) pedirResena_.iniciar(pedirResena); // el correo que pide la reseña, cuando ya llegó la banda
+  if (IS_PROD) queFalto_.iniciarVueltas(queFalto); // «¿Qué te faltó?»: sale solo si el dueño ya apretó «Enviar»
 }
 arrancar();

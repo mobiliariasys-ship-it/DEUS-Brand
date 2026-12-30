@@ -440,10 +440,15 @@ test('la prueba al dueño: solo si en 24 h no salió ningún correo de venta, y 
 test('cada correo va con su clase: marketing marcado, ventas sin marcar (van primero)', () => {
   const src = fs.readFileSync(path.join(RAIZ, 'services', 'email.js'), 'utf8');
   const conBaja = src.match(/(?:enviarCorreo|resendDetallado)\([^;]*?require\('\.\/baja'\)\.cabeceras\(email\)[^;]*;/g) || [];
-  assert.strictEqual(conBaja.length, 6, 'premio, dos premios, recordatorio, 11:11, rescate y el que pide la reseña');
+  assert.strictEqual(conBaja.length, 7, 'premio, dos premios, recordatorio, 11:11, rescate, el que pide la reseña y «¿Qué te faltó?»');
   for (const c of conBaja) assert.match(c, /'(marketing|masivo)'\);$/);
-  // masivo: lo que no pidió la persona (recordatorio, 11:11, rescate, pedir la reseña) — espera con el freno por Gmail
-  assert.strictEqual(conBaja.filter(c => /'masivo'\);$/.test(c)).length, 4);
+  // masivo: lo que no pidió la persona (recordatorio, 11:11, rescate, pedir la reseña, «¿Qué te faltó?») — espera con el
+  // freno por Gmail. La prueba al dueño de los dos últimos sale como el premio (marketing): es un solo correo, a él.
+  assert.strictEqual(conBaja.filter(c => /'masivo'\);$/.test(c)).length, 5);
+  for (const f of ['enviarPedirResena', 'enviarQueFalto']) {
+    const i = src.indexOf('async function ' + f + '(');
+    assert.match(src.slice(i, src.indexOf('\n}\n', i)), /datos\.prueba \? 'marketing' : 'masivo'\);/, f);
+  }
   for (const f of ['enviarPremioRuleta', 'enviarDosPremiosRuleta']) {
     const i = src.indexOf('async function ' + f + '(');
     assert.match(src.slice(i, src.indexOf('\nasync function ', i + 10)), /'marketing'\);/, f + ': el premio lo pidió la persona, sale igual');
