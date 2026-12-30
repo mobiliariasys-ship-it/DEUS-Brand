@@ -174,3 +174,34 @@ test('rápido con cientos: 800 compras, 488 pedidos y 803 envíos', async () => 
   assert.ok(ms < 3000, 'tardó ' + Math.round(ms) + ' ms');
   assert.ok(mb < 150, 'usó ' + Math.round(mb) + ' MB');
 });
+
+// El dueño pidió mandarla (30-dic-2026: «enviale a la mayoría de compradores el correo»): parte sola al publicarse.
+test('por pedido del dueño parte sola una vez: si ya partió o la pausó, no la toca, y sin ventas cargadas no la da por terminada', async () => {
+  const { s, salieron, m, lista } = await armar({ compras: [compra(1), compra(2)] });
+  const v = await s.iniciarAntiguos(true);
+  assert.ok(v.inicio, 'partió');
+  await s.revisar();
+  assert.strictEqual(antiguos(salieron).length, 2);
+  await s.pausarAntiguos(true);
+  const inicio = m.datos['pedir-resena.json'].antiguos.inicio;
+  const otra = await s.iniciarAntiguos(true); // el servidor se reinicia
+  assert.strictEqual(otra.pausa, true, 'la pausa del dueño se respeta');
+  assert.strictEqual(m.datos['pedir-resena.json'].antiguos.inicio, inicio, 'la lista sigue siendo la del primer día');
+  // Si al partir las ventas todavía no están cargadas, espera: no la cierra sin haberle escrito a nadie.
+  const b = await armar({ compras: [] });
+  await b.s.iniciarAntiguos(true);
+  await b.s.revisar();
+  assert.strictEqual(b.m.datos['pedir-resena.json'].antiguos.terminado, undefined);
+  b.lista.compras = [compra(3)];
+  await b.s.revisar();
+  assert.strictEqual(antiguos(b.salieron).length, 1, 'cuando llegan las ventas, sale');
+  lista.compras = [];
+});
+
+test('el servidor la inicia solo al publicarse y solo hasta el 31-dic-2026; «¿Qué te faltó?» sigue esperando su «Enviar»', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8');
+  const i = src.indexOf("if (IS_PROD && Date.now() < Date.parse('2027-01-01T03:00:00Z')) {");
+  assert.ok(i > 0, 'con fecha de término');
+  assert.ok(src.slice(i, i + 200).includes('pedirResena.iniciarAntiguos(true)'), 'solo si no había partido');
+  assert.ok(!/queFalto\.iniciar\(\)/.test(src.replace(/if \(que === 'falto'\) await queFalto\.iniciar\(\);/, '')), '«¿Qué te faltó?» solo con su botón');
+});

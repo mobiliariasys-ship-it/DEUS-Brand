@@ -384,8 +384,10 @@ se usa.
 Pedido del dueño del 30-dic-2026 («sacarle más provecho a los correos enviando a todos los correos que tenemos almacenados sin
 contar a los que nos hayan comprado»; aprobó la propuesta con «arma los dos»). Tarjeta «📣 Correos a todos» en Ruleta del
 panel, bajo el rescate: con cada uno, «Ver el correo», «Mandarme una prueba» (llega solo al dueño) y «Enviar». **Nada sale
-hasta que el dueño aprieta «Enviar»**: no lo aprietes tú ni lo actives por otro lado. Se puede pausar; lo que salió no se
-deshace. Cómo van, solo cuentas: `curl -sS https://deusbrand.cl/admin/metricas/correos-todos`; la IA DEUS los lee con
+hasta que el dueño aprieta «Enviar»**: no lo aprietes tú ni lo actives por otro lado. La única excepción la pidió él: la
+reseña a compradores antiguos partió el 30-dic-2026 («enviale a la mayoría de compradores el correo»), iniciada por el
+servidor al publicarse (`iniciarAntiguos(true)`: solo hasta el 31-dic-2026 y solo si no había partido; una pausa suya se
+respeta). «¿Qué te faltó?» sigue esperando su «Enviar». Se puede pausar; lo que salió no se deshace. Cómo van, solo cuentas: `curl -sS https://deusbrand.cl/admin/metricas/correos-todos`; la IA DEUS los lee con
 `correos_a_todos` (ahí sí van las líneas que escribieron, sin correos). Cuando esa ruta muestre su `inicio`, agrega en
 `cambios.json` una entrada «correos» con esa fecha (la IA cruza el día con los números; antes de «Enviar» no cambió nada).
 - **«¿Qué te faltó?»** (`services/que-falto.js`, asunto «🤔 ¿Qué te faltó? Te regalamos 10% OFF»): una pregunta con seis

@@ -299,7 +299,10 @@ function crear({ load, save, ahora = () => Date.now(), pedidos, ventas, filas, e
     let cupo = Math.min(ANTIGUOS_POR_VUELTA, ANTIGUOS_POR_DIA - (a.dias[hoy] || 0));
     if (cupo <= 0) return 0;
     const r = await deAntiguos(s, t);
-    if (!r.listos.length && !r.esperan) { a.terminado = new Date(t).toISOString(); await save(CLAVE, s); return 0; }
+    if (!r.listos.length && !r.esperan) {
+      if (!(compras() || []).length) return 0; // sin las ventas cargadas no se da por terminada
+      a.terminado = new Date(t).toISOString(); await save(CLAVE, s); return 0;
+    }
     let n = 0;
     for (const g of r.listos) {
       if (cupo <= 0) break;
@@ -327,8 +330,10 @@ function crear({ load, save, ahora = () => Date.now(), pedidos, ventas, filas, e
       respondieron: con.length, conFoto: con.filter(x => x.conFoto).length,
       estrellas: con.length ? Math.round(con.reduce((m, x) => m + (Number(x.estrellas) || 0), 0) / con.length * 10) / 10 : null };
   }
-  async function iniciarAntiguos() {
+  // soloSiNoPartio: lo inicia el servidor por pedido del dueño (30-dic-2026); si ya partió o lo pausó, no lo toca.
+  async function iniciarAntiguos(soloSiNoPartio = false) {
     const s = await cargar();
+    if (soloSiNoPartio && s.antiguos && s.antiguos.inicio) return vistaAntiguos();
     s.antiguos = s.antiguos && s.antiguos.inicio ? s.antiguos : { inicio: new Date(ahora()).toISOString(), dias: {}, enviados: 0 };
     s.antiguos.pausa = false;
     await save(CLAVE, s);

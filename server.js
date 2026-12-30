@@ -3076,6 +3076,14 @@ async function arrancar() {
   if (IS_PROD) etiquetasStarken_.iniciar(etiquetasStarken); // lee las etiquetas que quedaron esperando
   if (IS_PROD) avisoSeguimiento_.iniciar(avisoSeguimiento); // correo con el N° de seguimiento, solo
   if (IS_PROD) pedirResena_.iniciar(pedirResena); // el correo que pide la reseña, cuando ya llegó la banda
+  // La reseña a los compradores antiguos, por pedido del dueño (30-dic-2026: «enviale a la mayoría de compradores el
+  // correo»): parte sola al publicarse, una sola vez. Si ya partió o la pausó en el panel, no se toca; desde el
+  // 1-ene-2027 esta línea ya no hace nada. «¿Qué te faltó?» sigue esperando su «Enviar».
+  if (IS_PROD && Date.now() < Date.parse('2027-01-01T03:00:00Z')) {
+    pedirResena.iniciarAntiguos(true)
+      .then(v => console.log('[correos-todos] Reseña a compradores antiguos, por pedido del dueño: desde', v.inicio, '·', v.quienes, 'compradores'))
+      .catch(e => console.error('[pedir-resena] antiguos:', e.message));
+  }
   if (IS_PROD) queFalto_.iniciarVueltas(queFalto); // «¿Qué te faltó?»: sale solo si el dueño ya apretó «Enviar»
 }
 arrancar();
