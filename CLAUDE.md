@@ -165,11 +165,14 @@ giró y no dejó su correo queda en estado `gano` en su navegador, no gira de nu
 barra de abajo y la pestaña le recuerdan qué premio le espera. La tercera, **reloj**, es dónde va el contador del
 sorteo (el dueño, 27-dic-2026: «quizás el contador podría quedar abajo de la ruleta, hazlo como otra opción»; a = sobre
 la ruleta, como estaba; b = abajo de todo, antes de «No, gracias»; c = en la etiqueta de arriba, en una línea, y la ruleta
-más grande; se mira con `/?ruleta=reloj:b`). La cuarta, **usar** (el mismo día), es para quien ganó sin dejar su correo (c y
+más grande; se mira con `/?ruleta=reloj:b`). Desde el 30-dic-2026 la b es para todos: la eligió el dueño («dejémosla abajo no más»). La cuarta, **usar** (el mismo día), es para quien ganó sin dejar su correo (c y
 d): a = solo guardarlo con su correo; b = además «Usarlo ahora», que cambia el boleto por un código `libre`
 (`POST /ruleta/usar`, `usarBoleto`) y abre la compra con el precio rebajado. Sirve una vez, con cualquier correo o sin
 ninguno; si escribe su correo en el checkout, el código pasa a ser suyo (`deusCorreoCompra`) y recibe los recordatorios.
-Decide cuántos abren la compra con su premio, y aparte se ve cuántos dejan su correo. Desde
+Decide cuántos abren la compra con su premio, y aparte se ve cuántos dejan su correo. Desde el 30-dic-2026 la b es para
+todos («déjalo, es mejor»: 4 compras de 55 que ganaron, contra ninguna de 67). Para que el dueño elija una versión sin esperar
+el 95%, se pone `elegida: { version, fecha }` en su prueba: desde ese día la ven todos, como una ganadora, y el panel dice
+que la eligió él. Desde
 ese día es **un solo giro por persona** («deja solo un giro, no dos»): no hay giro
 de regalo ni se anuncia (`OTRO_LANZAMIENTO` en `index.html` y `RULETA_OTRO` en el
 servidor); los pares que ya existían siguen sirviendo. Para mirar una versión sin

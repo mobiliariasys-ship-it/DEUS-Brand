@@ -35,6 +35,10 @@
 // compra lo lleve entre sus acciones. Lo mismo con rpr- para la del contador y rpc- para la del correo; en la c, además,
 // rpc-c-tira (o -d-) cuando gira, antes de dejar su correo. En la de «Usarlo ahora» (rpu-), -giro es que abrió la
 // compra con su premio y -tira, que dejó su correo. Solo cuentas: nada de clientes.
+//
+// El dueño puede elegir una sin esperar el 95% (`elegida` en la prueba): desde ese día la ven todos, como una ganadora,
+// y el panel dice que la eligió él. El 30-dic-2026 eligió la b del contador («dejémosla abajo no más») y la b de «Usarlo
+// ahora» («déjalo, es mejor»).
 
 const ARCHIVO = 'ruleta-pruebas.json';
 const PISO = 0.10;
@@ -96,6 +100,8 @@ const PRUEBAS = {
       c: 'En la etiqueta de arriba, en una línea: la ruleta se ve más grande',
     },
     cortos: { a: 'A (sobre la ruleta)', b: 'B (abajo)', c: 'C (en la etiqueta)' },
+    // La eligió el dueño (30-dic-2026, «dejémosla abajo no más»): iba ganando, 17,8 correos por cada 100 contra 16,7.
+    elegida: { version: 'b', fecha: '2026-12-30' },
   },
   // Aprobada por el dueño el 27-dic-2026: de los primeros 17 que giraron antes de dejar su correo, 7 se fueron sin
   // guardar su premio y, si compraban, no se les descontaba.
@@ -111,6 +117,9 @@ const PRUEBAS = {
       b: 'También «Usarlo ahora»: directo a comprar con el precio rebajado',
     },
     cortos: { a: 'A (guardar)', b: 'B (usarlo ahora)' },
+    // La eligió el dueño (30-dic-2026, «usarlo ahora, déjalo, es mejor»): de 55 que ganaron, 6 abrieron la compra con su
+    // premio y 4 compraron; con la de antes, 3 de 67 y ninguna compra. Las dos juntaron 16 correos.
+    elegida: { version: 'b', fecha: '2026-12-30' },
   },
   // ── Los correos aprenden (pedido del dueño, 25-dic-2026: «un sistema de aprendizaje de correos
   // para que se autoalimenten de información y aprendan solos»). Cada correo de la ruleta prueba
@@ -381,17 +390,32 @@ function vacio(hoy) {
 }
 function normalizar(g, hoy) {
   const st = vacio(hoy);
-  if (!g || typeof g !== 'object') return st;
-  if (Array.isArray(g.ordenes)) st.ordenes = g.ordenes.filter(x => typeof x === 'string').slice(-ORDENES_GUARDADAS);
-  for (const k of Object.keys(PRUEBAS)) {
-    const p = g.pruebas && g.pruebas[k];
-    if (!p || typeof p !== 'object') continue;
-    if (typeof p.inicio === 'string') st.pruebas[k].inicio = p.inicio;
-    if (p.dias && typeof p.dias === 'object') st.pruebas[k].dias = p.dias;
-    if (Array.isArray(p.evaluaciones)) st.pruebas[k].evaluaciones = p.evaluaciones.slice(-EVALUACIONES_GUARDADAS);
-    if (p.ganador && p.ganador.version in PRUEBAS[k].versiones) st.pruebas[k].ganador = p.ganador;
+  if (g && typeof g === 'object') {
+    if (Array.isArray(g.ordenes)) st.ordenes = g.ordenes.filter(x => typeof x === 'string').slice(-ORDENES_GUARDADAS);
+    for (const k of Object.keys(PRUEBAS)) {
+      const p = g.pruebas && g.pruebas[k];
+      if (!p || typeof p !== 'object') continue;
+      if (typeof p.inicio === 'string') st.pruebas[k].inicio = p.inicio;
+      if (p.dias && typeof p.dias === 'object') st.pruebas[k].dias = p.dias;
+      if (Array.isArray(p.evaluaciones)) st.pruebas[k].evaluaciones = p.evaluaciones.slice(-EVALUACIONES_GUARDADAS);
+      if (p.ganador && p.ganador.version in PRUEBAS[k].versiones) st.pruebas[k].ganador = p.ganador;
+    }
   }
+  elegidas(st, hoy);
   return st;
+}
+// Las que eligió el dueño (`elegida`): desde ese día quedan como ganadoras, con la seguridad que llevaban. Devuelve true
+// si cambió algo.
+function elegidas(st, hoy) {
+  let cambio = false;
+  for (const k of Object.keys(PRUEBAS)) {
+    const el = PRUEBAS[k].elegida, p = st.pruebas[k];
+    if (!el || p.ganador || !(el.version in PRUEBAS[k].versiones) || String(hoy) < el.fecha) continue;
+    const ult = p.evaluaciones[p.evaluaciones.length - 1], seg = ult && ult.pMejor ? ult.pMejor[el.version] : null;
+    p.ganador = { version: el.version, fecha: el.fecha, seguridad: typeof seg === 'number' ? seg : null, porElDueno: true };
+    cambio = true;
+  }
+  return cambio;
 }
 function cuenta(st, prueba, version, fecha) {
   const dias = st.pruebas[prueba].dias;
@@ -526,7 +550,7 @@ const faltaGuia = (st, hoy) => Object.keys(PRUEBAS).some(k => {
 // La cuenta del día: una vez por día y por prueba, con lo juntado hasta ayer. Devuelve true si
 // cambió algo (para guardarlo). guias: { medios: guiaMedios(…) }.
 function evaluar(st, hoy, guias = {}) {
-  let cambio = false;
+  let cambio = elegidas(st, hoy);
   for (const k of Object.keys(PRUEBAS)) {
     const def = PRUEBAS[k], p = st.pruebas[k], versiones = Object.keys(def.versiones);
     if (p.ganador) continue;
@@ -646,7 +670,10 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
     const tasa = x => x.correosPor100, seguro = q => `Seguridad: ${pct(q)} (para quedar hace falta ${pct(SEGURIDAD)} tres días seguidos).`;
     const enIG = x => (ig ? ` De los que llegan por Instagram, ${deCuantos(x.instagram.ventas, x.instagram.personas)}` + (x === A ? '' : `; con la de antes, ${deCuantos(A.instagram.ventas, A.instagram.personas)}`) + (otra ? ': manda Instagram, que es por donde llega más gente.' : '.') : '');
     let texto;
-    if (p.ganador) {
+    if (p.ganador && p.ganador.porElDueno) {
+      texto = `La eligió el dueño el ${fechaCorta(p.ganador.fecha)}: ${def.cortos[p.ganador.version]}` +
+        (p.ganador.seguridad != null ? `, con ${pct(p.ganador.seguridad)} de ser la mejor` : '') + `. Ahora la ven todos (${def.versiones[p.ganador.version]}).`;
+    } else if (p.ganador) {
       texto = `Ganó ${def.cortos[p.ganador.version]} el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora la ven todos (${def.versiones[p.ganador.version]}).`;
     } else if (def.desde > hoy) {
       texto = `Parte sola el ${fechaCorta(def.desde)}.`;
@@ -716,7 +743,8 @@ function mejorCheckout(pruebas) {
     let gana = null, dice = null, estado = 'comparando', detalle;
     if (p.ganador) {
       gana = p.ganador.version; estado = 'decidida';
-      detalle = `Decidido el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora lo ven todos.`;
+      detalle = p.ganador.porElDueno ? `Lo eligió el dueño el ${fechaCorta(p.ganador.fecha)}: ahora lo ven todos.`
+        : `Decidido el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora lo ven todos.`;
     } else if (p.analisis) {
       const l = gruposDe(p.analisis, p.repartoEn), pagan = (g, v) => `${g[CLAVE_MEDIO[v]].pagaron} de ${g[CLAVE_MEDIO[v]].intentos}`;
       gana = ladoDe(l[0].p); estado = 'va-ganando';

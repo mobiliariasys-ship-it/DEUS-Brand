@@ -377,3 +377,29 @@ test('IA DEUS: lee las pruebas con ruleta_aprende', async () => {
   assert.deepStrictEqual(res.pruebas.map(p => p.clave), ['momento', 'correo', 'reloj', 'usar']);
   assert.match(res.nota, /Con menos de 150 por versión todavía es suerte/);
 });
+
+test('las que eligió el dueño (30-dic-2026): el contador abajo y «Usarlo ahora» quedan para todos desde ese día', async () => {
+  // «dejémosla abajo no más» y «usarlo ahora, déjalo, es mejor».
+  assert.deepStrictEqual(RP.PRUEBAS.reloj.elegida, { version: 'b', fecha: '2026-12-30' });
+  assert.deepStrictEqual(RP.PRUEBAS.usar.elegida, { version: 'b', fecha: '2026-12-30' });
+  const antes = RP.configDe(RP.normalizar(null, '2026-12-29'));
+  assert.strictEqual(antes.reloj.ganador, null, 'antes de ese día sigue la prueba');
+  const c = RP.configDe(RP.normalizar(null, '2026-12-30'));
+  assert.deepStrictEqual(c.reloj, { pesos: { b: 1 }, ganador: 'b' });
+  assert.deepStrictEqual(c.usar, { pesos: { b: 1 }, ganador: 'b' });
+  assert.strictEqual(c.correo.ganador, null, 'las demás siguen aprendiendo');
+  assert.strictEqual(c.momento.ganador, null);
+  // Un servidor que arrancó el 29 la aplica en la cuenta del día 30, sin reiniciarse, con la seguridad que llevaba.
+  const h = nuevo('2026-12-29');
+  await dia(h, { reloj: { a: 0.16, b: 0.18, c: 0.14 } }, 1200);
+  h.reloj.dia = '2026-12-30';
+  const cfg = await h.s.config();
+  assert.strictEqual(cfg.reloj.ganador, 'b');
+  const r = (await h.s.resumen()).pruebas.find(p => p.clave === 'reloj');
+  assert.strictEqual(r.estado, 'decidida');
+  assert.ok(r.ganador.porElDueno && typeof r.ganador.seguridad === 'number', JSON.stringify(r.ganador));
+  assert.match(r.texto, /^La eligió el dueño el 30-dic: B \(abajo\), con \d+% de ser la mejor\. Ahora la ven todos \(Abajo de todo, antes de «No, gracias»\)\.$/);
+  // Una que ya ganó sola no se pisa.
+  const ya = RP.normalizar({ pruebas: { usar: { ganador: { version: 'a', fecha: '2026-12-28', seguridad: 0.97 } } } }, '2026-12-30');
+  assert.strictEqual(RP.configDe(ya).usar.ganador, 'a');
+});
