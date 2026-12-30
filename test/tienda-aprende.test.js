@@ -88,7 +88,7 @@ function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '',
   const i = HTML.indexOf("(function () {\n  var CLAVE = 'deus-tienda-prueba';"), j = HTML.indexOf('\n})();\n', i);
   assert.ok(i > 0 && j > i, 'falta el bloque de las pruebas de la tienda');
   const enviados = [], relojes = [];
-  let ojo = null;
+  let ojo = null; const pil = new Set(), linea = { classList: { toggle: (c, si) => (si ? pil.add(c) : pil.delete(c)) } };
   const bat = { id: 'bat' }, cero = { id: 'cero' };
   const specs = { children: [bat, cero], insertBefore: (x, y) => { specs.children = [x, y]; } };
   const pagos = { hijos: ['mp-btn', 'wp-btn'].map(id => ({ id })), insertBefore: (x, y) => { pagos.hijos = pagos.hijos.filter(h => h !== x); pagos.hijos.splice(pagos.hijos.indexOf(y), 0, x); } };
@@ -103,7 +103,7 @@ function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '',
     window, IntersectionObserver: window.IntersectionObserver, URLSearchParams, location: { search: url }, navigator: { userAgent: ua }, EN_APP: app,
     localStorage: almacen(ls), sessionStorage: almacen(ss),
     document: { referrer, getElementById: id => els[id] || null, createElement: () => ({ style: {}, setAttribute() {} }),
-      querySelector: q => (q === '.buybox' ? { insertAdjacentElement() {} } : q === '#checkout-overlay .pay-buttons' ? botones : null) },
+      querySelector: q => (q === '.join-line' ? linea : q === '.buybox' ? { insertAdjacentElement() {} } : q === '#checkout-overlay .pay-buttons' ? botones : null) },
     setTimeout: f => { relojes.push(f); },
   });
   vm.runInContext(HTML.slice(i, j + 6), ctx);
@@ -112,7 +112,7 @@ function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '',
     pasan2s: () => relojes.forEach(f => f()),
     baja: () => ojo && ojo([{ isIntersecting: true, boundingClientRect: { top: 500 } }]),
     todaviaNo: () => ojo([{ isIntersecting: false, boundingClientRect: { top: 900 } }]),
-    uno: () => clases.has('uno'),
+    uno: () => clases.has('uno'), pildora: () => pil.has('con-banda'),
     checkout: (b, conDatos) => window.deusTienda.checkout(b, conDatos), paga: () => window.deusTienda.pagar(),
     marcas: () => Object.keys(ss).filter(k => /-cli(-ig)?$/.test(k)).map(k => k.slice(15).replace('-cli', '')).sort(),
   };
@@ -132,21 +132,21 @@ test('cada persona entra una vez a cada prueba, cuando llega a lo que cambia, y 
   const p = pagina({ conf: reparto({ orden: 'b' }) });
   assert.deepStrictEqual(p.orden(), ['cero', 'bat']);
   p.todaviaNo(); assert.deepStrictEqual(p.enviados, [], 'todavía no baja hasta ahí');
-  p.baja(); assert.deepStrictEqual(p.enviados, ['accion:to1-b']);
+  p.baja(); assert.deepStrictEqual(p.enviados, ['accion:to1-b', 'accion:tj1-a']);
   p.checkout(true); p.checkout(true);
-  assert.deepStrictEqual(p.enviados.slice(1), ['accion:tf1-a', 'accion:tm1-a', 'accion:to1-b-giro'], 'abrir el checkout cuenta una vez (en Safari o Chrome no entra a la de un solo medio)');
-  assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tm1-a', 'to1-b']);
+  assert.deepStrictEqual(p.enviados.slice(2), ['accion:tf1-a', 'accion:tm1-a', 'accion:to1-b-giro', 'accion:tj1-a-giro'], 'abrir el checkout cuenta una vez (en Safari o Chrome no entra a la de un solo medio)');
+  assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tj1-a', 'tm1-a', 'to1-b']);
   // Otra visita, con otro reparto: ve las mismas, no vuelve a entrar y su compra sigue contando.
   const q = pagina({ conf: reparto({}), ls: p.ls });
-  assert.deepStrictEqual([q.orden(), q.marcas()], [['cero', 'bat'], ['tf1-a', 'tm1-a', 'to1-b']]);
+  assert.deepStrictEqual([q.orden(), q.marcas()], [['cero', 'bat'], ['tf1-a', 'tj1-a', 'tm1-a', 'to1-b']]);
   q.baja(); assert.deepStrictEqual(q.enviados, []);
 });
 
 test('una compra de solo correas no cuenta como venta de banda (pedido del dueño)', () => {
   const p = pagina({ conf: reparto({ orden: 'b' }) });
-  p.baja(); assert.deepStrictEqual(p.marcas(), ['to1-b']);
+  p.baja(); assert.deepStrictEqual(p.marcas(), ['tj1-a', 'to1-b']);
   p.checkout(false); assert.deepStrictEqual(p.marcas(), [], 'con el checkout de correas, su compra no suma');
-  p.checkout(true); assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tm1-a', 'to1-b'], 'si al final compra la banda, sí');
+  p.checkout(true); assert.deepStrictEqual(p.marcas(), ['tf1-a', 'tj1-a', 'tm1-a', 'to1-b'], 'si al final compra la banda, sí');
 });
 
 test('el formulario corto: entra quien abre el checkout sin haber puesto sus datos', () => {
@@ -444,10 +444,26 @@ test('la garantía de 10 días va fija sobre los botones de pago, y lo de esa pr
   assert.ok(P.esEvento('accion:tp1-b') && P.esEvento('accion:tp1-a-cli-ig') && P.leerEvento('accion:tp1-b') === null, 'lo que manden las páginas que quedaron abiertas se bota');
 });
 
+// «Testeemos la 12 y la 13, en la 12 que se cambie el color de la banda cuando seleccionen el rosado» (el dueño, 30-dic-2026).
+test('la píldora de los usuarios: con la banda del color elegido (a) o de lado a lado (b)', () => {
+  assert.strictEqual(pagina({ conf: reparto({ pildora: 'a' }) }).pildora(), true);
+  assert.strictEqual(pagina({ conf: reparto({ pildora: 'b' }) }).pildora(), false);
+  const s = pagina({}); s.pasan2s(); assert.strictEqual(s.pildora(), false, 'sin el reparto, la de lado a lado, que no necesita nada');
+  const f = /function pintarPildora\(\) \{[\s\S]*?\n\}/.exec(HTML)[0], c = new Set();
+  const pinta = color => { vm.runInNewContext(f + 'pintarPildora()', { selectedColor: color, document: { querySelector: () => ({ classList: { toggle: (x, si) => (si ? c.add(x) : c.delete(x)) } }) } }); return c.has('rosada'); };
+  assert.deepStrictEqual(['negra', 'rosada', 'gris'].map(pinta), [false, true, false], 'la gris trae la banda negra de silicona');
+  assert.match(HTML, /  pintarPildora\(\);\n  updateStockUI\(\);/, 'cada vez que cambia el color');
+  for (const n of ['negra', 'rosada']) assert.ok(fs.statSync(path.join(__dirname, '..', 'img', 'pildora-' + n + '.webp')).size < 20000, n);
+  // El aviso de las 3 bandas (desde el 1-ene) va después: la píldora está montada en el borde de la caja.
+  assert.match(HTML, /var c = document\.querySelector\('\.join-line'\);\n\s+if \(v === 'b' && c && !document\.querySelector\('\.s3-pag'\)\) c\.insertAdjacentHTML\('afterend'/);
+  const st = P.vacio(dia(0)); st.pruebas.pildora.dias[dia(0)] = { a: { n: 900, correos: 90, ventas: 24 }, b: { n: 900, correos: 80, ventas: 9 } };
+  P.evaluar(st, dia(1)); assert.match(P.resumenDe(st, dia(1), 'tienda').pruebas.find(x => x.clave === 'pildora').texto, /^Va ganando A \(con la banda\): compraron 24 de 900 personas; con B \(de lado a lado\), 9 de 900\. Seguridad:/);
+});
+
 test('con ganadora la ven todos sin contar; sin reparto a tiempo, la página de siempre', () => {
   const conf = reparto({}); conf.orden = { pesos: { b: 1 }, ganador: 'b' };
   const p = pagina({ conf }); p.baja();
-  assert.deepStrictEqual([p.orden(), p.enviados, p.marcas()], [['cero', 'bat'], [], []]);
+  assert.deepStrictEqual([p.orden(), p.enviados, p.marcas()], [['cero', 'bat'], ['accion:tj1-a'], ['tj1-a']]);
   const s = pagina({}); s.pasan2s(); s.baja(); s.checkout(true);
   assert.deepStrictEqual([s.orden(), s.enviados, s.marcas(), s.ls], [['bat', 'cero'], [], [], {}]);
 });

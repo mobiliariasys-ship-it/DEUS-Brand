@@ -258,6 +258,16 @@ const PRUEBAS = {
     // compraron 8 de 577 personas y con «20 días» primero, 11 de 568.
     elegida: { version: 'a', fecha: '2026-12-30' },
   },
+  // Los dos diseños que eligió el dueño el 30-dic-2026 entre seis píldoras («testeemos la 12 y la 13, en la 12 que se cambie
+  // el color de la banda cuando seleccionen el rosado»). Reemplazan a la línea simple: no hay una «de antes».
+  pildora: {
+    familia: 'tienda', exito: 'ventas', paso: 'abren el checkout', sinAntes: true,
+    nombre: 'Cómo se ve «Únete a +1.000 usuarios»',
+    prefijo: 'tj1', mide: 'ventas por cada 100 que bajan hasta ahí', quienes: 'personas que bajaron hasta ahí',
+    arranque: 200, decidir: 1500, ventasMin: 100,
+    versiones: { a: 'Píldora con la banda asomada, del color elegido', b: 'Píldora de lado a lado, con el número grande' },
+    cortos: { a: 'A (con la banda)', b: 'B (de lado a lado)' },
+  },
   // ── El checkout aprende (pedido del dueño, 26-dic-2026: «con que tenga el número puedo pedirle los datos
   // después; quiero absorber más ventas y tener un sistema de checkout de testeo para convertir mejor»). Del 12
   // al 25-dic abrieron el checkout 759, empezaron a llenar sus datos 214 y compraron 104. Desde ese día basta
@@ -789,7 +799,7 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
     } else if (def.exito === 'ventas' && pm[lider] < SEGURO_PARA_DECIR) {
       texto = 'Van parejos: con tan poca diferencia todavía puede ser suerte.'; // las cuentas van en cada versión
     } else if (def.exito === 'ventas') {
-      texto = (lider === 'a' ? `Por ahora gana la de antes: compraron ${deCuantos(A.ventas, A.n)} personas.` : `Va ganando ${def.cortos[lider]}: compraron ${deCuantos(L.ventas, L.n)} personas; con la de antes, ${deCuantos(A.ventas, A.n)}.`) + enIG(L) + ' ' + seguro(pm[lider]);
+      texto = (def.sinAntes ? `Va ganando ${def.cortos[lider]}: compraron ${deCuantos(L.ventas, L.n)} personas; ${lista.filter(x => x !== L).map(x => `con ${x.corto}, ${deCuantos(x.ventas, x.n)}`).join('; ')}.` : lider === 'a' ? `Por ahora gana la de antes: compraron ${deCuantos(A.ventas, A.n)} personas.` : `Va ganando ${def.cortos[lider]}: compraron ${deCuantos(L.ventas, L.n)} personas; con la de antes, ${deCuantos(A.ventas, A.n)}.`) + enIG(L) + ' ' + seguro(pm[lider]);
     } else if (def.sinAntes) {
       texto = `Va ganando ${def.cortos[lider]}: ${def.paso} ${deCuantos(L.correos, L.n)} personas. ${seguro(pm[lider])}`;
     } else if (lider === 'a') {
