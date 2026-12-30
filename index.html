@@ -574,6 +574,21 @@ html:not(.rl-cod-vivo) .ab-rl-cod,html.rl-cod-vivo .ab-rl-si,html.rl-cod-vivo .a
 .announce-bar .ab-rl-hora{font-variant-numeric:tabular-nums;letter-spacing:1px;}
 /* En el celular, en su propia línea (al lado no cabe y se partía en dos). */
 @media (max-width:699px){html.rl-cod-vivo .announce-bar .ab-rl-cod{display:block;margin-top:3px;}.announce-bar .ab-rl-sep{display:none;}}
+/* En el celular, una sola línea (idea 1 que aprobó el dueño el 30-dic-2026, «la 1 y la 2»): eran dos líneas, y tres
+   con un código, fijas arriba al bajar. «1-2 días» pasa junto a «Envío gratis» y, con un código vivo, el reloj del
+   código ocupa el lugar del plazo y del sorteo, como en la maqueta; ahí «1-2 días» queda en el checkout (pedido del
+   mismo día). En el computador, y para Navidad, una promo de tapones o «Última unidad», sigue como estaba. */
+.announce-bar .ab-dias,.announce-bar .ab-cod1{display:none;}
+.announce-bar .ab-cod1{color:#e2b766;font-weight:600;}
+@media (max-width:699px){
+  html:not(.nav-llega):not(.promo) .announce-bar .ab-of{white-space:nowrap;}
+  html:not(.nav-llega):not(.promo) .announce-bar .ab-of .ab-dias{display:inline;}
+  html:not(.nav-llega):not(.promo) .announce-bar .ab-of + .ab-plazo{display:none;}
+  html.rl-cod-vivo:not(.nav-llega):not(.promo) .announce-bar .ab-of .ab-dias,html.rl-cod-vivo:not(.nav-llega):not(.promo) .announce-bar .ab-of .ab-sorteo{display:none;}
+  html.rl-cod-vivo:not(.nav-llega):not(.promo) .announce-bar .ab-of .ab-cod1{display:inline;}
+}
+/* Bajo 350 px no cabe: ahí se parte en dos antes que salirse de la pantalla. */
+@media (max-width:349px){html:not(.nav-llega):not(.promo) .announce-bar .ab-of{white-space:normal;}}
 /* Cajitas del contador de la oferta en la barra superior. Cada dígito tiene
    su recuadro con su etiqueta abajo. Las del bloque de precio usan .cdb, que
    es el mismo lenguaje visual en chico. */
@@ -1321,6 +1336,16 @@ body.sb-on .chat-panel{bottom:82px;}
    saltos extraños»): con top:50%, en el navegador de Instagram saltaba 50-60
    px cada vez que su barra de abajo se escondía o volvía. Ver fijarPestana(). */
 .rl-flota.fija{top:var(--rl-mitad,50%);}
+/* Con el premio ya puesto en el precio, solo la ruletita (idea 2 que aprobó el dueño el 30-dic-2026, «la 1 y la 2»): el
+   precio y la barra de abajo ya dicen el premio, y entera tapaba el costado de la foto y de la caja de compra. Va donde
+   siempre, angosta para no llegar al texto, y se aparta mientras pasa junto a «Únete a +1.000 usuarios» (el dueño:
+   «recuerda lo de los 1000 usuarios en lo de la pastilla»). Un toque abre la ruleta, como antes. Ver pintarFlota(). */
+.rl-flota.mini{width:34px;gap:0;padding:9px 0 7px;border-radius:0 17px 17px 0;transition:opacity .25s ease;}
+.rl-flota.mini .rl-flota-txt{display:none;}
+.rl-flota.mini .rl-flota-rueda,.rl-flota.mini .rl-flota-giro{width:28px;height:28px;}
+.rl-flota.mini .rl-flota-flecha{left:8px;top:-6px;}
+.rl-flota.mini .rl-flota-chispas{left:14px;top:14px;}
+.rl-flota.mini.aparte{opacity:0;pointer-events:none;}
 .rl-flota:focus-visible{outline:2px solid #fbe7b0;outline-offset:2px;}
 .rl-flota-brillo{position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 18px 5px rgba(255,205,110,.8);opacity:0;pointer-events:none;}
 .rl-flota-oro{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;}
@@ -2524,7 +2549,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
 
 <!-- Mismo marcado que arma htmlTopBar() en aplicarReserva(): si se toca uno, tocar el otro. -->
-<div class="announce-bar" id="offer-bar"><div class="ab-in"><b class="ab-titulo">🇨🇱 ENVÍO GRATIS<span class="solo-promo"> + TAPONES DE OÍDO GRATIS</span><span class="ab-sorteo sin-promo"> · 🎁 SORTEO DEUS BAND</span></b><span class="ab-plazo">1-2 días de envío<span class="ab-rl-si"> · participa gratis en la ruleta ›</span><span class="ab-rl-ya"> · ya estás participando ✓</span><span class="ab-rl-cod"><span class="ab-rl-sep"> · </span>⏳ tu código vence en <b class="ab-rl-hora">--:--:--</b></span></span></div></div>
+<div class="announce-bar" id="offer-bar"><div class="ab-in"><b class="ab-titulo ab-of">🇨🇱 ENVÍO GRATIS<span class="solo-promo"> + TAPONES DE OÍDO GRATIS</span><span class="ab-dias"> 1-2 días</span><span class="ab-sorteo sin-promo"> · 🎁 SORTEO DEUS BAND</span><span class="ab-cod1"> · ⏳ tu código vence en <b class="ab-rl-hora">--:--:--</b></span></b><span class="ab-plazo">1-2 días de envío<span class="ab-rl-si"> · participa gratis en la ruleta ›</span><span class="ab-rl-ya"> · ya estás participando ✓</span><span class="ab-rl-cod"><span class="ab-rl-sep"> · </span>⏳ tu código vence en <b class="ab-rl-hora">--:--:--</b></span></span></div></div>
 <div class="topbar" id="topbar">
 <header>
   <div class="hdr-left">
@@ -3851,21 +3876,50 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // premio). Antes se escondía con el premio usado o vencido, y el dueño la
   // echó de menos en su PC (15-dic-2026): ahora queda siempre. Vencido invita
   // a girar de nuevo (otro código por 24 h); usado, al sorteo del mes.
+  // El premio que ya rebaja el precio de la página: el aplicado, que puede ser otro código que el de la ruleta (en la
+  // captura del dueño del 30-dic-2026 la pestaña decía $3.000 OFF y el precio bajaba $10.000). premioEnPagina() vive
+  // en el script del checkout, que carga después: antes se mira lo guardado, para que la pestaña no salga grande un rato.
+  function premioEnPrecio() {
+    try {
+      if (typeof premioEnPagina === 'function') return premioEnPagina(1);
+      var a = JSON.parse(localStorage.getItem('deus-ruleta-aplicado') || 'null'), p = a && typeof a.codigo === 'string' ? a.premio : null;
+      return p && typeof p === 'object' && ((p.tipo === 'descuento' && (Number(p.monto) > 0 || Number(p.pct) > 0)) || Number(p.pctExtra) > 0) ? { sello: '' } : null;
+    } catch (x) { return null; }
+  }
   function pintarFlota() {
     var b = document.getElementById('ruleta-tab'); if (!b) return;
     var e = leer(), giro = e.estado === 'giro' && !!e.premio, dos = !!(e.otro && e.otro.premio), falta = porGuardar(e);
+    var enPrecio = premioEnPrecio();
+    b.classList.toggle('mini', !!enPrecio);
+    if (!enPrecio) b.classList.remove('aparte');
     var vivo = falta || (giro && !e.usado && Date.now() < Date.parse(e.vence));
     var corto = function (p) { return p.tipo === 'correa' ? 'Correa' : p.tipo === 'tapones' ? 'Tapones' : p.etiqueta; };
     var usado = giro && !!e.usado, vencido = giro && !vivo && !usado;
     b.hidden = false;
     b.querySelector('.rl-flota-pre').textContent = vivo ? (dos ? 'Tienes' : 'Tu premio ·') : usado ? 'Sorteo' : 'Gana hasta';
     b.querySelector('.rl-flota-monto').textContent = vivo ? (dos ? '2 premios' : corto(e.premio)) : usado ? 'DEUS Band' : MAYOR;
-    b.setAttribute('aria-label', vivo
+    b.setAttribute('aria-label', enPrecio ? 'Tu premio de la ruleta ya está en el precio' + (enPrecio.sello ? ' (' + enPrecio.sello + ')' : '') : vivo
       ? (dos ? 'Tus premios de la ruleta: elige uno' : 'Tu premio de la ruleta: ' + nombrePremio(e.premio) + (falta ? '. Falta tu correo para mandártelo' : ''))
       : usado ? 'Sorteo mensual de una DEUS Band' : vencido ? 'Tu premio venció: gira de nuevo y gana hasta ' + MAYOR : 'Gira la ruleta gratis: gana hasta ' + MAYOR);
     // La barra de arriba dice «ya estás participando» si se anotó este mes.
     document.documentElement.classList.toggle('rl-participa', e.sorteo === mesActual());
   }
+  // El precio la vuelve a pintar cuando se pone o se saca el premio (pintarPrecios()).
+  window.deusPintarFlota = pintarFlota;
+  // La pastilla no se queda junto a «Únete a +1.000 usuarios» (el dueño, 30-dic-2026: «recuerda lo de los 1000 usuarios
+  // en lo de la pastilla»): mientras esa línea pasa a su lado, se aparta. Lee dos medidas por cuadro al bajar.
+  (function apartarPastilla() {
+    var tab = document.getElementById('ruleta-tab'), pend = false;
+    if (!tab) return;
+    function mirar() {
+      pend = false;
+      var linea = document.querySelector('.join-line');
+      if (!linea || !tab.classList.contains('mini')) { tab.classList.remove('aparte'); return; }
+      var a = tab.getBoundingClientRect(), l = linea.getBoundingClientRect();
+      tab.classList.toggle('aparte', l.bottom > a.top - 12 && l.top < a.bottom + 12 && l.left < a.right + 24);
+    }
+    window.addEventListener('scroll', function () { if (!pend) { pend = true; requestAnimationFrame(mirar); } }, { passive: true });
+  })();
   // La barra de arriba: con un código vivo, cuánto le queda (24 h desde que
   // giró, ver VIGENCIA_MS en services/ruleta.js). Sin código, no hay contador.
   function relojBarra() {
@@ -7257,8 +7311,11 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             const envTxt = faltaEnv
               ? '<span class="pe-env" style="color:#c9a227;">+ envío, se calcula abajo</span>'
               : (conRegalo ? '<span class="pe-env">🎁 Tapones de regalo</span>' : '');
+            // «1-2 días» bajo «Total a pagar» (pedido del dueño, 30-dic-2026: «en la parte de finalizar compra pone 1-2
+            // días»): junto a «Envío gratis» no cabía en una línea con el premio, y una línea más dejaba el botón de
+            // Webpay fuera de la pantalla del iPhone. Aquí va al lado del total sin agregar alto. Sin repetir «gratis».
             pe.innerHTML =
-              '<div class="pe-top"><div class="pe-k">Total a pagar</div><div class="pe-v">' + clp(total) + '</div></div>' +
+              '<div class="pe-top"><div class="pe-k">Total a pagar<small class="pe-dias">🚚 1-2 días de envío</small></div><div class="pe-v">' + clp(total) + '</div></div>' +
               '<div class="pe-bot"><span class="pe-tot">o <span class="pe-cg">3 cuotas sin interés</span> de <b>' + clp(cuotaDe(total)) + '</b></span>' + envTxt + '</div>';
             pe.style.display = checkoutTapones ? 'none' : '';
             const fila = document.getElementById('total-row');
@@ -9628,6 +9685,8 @@ function pintarPrecios() {
   const sbNota = pr ? '🎁 ' + pr.sello + '<span class="sb-extra">' + (oferta ? ' · ENVÍO GRATIS' : ' CON TU PREMIO') + '</span>' : (oferta ? 'ENVÍO GRATIS' : '');
   if (sb) sb.innerHTML = (pr ? '<span class="sb-old">' + clp(pr.antes) + '</span>' : '') + '<b>' + clp(precio) + '</b>' +
     (sbNota && (pr || !on) ? '<small style="display:block;font-size:.52rem;color:#69c46d;letter-spacing:1px;margin-top:2px;">' + sbNota + '</small>' : '');
+  // La pestaña dorada sigue al precio: con el premio puesto queda en la ruletita (ver pintarFlota()).
+  if (window.deusPintarFlota) { try { window.deusPintarFlota(); } catch (e) {} }
 }
 function aplicarReserva() {
   const on = !!window.modoReserva;
@@ -9801,7 +9860,7 @@ setInterval(pintarContadorOferta, 1000);
 function htmlTopBar() {
   return '<div class="ab-in">' +
     (ofertaActiva()
-      ? '<b class="ab-titulo">🇨🇱 ENVÍO GRATIS<span class="solo-promo"> + TAPONES DE OÍDO GRATIS</span><span class="ab-sorteo sin-promo"> · 🎁 SORTEO DEUS BAND</span></b>' +
+      ? '<b class="ab-titulo ab-of">🇨🇱 ENVÍO GRATIS<span class="solo-promo"> + TAPONES DE OÍDO GRATIS</span><span class="ab-dias"> 1-2 días</span><span class="ab-sorteo sin-promo"> · 🎁 SORTEO DEUS BAND</span><span class="ab-cod1"> · ⏳ tu código vence en <b class="ab-rl-hora">--:--:--</b></span></b>' +
         '<span class="ab-plazo">1-2 días de envío<span class="ab-rl-si"> · participa gratis en la ruleta ›</span><span class="ab-rl-ya"> · ya estás participando ✓</span><span class="ab-rl-cod"><span class="ab-rl-sep"> · </span>⏳ tu código vence en <b class="ab-rl-hora">--:--:--</b></span></span>'
       : '<b class="ab-titulo">🔥 Última unidad disponible</b><span class="ab-plazo">1-2 días de envío a todo Chile</span>') +
     '</div>';
@@ -10497,6 +10556,7 @@ document.addEventListener('keydown',function(e){
 .pe-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 14px;background:linear-gradient(180deg,rgba(111,190,137,.11),rgba(111,190,137,.02));}
 .pe-k{flex:1;min-width:0;font-size:.62rem;letter-spacing:2px;text-transform:uppercase;color:#a5d6b5;font-weight:700;line-height:1.35;}
 .pe-v{font-family:"Bebas Neue",sans-serif;font-size:1.75rem;line-height:1;color:#fff;white-space:nowrap;letter-spacing:.5px;}
+.pe-k .pe-dias{display:block;margin-top:1px;font-size:.66rem;line-height:1.2;letter-spacing:.3px;text-transform:none;font-weight:600;color:#8aca9f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .pe-v small{font-family:'DM Sans',sans-serif;font-size:.72rem;color:#8aca9f;margin-left:5px;letter-spacing:0;}
 .pe-bot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid rgba(111,190,137,.3);font-size:.8rem;}
 .pe-tot{color:#79839b;}

@@ -130,10 +130,18 @@ test('dice lo que corresponde: antes de girar, con premio vivo, usado o vencido 
   const trozo = (desde) => { const i = html.indexOf(desde); return html.slice(i, html.indexOf('\n', i)); };
   const ini = html.indexOf('  function pintarFlota() {');
   const fn = html.slice(ini, html.indexOf('\n  }\n', ini) + 4);
-  function pintar(estado) {
+  const iniP = html.indexOf('  function premioEnPrecio() {');
+  const fnP = html.slice(iniP, html.indexOf('\n  }\n', iniP) + 4);
+  let delBoton = {};
+  // mundo: lo que hay fuera de la ruleta (premioEnPagina() del checkout o lo guardado en el navegador).
+  function pintar(estado, mundo = {}) {
     const pre = { textContent: '' }, monto = { textContent: '' }, attrs = {}, clases = {};
-    const boton = { hidden: false, querySelector: s => ({ '.rl-flota-pre': pre, '.rl-flota-monto': monto })[s] || null, setAttribute: (k, v) => { attrs[k] = v; } };
-    vm.runInNewContext(trozo('  function nombrePremio(p) {') + '\n' + fn + '\npintarFlota();', {
+    delBoton = {};
+    const boton = { hidden: false, querySelector: s => ({ '.rl-flota-pre': pre, '.rl-flota-monto': monto })[s] || null, setAttribute: (k, v) => { attrs[k] = v; },
+      classList: { toggle: (c, v) => { delBoton[c] = !!v; }, remove: c => { delBoton[c] = false; } } };
+    vm.runInNewContext(trozo('  function nombrePremio(p) {') + '\n' + fnP + '\n' + fn + '\npintarFlota();', {
+      ...(mundo.premioEnPagina ? { premioEnPagina: mundo.premioEnPagina } : {}),
+      localStorage: { getItem: k => (mundo.guardado && k in mundo.guardado ? mundo.guardado[k] : null) },
       MAYOR: '$10.000',
       mesActual: () => '2026-12',
       document: {
@@ -167,6 +175,46 @@ test('dice lo que corresponde: antes de girar, con premio vivo, usado o vencido 
   assert.deepStrictEqual([r.hidden, r.texto, r.aria], [false, 'Gana hasta $10.000', 'Tu premio venció: gira de nuevo y gana hasta $10.000'], 'vencido: gira de nuevo (15-dic-2026)');
   // Anotado en el sorteo de un mes pasado: la barra lo invita a participar de nuevo.
   assert.strictEqual(pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, sorteo: '2026-11' }).participa, false);
+  // Sin premio en el precio, grande como siempre.
+  assert.strictEqual(delBoton.mini, false);
+
+  // Con el premio ya en el precio, solo la ruletita (idea 2 que aprobó el dueño el 30-dic-2026), y dice el premio
+  // del precio aunque la ruleta tenga otro (en su captura decía $3.000 OFF y el precio bajaba $10.000).
+  const p3 = { id: 'd3000', etiqueta: '$3.000 OFF', tipo: 'descuento', monto: 3000 };
+  r = pintar({ estado: 'giro', premio: p3, codigo: 'X', vence: luego }, { premioEnPagina: () => ({ sello: '-$10.000', ahorro: 10000 }) });
+  assert.strictEqual(delBoton.mini, true);
+  assert.strictEqual(r.aria, 'Tu premio de la ruleta ya está en el precio (-$10.000)');
+  // Antes de que cargue el script del checkout se mira lo guardado: no sale grande un instante.
+  const guardado = premio => ({ guardado: { 'deus-ruleta-aplicado': JSON.stringify({ codigo: 'X', premio }) } });
+  r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego }, guardado({ tipo: 'descuento', monto: 10000 }));
+  assert.strictEqual(delBoton.mini, true);
+  assert.strictEqual(r.aria, 'Tu premio de la ruleta ya está en el precio');
+  // Una correa o unos tapones no cambian el precio: la pestaña sigue grande y los dice.
+  r = pintar({ estado: 'giro', premio: { id: 'correa', etiqueta: 'Correa extra', tipo: 'correa' }, codigo: 'X', vence: luego }, guardado({ tipo: 'correa' }));
+  assert.deepStrictEqual([delBoton.mini, r.texto], [false, 'Tu premio · Correa']);
+  r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego }, { premioEnPagina: () => null });
+  assert.deepStrictEqual([delBoton.mini, delBoton.aparte], [false, false], 'sin premio en el precio, grande y a la vista');
+  // Guardado roto o tocado a mano: grande.
+  pintar({}, { guardado: { 'deus-ruleta-aplicado': '{roto' } });
+  assert.strictEqual(delBoton.mini, false);
+});
+
+test('la pestaña chica: angosta, a la misma altura, se aparta junto a «Únete a +1.000 usuarios» y sigue al precio', () => {
+  assert.ok(html.includes('.rl-flota.mini{width:34px;gap:0;padding:9px 0 7px;border-radius:0 17px 17px 0;transition:opacity .25s ease;}'));
+  assert.ok(html.includes('.rl-flota.mini .rl-flota-txt{display:none;}'));
+  assert.ok(html.includes('.rl-flota.mini.aparte{opacity:0;pointer-events:none;}'));
+  assert.ok(!/\.rl-flota\.mini\{[^}]*(top|bottom):/.test(html), 'va donde siempre (la altura con que cargó)');
+  // Al bajar: solo lee medidas y cambia una clase; mira la línea solo si está a su lado (no en el computador).
+  const i = html.indexOf('(function apartarPastilla() {');
+  const f = html.slice(i, html.indexOf('})();', i));
+  assert.match(f, /tab\.classList\.toggle\('aparte', l\.bottom > a\.top - 12 && l\.top < a\.bottom \+ 12 && l\.left < a\.right \+ 24\);/);
+  assert.match(f, /window\.addEventListener\('scroll', function \(\) \{ if \(!pend\) \{ pend = true; requestAnimationFrame\(mirar\); \} \}, \{ passive: true \}\);/);
+  // El precio la vuelve a pintar al poner o sacar el premio.
+  assert.ok(html.includes('window.deusPintarFlota = pintarFlota;'));
+  const pp = html.slice(html.indexOf('function pintarPrecios() {'), html.indexOf('function aplicarReserva() {'));
+  assert.ok(pp.includes('if (window.deusPintarFlota) { try { window.deusPintarFlota(); } catch (e) {} }'));
+  // La iluminación de la otra prueba (interes) no sale con un premio puesto: no choca con la chica.
+  assert.ok(html.includes("if (!sinCorreoAun(e) || localStorage.getItem(CLAVE_2DA) || localStorage.getItem('deus-ruleta-aplicado')) return false;"));
 });
 
 test('se esconde con el chat abierto y gira al cerrar el popup', () => {

@@ -13,6 +13,10 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const RP = require('../services/ruleta-pruebas');
+// El correo de la ruleta lo cerró el dueño el 30-dic-2026 con la A («esas cosas que no venden nada, sácalas»). Estas
+// pruebas usan el correo para probar el motor (en fechas de 2027): sin la elegida. La elegida se prueba aparte, al final.
+const CORREO_ELEGIDA = RP.PRUEBAS.correo.elegida;
+delete RP.PRUEBAS.correo.elegida;
 
 const leer = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const HTML = leer('index.html');
@@ -491,8 +495,30 @@ test('las que eligió el dueño (30-dic-2026): el contador abajo y «Usarlo ahor
   const r = (await h.s.resumen()).pruebas.find(p => p.clave === 'reloj');
   assert.strictEqual(r.estado, 'decidida');
   assert.ok(r.ganador.porElDueno && typeof r.ganador.seguridad === 'number', JSON.stringify(r.ganador));
-  assert.match(r.texto, /^La eligió el dueño el 30-dic: B \(abajo\), con \d+% de ser la mejor\. Ahora la ven todos \(Abajo de todo, antes de «No, gracias»\)\.$/);
+  // Sin llegar al 95% no se dice un %: lo que juntó cada versión, en personas (el dueño: «no por %, por gente»).
+  assert.ok(r.ganador.seguridad < 0.95);
+  assert.match(r.texto, /^La eligió el dueño el 30-dic: B \(abajo\)\. Ahora la ven todos \(Abajo de todo, antes de «No, gracias»\)\. Hasta ese día: A \(sobre la ruleta\), dejaron su correo \d+ de \d+ personas y compraron \d+; B \(abajo\), dejaron su correo \d+ de \d+ y compraron \d+; C \(en la etiqueta\), dejaron su correo \d+ de \d+ y compraron \d+\.$/);
   // Una que ya ganó sola no se pisa.
   const ya = RP.normalizar({ pruebas: { usar: { ganador: { version: 'a', fecha: '2026-12-28', seguridad: 0.97 } } } }, '2026-12-30');
   assert.strictEqual(RP.configDe(ya).usar.ganador, 'a');
+});
+
+test('el correo de la ruleta lo cerró el dueño el 30-dic-2026 con la A (abajo), y con 95% el panel sí dice el %', () => {
+  // «esas cosas que no venden nada, sácalas» y «dale las 3»: arriba juntaba lo mismo y vendía la mitad.
+  assert.deepStrictEqual(CORREO_ELEGIDA, { version: 'a', fecha: '2026-12-30' });
+  RP.PRUEBAS.correo.elegida = CORREO_ELEGIDA;
+  try {
+    assert.strictEqual(RP.configDe(RP.normalizar(null, '2026-12-29')).correo.ganador, null);
+    const st = RP.normalizar(null, '2026-12-29');
+    st.pruebas.correo.dias['2026-12-28'] = { a: { n: 586, correos: 111, ventas: 8 }, b: { n: 537, correos: 111, ventas: 4 } };
+    RP.evaluar(st, '2026-12-30', {});
+    assert.deepStrictEqual(RP.configDe(st).correo, { pesos: { a: 1 }, ganador: 'a' });
+    const t = RP.resumenDe(st, '2026-12-30').pruebas.find(x => x.clave === 'correo').texto;
+    assert.match(t, /^La eligió el dueño el 30-dic: A \(abajo\)\. Ahora la ven todos \(Abajo de la ruleta \(la de antes\)\)\. Hasta ese día: A \(abajo\), dejaron su correo 111 de 586 personas y compraron 8; B \(arriba\), dejaron su correo 111 de 537 y compraron 4\.$/);
+    // Con 95% o más sí lo dice, sin las cuentas.
+    const seg = RP.normalizar({ pruebas: { usar: { ganador: { version: 'b', fecha: '2026-12-30', seguridad: 0.96, porElDueno: true } } } }, '2026-12-30');
+    assert.match(RP.resumenDe(seg, '2026-12-30').pruebas.find(x => x.clave === 'usar').texto, /^La eligió el dueño el 30-dic: B \(usarlo ahora\), con 96% de ser la mejor\. Ahora la ven todos \([^)]*\)\.$/);
+  } finally { delete RP.PRUEBAS.correo.elegida; }
+  // La ruleta: la ganadora manda sobre la versión que la persona ya tenía guardada.
+  assert.ok(HTML.includes('function asignarPrueba(t) {\n    var g = ganadorPrueba(t); if (g) return g;'));
 });

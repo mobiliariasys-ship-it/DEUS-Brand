@@ -92,6 +92,9 @@ const PRUEBAS = {
       b: 'Arriba, bajo el título: la ruleta gira debajo',
     },
     cortos: { a: 'A (abajo)', b: 'B (arriba)' },
+    // La cerró el dueño el 30-dic-2026 («esas cosas que no venden nada, sácalas»; «dale las 3»): arriba juntaba los
+    // mismos correos (111) entre menos gente, pero compraron 4 de 537 personas; abajo, 8 de 586.
+    elegida: { version: 'a', fecha: '2026-12-30' },
   },
   // Las dos que siguen las aprobó el dueño el 30-dic-2026 («armar las cuatro»), con el embudo de correos de esa semana.
   aviso: {
@@ -251,6 +254,9 @@ const PRUEBAS = {
     arranque: 200, decidir: 1500, ventasMin: 100,
     versiones: { a: '20 días de batería a la izquierda (como estaba)', b: 'Suscripción $0 a la izquierda' },
     cortos: { a: 'A (20 días primero)', b: 'B ($0 primero)' },
+    // La cerró el dueño el 30-dic-2026 («esas cosas que no venden nada, sácalas»; «dale las 3»): con «$0» primero
+    // compraron 8 de 577 personas y con «20 días» primero, 11 de 568.
+    elegida: { version: 'a', fecha: '2026-12-30' },
   },
   // ── El checkout aprende (pedido del dueño, 26-dic-2026: «con que tenga el número puedo pedirle los datos
   // después; quiero absorber más ventas y tener un sistema de checkout de testeo para convertir mejor»). Del 12
@@ -328,6 +334,9 @@ const PRUEBAS = {
     arranque: 60, decidir: 300, ventasMin: 40,
     versiones: { a: 'Se queda en su premio y decide (como estaba)', b: 'Ve su premio y la compra se abre sola, con el descuento puesto' },
     cortos: { a: 'A (decide)', b: 'B (lo lleva)' },
+    // La cerró el dueño el 30-dic-2026 («esas cosas que no venden nada, sácalas»; «dale las 3»): abrirse sola no vendió
+    // más (compraron 7 de 204 personas que giraron; sin abrirse sola, 8 de 234) y es algo que salta sin que lo pidan.
+    elegida: { version: 'a', fecha: '2026-12-30' },
   },
 };
 // Familias: «ruleta» (las dos de la página), «correos» (las de los correos de la ruleta) y
@@ -484,8 +493,9 @@ function elegidas(st, hoy) {
     // En las guiadas cada navegador tiene su reparto: la cuenta con todos juntos compara a la gente, no las versiones.
     // Y si la eligió antes de terminar de arrancar, con tan pocas personas un % engaña: el panel dice las personas.
     const t = totales(st, k, null), corto = Math.min(...Object.keys(PRUEBAS[k].versiones).map(v => t[v].n)) < PRUEBAS[k].arranque;
-    const ult = p.evaluaciones[p.evaluaciones.length - 1], seg = ult && ult.pMejor && !corto && !PRUEBAS[k].guiada ? ult.pMejor[el.version] : null;
-    p.ganador = { version: el.version, fecha: el.fecha, seguridad: typeof seg === 'number' ? seg : null, porElDueno: true };
+    const ult = p.evaluaciones[p.evaluaciones.length - 1], q = ult && ult.pMejor ? ult.pMejor[el.version] : null;
+    const seg = !corto && !PRUEBAS[k].guiada && typeof q === 'number' ? q : null;
+    p.ganador = { version: el.version, fecha: el.fecha, seguridad: seg, porElDueno: true };
     cambio = true;
   }
   return cambio;
@@ -722,8 +732,9 @@ function juntadoMedios(t) {
 // Una que el dueño eligió antes de terminar de arrancar: lo que alcanzó a juntar cada versión, en personas.
 function juntadoVersiones(t, def, versiones) {
   const ventas = def.exito === 'ventas', que = ventas ? 'compraron' : def.paso || 'dejaron su correo';
+  // Las de los correos sin otro paso dicen además cuántos compraron (el correo de la ruleta se cerró por las ventas).
   const partes = versiones.filter(v => t[v] && t[v].n).map((v, i) => `${def.cortos[v]}, ${que} ${deCuantos(ventas ? t[v].ventas : t[v].correos, t[v].n)}${i ? '' : ' personas'}` +
-    (ventas && def.paso ? ` y ${t[v].correos.toLocaleString('es-CL')} ${def.paso}` : ''));
+    (ventas && def.paso ? ` y ${t[v].correos.toLocaleString('es-CL')} ${def.paso}` : '') + (!ventas && !def.paso ? ` y compraron ${t[v].ventas.toLocaleString('es-CL')}` : ''));
   return partes.length ? ' Hasta ese día: ' + partes.join('; ') + '.' : '';
 }
 
@@ -763,10 +774,12 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
     const enIG = x => (ig ? ` De los que llegan por Instagram, ${deCuantos(x.instagram.ventas, x.instagram.personas)}` + (x === A ? '' : `; con la de antes, ${deCuantos(A.instagram.ventas, A.instagram.personas)}`) + (otra ? ': manda Instagram, que es por donde llega más gente.' : '.') : '');
     let texto;
     if (p.ganador && p.ganador.porElDueno) {
+      // Un % solo si llegó al 95%; si no, lo que juntó cada versión, en personas (el dueño: «no por %, por gente»).
+      const conPct = p.ganador.seguridad != null && p.ganador.seguridad >= SEGURIDAD && !def.guiada;
       texto = `La eligió el dueño el ${fechaCorta(p.ganador.fecha)}: ${def.cortos[p.ganador.version]}` +
-        (p.ganador.seguridad != null && !def.guiada ? `, con ${pct(p.ganador.seguridad)} de ser la mejor` : '') + `. Ahora la ven todos (${def.versiones[p.ganador.version]}).` +
+        (conPct ? `, con ${pct(p.ganador.seguridad)} de ser la mejor` : '') + `. Ahora la ven todos (${def.versiones[p.ganador.version]}).` +
         // La de los medios: lo que alcanzó a juntar, cada navegador con su gente (todos juntos mezclaría a Instagram con Safari).
-        (def.guiada ? juntadoMedios(t) : p.ganador.seguridad == null ? juntadoVersiones(t, def, versiones) : '');
+        (def.guiada ? juntadoMedios(t) : conPct ? '' : juntadoVersiones(t, def, versiones));
     } else if (p.ganador) {
       texto = `Ganó ${def.cortos[p.ganador.version]} el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora la ven todos (${def.versiones[p.ganador.version]}).`;
     } else if (def.desde > hoy) {

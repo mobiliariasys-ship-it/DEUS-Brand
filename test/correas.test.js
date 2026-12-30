@@ -110,7 +110,10 @@ test('el checkout muestra el precio completo, no "$22.990 x 3 cuotas"', () => {
   // la ruleta, el precio completo tachado y al lado el que se paga.
   assert.ok(HTML.includes(': `<span class="co-price-now">${clp(bandTotal)}</span>`;'));
   assert.ok(HTML.includes('? `<s class="rlc-tachado">${clp(bandTotal)}</s> <span class="co-price-now">${clp(bandaConPremio)}</span>`'));
-  assert.ok(HTML.includes(`'<div class="pe-top"><div class="pe-k">Total a pagar</div><div class="pe-v">' + clp(total) + '</div></div>'`), 'el número grande de la tarjeta tiene que ser el total');
+  // Bajo «Total a pagar», el plazo (pedido del dueño, 30-dic-2026: «en la parte de finalizar compra pone 1-2 días»).
+  assert.ok(HTML.includes(`'<div class="pe-top"><div class="pe-k">Total a pagar<small class="pe-dias">🚚 1-2 días de envío</small></div><div class="pe-v">' + clp(total) + '</div></div>'`), 'el número grande de la tarjeta tiene que ser el total');
+  // En una línea y sin agregar alto: los dos botones de pago se siguen viendo sin bajar en el checkout corto.
+  assert.match(HTML, /\.pe-k \.pe-dias\{display:block;margin-top:1px;font-size:\.66rem;line-height:1\.2;[^}]*white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\}/);
   assert.ok(HTML.includes(`o <span class="pe-cg">3 cuotas sin interés</span> de <b>' + clp(cuotaDe(total)) + '</b>`), 'las cuotas van como línea secundaria');
 });
 

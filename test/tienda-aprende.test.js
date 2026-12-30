@@ -11,6 +11,11 @@ const P = require('../services/ruleta-pruebas');
 // cómo la guiaba antes, que queda armada por si la reabre: sin la elegida. La elegida se prueba aparte, al final.
 const MEDIOS_ELEGIDA = P.PRUEBAS.medios.elegida;
 delete P.PRUEBAS.medios.elegida;
+// «$0» a la izquierda y la compra que se abre sola las cerró el dueño el 30-dic-2026 con la A («esas cosas que no
+// venden nada, sácalas»): aquí prueban el motor, sin la elegida. Las elegidas se prueban aparte, al final.
+// El correo de la ruleta también se cerró ese día, y una prueba de aquí lo usa para ver que la ruleta decide con correos.
+const ORDEN_ELEGIDA = P.PRUEBAS.orden.elegida, LLEVA_ELEGIDA = P.PRUEBAS.lleva.elegida, CORREO_ELEGIDA = P.PRUEBAS.correo.elegida;
+delete P.PRUEBAS.orden.elegida; delete P.PRUEBAS.lleva.elegida; delete P.PRUEBAS.correo.elegida;
 const leer = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const HTML = leer('index.html'), ADMIN = leer('admin.html'), SERVER = leer('server.js');
 const TIENDA = Object.keys(P.PRUEBAS).filter(k => P.familiaDe(k) === 'tienda');
@@ -566,3 +571,28 @@ test('Mercado Pago primero para todos desde el 30-dic-2026, también en Safari y
   assert.ok(HTML.indexOf('id="mp-btn"') < HTML.indexOf('id="wp-btn"'), 'Mercado Pago va primero en el HTML');
 });
 
+test('«$0» a la izquierda y la compra que se abre sola: cerradas por el dueño el 30-dic-2026 con la A, y el panel en personas', () => {
+  // «esas cosas que no venden nada, sácalas» y «dale las 3».
+  assert.deepStrictEqual(ORDEN_ELEGIDA, { version: 'a', fecha: '2026-12-30' });
+  assert.deepStrictEqual(LLEVA_ELEGIDA, { version: 'a', fecha: '2026-12-30' });
+  P.PRUEBAS.orden.elegida = ORDEN_ELEGIDA; P.PRUEBAS.lleva.elegida = LLEVA_ELEGIDA;
+  try {
+    const antes = P.configDe(P.normalizar(null, '2026-12-29'));
+    assert.strictEqual(antes.orden.ganador, null); assert.strictEqual(antes.lleva.ganador, null);
+    const st = P.normalizar(null, '2026-12-29');
+    st.pruebas.orden.dias['2026-12-28'] = { a: { n: 568, correos: 64, ventas: 11, ig: { n: 0, correos: 0, ventas: 0 } }, b: { n: 577, correos: 61, ventas: 8, ig: { n: 0, correos: 0, ventas: 0 } } };
+    st.pruebas.lleva.dias['2026-12-28'] = { a: { n: 234, correos: 20, ventas: 8, ig: { n: 0, correos: 0, ventas: 0 } }, b: { n: 204, correos: 13, ventas: 7, ig: { n: 0, correos: 0, ventas: 0 } } };
+    P.evaluar(st, '2026-12-30', {});
+    const c = P.configDe(st);
+    assert.deepStrictEqual([c.orden, c.lleva], [{ pesos: { a: 1 }, ganador: 'a' }, { pesos: { a: 1 }, ganador: 'a' }]);
+    const r = P.resumenDe(st, '2026-12-30', 'tienda').pruebas, texto = k => r.find(x => x.clave === k).texto;
+    assert.ok(!/de ser la mejor/.test(texto('orden') + texto('lleva')), 'sin un % que no llegó al 95%');
+    assert.match(texto('orden'), /Hasta ese día: A \(20 días primero\), compraron 11 de 568 personas y 64 abren el checkout; B \(\$0 primero\), compraron 8 de 577 y 61 abren el checkout\.$/);
+    assert.match(texto('lleva'), /Hasta ese día: A \(decide\), compraron 8 de 234 personas y 20 aprietan pagar; B \(lo lleva\), compraron 7 de 204 y 13 aprietan pagar\.$/);
+  } finally { delete P.PRUEBAS.orden.elegida; delete P.PRUEBAS.lleva.elegida; }
+  // La página: la ganadora manda sobre la que tenía guardada; con la A no se mueven las cifras ni se abre sola la compra.
+  const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(HTML.includes('if (ganador(t)) return ganador(t);'));
+  assert.ok(HTML.includes("if (v === 'b' && c && c.children.length === 2) c.insertBefore(c.children[1], c.children[0]);"));
+  assert.ok(HTML.includes("lleva: function (mirar) { try { var v = version('lleva'); if (v && !mirar) entrar('lleva'); return v === 'b'; }"));
+});

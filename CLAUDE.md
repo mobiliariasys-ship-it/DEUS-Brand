@@ -157,6 +157,8 @@ antes; b = arriba, bajo el título; c = primero gira, ve lo que ganó y ahí dej
 correo para guardarlo («dale la 1, hagámoslo como sistema para ver cuál es mejor»);
 correos por cada 100 que ven la ruleta, y en la c además `giraron`). Con «Participar» del
 aviso de abajo o la pestaña dorada, la c gira sola (`girarSola`, pedido del dueño); la a y la b no, porque piden el correo antes.
+**Desde el 30-dic-2026 el correo va abajo (la a) para todos**: la cerró el dueño («esas cosas que no venden nada, sácalas»;
+«dale las 3»). Arriba juntaba los mismos correos (111) entre menos gente, pero compraron 4 de 537 personas, contra 8 de 586.
 d = como la c, pero gira sola siempre, también cuando se abre sola (el dueño, 27-dic-2026: «dale la 1 con una versión de
 testeo»; 47 de las primeras 64 personas de la c no giraron). En la c el
 premio lo sortea `POST /ruleta/tirar`, con las mismas probabilidades, y viaja en un
@@ -227,7 +229,8 @@ La tienda también aprende (pedido del dueño del 26-dic-2026: «que la página 
 de aprendizaje de optimización para ventas en conjunto con los datos del dashboard»; tarjeta «🛒 La tienda
 aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, familia «tienda» en
 `services/ruleta-pruebas.js`, pero decide con VENTAS de bandas (una compra de solo correas no cuenta):
-**orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0), **formulario** (cuántos datos pide el checkout: a = todos a la vista, con región
+**orden** (qué va a la izquierda, los 20 días de batería o la suscripción $0; **cerrada el 30-dic-2026 con la a, los 20 días**,
+por el dueño: con «$0» primero compraron 8 de 577 personas y con «20 días», 11 de 568), **formulario** (cuántos datos pide el checkout: a = todos a la vista, con región
 y comuna para escribir o elegir; c = solo
 nombre y correo, que cabe en una pantalla; la b, solo nombre y teléfono, se sacó el 28-dic-2026 porque era la que menos
 vendía: «saca el de nombre y teléfono, es el que menos deja»). El dueño: «unos nombre y teléfono, otros
@@ -283,7 +286,9 @@ sale a nadie**: la sacó el dueño («saca eso… no está funcionando, ¿o sí?
 personas 6 volvieron a abrir la compra y ninguna compró; sin él, compró 1 de 13. Además tapaba las estrellas. **triple** (idea del dueño, parte sola el 1-ene-2027 a las
 00:00 de Chile): decir o no que, si ganas el sorteo y eres cliente, te llevas 3 DEUS Band. **lleva** (pedido del dueño, 27-dic-2026,
 «el 50% de las veces»): al terminar de girar, la compra se abre sola con el premio puesto a los 3,5 s, salvo que la persona
-toque algo (`llevarSolo`). Prueba nueva: en `PRUEBAS` del servicio y en
+toque algo (`llevarSolo`). **Desde el 30-dic-2026 no se abre sola para nadie** (la a, la cerró el dueño con «dale las 3»):
+compraron 7 de 204 personas que giraron con ella y 8 de 234 sin ella. Cuando una prueba se cierra sin llegar al 95%, el panel
+dice lo que juntó cada versión, en personas, y no un % (`juntadoVersiones`). Prueba nueva: en `PRUEBAS` del servicio y en
 `PRUEBAS_T` de `index.html`; una que se retira, su prefijo a `RETIRADAS`. Al leer el embudo, ojo: 6 de cada 10
 checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta, que lo abre solo.
 
@@ -319,6 +324,21 @@ ya se ve. Sobre el nombre dice qué hace la banda, y el chat es un círculo que 
 revisa que en un iPhone dentro de Instagram (390 × 672) se vean sin bajar la foto, el nombre, las estrellas, el precio y
 el botón (`test/primera-pantalla.test.js`). Desde ese día `hito:precio` cuenta quién bajó hasta la caja de compra, no
 quién vio el precio.
+
+Desde el 30-dic-2026 (ideas 1 y 2 que aprobó el dueño: «la 1 y la 2 no más»), con eso entran también «DEUS BAND», las
+estrellas y «reseñas»:
+- **La franja de arriba va en una línea** hasta 699 px: «🇨🇱 Envío gratis 1-2 días · 🎁 Sorteo DEUS Band» o, con un código
+  vivo, «🇨🇱 Envío gratis · ⏳ tu código vence en …» (`.ab-dias` y `.ab-cod1`, en las dos copias de la barra: el HTML y
+  `htmlTopBar()`). Antes eran dos líneas, y tres con el código, fijas arriba al bajar. Con el código, «1-2 días» queda en el
+  checkout: bajo «Total a pagar» dice «🚚 1-2 días de envío» (pedido del dueño: «en la parte de finalizar compra pone 1-2
+  días»), sin agregar alto. Junto a «Envío gratis» no cabía con el premio, y una línea más dejaba fuera de la pantalla el
+  botón de Webpay del iPhone (le sobran 3 px). La IA DEUS pidió el 7-dic revisar si «1-2 días» es el plazo real de Starken:
+  si se cambia, va en la barra, en el checkout y en los textos de la página a la vez.
+- **Con el premio ya en el precio, la pestaña dorada queda solo en la ruletita** (`.rl-flota.mini`, 34 × 44 px, a la misma
+  altura): el precio y la barra de abajo ya dicen el premio, y entera tapaba el costado de la foto y de la caja de compra.
+  Dice el premio del precio, aunque la ruleta tenga otro código (`premioEnPrecio`), y se aparta mientras pasa junto a «Únete
+  a +1.000 usuarios» (`apartarPastilla`; el dueño: «recuerda lo de los 1000 usuarios en lo de la pastilla»). Quien no ha
+  girado, o ganó una correa o unos tapones, la sigue viendo entera.
 
 ## Velocidad: la foto principal en menos de 2 segundos
 
