@@ -242,9 +242,9 @@ fijo justo bajo la compra** (`.join-line`, sobre las cifras): lo cerró el dueñ
 esa línea, una píldora luminosa montada en el borde de la caja de compra: a = con la banda asomada, b = de lado a lado con el
 número grande (la que se ve si no llega el reparto). La banda va del color elegido (`pintarPildora`,
 `img/pildora-negra.webp` y `img/pildora-rosada.webp`, en la misma pose; con la gris va la negra, porque trae la misma banda de
-silicona). No hay una «de antes»: `sinAntes`. La píldora va siempre más chica y más angosta que la fila de «Comprar
-ahora», y con luz suave: grande y brillante lo opacaba (el dueño, el mismo día: «se ve opacado… pero tampoco que quede fome»). El
-botón de esa caja lleva la misma luz, más fuerte, para que se entienda que al comprar se unen a los 1.000 (pedido suyo); sigue
+silicona). No hay una «de antes»: `sinAntes`. La b va más chica y más angosta que la fila de
+«Comprar ahora», con luz suave: grande y brillante lo opacaba (el dueño, el mismo día: «se ve opacado… pero tampoco que quede
+fome»). **La a no se toca**: va grande y con toda su luz, como la eligió («esta no me la modifiques»). El botón de esa caja lleva la misma luz, más fuerte, para que se entienda que al comprar se unen a los 1.000 (pedido suyo); sigue
 blanco, quieto y con su texto. La de qué ve quien toca «Usar mi descuento» en la ruleta la cerró el dueño el
 29-dic-2026 («A (directo al checkout), ya defínelo»): todos van directo al checkout. Ver primero la banda con su precio
 rebajado vendió menos (1 de 19 personas; directo, 6 de 18): no lo propongas de nuevo. Formulario y medios arman el checkout y tienen su tarjeta, «💳 El checkout

@@ -457,6 +457,7 @@ test('la píldora de los usuarios: con la banda del color elegido (a) o de lado 
   // El botón manda: lleva la misma luz, más fuerte, y sigue blanco («para que quede como entendido que cuando compra se une»).
   assert.match(HTML, /\.buybox \.btn-p\{box-shadow:0 0 0 2px #8fd6fb,0 0 26px 2px rgba\(129,206,240,\.62\) !important;\}/);
   assert.match(HTML, /\.join-line\{[^}]*height:48px;/);
+  assert.match(HTML, /\.join-line\.con-banda\{[^}]*height:60px;[^}]*0 0 26px rgba\(129,206,240,\.5\)/, 'la de la banda, como la eligió el dueño: «esta no me la modifiques»');
   // El aviso de las 3 bandas (desde el 1-ene) va después: la píldora está montada en el borde de la caja.
   assert.match(HTML, /var c = document\.querySelector\('\.join-line'\);\n\s+if \(v === 'b' && c && !document\.querySelector\('\.s3-pag'\)\) c\.insertAdjacentHTML\('afterend'/);
   const st = P.vacio(dia(0)); st.pruebas.pildora.dias[dia(0)] = { a: { n: 900, correos: 90, ventas: 24 }, b: { n: 900, correos: 80, ventas: 9 } };

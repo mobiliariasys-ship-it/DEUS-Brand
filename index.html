@@ -981,22 +981,24 @@ main{max-width:1280px;margin:0 auto;padding:48px 24px 100px;}
 .reassure-item small{display:block;color:#7f899f;font-size:.63rem;font-weight:400;margin-top:3px;line-height:1.45;}
 /* «Únete a +1.000 usuarios»: una píldora con luz celeste montada en el borde de la caja de compra. Dos diseños a prueba
    («pildora»; el dueño, 30-dic-2026: «testeemos la 12 y la 13»): de lado a lado con el número grande, que es lo que se ve si no
-   llega el reparto, o con la banda asomada (.con-banda), que cambia al color elegido (pintarPildora). La luz va quieta. Más chica y con la mitad de luz
-   desde el mismo día: «comprar ahora se ve opacado… pero tampoco que quede fome». Siempre más angosta que la fila del botón. */
-.buybox{padding-bottom:48px!important;}
+   llega el reparto, o con la banda asomada (.con-banda), que cambia al color elegido (pintarPildora). La luz va quieta. La del número va más chica y con la
+   mitad de luz («comprar ahora se ve opacado… pero tampoco que quede fome»); la de la banda, como la eligió: «esta no me la
+   modifiques». */
+.buybox{padding-bottom:56px!important;}
 .join-line{position:relative;z-index:3;box-sizing:border-box;width:max-content;max-width:100%;height:48px;margin:-40px auto 22px;padding:0 22px;display:flex;align-items:center;justify-content:center;gap:9px;border-radius:99px;white-space:nowrap;
   background:linear-gradient(180deg,#14283a,#0d1a26);border:1.5px solid rgba(172,220,244,.85);box-shadow:0 0 16px rgba(129,206,240,.3),inset 0 0 14px rgba(129,206,240,.12);}
 .join-line span{font-size:.68rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:#acd9f0;}
 .join-line b{font:400 1.9rem/1 'Bebas Neue',sans-serif;letter-spacing:.03em;color:#fff;text-shadow:0 0 14px rgba(129,206,240,.55);transform:translateY(1px);}
 .join-line .jl-banda{display:none;}
-.join-line.con-banda{display:grid;width:max-content;max-width:100%;grid-template-columns:auto auto;align-content:center;justify-content:start;gap:0 5px;padding:0 22px 0 67px;}
-.join-line.con-banda .jl-a{grid-column:1/-1;font-size:.62rem;letter-spacing:.16em;line-height:1.2;}
-.join-line.con-banda b,.join-line.con-banda .jl-u{font:700 .95rem/1.2 'DM Sans',sans-serif;letter-spacing:.03em;color:#fff;text-shadow:none;transform:none;}
-.join-line.con-banda .jl-banda{display:block;position:absolute;left:13px;top:50%;width:44px;height:68px;margin-top:-35px;transform:rotate(-9deg);filter:drop-shadow(0 6px 12px rgba(0,0,0,.5));}
+.join-line.con-banda{display:grid;width:max-content;max-width:100%;height:60px;margin:-46px auto 26px;grid-template-columns:auto auto;align-content:center;justify-content:start;gap:1px 6px;padding:0 26px 0 80px;
+  border:2px solid #acdcf4;box-shadow:0 0 26px rgba(129,206,240,.5),inset 0 0 20px rgba(129,206,240,.16);}
+.join-line.con-banda .jl-a{grid-column:1/-1;font-size:.72rem;letter-spacing:.16em;line-height:1.2;}
+.join-line.con-banda b,.join-line.con-banda .jl-u{font:700 1.1rem/1.2 'DM Sans',sans-serif;letter-spacing:.03em;color:#fff;text-shadow:none;transform:none;}
+.join-line.con-banda .jl-banda{display:block;position:absolute;left:15px;top:50%;width:54px;height:84px;margin-top:-43px;transform:rotate(-9deg);filter:drop-shadow(0 6px 12px rgba(0,0,0,.5));}
 .jl-banda img{position:absolute;inset:0;width:100%;height:100%;transition:opacity .35s ease;}
 .jl-banda .jl-rosada,.join-line.rosada .jl-banda img{opacity:0;}
 .join-line.rosada .jl-banda .jl-rosada{opacity:1;}
-@media (max-width:339px){.join-line{padding:0 10px;gap:8px;}.join-line span{letter-spacing:.06em;}.join-line b{font-size:1.75rem;}.join-line.con-banda{padding:0 16px 0 58px;}.join-line.con-banda .jl-banda{left:7px;}.join-line.con-banda b,.join-line.con-banda .jl-u{font-size:.88rem;}}
+@media (max-width:339px){.join-line{padding:0 10px;gap:8px;}.join-line span{letter-spacing:.06em;}.join-line b{font-size:1.75rem;}.join-line.con-banda{padding:0 16px 0 66px;}.join-line.con-banda .jl-banda{left:6px;}.join-line.con-banda b,.join-line.con-banda .jl-u{font-size:.95rem;}}
 /* Línea de cuotas bajo el precio, dentro de un recuadro verde suave (opción
    2, 26-oct-2026): el precio sigue siendo el único número grande y las cuotas
    quedan agrupadas aparte. El monto NO está escrito a mano: lo pinta cuota3()
@@ -5636,7 +5638,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
            envío con seguimiento, la garantía y la app. -->
       <!-- Justo bajo la compra, fijo para todos (el dueño, 29-dic-2026: «déjalo fijo»; antes iba al final, bajo la app). Su
            diseño está a prueba (PRUEBAS_T → pildora). -->
-      <div class="join-line"><span class="jl-banda" aria-hidden="true"><img src="img/pildora-negra.webp" width="44" height="68" alt="" loading="lazy" decoding="async"><img class="jl-rosada" src="img/pildora-rosada.webp" width="44" height="68" alt="" loading="lazy" decoding="async"></span><span class="jl-a">Únete a</span> <b>+1.000</b> <span class="jl-u">usuarios</span></div>
+      <div class="join-line"><span class="jl-banda" aria-hidden="true"><img src="img/pildora-negra.webp" width="54" height="84" alt="" loading="lazy" decoding="async"><img class="jl-rosada" src="img/pildora-rosada.webp" width="54" height="84" alt="" loading="lazy" decoding="async"></span><span class="jl-a">Únete a</span> <b>+1.000</b> <span class="jl-u">usuarios</span></div>
 
       <!-- Las dos cifras que más venden, en dos recuadros grandes (con animación
            al aparecer): hasta 20 días de batería y suscripción $0. Van ARRIBA del
