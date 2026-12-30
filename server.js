@@ -719,8 +719,16 @@ app.get('/admin/ruleta', async (req, res) => {
   let pruebas = null;
   let pruebasCorreos = null, pruebasTienda = null;
   try { pruebas = await pruebasRuleta.resumen(); pruebasCorreos = await pruebasRuleta.resumen('correos'); pruebasTienda = await tiendaAprende(); } catch (e) { console.error('[ruleta-pruebas] resumen:', e.message); }
-  res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo(), pruebas, pruebasCorreos, pruebasTienda });
+  let embudo = null;
+  try { embudo = await embudoCorreos(); } catch (e) { console.error('[embudo-correos]:', e.message); }
+  res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo(), pruebas, pruebasCorreos, pruebasTienda, embudo });
 });
+// «📩 Embudo de correos» (30-dic-2026, services/embudo-correos.js): el recorrido hasta dejar el correo, semana a semana y
+// partiendo por Instagram, de las fichas por persona. Recorre las fichas una vez (unos 7 ms con 50.000).
+const embudoCorreos_ = require('./services/embudo-correos');
+async function embudoCorreos() {
+  return embudoCorreos_.resumen(await fichas_.registro().lista(), { hoy: diaChileStr(0) });
+}
 // La tienda aprende (26-dic-2026), con los datos del panel: lo que deja una venta de la web en los
 // últimos 30 días antes de publicidad, para decir cuánto más dejaría la versión que va ganando.
 function tiendaAprende() {
@@ -2115,6 +2123,7 @@ const asistente = asistente_.crearAsistente({
   proyeccion: () => proyeccionDeHoy(),
   // Las pruebas de la ruleta que se ajustan solas (tarjeta «🎯 La ruleta aprende», 23-dic-2026).
   pruebasRuleta: () => pruebasRuleta.resumen(),
+  embudoCorreos: () => embudoCorreos(),
   correosAprenden: () => pruebasRuleta.resumen('correos'),
   tiendaAprende: () => tiendaAprende(),
   // Todo junto: fichas por persona y la bitácora con números (28-dic-2026).
@@ -2623,6 +2632,11 @@ app.get('/admin/metricas/correos-aprenden', async (req, res) => {
 
 // La tienda aprende (26-dic-2026): las pruebas de la página y del checkout, que deciden con ventas
 // (solo cuentas; services/ruleta-pruebas.js, familia «tienda»).
+app.get('/admin/metricas/embudo-correos', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await embudoCorreos()); }
+  catch (e) { res.status(500).json({ error: 'No se pudo armar el embudo: ' + e.message }); }
+});
 app.get('/admin/metricas/sistema-aprende', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try { res.json(await sistemaAprende()); }

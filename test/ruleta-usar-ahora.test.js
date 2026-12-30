@@ -86,11 +86,11 @@ test('servidor: la ruta va con límite por conexión y solo acepta un boleto fir
   assert.ok(SERVER.includes('enCompra: !!(boleto && req.body.enCompra)'));
 });
 
-test('las pruebas: la D cuenta cuántos giran, y «Usarlo ahora» cuántos abren la compra y cuántos dejan su correo', async () => {
+test('las pruebas: «Usarlo ahora» cuenta cuántos abren la compra y cuántos dejan su correo (la D, que giraba sola, se sacó el 30-dic-2026)', async () => {
   const s = RP.servicio({ load: async () => null, save: async () => {}, hoy: () => '2026-12-27', esperaGuardarMs: 1 });
   for (const e of ['rpc-d', 'rpc-d', 'rpc-d-tira', 'rpc-d-tira', 'rpc-d-giro', 'rpu-b', 'rpu-b', 'rpu-b-giro', 'rpu-b-tira', 'rpu-a', 'rpu-a-tira']) await s.anotarEvento('accion:' + e, false);
   const p = Object.fromEntries((await s.resumen()).pruebas.map(x => [x.clave, x])), v = (k, x) => p[k].versiones.find(y => y.version === x);
-  assert.deepStrictEqual([v('correo', 'd').n, v('correo', 'd').giraron, v('correo', 'd').correos], [2, 2, 1]);
+  assert.deepStrictEqual(p.correo.versiones.map(y => y.version), ['a', 'b'], 'lo de la D se bota');
   assert.deepStrictEqual([v('usar', 'b').n, v('usar', 'b').correos, v('usar', 'b').dejaron, v('usar', 'a').dejaron, v('usar', 'a').giraron], [2, 1, 1, 1, undefined]);
   assert.deepStrictEqual([p.usar.paso, p.usar.unidad, p.usar.versiones.length], ['abrieron la compra con su premio', 'de 100', 2]);
   await s.guardarYa();

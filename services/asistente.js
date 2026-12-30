@@ -567,14 +567,18 @@ const HERRAMIENTAS = [
   },
   {
     name: 'ruleta_aprende',
-    description: 'Las cuatro pruebas de la ruleta que se ajustan solas (tarjeta «🎯 La ruleta aprende» del panel, pedida por el dueño el 23-dic-2026): ' +
-      'momento = cuándo se abre sola al entrar (a: 3 s, la de antes; b: 10 s; c: al bajar a las reseñas o a los 20 s), medida en correos por cada 100 visitantes nuevos que se quedan 3 s; ' +
-      'correo = cómo pide el correo (a: antes de girar, con la casilla abajo de la ruleta, la de antes; b: antes de girar, con la casilla arriba; c: primero gira, ve lo que ganó y deja su correo para guardarlo; d: como la c, pero gira sola apenas se abre; en la c y la d «giraron» es cuántas giraron, aunque no hayan dejado su correo), medida en correos por cada 100 que ven la ruleta; ' +
-      'reloj = dónde va el contador del sorteo (a: sobre la ruleta, como estaba; b: abajo de todo; c: en la etiqueta de arriba, en una línea, con la ruleta más grande), medida igual. ' +
-      'usar = a quien ganó sin dejar su correo, ¿se le ofrece «Usarlo ahora»? (a: solo guardarlo con su correo; b: también ir directo a comprar con el precio rebajado); ahí «correos» es cuántas abrieron la compra con su premio y «dejaron», cuántas dejaron su correo. ' +
+    description: 'Las pruebas de la ruleta que se ajustan solas (tarjeta «🎯 La ruleta aprende» del panel, pedida por el dueño el 23-dic-2026): ' +
+      'momento = cuándo se abre sola al entrar (a: 3 s, la de antes; c: al bajar a las reseñas o a los 20 s; la b, a los 10 s, se sacó el 30-dic-2026 porque juntaba menos), medida en correos por cada 100 visitantes nuevos que se quedan 3 s; ' +
+      'correo = cómo pide el correo (a: antes de girar, con la casilla abajo de la ruleta, la de antes; b: antes de girar, con la casilla arriba; la c y la d, que giraban primero, se sacaron el 30-dic-2026: juntaban la mitad de correos), medida en correos por cada 100 que ven la ruleta; ' +
+      'aviso = qué dice el aviso de abajo a quien cerró la ruleta sin dejar su correo (a: «Gana una DEUS Band», como estaba; b: «🎁 Te queda 1 giro gratis» con la ruletita girando), medida en correos por cada 100 que lo ven; ' +
+      'interes = al minuto de ver el precio sin dejar su correo (a: se abre la ruleta encima, como estaba; b: se ilumina la pestaña dorada, sin tapar nada), medida en correos por cada 100 que llegan a ese momento, y la que vende claramente menos no puede ganar, sea cual sea; ' +
+      'reloj = dónde va el contador del sorteo (a: sobre la ruleta, como estaba; b: abajo de todo; c: en la etiqueta de arriba), medida igual: la eligió el dueño el 30-dic-2026 (la b). ' +
+      'usar = a quien ganó sin dejar su correo, ¿se le ofrece «Usarlo ahora»? (a: solo guardarlo con su correo; b: también ir directo a comprar con el precio rebajado); ahí «correos» es cuántas abrieron la compra con su premio y «dejaron», cuántas dejaron su correo: la eligió el dueño el 30-dic-2026 (la b). ' +
       'Desde el 27-dic-2026 es un solo giro por persona (lo pidió el dueño): ya no hay giro de regalo. ' +
       'Por versión: cuántos entraron, correos, ventas, qué parte de las visitas recibe hoy, la probabilidad de ser la mejor y si quedó frenada por vender menos que la de antes. ' +
-      'Cada día la que va ganando recibe más (ninguna baja de 10%) y con 95% de seguridad tres días seguidos queda para todos. Úsala cuando el dueño pregunte por la ruleta, sus correos o las pruebas, y antes de proponer cambios a la ruleta: no propongas cambiar algo que la prueba ya está midiendo.',
+      'Cada día la que va ganando recibe más (ninguna baja de 10%) y con 95% de seguridad tres días seguidos queda para todos. ' +
+      'Trae también «embudo» (tarjeta «📩 Embudo de correos», 30-dic-2026): semana a semana y por persona, partiendo por Instagram, cuántos llegaron, se fueron antes de 3 s sin verla, la vieron (sola al entrar, otra vez más tarde o abierta por ellos, con los correos de cada camino), vieron y tocaron el aviso de abajo, dejaron su correo y compraron. ' +
+      'Úsala cuando el dueño pregunte por la ruleta, sus correos, el embudo o las pruebas, y antes de proponer cambios a la ruleta: no propongas cambiar algo que la prueba ya está midiendo.',
     input_schema: { type: 'object', properties: {}, additionalProperties: false }
   },
   {
@@ -989,6 +993,7 @@ function crearAsistente({
   ideasAnuncios = async () => ({ tandas: [] }),
   proyeccion = async () => null,
   pruebasRuleta = async () => null,
+  embudoCorreos = async () => null,
   correosAprenden = async () => null,
   tiendaAprende = async () => null,
   sistemaAprende = async () => null,
@@ -1219,7 +1224,9 @@ function crearAsistente({
     if (nombre === 'ruleta_aprende') {
       const r = await pruebasRuleta();
       if (!r) return { nota: 'Las pruebas de la ruleta no están disponibles ahora.' };
-      return Object.assign({}, r, { nota: 'Cuentas por versión desde que arrancó cada prueba, con hoy. «probMejor» y la seguridad de «texto» incluyen hoy; el reparto de hoy se calculó con lo juntado hasta ayer. Con menos de 150 por versión todavía es suerte: no saques conclusiones.' });
+      let embudo = null;
+      try { embudo = await embudoCorreos(); } catch (e) { embudo = null; }
+      return Object.assign({}, r, { embudo, nota: 'Cuentas por versión desde que arrancó cada prueba, con hoy. «probMejor» y la seguridad de «texto» incluyen hoy; el reparto de hoy se calculó con lo juntado hasta ayer. Con menos de 150 por versión todavía es suerte: no saques conclusiones. «embudo» es la tarjeta «📩 Embudo de correos»: por persona y semana (de lunes a domingo, según cuándo llegó por primera vez), por Instagram, el resto y todos; «detalle» (cómo la vieron, el aviso de abajo y quién se fue antes de 3 s) existe desde el 31-dic-2026. Al dueño, en personas y partiendo por Instagram.' });
     }
     if (nombre === 'proyeccion_ventas') {
       const r = await proyeccion();

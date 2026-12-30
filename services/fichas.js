@@ -26,7 +26,19 @@ const EN_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|musical_ly|BytedanceWebview/i;
 
 // Lo que se sabe de la persona, en bits.
 const APP = 1, MOVIL = 2, PC = 4, CORREO_RULETA = 8, CONTACTO_CHECKOUT = 16, COMPRO = 32, COMPRO_OTRA = 64;
-const BITS = { APP, MOVIL, PC, CORREO_RULETA, CONTACTO_CHECKOUT, COMPRO, COMPRO_OTRA };
+// El embudo de correos (30-dic-2026, «📩 Embudo de correos» en Ruleta del panel, services/embudo-correos.js): si vio la
+// ruleta y cómo (se abrió sola al entrar, volvió a salir más tarde o la abrió con la pestaña o el aviso de abajo), si
+// dejó su correo por ese camino, si se fue antes de los 3 s sin conocerla y si vio y tocó el aviso de abajo.
+const VIO = 128, SOLA = 256, VUELTA = 512, ELLOS = 1024, SE_FUE = 2048, AVISO = 4096, TOCO_AVISO = 8192,
+  CORREO_SOLA = 16384, CORREO_VUELTA = 32768, CORREO_ELLOS = 65536;
+const BITS = { APP, MOVIL, PC, CORREO_RULETA, CONTACTO_CHECKOUT, COMPRO, COMPRO_OTRA,
+  VIO, SOLA, VUELTA, ELLOS, SE_FUE, AVISO, TOCO_AVISO, CORREO_SOLA, CORREO_VUELTA, CORREO_ELLOS };
+// Por dónde se abrió la ruleta (el origen de accion:ruleta-vista-<origen> y ruleta-giro-<origen>): sola al entrar;
+// otra vez más tarde (al volver, al minuto de ver el precio o al irse); o la abrió la persona (la pestaña dorada, la
+// barra de abajo o el aviso). El cupón y el checkout no cuentan: llegan con su premio o ya están comprando.
+const CAMINOS = { inicio: [SOLA, CORREO_SOLA], vuelta: [VUELTA, CORREO_VUELTA], interes: [VUELTA, CORREO_VUELTA], salida: [VUELTA, CORREO_VUELTA],
+  pestana: [ELLOS, CORREO_ELLOS], barra: [ELLOS, CORREO_ELLOS], abajo: [ELLOS, CORREO_ELLOS] };
+const RULETA = /^accion:ruleta-(vista|giro)-([a-z]+)$/;
 // Hasta dónde llegó: 1 bajó hasta la caja de compra, 2 abrió la compra, 3 escribió sus datos, 4 apretó pagar.
 const PASOS = { 'hito:precio': 1, 'co:1abrio': 2, 'co:2datos': 3, 'co:4pago': 4 };
 // De dónde llegó: i = Instagram, f = Facebook (y la red de público de Meta), g = Google, d = directo, o = otro.
@@ -154,6 +166,13 @@ function servicio({ load, save, hoy, esperaGuardarMs = 20000, ahora = () => Date
     else if (e === 'disp:desktop') x.b |= PC;
     else if (PASOS[e]) { x.p = Math.max(x.p, PASOS[e]); if (e === 'co:4pago') x.b |= CONTACTO_CHECKOUT; }
     else if (e === 'accion:ruleta-giro') x.b |= CORREO_RULETA;
+    else if (e === 'accion:ruleta-vista') x.b |= VIO;
+    else if (e === 'accion:ruleta-abajo-vista') x.b |= AVISO;
+    else if (e === 'accion:ruleta-no-sale-0' || e === 'accion:ruleta-no-sale-1' || e === 'accion:ruleta-no-sale-2') x.b |= SE_FUE;
+    else if (RULETA.test(e)) {
+      const [, que, origen] = RULETA.exec(e), c = CAMINOS[origen];
+      if (c) x.b |= que === 'vista' ? c[0] | (origen === 'abajo' ? TOCO_AVISO : 0) : c[1];
+    }
     else {
       const t = leerEvento(e);
       if (t && t.que === 'entra' && EN_FICHA.has(t.prueba)) x.v = conVersion(x.v, PRUEBAS[t.prueba].prefijo, t.version);

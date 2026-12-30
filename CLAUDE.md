@@ -148,7 +148,7 @@ La ruleta también aprende sola (pedido del dueño del 23-dic-2026: «que se
 retroalimente para darme mejores resultados en absorción de datos»; tarjeta
 «🎯 La ruleta aprende» en la sección Ruleta del panel, herramienta
 `ruleta_aprende` de la IA DEUS, modelo en `services/ruleta-pruebas.js`). Corren
-cuatro pruebas: **momento** (cuándo se abre sola al entrar: a = 3 s, la de antes;
+seis pruebas (dos ya las eligió el dueño): **momento** (cuándo se abre sola al entrar: a = 3 s, la de antes;
 b = 10 s; c = al bajar a las reseñas o a los 20 s; se mide en correos por cada
 100 visitantes nuevos que se quedan 3 s) y **correo** (cómo pide el correo; el
 dueño, 27-dic-2026: «la posición donde va el correo, en la parte de
@@ -170,13 +170,23 @@ d): a = solo guardarlo con su correo; b = además «Usarlo ahora», que cambia e
 (`POST /ruleta/usar`, `usarBoleto`) y abre la compra con el precio rebajado. Sirve una vez, con cualquier correo o sin
 ninguno; si escribe su correo en el checkout, el código pasa a ser suyo (`deusCorreoCompra`) y recibe los recordatorios.
 Decide cuántos abren la compra con su premio, y aparte se ve cuántos dejan su correo. Desde el 30-dic-2026 la b es para
-todos («déjalo, es mejor»: 4 compras de 55 que ganaron, contra ninguna de 67). Para que el dueño elija una versión sin esperar
+todos («déjalo, es mejor»: 4 compras de 55 que ganaron, contra ninguna de 67). **Desde el 30-dic-2026** (el dueño: «armar
+las cuatro») la b del momento y la c y la d del correo ya no se reparten: juntaban menos correos (la b, 57 de 583; la c y la
+d, la mitad que la a y la b) y vendían menos (3 de 550, contra 12 de 1.015). Quien las tenía entra de nuevo a una de las que
+quedan, como persona nueva (`suVersion` en `index.html`), y sus eventos se botan (`RETIRADAS`); el código de la c y la d queda
+solo para quien ya giró y tiene su premio por guardar (`pantallaGuardar` no mira la versión). Ese día se sumaron dos:
+**aviso** (qué dice el aviso de abajo a quien cerró la ruleta sin dejar su correo: a = «Gana una DEUS Band», como estaba;
+b = «🎁 Te queda 1 giro gratis», con la ruletita girando y «Girar»; correos por cada 100 que lo ven: del 24 al 30-dic lo
+vieron 1.744 y lo tocaron 47) e **interes** (al minuto de ver el precio sin dejar su correo: a = se abre la ruleta encima, como
+estaba; b = se ilumina la pestaña dorada con «🎁 Te queda 1 giro gratis», sin tapar nada, `iluminarPestana`; las dos gastan la
+misma única reaparición). En interes el freno va en las dos direcciones (`frenoParejo`): la que vende claramente menos no gana,
+sea cual sea (el dueño aprobó «esta no puede bajar las ventas»). Para que el dueño elija una versión sin esperar
 el 95%, se pone `elegida: { version, fecha }` en su prueba: desde ese día la ven todos, como una ganadora, y el panel dice
 que la eligió él. Desde
 ese día es **un solo giro por persona** («deja solo un giro, no dos»): no hay giro
 de regalo ni se anuncia (`OTRO_LANZAMIENTO` en `index.html` y `RULETA_OTRO` en el
 servidor); los pares que ya existían siguen sirviendo. Para mirar una versión sin
-que cuente: `/?ruleta=correo:c`. A cada visitante le toca una versión de cada una y siempre
+que cuente: `/?ruleta=correo:b` (o `aviso:b`, `interes:b`). A cada visitante le toca una versión de cada una y siempre
 ve esa (`deus-ruleta-prueba` en su navegador); cada día la que va ganando recibe
 más visitas, ninguna baja de 10%, y con 95% de seguridad tres días seguidos (y
 800 por versión) queda para todos. Si una junta más correos pero vende
@@ -186,6 +196,17 @@ la luz anima solo la opacidad, para que no se pegue en celulares lentos. Antes d
 ruleta o su texto de entrada, mirá cómo van (es lo que la prueba está midiendo):
 `curl -sS https://deusbrand.cl/admin/metricas/ruleta-pruebas`. Para una prueba
 nueva, agregala en `PRUEBAS` del servicio y en `PRUEBAS_RL` de `index.html`.
+
+El embudo de correos (pedido del dueño del 30-dic-2026, la cuarta de «armar las cuatro»: «una tarjeta en la sección Ruleta
+del panel, con este mismo recorrido semana a semana, partiendo por Instagram»; tarjeta «📩 Embudo de correos», arriba en
+Ruleta, y `embudo` en la herramienta `ruleta_aprende` de la IA DEUS): por persona y por semana (de lunes a domingo, según
+cuándo llegó por primera vez), por Instagram, el resto y todos, cuántos llegaron, se fueron antes de 3 s sin verla, la vieron
+(se abrió sola al entrar, volvió a salir más tarde o la abrieron ellos con la pestaña o el aviso, con los correos de cada
+camino), vieron y tocaron el aviso de abajo, dejaron su correo y compraron con y sin él. Sale de las fichas (bits nuevos en
+`services/fichas.js`, anotados desde el 31-dic-2026; la semana de ese día va en dos columnas para que cada una cuente a las
+mismas personas) y lo calcula `services/embudo-correos.js` (unos 7 ms con 50.000 fichas):
+`curl -sS https://deusbrand.cl/admin/metricas/embudo-correos`. En el panel, `pintarEmbudo` es el embudo de ventas del
+Dashboard; el de correos es `pintarEmbudoCorreos` (con el mismo nombre se pisaban).
 
 Los correos de la ruleta también aprenden (pedido del dueño del 25-dic-2026: «un sistema de
 aprendizaje de correos para que se autoalimenten de información y aprendan solos»; tarjeta

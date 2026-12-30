@@ -28,7 +28,7 @@ test('la ficha junta lo que hizo la persona, sin datos suyos', async () => {
   let dia = '2026-12-28';
   const s = F.servicio({ load: a.load, save: a.save, hoy: () => dia, esperaGuardarMs: 1e9 });
   const x = id(1);
-  for (const ev of ['fuente:ig', 'disp:movil', 'hito:precio', 'accion:rpm-b', 'co:1abrio', 'accion:tf1-c', 'accion:tf1-a', 'accion:cr1-a', 'co:2datos'])
+  for (const ev of ['fuente:ig', 'disp:movil', 'hito:precio', 'accion:rpm-b', 'accion:rpm-c', 'co:1abrio', 'accion:tf1-c', 'accion:tf1-a', 'accion:cr1-a', 'co:2datos'])
     assert.strictEqual(await s.evento(x, ev, { ua: IG }), true);
   await s.evento(x, 'fuente:google', { ua: SAFARI });
   const [f] = await s.lista();
@@ -37,7 +37,7 @@ test('la ficha junta lo que hizo la persona, sin datos suyos', async () => {
   assert.strictEqual(f.s, 2, 'cuenta las visitas');
   assert.ok(f.b & F.BITS.APP && f.b & F.BITS.MOVIL);
   assert.strictEqual(f.p, 3);
-  assert.deepStrictEqual(F.versionesDe(f.v), { rpm: 'b', tf1: 'c' }, 'la primera versión que le tocó; las de los correos no van');
+  assert.deepStrictEqual(F.versionesDe(f.v), { rpm: 'c', tf1: 'c' }, 'la primera versión que le tocó; las de los correos y las que se sacaron (rpm-b) no van');
   assert.strictEqual(await s.evento('Malo!', 'fuente:ig'), false);
   assert.strictEqual(await s.evento(id(2), 'x'.repeat(81)), false);
   await s.evento(x, 'co:4pago');

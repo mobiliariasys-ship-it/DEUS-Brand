@@ -123,9 +123,9 @@ test('el servidor acepta todos los nombres (sin tocarlo) y sale el pop-up según
     for (const k of ['accion:ruleta-no-' + r, 'accion:ruleta-no-' + r + '-luego']) assert.ok(ok.test(k), k + ' no pasa el filtro del servidor');
   }
   // Desde los 3 s de página visible entra a la prueba del momento y se abre cuando toca en su
-  // versión (a: 3 s, la de antes; b: 10 s; c: reseñas o 20 s), siempre con el momento «inicio».
+  // versión (a: 3 s, la de antes; c: reseñas o 20 s; la b, 10 s, se sacó el 30-dic-2026), siempre con el momento «inicio».
   assert.ok(HTML.includes('  var ESPERA_MS = 3000;'));
-  assert.ok(HTML.includes("  var ESPERA_PRUEBA = { a: 3000, b: 10000, c: 20000 };"));
+  assert.ok(HTML.includes("  var ESPERA_PRUEBA = { a: 3000, c: 20000 };"));
   assert.match(HTML, /esperaVisible \+= PASO_MS;\n\s+if \(esperaVisible < ESPERA_MS\) return;\n\s+if \(leer\(\)\.estado\) \{ clearInterval\(t\); return; \}\n[^\n]*\n\s+if \(!vMomento\) vMomento = entrarPrueba\('momento'\) \|\| 'a';\n\s+if \(!tocaAbrirSola\(esperaVisible, vMomento\)\) return;\n\s+if \(capa \|\| otraVentanaAbierta\(\)\) return;[^\n]*\n\s+clearInterval\(t\);\n\s+window\.abrirRuleta\('inicio'\);/);
   // La IA DEUS sabe qué significa cada razón en el recorrido de las visitas.
   const { LEYENDA } = require('../services/actividad.js');

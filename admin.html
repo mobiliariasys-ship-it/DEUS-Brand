@@ -679,6 +679,16 @@
   .ru-anun-d{display:flex;gap:6px;margin:2px 0 6px;}
   .ru-anun-d button{padding:7px 13px;border-radius:999px;border:1px solid var(--border);background:transparent;color:#b8b8c2;font-family:inherit;font-size:.7rem;font-weight:600;cursor:pointer;}
   .ru-anun-d button.on{background:rgba(255,255,255,.1);color:#fff;}
+  /* Embudo de correos: una columna por semana, la de hoy primero; el número arriba y de cada 100 abajo. */
+  .ru-emb td,.ru-emb th{vertical-align:top;padding-left:7px;padding-right:7px;}
+  .ru-emb td:first-child{min-width:116px;}
+  .ru-emb td:not(:first-child) b{display:block;font-size:.8rem;color:#e8e8ee;}
+  .ru-emb td small,.ru-emb th small{display:block;font-size:.6rem;color:#8a8a92;font-weight:500;}
+  .ru-emb th small{margin-top:1px;}
+  .ru-emb tr.sub td:first-child{padding-left:16px;}
+  .ru-emb tr.sec td{font-size:.62rem;font-weight:700;color:#b8b8c2;text-transform:uppercase;letter-spacing:.04em;padding-top:10px;}
+  .ru-emb tr.clave td{background:rgba(242,193,78,.06);}
+  .ru-emb tr.clave td:not(:first-child) b{color:#f2c14e;}
   .ru-anun-f{display:flex;gap:11px;align-items:flex-start;}
   .ru-anun-f img{flex:none;width:52px;height:52px;border-radius:9px;object-fit:cover;background:rgba(255,255,255,.06);}
   .ru-anun-f > div{flex:1;min-width:0;}
@@ -1450,8 +1460,19 @@
         <div class="ru-dia-h"><span>📧 Correos nuevos por día · últimos 30 días <small style="color:#f2c14e;font-weight:600">— arriba: % de las visitas que dejó su correo</small> <small style="color:#b48cff;font-weight:600">· morado: % de esos correos que compró</small></span><span class="pill" id="ru-dia-total"></span></div>
         <div class="chart-container"><canvas id="chartCorreos" width="820" height="200"></canvas></div>
       </div>
+      <!-- Embudo de correos (pedido del dueño, 30-dic-2026: «una tarjeta en la sección Ruleta del panel, con este mismo
+           recorrido semana a semana, partiendo por Instagram»). Por persona, de las fichas (services/embudo-correos.js):
+           cada una cuenta en la semana, de lunes a domingo, en que llegó por primera vez. -->
+      <div class="ru-mom" id="ru-emb">
+        <div class="ru-dia-h"><span>📩 Embudo de correos · semana a semana</span><span class="pill" id="ru-emb-nota" style="display:none"></span></div>
+        <div class="ru-anun-d" id="ru-emb-g"></div>
+        <div class="ru-mejor" id="ru-emb-texto"></div>
+        <div class="scroll"><table id="t-ru-emb" class="ru-rank ru-emb"><thead></thead><tbody></tbody></table></div>
+        <div class="ru-gen-nota" id="ru-emb-pie"></div>
+        <div class="empty" id="ru-emb-empty" style="display:none">Se llena con las fichas por persona, que parten el 28-dic.</div>
+      </div>
       <!-- La ruleta aprende sola (pedido del dueño, 23-dic-2026: «que se retroalimente para darme
-           mejores resultados en absorción de datos»). Cuatro pruebas (momento, correo, dónde va el contador y «Usarlo ahora»). Al principio eran dos: cuándo se abre al entrar y si la
+           mejores resultados en absorción de datos»). Desde el 30-dic-2026: momento, correo, aviso de abajo, el minuto después del precio, el contador y «Usarlo ahora» (los dos últimos los eligió el dueño). Al principio eran dos: cuándo se abre al entrar y si la
            casilla del correo va arriba o abajo. Cada día la que va ganando recibe más visitas; con 95% de
            seguridad tres días seguidos queda para todos (services/ruleta-pruebas.js). -->
       <div class="ru-mom" id="ru-aprende">
@@ -4854,6 +4875,45 @@
     }).join('') + '</table><p class="md-n">El + son los que fallaron y pagaron en otro intento. Personas que salieron a pagar' + (f.length === 3 ? ' desde el ' + Number(f[2]) + '-' + ENV_MESES[Number(f[1]) - 1] : '') + '.' +
       (grupos.some(function(g){ return !a[g[0]].uso.justo; }) ? ' Hasta el 26-dic Webpay iba siempre primero, y el primero se elige más.' : '') + '</p>';
   }
+  // «📩 Embudo de correos» (30-dic-2026): partiendo por Instagram, como pidió el dueño. (pintarEmbudo, sin «Correos»,
+  // es el embudo de ventas del Dashboard.)
+  var embGrupo = 'instagram';
+  function pintarEmbudoCorreos(g){
+    if (g) embGrupo = g;
+    var r = ruleta && ruleta.embudo, tabla = document.getElementById('t-ru-emb');
+    if (!tabla) return;
+    var sem = (r && r.semanas) || [], filas = (r && r.porGrupo && r.porGrupo[embGrupo]) || [];
+    var vacia = !sem.length || !filas.length;
+    document.getElementById('ru-emb-empty').style.display = vacia ? 'block' : 'none';
+    document.getElementById('ru-emb-g').innerHTML = ((r && r.grupos) || []).map(function(x){
+      return '<button type="button" class="' + (x.clave === embGrupo ? 'on' : '') + '" onclick="pintarEmbudoCorreos(\'' + esc(x.clave) + '\')">' + esc(x.nombre) + '</button>';
+    }).join('');
+    document.getElementById('ru-emb-texto').textContent = (r && r.texto) || '';
+    document.getElementById('ru-emb-pie').textContent = (r && r.nota) || '';
+    var nota = document.getElementById('ru-emb-nota');
+    nota.textContent = 'por persona'; nota.style.display = vacia ? 'none' : '';
+    if (vacia) { tabla.tHead.innerHTML = ''; tabla.tBodies[0].innerHTML = ''; return; }
+    var de = function(n, base){ return n == null ? '' : '<small>' + num0(n) + ' de ' + base + '</small>'; };
+    var celda = function(f){ return function(x){ var c = f(x); return '<td>' + (c == null ? '<b>—</b>' : c) + '</td>'; }; };
+    var det = function(f){ return celda(function(x){ return x.detalle ? f(x.detalle) : null; }); };
+    var fila = function(nombre, sub, f, clase){ return '<tr' + (clase ? ' class="' + clase + '"' : '') + '><td>' + nombre + (sub ? '<small>' + sub + '</small>' : '') + '</td>' + filas.map(f).join('') + '</tr>'; };
+    var camino = function(k){ return det(function(d){ var c = (d.caminos || []).filter(function(y){ return y.clave === k; })[0]; return c ? '<b>' + num0(c.correos) + ' de ' + num0(c.vieron) + '</b>' + de(c.de100, 100) : null; }); };
+    tabla.tHead.innerHTML = '<tr><th></th>' + sem.map(function(w){ return '<th>' + esc(w.etiqueta) + (w.enCurso ? '<small>va en curso</small>' : '') + '</th>'; }).join('') + '</tr>';
+    tabla.tBodies[0].innerHTML = [
+      fila('Llegaron', '', celda(function(x){ return '<b>' + num0(x.llegaron) + '</b>'; })),
+      fila('Se fueron antes de 3 s', 'sin verla · de 100 que llegaron', det(function(d){ return '<b>' + num0(d.seFueron) + '</b>' + de(d.seFueronDe100, 100); })),
+      fila('Vieron la ruleta', 'de 100 que llegaron', celda(function(x){ return '<b>' + num0(x.vieron) + '</b>' + de(x.vieronDe100, 100); })),
+      fila('Dejaron su correo', 'de 100 que la vieron', celda(function(x){ return '<b>' + num0(x.correos) + '</b>' + de(x.correosDe100QueLaVieron, 100); }), 'clave'),
+      '<tr class="sec"><td colspan="' + (filas.length + 1) + '">Cómo la vieron · correos de los que la vieron así</td></tr>',
+      fila('Se abrió sola al entrar', '', camino('sola'), 'sub'),
+      fila('Volvió a salir más tarde', '', camino('vuelta'), 'sub'),
+      fila('La abrieron ellos', 'pestaña o aviso', camino('ellos'), 'sub'),
+      fila('Aviso de abajo', 'lo tocaron · de los que lo vieron', det(function(d){ var a = d.aviso || {}; return '<b>' + num0(a.tocaron) + ' de ' + num0(a.vieron) + '</b>' + de(a.de100, 100); })),
+      '<tr class="sec"><td colspan="' + (filas.length + 1) + '">Compraron una banda</td></tr>',
+      fila('Con su correo', '', celda(function(x){ return '<b>' + num0(x.conCorreo.compraron) + ' de ' + num0(x.conCorreo.personas) + '</b>'; }), 'sub'),
+      fila('Sin su correo', '', celda(function(x){ return '<b>' + num0(x.sinCorreo.compraron) + ' de ' + num0(x.sinCorreo.personas) + '</b>'; }), 'sub')
+    ].join('');
+  }
   function pintarRuletaAprende(r, o){
     o = o || { id: 'ru-aprende', unidad: 'c/100', quien: 'entraron', exito: 'correos', reparto: 'de las visitas' };
     var cont = document.getElementById(o.id + '-pruebas'); if (!cont) return;
@@ -4920,6 +4980,7 @@
     pintarCorreosMomento();
     pintarVisitasSinRuleta();
     pintarCorreosRuleta();
+    pintarEmbudoCorreos();
     pintarRuletaAprende(ruleta.pruebas);
     pintarRuletaAprende(ruleta.pruebasCorreos, { id: 'co-aprende', unidad: 'clics/100', quien: 'enviados', exito: 'clics', reparto: 'de los envíos' });
     // Las de la tienda, en dos tarjetas: el checkout y la página.

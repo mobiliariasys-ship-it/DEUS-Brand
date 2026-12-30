@@ -2,20 +2,30 @@
 // La ruleta aprende sola (pedido del dueño, 23-dic-2026: «que se retroalimente para darme mejores
 // resultados en absorción de datos»; las dos pruebas las aprobó ese mismo día: «dale hacelo»).
 //
-// Corren cuatro pruebas a la vez. A cada visitante le toca al azar una versión de cada una y siempre
+// Corren varias pruebas a la vez. A cada visitante le toca al azar una versión de cada una y siempre
 // ve esa misma (la página la guarda en su navegador):
-//  - momento: cuándo se abre sola la ruleta al entrar. a = a los 3 s (la de antes), b = a los
-//    10 s, c = al bajar a las reseñas (la primera sección que no se ve al entrar: el precio ya
-//    está en la primera pantalla) o a los 20 s. Se mide en correos por cada 100 visitantes nuevos
-//    (los que todavía no la han visto y se quedan al menos 3 s): si se abre más tarde la ven menos
-//    personas, y lo que importa son los correos en total.
+//  - momento: cuándo se abre sola la ruleta al entrar. a = a los 3 s (la de antes), c = al bajar a las
+//    reseñas (la primera sección que no se ve al entrar: el precio ya está en la primera pantalla) o a
+//    los 20 s. Se mide en correos por cada 100 visitantes nuevos (los que todavía no la han visto y se
+//    quedan al menos 3 s): si se abre más tarde la ven menos personas, y lo que importa son los correos
+//    en total. La b (a los 10 s) se sacó el 30-dic-2026 (el dueño: «armar las cuatro»): tenía 0% de
+//    ser la mejor, con 57 correos de 583 personas (9,8 de cada 100) contra 14,3 de la a.
 //  - correo (desde el 27-dic-2026; el dueño: «la posición donde va el correo, en la parte de arriba,
 //    como sistema, e identificar cuál le va mejor»): a = la casilla bajo la ruleta (la de antes),
 //    b = arriba, bajo el título, y la ruleta gira debajo, c = primero gira y después deja su correo para
 //    guardar lo que ganó (el dueño, el mismo día: «dale la 1, hagámoslo como sistema para ver cuál es
 //    mejor»), d = como la c, pero gira sola apenas se abre, sin apretar nada (el dueño, el mismo día: «dale la 1 con
 //    una versión de testeo»; de las primeras 64 personas que vieron la c, 47 no giraron). Se mide en correos por cada 100 que ven la ruleta. Reemplazó a la del mensaje (rpx: anunciar los «2 giros gratis»), que se retiró ese día
-//    porque el dueño dejó un solo giro; iba pareja: 134 correos de 751 personas contra 97 de 575.
+//    porque el dueño dejó un solo giro; iba pareja: 134 correos de 751 personas contra 97 de 575. La c y la d se
+//    sacaron el 30-dic-2026 (el dueño: «armar las cuatro»): juntaban la mitad de correos (29 de 304 y 22 de 246
+//    personas, contra 104 de 546 la a y 96 de 469 la b) y vendieron 3 de 550, contra 12 de 1.015. Quedan a y b.
+//  - aviso (desde el 30-dic-2026): qué dice el aviso de abajo a quien cerró la ruleta sin dejar su correo. a = «Gana una
+//    DEUS Band» con la banda y «Participar» (como estaba), b = «🎁 Te queda 1 giro gratis» con la ruletita girando y
+//    «Girar». Del 24 al 30-dic lo vieron 1.744 personas y lo tocaron 47. Se mide en correos por cada 100 que lo ven.
+//  - interes (desde el 30-dic-2026): a quien lleva un minuto en la página después de ver el precio sin dejar su correo.
+//    a = se le abre la ruleta encima (como estaba; del 24 al 30-dic la vieron así 278 y dejaron su correo 13), b = se
+//    ilumina la pestaña dorada, sin tapar la banda que está mirando. Correos por cada 100 que llegan a ese momento, con
+//    el freno de ventas en las dos versiones: la que se queda no puede ser la que vende menos.
 //  - reloj (desde el 27-dic-2026): dónde va el contador del sorteo. a = sobre la ruleta (como estaba), b = abajo de todo,
 //    c = en la etiqueta de arriba, en una línea. También en correos por cada 100 que ven la ruleta.
 //  - usar (desde el 27-dic-2026): a quien ganó sin dejar su correo (c y d de la anterior), ¿se le ofrece «Usarlo
@@ -34,7 +44,8 @@
 // rpm-<v>-giro (dejó su correo); en cada visita de alguien de la prueba, rpm-<v>-cli, para que su
 // compra lo lleve entre sus acciones. Lo mismo con rpr- para la del contador y rpc- para la del correo; en la c, además,
 // rpc-c-tira (o -d-) cuando gira, antes de dejar su correo. En la de «Usarlo ahora» (rpu-), -giro es que abrió la
-// compra con su premio y -tira, que dejó su correo. Solo cuentas: nada de clientes.
+// compra con su premio y -tira, que dejó su correo. rpa- es la del aviso de abajo y rpi-, la del minuto después del
+// precio. Solo cuentas: nada de clientes.
 //
 // El dueño puede elegir una sin esperar el 95% (`elegida` en la prueba): desde ese día la ven todos, como una ganadora,
 // y el panel dice que la eligió él. El 30-dic-2026 eligió la b del contador («dejémosla abajo no más») y la b de «Usarlo
@@ -63,15 +74,13 @@ const PRUEBAS = {
     decidir: 800,
     versiones: {
       a: 'A los 3 segundos (la de antes)',
-      b: 'A los 10 segundos',
       c: 'Al bajar a las reseñas o a los 20 segundos',
     },
-    cortos: { a: 'A (3 s)', b: 'B (10 s)', c: 'C (reseñas o 20 s)' },
+    cortos: { a: 'A (3 s)', c: 'C (reseñas o 20 s)' },
   },
   correo: {
     nombre: 'Cómo pide el correo la ruleta',
     prefijo: 'rpc',
-    tira: 'cd', aparte: 'giraron', // en estas versiones gira antes de dejar su correo: se cuenta aparte cuántos giran
     mide: 'correos por cada 100 que ven la ruleta',
     quienes: 'personas que vieron la ruleta',
     arranque: 150,
@@ -79,10 +88,37 @@ const PRUEBAS = {
     versiones: {
       a: 'Abajo de la ruleta (la de antes)',
       b: 'Arriba, bajo el título: la ruleta gira debajo',
-      c: 'Después de girar: ve lo que ganó y deja su correo para guardarlo',
-      d: 'Gira sola apenas se abre: ve lo que ganó y deja su correo para guardarlo',
     },
-    cortos: { a: 'A (abajo)', b: 'B (arriba)', c: 'C (gira primero)', d: 'D (gira sola)' },
+    cortos: { a: 'A (abajo)', b: 'B (arriba)' },
+  },
+  // Las dos que siguen las aprobó el dueño el 30-dic-2026 («armar las cuatro»), con el embudo de correos de esa semana.
+  aviso: {
+    nombre: 'Qué dice el aviso de abajo',
+    prefijo: 'rpa',
+    mide: 'correos por cada 100 que ven el aviso',
+    quienes: 'personas que vieron el aviso de abajo',
+    arranque: 300,
+    decidir: 2000,
+    versiones: {
+      a: '«Gana una DEUS Band», con la banda y «Participar» (como estaba)',
+      b: '«🎁 Te queda 1 giro gratis», con la ruletita girando y «Girar»',
+    },
+    cortos: { a: 'A (Gana una DEUS Band)', b: 'B (1 giro gratis)' },
+  },
+  // La de antes interrumpe a quien está mirando la banda: por eso el freno va en las dos (frenoParejo).
+  interes: {
+    nombre: 'Al minuto de ver el precio: abrir la ruleta o iluminar la pestaña',
+    prefijo: 'rpi',
+    mide: 'correos por cada 100 que llegan a ese momento',
+    quienes: 'personas que llevaban un minuto en la página después de ver el precio, sin dejar su correo',
+    arranque: 100,
+    decidir: 500,
+    frenoParejo: true,
+    versiones: {
+      a: 'Se abre la ruleta encima (como estaba)',
+      b: 'Se ilumina la pestaña dorada, sin tapar nada',
+    },
+    cortos: { a: 'A (se abre)', b: 'B (se ilumina la pestaña)' },
   },
   // Idea del dueño (27-dic-2026, con una captura): «quizás el contador podría quedar abajo de la ruleta, hazlo como otra
   // opción, juega con opciones válidas y con coherencia». El reloj del sorteo empujaba el botón hacia abajo: en un iPhone
@@ -291,7 +327,8 @@ const IG_PARTE = 0.75;  // con esta parte de los mínimos (personas y ventas), I
 // Instagram, 7 de 17 y 4 de 12). La ven todos, desde que abren la compra.
 // tu1: dónde va «Únete a +1.000 usuarios». La dejó fija el dueño el mismo día, justo bajo la compra («déjalo fijo»), con
 // 87% de seguridad: ahí compraron 12 de 594 personas y al final de la página, 3 de 324.
-const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tp1-|tu1-|tf1-b(-|$))/;
+// rpm-b, rpc-c y rpc-d: la b del momento (a los 10 s) y la c y la d del correo (giran primero), sacadas el 30-dic-2026.
+const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tp1-|tu1-|tf1-b(-|$)|rpm-b(-|$)|rpc-[cd](-|$))/;
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };
@@ -496,16 +533,18 @@ function conGuia(pm, creencia) {
   for (const v of Object.keys(creencia)) out[v] = tot > 0 ? (pm[v] || 0) * creencia[v] / tot : creencia[v];
   return out;
 }
-// Freno: versiones que dejan claramente menos ventas que la de antes (a).
-function frenadasDe(t, semilla) {
-  const fr = {};
-  const a = t.a;
-  for (const v of Object.keys(t)) {
-    if (v === 'a' || t[v].n < FRENO_MIN || a.n < FRENO_MIN || a.ventas < FRENO_VENTAS_MIN) continue;
-    const p = probPeor({ exitos: t[v].ventas, n: t[v].n }, { exitos: a.ventas, n: a.n }, semilla + 7);
-    if (p >= FRENO) fr[v] = p;
+// Freno: versiones que dejan claramente menos ventas que la de antes (a). Con `parejo`, también la de antes: la que se
+// queda no puede ser la que vende menos (si todas quedaran frenadas, no frena a ninguna).
+function frenadasDe(t, semilla, parejo) {
+  const fr = {}, vs = Object.keys(t);
+  for (const v of vs) {
+    for (const u of parejo ? vs : ['a']) {
+      if (u === v || fr[v] || t[v].n < FRENO_MIN || t[u].n < FRENO_MIN || t[u].ventas < FRENO_VENTAS_MIN) continue;
+      const p = probPeor({ exitos: t[v].ventas, n: t[v].n }, { exitos: t[u].ventas, n: t[u].n }, semilla + 7);
+      if (p >= FRENO) fr[v] = p;
+    }
   }
-  return fr;
+  return Object.keys(fr).length < vs.length ? fr : {};
 }
 
 // Probabilidad de ser la mejor entre las que pueden ganar (las frenadas quedan en 0).
@@ -560,7 +599,7 @@ function evaluar(st, hoy, guias = {}) {
     const t = totales(st, k, hoy);
     const semilla = semillaDe(k + hoy);
     // Las de la tienda ya deciden con ventas: no necesitan freno.
-    const frenadas = def.exito === 'ventas' ? {} : frenadasDe(t, semilla);
+    const frenadas = def.exito === 'ventas' ? {} : frenadasDe(t, semilla, !!def.frenoParejo);
     const pm = probEntreLibres(versiones, t, frenadas, semilla, k);
     const minN = Math.min(...versiones.map(v => t[v].n));
     const arrancando = minN < def.arranque;
