@@ -22,6 +22,8 @@
 //  - aviso (desde el 30-dic-2026): qué dice el aviso de abajo a quien cerró la ruleta sin dejar su correo. a = «Gana una
 //    DEUS Band» con la banda y «Participar» (como estaba), b = «🎁 1 giro gratis» con la ruletita girando y
 //    «Girar». La cerró el dueño ese mismo día con la a, que ahora dice «gratis». Del 24 al 30-dic lo vieron 1.744 personas y lo tocaron 47. Se mide en correos por cada 100 que lo ven.
+//  - diseno (desde el 30-dic-2026): cómo se ve ese aviso. a = la ruleta asomada en celeste, b = la banda asomada en
+//    celeste, c y d = las mismas en rosado. Decide cuántos lo tocan de cada 100 que lo ven.
 //  - interes (desde el 30-dic-2026): a quien lleva un minuto en la página después de ver el precio sin dejar su correo.
 //    a = se le abre la ruleta encima (como estaba; del 24 al 30-dic la vieron así 278 y dejaron su correo 13), b = se
 //    ilumina la pestaña dorada, sin tapar la banda que está mirando. Correos por cada 100 que llegan a ese momento, con
@@ -107,6 +109,27 @@ const PRUEBAS = {
     // La cerró el dueño el mismo día que partió: «queda raro giro gratis, mejor solo deja gana una DEUS Band gratis en las
     // dos situaciones». La página ya no reparte la b.
     elegida: { version: 'a', fecha: '2026-12-30' },
+  },
+  // Los cuatro diseños que eligió el dueño ese mismo día («ruleta asomada celeste, neón celeste con la banda asomada y las
+  // mismas pero en rosado, testeemos esos 4»). Dicen lo mismo, así que decide cuál se toca más (47 de los 1.744 que vieron el
+  // de antes); aparte se ve cuántos dejan su correo. No hay una «de antes»: el freno de ventas va entre todas.
+  // Mínimos simulados con las 265 personas que lo ven al día: si uno se toca bastante más, decide en 2 a 6 semanas y eligió
+  // bien 27 de 29 veces.
+  diseno: {
+    nombre: 'Cómo se ve el aviso de abajo',
+    prefijo: 'rpd', tira: 'abcd', aparte: 'dejaron', paso: 'tocaron el aviso', unidad: 'de 100', sinAntes: true,
+    mide: 'cuántos lo tocan, de cada 100 que ven el aviso',
+    quienes: 'personas que vieron el aviso de abajo',
+    arranque: 200,
+    decidir: 500,
+    frenoParejo: true,
+    versiones: {
+      a: 'La ruleta asomada, en celeste',
+      b: 'La banda asomada, en celeste',
+      c: 'La ruleta asomada, en rosado',
+      d: 'La banda asomada, en rosado',
+    },
+    cortos: { a: 'A (ruleta celeste)', b: 'B (banda celeste)', c: 'C (ruleta rosada)', d: 'D (banda rosada)' },
   },
   // La de antes interrumpe a quien está mirando la banda: por eso el freno va en las dos (frenoParejo).
   interes: {
@@ -698,7 +721,7 @@ function juntadoMedios(t) {
 
 // Una que el dueño eligió antes de terminar de arrancar: lo que alcanzó a juntar cada versión, en personas.
 function juntadoVersiones(t, def, versiones) {
-  const ventas = def.exito === 'ventas', que = ventas ? 'compraron' : 'dejaron su correo';
+  const ventas = def.exito === 'ventas', que = ventas ? 'compraron' : def.paso || 'dejaron su correo';
   const partes = versiones.filter(v => t[v] && t[v].n).map((v, i) => `${def.cortos[v]}, ${que} ${deCuantos(ventas ? t[v].ventas : t[v].correos, t[v].n)}${i ? '' : ' personas'}` +
     (ventas && def.paso ? ` y ${t[v].correos.toLocaleString('es-CL')} ${def.paso}` : ''));
   return partes.length ? ' Hasta ese día: ' + partes.join('; ') + '.' : '';
@@ -754,6 +777,8 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
       texto = 'Van parejos: con tan poca diferencia todavía puede ser suerte.'; // las cuentas van en cada versión
     } else if (def.exito === 'ventas') {
       texto = (lider === 'a' ? `Por ahora gana la de antes: compraron ${deCuantos(A.ventas, A.n)} personas.` : `Va ganando ${def.cortos[lider]}: compraron ${deCuantos(L.ventas, L.n)} personas; con la de antes, ${deCuantos(A.ventas, A.n)}.`) + enIG(L) + ' ' + seguro(pm[lider]);
+    } else if (def.sinAntes) {
+      texto = `Va ganando ${def.cortos[lider]}: ${def.paso} ${deCuantos(L.correos, L.n)} personas. ${seguro(pm[lider])}`;
     } else if (lider === 'a') {
       texto = `Por ahora gana la de antes: ${coma(tasa(A))} ${def.mide}. ${seguro(pm.a)}`;
     } else {

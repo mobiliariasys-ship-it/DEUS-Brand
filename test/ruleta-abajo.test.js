@@ -39,10 +39,10 @@ test('la barra se va al deslizar y vuelve al quedarse quieto (16-dic-2026)', () 
   assert.ok(HTML.includes('{ passive: true, capture: true }'), 'cuenta también los carruseles, sin trabar el scroll');
 });
 
-test('a quien no ha girado le ofrece la DEUS Band del sorteo, con neón y el reloj de verdad (mezcla A, 27-dic-2026)', () => {
+test('a quien no ha girado le ofrece la DEUS Band del sorteo, con el reloj de verdad', () => {
   const f = /function textoAbajo\(pr\) \{[\s\S]*?\n  \}/.exec(HTML)[0];
-  assert.ok(f.includes("'Gana una <em>DEUS Band gratis</em>'") && f.includes("'Participar'"));
-  assert.ok(f.includes("abajo.classList.toggle('neon', !pr);"), 'quien ya ganó sigue con la tarjeta dorada y su premio');
+  assert.ok(f.includes("'Gana una <em>DEUS Band <span>gratis</span></em>'") && f.includes("'Participar'"));
+  assert.ok(f.includes("(pr ? '' : ' asoma' + clave.slice(6))"), 'quien ya ganó sigue con la tarjeta dorada y su premio');
   const r = /function moverRelojAbajo\(\) \{[\s\S]*?\n  \}/.exec(HTML)[0];
   assert.ok(r.includes('cuentaSorteo(Date.now())'), 'la misma cuenta de la ruleta, no una inventada');
   assert.ok(r.includes("'⏳ Último día:'"));

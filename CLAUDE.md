@@ -178,7 +178,9 @@ solo para quien ya giró y tiene su premio por guardar (`pantallaGuardar` no mir
 **aviso** (qué dice el aviso de abajo a quien cerró la ruleta sin dejar su correo: a = «Gana una DEUS Band», como estaba;
 b = «🎁 1 giro gratis», con la ruletita girando y «Girar»; correos por cada 100 que lo ven: del 24 al 30-dic lo
 vieron 1.744 y lo tocaron 47; **la cerró él ese mismo día**: «queda raro giro gratis, mejor solo deja gana una DEUS Band
-gratis en las dos situaciones». No vuelvas a poner «giro gratis» en el aviso ni en la pestaña) e **interes** (al minuto de ver el precio sin dejar su correo: a = se abre la ruleta encima, como
+gratis en las dos situaciones». No vuelvas a poner «giro gratis» en el aviso ni en la pestaña), **diseno** (cómo se ve ese aviso, los cuatro que eligió él el
+30-dic-2026: a = la ruleta asomada en celeste, b = la banda asomada en celeste, c y d = las mismas en rosado; `DISENOS` y
+`.rl-abajo.asoma` en `index.html`. Decide cuántos lo tocan de cada 100 que lo ven, y aparte se ve cuántos dejan su correo) e **interes** (al minuto de ver el precio sin dejar su correo: a = se abre la ruleta encima, como
 estaba; b = se ilumina la pestaña dorada con «🎁 Gana una DEUS Band gratis», sin tapar nada, `iluminarPestana`; las dos gastan la
 misma única reaparición). En interes el freno va en las dos direcciones (`frenoParejo`): la que vende claramente menos no gana,
 sea cual sea (el dueño aprobó «esta no puede bajar las ventas»). Para que el dueño elija una versión sin esperar
@@ -187,7 +189,7 @@ que la eligió él. Desde
 ese día es **un solo giro por persona** («deja solo un giro, no dos»): no hay giro
 de regalo ni se anuncia (`OTRO_LANZAMIENTO` en `index.html` y `RULETA_OTRO` en el
 servidor); los pares que ya existían siguen sirviendo. Para mirar una versión sin
-que cuente: `/?ruleta=correo:b` (o `interes:b`). A cada visitante le toca una versión de cada una y siempre
+que cuente: `/?ruleta=correo:b` (o `diseno:c`, `interes:b`). A cada visitante le toca una versión de cada una y siempre
 ve esa (`deus-ruleta-prueba` en su navegador); cada día la que va ganando recibe
 más visitas, ninguna baja de 10%, y con 95% de seguridad tres días seguidos (y
 800 por versión) queda para todos. Si una junta más correos pero vende

@@ -1390,31 +1390,47 @@ body.sb-on .rl-abajo{bottom:72px;}
 .rl-abajo-x:after{content:'';position:absolute;inset:-9px;}
 html.rl-abajo-on .chat-fab{bottom:calc(16px + var(--rlab,78px) + 10px);}
 html.rl-abajo-on body.sb-on .chat-fab{bottom:calc(72px + var(--rlab,78px) + 10px);}
-/* Neón con reloj (mezcla A que eligió el dueño, 27-dic-2026): a quien no ha girado le sale la banda del sorteo, «Gana una
-   DEUS Band» y cuánto falta para que cierre, con el mismo rosado con que se prende la ruleta. Quien ya giró sigue con la
-   tarjeta dorada y su premio. */
-.rl-abajo-banda{display:none;flex:none;width:46px;justify-content:center;}
-.rl-abajo-banda img{display:block;width:auto;height:62px;margin:-10px 0;transform:rotate(-16deg);filter:drop-shadow(0 0 1px rgba(255,255,255,.6)) drop-shadow(0 0 10px rgba(255,143,191,.8));}
-.rl-abajo.neon{background:rgba(28,18,30,.95);border-color:#ff7db8;box-shadow:0 0 0 1px #ff7db8,0 0 18px rgba(255,95,169,.6),0 0 46px rgba(255,63,152,.32),0 14px 34px rgba(0,0,0,.5);}
-.rl-abajo.neon .rl-abajo-rueda{display:none;}
-.rl-abajo.neon .rl-abajo-banda{display:flex;}
-.rl-abajo.neon .rl-abajo-t b{font-size:1.02rem;}
-.rl-abajo.neon .rl-abajo-t em{color:#ff9dca;font-weight:inherit;white-space:nowrap;}
-.rl-abajo.neon .rl-abajo-t strong{color:#fff;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
-.rl-abajo.neon .rl-abajo-ir{background:linear-gradient(180deg,#ffb3d5,#ff6fb0);color:#2a0d1c;}
+/* «Gana una DEUS Band gratis» con el reloj del sorteo, a quien no ha girado. Cuatro diseños a prueba («diseno»; el dueño,
+   30-dic-2026: «ruleta asomada celeste, neón celeste con la banda asomada y las mismas pero en rosado, testeemos esos 4»):
+   la ruleta o la banda se asoman por arriba del aviso, en el celeste de la tienda o en rosado. La luz va quieta. Quien ya
+   giró sigue con la tarjeta dorada y su premio. */
+.rl-abajo-asoma{display:none;position:absolute;left:0;bottom:0;width:122px;height:126px;overflow:hidden;border-radius:0 0 0 17px;pointer-events:none;}
+.rl-abajo.asoma{--l:#a9e0fb;--luz:129,206,240;--c1:#dff3fd;--c2:#16324a;--c3:#8fd0f1;--c4:#0f2233;height:84px;box-sizing:border-box;gap:8px;padding:0 12px 0 88px;border:2px solid var(--l);border-radius:20px;
+  background:linear-gradient(180deg,#14283a,#0d1a26);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 24px rgba(var(--luz),.6),inset 0 0 18px rgba(var(--luz),.15),0 14px 30px rgba(0,0,0,.5);}
+.rl-abajo.asoma.rosa{--l:#ff9dca;--luz:255,95,169;--c1:#ffd3e6;--c2:#2a1220;--c3:#ff8fbf;--c4:#451b32;background:linear-gradient(180deg,#351529,#1a0c16);}
+.rl-abajo.asoma .rl-abajo-rueda{display:none;}
+.rl-abajo.asoma .rl-abajo-asoma{display:block;}
+.rl-abajo.asoma.con-banda .rl-abajo-asoma{left:-2px;bottom:-6px;overflow:visible;}
+.rl-abajo-asoma img{position:absolute;left:14px;bottom:2px;width:auto;height:104px;transform:rotate(-9deg);filter:drop-shadow(0 0 1px rgba(255,255,255,.75)) drop-shadow(0 0 12px rgba(var(--luz),.95));}
+.rl-abajo.con-ruleta .rl-abajo-asoma img,.rl-abajo.con-banda .rl-abajo-asoma i{display:none;}
+.rl-abajo.asoma.con-ruleta{height:76px;padding-left:108px;}
+.rl-abajo-asoma i{position:absolute;left:2px;bottom:-6px;width:98px;height:98px;border-radius:50%;box-shadow:0 0 16px rgba(var(--luz),.75);}
+.rl-abajo-asoma i:after{content:'';position:absolute;left:50%;top:-5px;margin-left:-7px;border:7px solid transparent;border-top:12px solid #fff;border-bottom:0;}
+.rl-abajo-asoma svg{display:block;width:98px;height:98px;animation:rlRuedaGiro 6.5s infinite;}
+.rl-abajo.asoma .rl-abajo-t{line-height:1.1;white-space:nowrap;}
+.rl-abajo.asoma .rl-abajo-t b{font-size:.78rem;font-weight:600;color:#e4eef6;}
+.rl-abajo.asoma .rl-abajo-t em{display:block;margin:2px 0 3px;color:#fff;font:400 1.66rem/1 'Bebas Neue',sans-serif;letter-spacing:.035em;}
+.rl-abajo.asoma .rl-abajo-t em span{color:var(--c3);text-shadow:0 0 12px rgba(var(--luz),.8);}
+.rl-abajo.asoma.con-ruleta .rl-abajo-t em{font-size:1.44rem;}
+.rl-abajo.asoma .rl-abajo-t small{margin:0;font-size:.72rem;color:#c3d0da;}
+.rl-abajo.asoma .rl-abajo-t strong{color:#fff;font-weight:600;font-variant-numeric:tabular-nums;}
+.rl-abajo.asoma .rl-abajo-ir{padding:13px;border-radius:13px;font-size:.84rem;background:linear-gradient(180deg,#d8f0fc,#86cdf1);color:#0a1e2e;box-shadow:0 0 14px rgba(var(--luz),.5);}
+.rl-abajo.asoma.rosa .rl-abajo-ir{background:linear-gradient(180deg,#ffc3dd,#ff6fb0);color:#2a0d1c;}
 /* «Tu DEUS Band negra te espera» (idea 3 aprobada por el dueño, 27-dic-2026): para quien abrió la compra, no pagó y vuelve.
    En el celeste de la tienda, para que no se confunda con el sorteo (rosado) ni con un premio (dorado). */
 .rl-abajo-foto{display:none;flex:none;width:54px;height:54px;border-radius:12px;overflow:hidden;background:#233142;}
 .rl-abajo-foto img{display:block;width:100%;height:100%;object-fit:cover;}
 .rl-abajo.espera{background:rgba(24,35,49,.96);border-color:rgba(124,200,240,.75);box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 0 4px rgba(124,200,240,.09);}
-.rl-abajo.espera .rl-abajo-rueda,.rl-abajo.espera .rl-abajo-banda{display:none;}
+.rl-abajo.espera .rl-abajo-rueda{display:none;}
 .rl-abajo.espera .rl-abajo-foto{display:block;}
 .rl-abajo.espera .rl-abajo-t span{white-space:nowrap;}
 .rl-abajo.espera .rl-abajo-t em{color:#a9dcf7;font-weight:700;}
 .rl-abajo.espera .rl-abajo-ir{background:linear-gradient(180deg,#bfe6fb,#7cc8f0);color:#0f2233;}
 @media (min-width:700px){.rl-abajo{left:20px;right:auto;width:400px;bottom:20px;}html.rl-abajo-on .chat-fab{bottom:20px;}html.rl-abajo-on body.sb-on .chat-fab{bottom:82px;}body.sb-on .rl-abajo{bottom:86px;}}
-@media (max-width:379px){.rl-abajo{gap:10px;padding:10px;}.rl-abajo-rueda,.rl-abajo-rueda svg{width:42px;height:42px;}.rl-abajo-t b{font-size:.86rem;}.rl-abajo-t small{font-size:.7rem;}.rl-abajo-ir{padding:10px 13px;font-size:.8rem;}.rl-abajo-banda{width:40px;}.rl-abajo-banda img{height:56px;}.rl-abajo.neon .rl-abajo-t b{font-size:.92rem;}}
-@media (prefers-reduced-motion:reduce){.rl-abajo-rueda svg{animation:none;}.rl-abajo,.rl-abajo.on{transition:opacity .2s;transform:none;}}
+@media (max-width:379px){.rl-abajo{gap:10px;padding:10px;}.rl-abajo-rueda,.rl-abajo-rueda svg{width:42px;height:42px;}.rl-abajo-t b{font-size:.86rem;}.rl-abajo-t small{font-size:.7rem;}.rl-abajo-ir{padding:10px 13px;font-size:.8rem;}.rl-abajo.asoma{gap:6px;padding:0 10px 0 78px;}.rl-abajo.asoma.con-ruleta{padding-left:98px;}.rl-abajo-asoma img{left:9px;height:96px;}.rl-abajo-asoma i,.rl-abajo-asoma svg{width:90px;height:90px;}.rl-abajo-asoma i{bottom:-4px;}
+  .rl-abajo.asoma .rl-abajo-t b{font-size:.74rem;}.rl-abajo.asoma .rl-abajo-t em{font-size:1.44rem;}.rl-abajo.asoma.con-ruleta .rl-abajo-t em{font-size:1.32rem;}.rl-abajo.asoma .rl-abajo-ir{padding:12px 10px;font-size:.78rem;}}
+@media (max-width:339px){.rl-abajo.asoma{padding-left:64px;}.rl-abajo.asoma.con-ruleta{padding-left:71px;}.rl-abajo-asoma img{left:3px;height:86px;}.rl-abajo-asoma i,.rl-abajo-asoma svg{width:66px;height:66px;}.rl-abajo-asoma i{left:0;bottom:16px;}.rl-abajo.asoma .rl-abajo-t em,.rl-abajo.asoma.con-ruleta .rl-abajo-t em{font-size:1.26rem;}}
+@media (prefers-reduced-motion:reduce){.rl-abajo-rueda svg,.rl-abajo-asoma svg{animation:none;}.rl-abajo,.rl-abajo.on{transition:opacity .2s;transform:none;}}
 @media (prefers-reduced-motion: reduce){.rl-flota *{animation:none!important;}}
 /* Sorteo mensual: modal */
 .rifa-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:2100;align-items:center;justify-content:center;
@@ -3300,6 +3316,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   //    premio por guardar (pantallaGuardar, que no depende de la versión).
   //  - aviso (rpa, 30-dic-2026): qué dice el aviso de abajo. La cerró el dueño el mismo día: «queda raro giro gratis, mejor
   //    solo deja gana una DEUS Band gratis en las dos situaciones» (el aviso y la pestaña cuando se ilumina).
+  //  - diseno (rpd, 30-dic-2026): cómo se ve ese aviso (DISENOS). Entra quien lo ve; -giro = lo tocó y -tira = dejó su correo.
   //  - interes (rpi, 30-dic-2026): al minuto de ver el precio sin dejar su correo, a = se abre la ruleta encima
   //    (como estaba), b = se ilumina la pestaña dorada (momentoInteres). Entra cuando pasa una de las dos.
   //  - usar (rpu): a quien ganó sin dejar su correo, ¿se le ofrece «Usarlo ahora»? a = solo guardarlo con su
@@ -3310,13 +3327,13 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // (sin mandarse): así su compra suma a su versión, y la que junte correos pero venda menos no
   // gana.
   var CLAVE_PRUEBA = 'deus-ruleta-prueba';
-  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'c'] }, correo: { p: 'rpc', v: ['a', 'b'] }, aviso: { p: 'rpa', v: ['a', 'b'] }, interes: { p: 'rpi', v: ['a', 'b'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'] }, usar: { p: 'rpu', v: ['a', 'b'] } };
+  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'c'] }, correo: { p: 'rpc', v: ['a', 'b'] }, aviso: { p: 'rpa', v: ['a', 'b'] }, diseno: { p: 'rpd', v: ['a', 'b', 'c', 'd'] }, interes: { p: 'rpi', v: ['a', 'b'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'] }, usar: { p: 'rpu', v: ['a', 'b'] } };
   var ESPERA_PRUEBA = { a: 3000, c: 20000 };
   var confPrueba = null;
   function leerPrueba() { try { var x = JSON.parse(localStorage.getItem(CLAVE_PRUEBA) || 'null'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
   function guardarPrueba(x) { try { localStorage.setItem(CLAVE_PRUEBA, JSON.stringify(x)); } catch (e) {} }
   function marcaPrueba(t, v) { try { sessionStorage.setItem('deus-ev-accion:' + PRUEBAS_RL[t].p + '-' + v + '-cli', '1'); } catch (e) {} }
-  // Para mirar una versión sin que cuente: /?ruleta=correo:b (o interes:b). Se porta como la ganadora.
+  // Para mirar una versión sin que cuente: /?ruleta=correo:b (o diseno:c, interes:b). Se porta como la ganadora.
   var miraPrueba = {};
   try {
     String(new URLSearchParams(location.search).get('ruleta') || '').split(',').forEach(function (x) {
@@ -3372,9 +3389,15 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     for (var t in PRUEBAS_RL) {
       if (!x.en[t] || x.g[t] || PRUEBAS_RL[t].v.indexOf(x.v[t]) < 0 || ganadorPrueba(t)) continue;
       x.g[t] = Date.now(); cambio = true;
-      evento(PRUEBAS_RL[t].p + '-' + x.v[t] + (t === 'usar' ? '-tira' : '-giro'));
+      evento(PRUEBAS_RL[t].p + '-' + x.v[t] + (t === 'usar' || t === 'diseno' ? '-tira' : '-giro'));
     }
     if (cambio) guardarPrueba(x);
+  }
+  // Tocó el aviso de abajo (prueba «diseno»), una vez por persona: es lo que decide el diseño.
+  function tocoAviso() {
+    var x = leerPrueba(), v = x.v && x.v.diseno;
+    if (!x.en || !x.en.diseno || x.toco || PRUEBAS_RL.diseno.v.indexOf(v) < 0 || ganadorPrueba('diseno')) return;
+    x.toco = Date.now(); guardarPrueba(x); evento(PRUEBAS_RL.diseno.p + '-' + v + '-giro');
   }
   // Abrió la compra con su premio (prueba «usar»), por el botón o como sea: una vez por persona.
   function usoPrueba() {
@@ -4695,13 +4718,19 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     try { return Date.now() - Number(localStorage.getItem(CLAVE_ABAJO_X) || 0) < ABAJO_PAUSA_MS || (!!localStorage.getItem('deus-ruleta-aplicado') && !porGuardar()); }
     catch (x) { return true; }
   }
+  // La ruleta que se asoma: ocho gajos con los colores del diseño (--c1 a --c4), sin luces en el borde.
+  function ruedaAsoma() {
+    var s = '', i, p = function (g) { var r = (g - 90) * Math.PI / 180; return (50 + 44 * Math.cos(r)).toFixed(1) + ' ' + (50 + 44 * Math.sin(r)).toFixed(1); };
+    for (i = 0; i < 8; i++) s += '<path d="M50 50L' + p(i * 45) + 'A44 44 0 0 1 ' + p(i * 45 + 45) + 'Z" style="fill:var(--c' + (i % 4 + 1) + ')"/>';
+    return '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47.5" style="fill:var(--c4);stroke:var(--l)" stroke-width="3"/>' + s + '<circle cx="50" cy="50" r="10" style="fill:var(--c4);stroke:var(--l)" stroke-width="2.6"/></svg>';
+  }
   function armarAbajo() {
     abajo = document.createElement('div');
     abajo.className = 'rl-abajo';
     abajo.setAttribute('role', 'region');
     abajo.setAttribute('aria-label', 'Sorteo y ruleta');
     abajo.innerHTML = '<span class="rl-abajo-rueda"></span>' +
-      '<span class="rl-abajo-banda"><img src="img/sorteo-banda.webp" width="39" height="62" alt="" aria-hidden="true"></span>' +
+      '<span class="rl-abajo-asoma" aria-hidden="true"><i>' + ruedaAsoma() + '</i><img src="img/sorteo-banda.webp" width="66" height="104" alt=""></span>' +
       '<span class="rl-abajo-foto"><img alt="" aria-hidden="true"></span>' +
       '<span class="rl-abajo-t"><b></b><small></small></span>' +
       '<button type="button" class="rl-abajo-ir"></button>' +
@@ -4722,7 +4751,10 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       } else if (abajo.classList.contains('espera')) {
         evento('espera-seguir');
         if (typeof reponerPedido === 'function') reponerPedido(espera.p);
-      } else window.abrirRuleta('abajo');
+      } else {
+        if (abajo.classList.contains('asoma')) tocoAviso();
+        window.abrirRuleta('abajo');
+      }
       pintarAbajo();
     });
     document.body.appendChild(abajo);
@@ -4757,7 +4789,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     var pr = typeof premioEnPagina === 'function' ? premioEnPagina(n) : null, total = pr ? pr.ahora : precio() * n;
     var clave = 'espera ' + cs.join() + ' ' + n + ' ' + total; if (abajo.getAttribute('data-gano') === clave) return;
     abajo.setAttribute('data-gano', clave);
-    abajo.classList.remove('neon'); abajo.classList.add('espera');
+    abajo.classList.remove('asoma'); abajo.classList.add('espera');
     abajo.querySelector('.rl-abajo-foto img').src = bandThumbs[cs[0]];
     abajo.querySelector('.rl-abajo-t b').innerHTML = n > 1
       ? '<span>Tus ' + n + ' DEUS Band' + (igual ? ' ' + COLOR_PLURAL[cs[0]] : '') + '</span> <span>te esperan</span>' : '<span>Tu DEUS Band ' + esc(cs[0]) + '</span> <span>te espera</span>';
@@ -4765,14 +4797,15 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     abajo.querySelector('.rl-abajo-ir').textContent = 'Comprar';
   }
   // Giró y no guardó su premio (versión c): la barra dice cuál es y que falta su correo. Si no, invita al sorteo:
-  // «Gana una DEUS Band gratis» con la banda y el reloj (el dueño, 30-dic-2026; nada de «giro gratis»: hay uno solo).
+  // «Gana una DEUS Band gratis» y el reloj (el dueño, 30-dic-2026; nada de «giro gratis»: hay uno solo), con el diseño que
+  // le tocó.
+  var DISENOS = { a: 'con-ruleta', b: 'con-banda', c: 'con-ruleta rosa', d: 'con-banda rosa' };
   function textoAbajo(pr) {
-    var clave = pr ? pr.id : 'invita'; if (abajo.getAttribute('data-gano') === clave) return;
+    var clave = pr ? pr.id : 'invita ' + DISENOS[asignarPrueba('diseno')]; if (abajo.getAttribute('data-gano') === clave) return;
     abajo.setAttribute('data-gano', clave);
-    abajo.classList.remove('espera');
-    abajo.classList.toggle('neon', !pr);
+    abajo.className = 'rl-abajo' + (pr ? '' : ' asoma' + clave.slice(6)) + (abajo.classList.contains('on') ? ' on' : '');
     if (!pr) {
-      abajo.querySelector('.rl-abajo-t b').innerHTML = 'Gana una <em>DEUS Band gratis</em>';
+      abajo.querySelector('.rl-abajo-t b').innerHTML = 'Gana una <em>DEUS Band <span>gratis</span></em>';
       abajo.querySelector('.rl-abajo-t small').innerHTML = '<span></span> <strong></strong>';
       abajo.querySelector('.rl-abajo-ir').textContent = 'Participar';
       return moverRelojAbajo();
@@ -4783,7 +4816,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   }
   // Lo que falta de verdad para el cierre del sorteo del mes (la misma cuenta de la ruleta).
   function moverRelojAbajo() {
-    if (!abajo || !abajo.classList.contains('neon')) return;
+    if (!abajo || !abajo.classList.contains('asoma')) return;
     var c = cuentaSorteo(Date.now()), sm = abajo.querySelector('.rl-abajo-t small');
     sm.children[0].textContent = c.d ? '⏳ Cierra en' : '⏳ Último día:';
     sm.children[1].textContent = (c.d ? c.d + 'd ' : '') + dosCifras(c.h) + ':' + dosCifras(c.m) + ':' + dosCifras(c.s);
@@ -4806,6 +4839,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       var h = abajo.offsetHeight;
       if (h && h !== abajoAlto) { abajoAlto = h; raiz.style.setProperty('--rlab', h + 'px'); }
       if (!antes) evento(w ? 'espera-vista' : 'ruleta-abajo-vista');
+      if (!antes && !w && !porGuardar(e)) entrarPrueba('diseno');
     }
   }
   setInterval(function () { if (document.visibilityState === 'visible') pintarAbajo(); }, 700);
