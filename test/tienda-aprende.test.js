@@ -454,6 +454,9 @@ test('la píldora de los usuarios: con la banda del color elegido (a) o de lado 
   assert.deepStrictEqual(['negra', 'rosada', 'gris'].map(pinta), [false, true, false], 'la gris trae la banda negra de silicona');
   assert.match(HTML, /  pintarPildora\(\);\n  updateStockUI\(\);/, 'cada vez que cambia el color');
   for (const n of ['negra', 'rosada']) assert.ok(fs.statSync(path.join(__dirname, '..', 'img', 'pildora-' + n + '.webp')).size < 20000, n);
+  // El botón manda: lleva la misma luz, más fuerte, y sigue blanco («para que quede como entendido que cuando compra se une»).
+  assert.match(HTML, /\.buybox \.btn-p\{box-shadow:0 0 0 2px #8fd6fb,0 0 26px 2px rgba\(129,206,240,\.62\) !important;\}/);
+  assert.match(HTML, /\.join-line\{[^}]*height:48px;/);
   // El aviso de las 3 bandas (desde el 1-ene) va después: la píldora está montada en el borde de la caja.
   assert.match(HTML, /var c = document\.querySelector\('\.join-line'\);\n\s+if \(v === 'b' && c && !document\.querySelector\('\.s3-pag'\)\) c\.insertAdjacentHTML\('afterend'/);
   const st = P.vacio(dia(0)); st.pruebas.pildora.dias[dia(0)] = { a: { n: 900, correos: 90, ventas: 24 }, b: { n: 900, correos: 80, ventas: 9 } };
