@@ -275,7 +275,9 @@ de cambiar una de esas partes, mirá cómo van (cambiarla a mano ensucia la prue
 `curl -sS https://deusbrand.cl/admin/metricas/tienda-aprende`. Para ver una versión sin que cuente:
 `/?tienda=orden:b,formulario:c,medios:a,vuelve:b,triple:b,lleva:b`. Los **dos medios de pago se ven siempre**, también dentro de Instagram: esconder uno se probó del 27 al 29-dic-2026 y el dueño lo cerró («parece que dejar las dos opciones de pago es lo mejor»). No se notó diferencia (con uno solo compraron 5 de 58 personas; con los dos, 3 de 49): no lo propongas de nuevo. **vuelve** (27-dic-2026, idea aprobada por el dueño): quien abrió la
 compra de la banda, no fue a pagar y vuelve (de 3 minutos a 7 días) ve abajo «Tu DEUS Band negra te espera», con su precio
-y su premio, y «Comprar» lo deja donde quedó; desde el 28-dic-2026 solo si giró y tiene su descuento puesto (pedido del dueño; al resto le toca «Gana una DEUS Band») (`porEsperar` y `recordarCompra` en `index.html`). **triple** (idea del dueño, parte sola el 1-ene-2027 a las
+y su premio, y «Comprar» lo deja donde quedó; desde el 28-dic-2026 solo si giró y tiene su descuento puesto (pedido del dueño; al resto le toca «Gana una DEUS Band») (`porEsperar` y `recordarCompra` en `index.html`). **Desde el 30-dic-2026 no le
+sale a nadie**: la sacó el dueño («saca eso… no está funcionando, ¿o sí?»), con `elegida` en la prueba. Con el aviso, de 15
+personas 6 volvieron a abrir la compra y ninguna compró; sin él, compró 1 de 13. Además tapaba las estrellas. **triple** (idea del dueño, parte sola el 1-ene-2027 a las
 00:00 de Chile): decir o no que, si ganas el sorteo y eres cliente, te llevas 3 DEUS Band. **lleva** (pedido del dueño, 27-dic-2026,
 «el 50% de las veces»): al terminar de girar, la compra se abre sola con el premio puesto a los 3,5 s, salvo que la persona
 toque algo (`llevarSolo`). Prueba nueva: en `PRUEBAS` del servicio y en

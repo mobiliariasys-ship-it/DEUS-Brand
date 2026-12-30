@@ -275,6 +275,9 @@ const PRUEBAS = {
     arranque: 40, decidir: 150, ventasMin: 40,
     versiones: { a: 'Sin aviso (como estaba)', b: 'Abajo, su banda con su color y su precio, y «Comprar»' },
     cortos: { a: 'A (sin aviso)', b: 'B (te espera)' },
+    // El dueño la sacó el 30-dic-2026 («saca eso de tu DEUS Band color negra te espera, no está funcionando o sí?»): con
+    // el aviso, de 15 personas 6 volvieron a abrir la compra y ninguna compró; sin él, compró 1 de 13.
+    elegida: { version: 'a', fecha: '2026-12-30' },
   },
   // Idea del dueño (27-dic-2026: «si el ganador es uno de nuestros compradores o clientes, se lleva 3 DEUS Band»), desde el
   // sorteo de enero de 2027. El premio vale para todos los clientes (services/ruleta.js, SORTEO_CLIENTES_DESDE): lo que
@@ -453,7 +456,9 @@ function elegidas(st, hoy) {
     const el = PRUEBAS[k].elegida, p = st.pruebas[k];
     if (!el || p.ganador || !(el.version in PRUEBAS[k].versiones) || String(hoy) < el.fecha) continue;
     // En las guiadas cada navegador tiene su reparto: la cuenta con todos juntos compara a la gente, no las versiones.
-    const ult = p.evaluaciones[p.evaluaciones.length - 1], seg = ult && ult.pMejor && !PRUEBAS[k].guiada ? ult.pMejor[el.version] : null;
+    // Y si la eligió antes de terminar de arrancar, con tan pocas personas un % engaña: el panel dice las personas.
+    const t = totales(st, k, null), corto = Math.min(...Object.keys(PRUEBAS[k].versiones).map(v => t[v].n)) < PRUEBAS[k].arranque;
+    const ult = p.evaluaciones[p.evaluaciones.length - 1], seg = ult && ult.pMejor && !corto && !PRUEBAS[k].guiada ? ult.pMejor[el.version] : null;
     p.ganador = { version: el.version, fecha: el.fecha, seguridad: typeof seg === 'number' ? seg : null, porElDueno: true };
     cambio = true;
   }
@@ -688,6 +693,14 @@ function juntadoMedios(t) {
   return partes.length ? ' Hasta ese día, ' + partes.map((q, i) => `${q.donde}${i ? ',' : ' compraron'} ${deCuantos(q.x.b.ventas, q.x.b.n)}${i ? '' : ' personas'} con Mercado Pago primero y ${deCuantos(q.x.a.ventas, q.x.a.n)} con Webpay primero`).join('; ') + '.' : '';
 }
 
+// Una que el dueño eligió antes de terminar de arrancar: lo que alcanzó a juntar cada versión, en personas.
+function juntadoVersiones(t, def, versiones) {
+  const ventas = def.exito === 'ventas', que = ventas ? 'compraron' : 'dejaron su correo';
+  const partes = versiones.filter(v => t[v] && t[v].n).map((v, i) => `${def.cortos[v]}, ${que} ${deCuantos(ventas ? t[v].ventas : t[v].correos, t[v].n)}${i ? '' : ' personas'}` +
+    (ventas && def.paso ? ` y ${t[v].correos.toLocaleString('es-CL')} ${def.paso}` : ''));
+  return partes.length ? ' Hasta ese día: ' + partes.join('; ') + '.' : '';
+}
+
 // Para el panel y la IA DEUS: cada prueba con sus versiones, lo que va juntando (con hoy), el
 // reparto de hoy, cuál va ganando y en palabras.
 function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
@@ -727,7 +740,7 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
       texto = `La eligió el dueño el ${fechaCorta(p.ganador.fecha)}: ${def.cortos[p.ganador.version]}` +
         (p.ganador.seguridad != null && !def.guiada ? `, con ${pct(p.ganador.seguridad)} de ser la mejor` : '') + `. Ahora la ven todos (${def.versiones[p.ganador.version]}).` +
         // La de los medios: lo que alcanzó a juntar, cada navegador con su gente (todos juntos mezclaría a Instagram con Safari).
-        (def.guiada ? juntadoMedios(t) : '');
+        (def.guiada ? juntadoMedios(t) : p.ganador.seguridad == null ? juntadoVersiones(t, def, versiones) : '');
     } else if (p.ganador) {
       texto = `Ganó ${def.cortos[p.ganador.version]} el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora la ven todos (${def.versiones[p.ganador.version]}).`;
     } else if (def.desde > hoy) {

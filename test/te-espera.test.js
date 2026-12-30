@@ -72,3 +72,19 @@ test('la prueba «vuelve» decide con ventas y su paso es volver a abrir la comp
   assert.deepStrictEqual(P.leerEvento('accion:te1-b-giro-ig'), { prueba: 'vuelve', version: 'b', que: 'giro', ig: true });
   assert.ok(HTML.includes("['orden', 'vuelve'].forEach(paso);"));
 });
+
+// El dueño la sacó el 30-dic-2026 («saca eso de tu DEUS Band color negra te espera, no está funcionando o sí?»).
+test('desde el 30-dic-2026 nadie ve «te espera» (la sacó el dueño) y el panel lo cuenta en personas, sin un % con tan pocos', () => {
+  assert.deepStrictEqual(P.PRUEBAS.vuelve.elegida, { version: 'a', fecha: '2026-12-30' });
+  assert.strictEqual(P.configDe(P.normalizar(null, '2026-12-29')).vuelve.ganador, null, 'antes de ese día seguía la prueba');
+  const st = P.normalizar(null, '2026-12-29');
+  st.pruebas.vuelve.dias['2026-12-28'] = { a: { n: 13, correos: 4, ventas: 1, ig: { n: 9, correos: 3, ventas: 1 } }, b: { n: 15, correos: 6, ventas: 0, ig: { n: 11, correos: 5, ventas: 0 } } };
+  P.evaluar(st, '2026-12-30', {});
+  assert.strictEqual(P.configDe(st).vuelve.ganador, 'a', 'la ven todos, también quien tenía la b');
+  const r = P.resumenDe(st, '2026-12-30', 'tienda').pruebas.find(x => x.clave === 'vuelve');
+  assert.ok(!/de ser la mejor/.test(r.texto), r.texto);
+  assert.match(r.texto, /^La eligió el dueño el 30-dic: A \(sin aviso\)\. Ahora la ven todos \(Sin aviso \(como estaba\)\)\. Hasta ese día: A \(sin aviso\), compraron 1 de 13 personas y 4 vuelven a abrir la compra; B \(te espera\), compraron 0 de 15 y 6 vuelven a abrir la compra\.$/);
+  // La página: la ganadora manda sobre la versión que ya tenía guardada, y sin reparto tampoco sale.
+  assert.ok(HTML.includes('if (ganador(t)) return ganador(t);\n    var x = leer(); if (valida(t, x.v[t])) return x.v[t];'));
+  assert.ok(HTML.includes("versionEspera = (window.deusTienda && window.deusTienda.vuelve && window.deusTienda.vuelve()) || 'a';"));
+});
