@@ -553,6 +553,12 @@ test('Mercado Pago primero para todos desde el 30-dic-2026, también en Safari y
     P.evaluar(st, '2026-12-31', { medios: P.guiaMedios({ todos: cuentas(80, 60, 200, 100) }) });
     assert.strictEqual(P.configDe(st).medios.ganador, 'b', 'la guía ya no la mueve');
     assert.match(P.resumenDe(st, '2026-12-31', 'tienda').pruebas.find(x => x.clave === 'medios').texto, /^La eligió el dueño el 30-dic: B \(Mercado Pago primero\)\. Ahora la ven todos/);
+    // Lo que juntó, cada navegador con su gente: todos juntos compararía a Instagram con Safari y no un orden con el otro.
+    const con = P.normalizar(null, '2026-12-30');
+    con.pruebas.medios.dias['2026-12-28'] = { a: { n: 64, correos: 0, ventas: 10, ig: { n: 12, correos: 0, ventas: 1 } }, b: { n: 170, correos: 0, ventas: 13, ig: { n: 140, correos: 0, ventas: 8 } } };
+    const texto = P.resumenDe(con, '2026-12-30', 'tienda').pruebas.find(x => x.clave === 'medios').texto;
+    assert.ok(!/de ser la mejor/.test(texto), 'sin la cuenta con todos juntos: ' + texto);
+    assert.match(texto, /Hasta ese día, en Instagram compraron 8 de 140 personas con Mercado Pago primero y 1 de 12 con Webpay primero; en Safari o Chrome, 5 de 30 con Mercado Pago primero y 9 de 52 con Webpay primero\.$/);
   } finally { delete P.PRUEBAS.medios.elegida; }
   // Si el reparto no llega, la página también pone Mercado Pago primero, y los dos botones se ven.
   const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');

@@ -452,7 +452,8 @@ function elegidas(st, hoy) {
   for (const k of Object.keys(PRUEBAS)) {
     const el = PRUEBAS[k].elegida, p = st.pruebas[k];
     if (!el || p.ganador || !(el.version in PRUEBAS[k].versiones) || String(hoy) < el.fecha) continue;
-    const ult = p.evaluaciones[p.evaluaciones.length - 1], seg = ult && ult.pMejor ? ult.pMejor[el.version] : null;
+    // En las guiadas cada navegador tiene su reparto: la cuenta con todos juntos compara a la gente, no las versiones.
+    const ult = p.evaluaciones[p.evaluaciones.length - 1], seg = ult && ult.pMejor && !PRUEBAS[k].guiada ? ult.pMejor[el.version] : null;
     p.ganador = { version: el.version, fecha: el.fecha, seguridad: typeof seg === 'number' ? seg : null, porElDueno: true };
     cambio = true;
   }
@@ -670,12 +671,21 @@ function gruposDe(analisis, en, pesos) {
 function textoMedios(ev, t) {
   const l = gruposDe(ev.analisis, ev.pesosEn, ev.pesos);
   const s = l.map(x => `${x.donde} va primero ${NOM_MEDIO[ladoDe(x.p)]}: ${porQueVa(x.g, ladoDe(x.p))}.`).join(' ');
-  // Con 30 personas en cada orden ya se puede mirar si las ventas dicen lo mismo.
-  const ventas = [[true, 'En Instagram'], [false, 'En Safari o Chrome']].map(([app, donde]) => {
+  const ventas = ventasMedios(t);
+  return s + ' A unos pocos les sale el otro orden, para comprobarlo con ventas.' + (ventas || ' Las ventas recién se están juntando.');
+}
+// Las compras con cada orden, por navegador: cada uno se compara solo con su gente. Con 30 personas en cada orden ya
+// se puede mirar si las ventas dicen lo mismo.
+function ventasMedios(t) {
+  return [[true, 'En Instagram'], [false, 'En Safari o Chrome']].map(([app, donde]) => {
     const x = deNavegador(t, app);
     return Math.min(x.a.n, x.b.n) < IG_MIN ? '' : ` ${donde} han comprado ${deCuantos(x.b.ventas, x.b.n)} personas con Mercado Pago primero y ${deCuantos(x.a.ventas, x.a.n)} con Webpay primero.`;
   }).join('');
-  return s + ' A unos pocos les sale el otro orden, para comprobarlo con ventas.' + (ventas || ' Las ventas recién se están juntando.');
+}
+// Lo que alcanzó a juntar la de los medios hasta que el dueño la cerró, en una frase y aunque sea poco.
+function juntadoMedios(t) {
+  const partes = [[true, 'en Instagram'], [false, 'en Safari o Chrome']].map(([app, donde]) => ({ donde, x: deNavegador(t, app) })).filter(q => q.x.a.n || q.x.b.n);
+  return partes.length ? ' Hasta ese día, ' + partes.map((q, i) => `${q.donde}${i ? ',' : ' compraron'} ${deCuantos(q.x.b.ventas, q.x.b.n)}${i ? '' : ' personas'} con Mercado Pago primero y ${deCuantos(q.x.a.ventas, q.x.a.n)} con Webpay primero`).join('; ') + '.' : '';
 }
 
 // Para el panel y la IA DEUS: cada prueba con sus versiones, lo que va juntando (con hoy), el
@@ -715,7 +725,9 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
     let texto;
     if (p.ganador && p.ganador.porElDueno) {
       texto = `La eligió el dueño el ${fechaCorta(p.ganador.fecha)}: ${def.cortos[p.ganador.version]}` +
-        (p.ganador.seguridad != null ? `, con ${pct(p.ganador.seguridad)} de ser la mejor` : '') + `. Ahora la ven todos (${def.versiones[p.ganador.version]}).`;
+        (p.ganador.seguridad != null && !def.guiada ? `, con ${pct(p.ganador.seguridad)} de ser la mejor` : '') + `. Ahora la ven todos (${def.versiones[p.ganador.version]}).` +
+        // La de los medios: lo que alcanzó a juntar, cada navegador con su gente (todos juntos mezclaría a Instagram con Safari).
+        (def.guiada ? juntadoMedios(t) : '');
     } else if (p.ganador) {
       texto = `Ganó ${def.cortos[p.ganador.version]} el ${fechaCorta(p.ganador.fecha)} con ${pct(p.ganador.seguridad)} de seguridad: ahora la ven todos (${def.versiones[p.ganador.version]}).`;
     } else if (def.desde > hoy) {
