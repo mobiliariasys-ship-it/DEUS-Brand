@@ -1402,7 +1402,7 @@ html.rl-abajo-on body.sb-on .chat-fab{bottom:calc(72px + var(--rlab,78px) + 10px
 .rl-abajo.neon .rl-abajo-t em{color:#ff9dca;font-weight:inherit;white-space:nowrap;}
 .rl-abajo.neon .rl-abajo-t strong{color:#fff;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .rl-abajo.neon .rl-abajo-ir{background:linear-gradient(180deg,#ffb3d5,#ff6fb0);color:#2a0d1c;}
-/* Prueba «aviso» b (30-dic-2026): «🎁 Te queda 1 giro gratis», con la ruletita girando en vez de la banda. */
+/* Prueba «aviso» b (30-dic-2026): «🎁 Tienes 1 giro gratis», con la ruletita girando en vez de la banda. */
 .rl-abajo.neon.giro1 .rl-abajo-rueda{display:block;box-shadow:0 0 0 2px #ff7db8,0 0 16px rgba(255,95,169,.55);}
 .rl-abajo.neon.giro1 .rl-abajo-banda{display:none;}
 /* «Tu DEUS Band negra te espera» (idea 3 aprobada por el dueño, 27-dic-2026): para quien abrió la compra, no pagó y vuelve.
@@ -3301,8 +3301,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   //    apenas se abre, sin apretar nada (el mismo día: «dale la 1 con una versión de testeo»). La c y la d se
   //    sacaron el 30-dic-2026 (juntaban la mitad de correos); su código queda para quien ya giró y tiene su
   //    premio por guardar (pantallaGuardar, que no depende de la versión).
-  //  - aviso (rpa, 30-dic-2026): qué dice el aviso de abajo. a = «Gana una DEUS Band» (como estaba), b = «🎁 Te
-  //    queda 1 giro gratis» con la ruletita girando. Entra quien lo ve.
+  //  - aviso (rpa, 30-dic-2026): qué dice el aviso de abajo. a = «Gana una DEUS Band» (como estaba), b = «🎁 Tienes
+  //    1 giro gratis» con la ruletita girando. Entra quien lo ve.
   //  - interes (rpi, 30-dic-2026): al minuto de ver el precio sin dejar su correo, a = se abre la ruleta encima
   //    (como estaba), b = se ilumina la pestaña dorada (momentoInteres). Entra cuando pasa una de las dos.
   //  - usar (rpu): a quien ganó sin dejar su correo, ¿se le ofrece «Usarlo ahora»? a = solo guardarlo con su
@@ -4645,7 +4645,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     } catch (x) { return false; }
     var dice = tab.querySelector('.rl-flota-dice');
     if (!dice) { dice = document.createElement('span'); dice.className = 'rl-flota-dice'; dice.setAttribute('aria-hidden', 'true'); tab.appendChild(dice); }
-    dice.textContent = porGuardar(e) ? '🎁 Tu premio te espera' : '🎁 Te queda 1 giro gratis';
+    dice.textContent = porGuardar(e) ? '🎁 Tu premio te espera' : '🎁 Tienes 1 giro gratis';
     tab.classList.add('llama');
     setTimeout(function () { tab.classList.remove('llama'); }, LLAMA_MS);
     evento('ruleta-brilla');
@@ -4768,7 +4768,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     abajo.querySelector('.rl-abajo-ir').textContent = 'Comprar';
   }
   // Giró y no guardó su premio (versión c): la barra dice cuál es y que falta su correo. Si no, invita a girar: en la
-  // prueba «aviso» (30-dic-2026), a = «Gana una DEUS Band» con la banda; b = «🎁 Te queda 1 giro gratis» con la ruletita
+  // prueba «aviso» (30-dic-2026), a = «Gana una DEUS Band» con la banda; b = «🎁 Tienes 1 giro gratis» con la ruletita
   // girando y «Girar». Los dos con el reloj del sorteo.
   function textoAbajo(pr) {
     var va = pr ? '' : asignarPrueba('aviso') === 'b' ? 'b' : 'a';
@@ -4778,7 +4778,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     abajo.classList.toggle('neon', !pr);
     abajo.classList.toggle('giro1', va === 'b');
     if (!pr) {
-      abajo.querySelector('.rl-abajo-t b').innerHTML = va === 'b' ? '🎁 Te queda <em>1 giro gratis</em>' : 'Gana una <em>DEUS Band</em>';
+      abajo.querySelector('.rl-abajo-t b').innerHTML = va === 'b' ? '🎁 Tienes <em>1 giro gratis</em>' : 'Gana una <em>DEUS Band</em>';
       abajo.querySelector('.rl-abajo-t small').innerHTML = '<span></span> <strong></strong>';
       abajo.querySelector('.rl-abajo-ir').textContent = va === 'b' ? 'Girar' : 'Participar';
       return moverRelojAbajo();

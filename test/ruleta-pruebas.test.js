@@ -309,7 +309,7 @@ test('tienda: el aviso de abajo y el minuto después del precio se reparten ante
   // El aviso: el texto según su versión, y entra recién cuando lo ve (no el de su compra ni el de su premio).
   const ta = HTML.slice(HTML.indexOf('  function textoAbajo(pr) {'), HTML.indexOf('  // Lo que falta de verdad para el cierre del sorteo'));
   assert.ok(ta.includes("var va = pr ? '' : asignarPrueba('aviso') === 'b' ? 'b' : 'a';"));
-  assert.ok(ta.includes("va === 'b' ? '🎁 Te queda <em>1 giro gratis</em>' : 'Gana una <em>DEUS Band</em>'"));
+  assert.ok(ta.includes("va === 'b' ? '🎁 Tienes <em>1 giro gratis</em>' : 'Gana una <em>DEUS Band</em>'"));
   assert.ok(ta.includes("abajo.querySelector('.rl-abajo-ir').textContent = va === 'b' ? 'Girar' : 'Participar';"));
   assert.ok(HTML.includes("      if (!antes) evento(w ? 'espera-vista' : 'ruleta-abajo-vista');\n      if (!antes && !w && !porGuardar(e)) entrarPrueba('aviso');"));
   assert.ok(HTML.includes('.rl-abajo.neon.giro1 .rl-abajo-rueda{display:block;') && HTML.includes('.rl-abajo.neon.giro1 .rl-abajo-banda{display:none;}'));

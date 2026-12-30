@@ -176,9 +176,9 @@ d, la mitad que la a y la b) y vendían menos (3 de 550, contra 12 de 1.015). Qu
 quedan, como persona nueva (`suVersion` en `index.html`), y sus eventos se botan (`RETIRADAS`); el código de la c y la d queda
 solo para quien ya giró y tiene su premio por guardar (`pantallaGuardar` no mira la versión). Ese día se sumaron dos:
 **aviso** (qué dice el aviso de abajo a quien cerró la ruleta sin dejar su correo: a = «Gana una DEUS Band», como estaba;
-b = «🎁 Te queda 1 giro gratis», con la ruletita girando y «Girar»; correos por cada 100 que lo ven: del 24 al 30-dic lo
+b = «🎁 Tienes 1 giro gratis», con la ruletita girando y «Girar»; correos por cada 100 que lo ven: del 24 al 30-dic lo
 vieron 1.744 y lo tocaron 47) e **interes** (al minuto de ver el precio sin dejar su correo: a = se abre la ruleta encima, como
-estaba; b = se ilumina la pestaña dorada con «🎁 Te queda 1 giro gratis», sin tapar nada, `iluminarPestana`; las dos gastan la
+estaba; b = se ilumina la pestaña dorada con «🎁 Tienes 1 giro gratis», sin tapar nada, `iluminarPestana`; las dos gastan la
 misma única reaparición). En interes el freno va en las dos direcciones (`frenoParejo`): la que vende claramente menos no gana,
 sea cual sea (el dueño aprobó «esta no puede bajar las ventas»). Para que el dueño elija una versión sin esperar
 el 95%, se pone `elegida: { version, fecha }` en su prueba: desde ese día la ven todos, como una ganadora, y el panel dice
