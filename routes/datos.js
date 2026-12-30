@@ -34,7 +34,7 @@ router.post('/pedido/datos', freno(40), async (req, res) => {
 // confirmación al cliente.
 async function avisar(pedido, { correoNuevo }) {
   const c = pedido.customer || {}, pago = pedido.pago;
-  metrics.completarVenta(pago.id, { nombre: c.name, email: c.email });
+  metrics.completarVenta(pago.id, { nombre: c.name, email: c.email, comuna: pedido.shipping && pedido.shipping.address && pedido.shipping.address.commune });
   await enviarPagoConfirmado({ payer: { email: c.email }, transaction_amount: pago.monto, id: pago.id }, pedido, { completos: true });
   if (correoNuevo) {
     enviarConfirmacionCliente({

@@ -2127,7 +2127,8 @@ const pedirResena = pedirResena_.crear({
   guardarResena: d => resenas.crear(d, { porAprobar: true }),
   borrarResena: id => resenas.borrar(id),
   siguePorAprobar: id => resenas.siguePorAprobar(id),
-  compras: () => metrics.comprasConCorreo() // compradores antiguos, de todas las pasarelas (30-dic-2026)
+  compras: () => metrics.comprasConCorreo(), // compradores antiguos y los de Webpay y Flow, de todas las pasarelas (30-dic-2026)
+  pasarela: () => require('./services/pedidos-pasarela').registro().todos() // la comuna y el color de los de Flow de los últimos 10 días
 });
 app.use(require('./routes/resena')({
   pedir: pedirResena,

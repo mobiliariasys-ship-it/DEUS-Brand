@@ -243,7 +243,10 @@ nombre va adentro del rectángulo y, al escribir, sube chiquito dentro del mismo
 nombre arriba ni títulos («saca lo de tus datos y dirección de envío, deja los rectángulos»). Ninguna abre el teclado
 sola al entrar: en Android tapaba los botones de pago (aprobado el mismo día). La foto del checkout son las dos correas
 del color elegido, con «2 correas» escrito (opción 2 de 3, elegida por él ese día; se arma con `scripts/foto-checkout.py`). El teléfono y el correo
-dicen para qué son: exigir el teléfono sin explicarlo hace abandonar a 14% (Baymard). Cada una demora de uno a dos meses. La de los medios va GUIADA (el dueño:
+dicen para qué son: exigir el teléfono sin explicarlo hace abandonar a 14% (Baymard). Cada una demora de uno a dos meses. **Desde el 30-dic-2026 Mercado Pago va primero para todos**, también en Safari
+y Chrome, con los dos botones a la vista: lo eligió el dueño («muestra las dos opciones de pago, solo deja Mercado Pago
+primera; parece que la gente le da más confianza cuando ve dos opciones de pago»), con `elegida` en la prueba y como
+respaldo en `index.html`. Lo que sigue es cómo la guiaba antes, por si la reabre (se saca `elegida`). La de los medios va GUIADA (el dueño:
 «que el sistema lo analice: cuál es el sistema de pago que menos problemas ofrece y ponerlo primero»; y el
 27-dic-2026, «primero o segundo según el que se ocupe más y tenga menos errores»): decidirla solo con ventas tomaría
 más de un año, así que cada día mira cuál se usa más y cuál termina pagado más veces (`comparar()` en
@@ -259,8 +262,8 @@ Mercado Pago 16 de 25 (va primero Webpay). Eso es en el primer intento: de los 9
 Instagram antes de pagar: el botón «Abrir en Safari» ya sale al volver sin pagar y lo tocó 1 de 58 personas. Donde más
 se va la gente es antes: del 6 al 26-dic abrieron el checkout 1.196 y apretaron pagar 269. No cambies el orden a mano en `index.html`.
 Cada navegador se compara solo con su gente (`deNavegador`): como cada uno recibe un reparto distinto, juntar las
-ventas compararía a la gente de Instagram con la de Safari y no un orden con el otro. Y no queda fija: se revisa todos
-los días, por si uno empieza a fallar.
+ventas compararía a la gente de Instagram con la de Safari y no un orden con el otro. Mientras estuvo abierta no quedaba
+fija: se revisaba todos los días, por si uno empezaba a fallar.
 **Instagram es la referencia del checkout** (el dueño, mismo día: «por Instagram llegan más y tiene la mayoría de las
 ventas, tómalo como referencia para el sistema del checkout, solo si es aplicable y conveniente»; 469 de las 758
 compras registradas llegaron por ahí): en **formulario** cuentan todas las personas y, si los de Instagram
@@ -350,9 +353,13 @@ comprador, 2 días después de que Starken marca su envío como «Entregado» (h
 después de que les llegue la banda, para que tengan tiempo de ponérsela y usarla un poco»). **Nunca por la fecha
 estimada**, y nunca si no se sabe de quién es el envío. Solo compras con banda, de 9:00 a 22:00, sin los que se dieron de baja,
 y parte con los despachados desde 10 días antes de publicarse: no le escribe a los compradores antiguos (a ellos va una vuelta
-aparte, una sola vez, ver «Correos a todos»). **Hoy solo les llega a los que pagaron con Mercado Pago**: los pedidos de Flow y
-Webpay no quedan en `pedidos.json` (viven 10 días en `pedidos-pasarela.json`). Arreglarlo cambia a quién le llega solo:
-pregúntale al dueño antes. El cliente la deja en `resena.html` (estrellas, foto, opinión y cómo sale su
+aparte, una sola vez, ver «Correos a todos»). **Desde el 30-dic-2026 también les llega a los que pagaron con Webpay o
+Flow** (pedido del dueño: «Arreglar Webpay y Flow»): sus pedidos no quedan en `pedidos.json`, así que salen de su venta y su
+ticket (`deOtrasPasarelas` con `metrics.comprasConCorreo`; la venta guarda su comuna y su color desde ese día, y los
+últimos 10 días también salen de `pedidos-pasarela.json`). Para este correo el cruce es más estricto que el del panel: el
+primer nombre y la comuna sirven solo si uno de los dos no trae apellido, y entran también los envíos de esas compras que
+salieron antes del corte, para que una compra vieja no se quede con un envío ajeno (`enviosDe`; con datos inventados, el
+cruce anterior le habría escrito a 32 de 72 personas por un envío que no era suyo). El cliente la deja en `resena.html` (estrellas, foto, opinión y cómo sale su
 nombre) o responde el correo, que le llega al dueño. Entra **por aprobar** en Reseñas del panel y, publicada, sale con
 «✓ Compra verificada»: ese sello es solo para estas, nunca para una que se carga a mano. El promedio de estrellas que muestra
 la tienda se calcula de las tarjetas: no lo escribas fijo en ninguna parte.

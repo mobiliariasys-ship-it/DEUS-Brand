@@ -7,6 +7,10 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const P = require('../services/ruleta-pruebas');
+// Desde el 30-dic-2026 Mercado Pago va primero para todos (lo eligió el dueño). Estas pruebas corren en 2027 y revisan
+// cómo la guiaba antes, que queda armada por si la reabre: sin la elegida. La elegida se prueba aparte, al final.
+const MEDIOS_ELEGIDA = P.PRUEBAS.medios.elegida;
+delete P.PRUEBAS.medios.elegida;
 const leer = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const HTML = leer('index.html'), ADMIN = leer('admin.html'), SERVER = leer('server.js');
 const TIENDA = Object.keys(P.PRUEBAS).filter(k => P.familiaDe(k) === 'tienda');
@@ -269,9 +273,10 @@ test('el medio de pago que va primero sale del reparto de su navegador', () => {
   ig.checkout(true); safari.checkout(true);
   assert.deepStrictEqual([ig.primero(), safari.primero()], ['mp-btn', 'wp-btn']);
   assert.ok(ig.enviados.includes('accion:tm1-b-ig') && safari.enviados.includes('accion:tm1-a'));
-  for (const [app, va] of [[true, 'mp-btn'], [false, 'wp-btn']]) {
+  // Si el reparto no llega, Mercado Pago primero en todos (lo eligió el dueño, 30-dic-2026), y sin contar.
+  for (const app of [true, false]) {
     const sin = pagina({ app }); sin.pasan2s(); sin.checkout(true);
-    assert.deepStrictEqual([sin.primero(), sin.enviados], [va, []], 'si el reparto no llega: el que menos falla en ese navegador, y sin contar');
+    assert.deepStrictEqual([sin.primero(), sin.enviados], ['mp-btn', []], 'si el reparto no llega: Mercado Pago primero, y sin contar');
   }
 });
 
@@ -535,3 +540,23 @@ test('los dos medios de pago se ven siempre: la prueba de esconder uno se cerró
   assert.ok(!('unmedio' in P.PRUEBAS) && P.esEvento('accion:tn1-b') && P.esEvento('accion:tn1-b-cli-ig'), 'las páginas abiertas de antes no ensucian las acciones');
   assert.ok(!/pay-otro|pay-buttons\.uno|deusPagoAmbos|medioSolo|unmedio/.test(HTML));
 });
+
+test('Mercado Pago primero para todos desde el 30-dic-2026, también en Safari y Chrome (lo eligió el dueño)', () => {
+  // «muestra las dos opciones de pago, solo deja Mercado Pago primera; parece que la gente le da más confianza cuando ve
+  // dos opciones de pago».
+  assert.deepStrictEqual(MEDIOS_ELEGIDA, { version: 'b', fecha: '2026-12-30' });
+  P.PRUEBAS.medios.elegida = MEDIOS_ELEGIDA;
+  try {
+    assert.strictEqual(P.configDe(P.normalizar(null, '2026-12-29')).medios.ganador, null, 'antes de ese día sigue guiada');
+    const st = P.normalizar(null, '2026-12-30'), c = P.configDe(st).medios;
+    assert.deepStrictEqual(c, { pesos: { b: 1 }, ganador: 'b' }, 'sin un reparto aparte para Instagram');
+    P.evaluar(st, '2026-12-31', { medios: P.guiaMedios({ todos: cuentas(80, 60, 200, 100) }) });
+    assert.strictEqual(P.configDe(st).medios.ganador, 'b', 'la guía ya no la mueve');
+    assert.match(P.resumenDe(st, '2026-12-31', 'tienda').pruebas.find(x => x.clave === 'medios').texto, /^La eligió el dueño el 30-dic: B \(Mercado Pago primero\)\. Ahora la ven todos/);
+  } finally { delete P.PRUEBAS.medios.elegida; }
+  // Si el reparto no llega, la página también pone Mercado Pago primero, y los dos botones se ven.
+  const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(HTML.includes("PINTAR.medios(version('medios') || 'b');"));
+  assert.ok(HTML.indexOf('id="mp-btn"') < HTML.indexOf('id="wp-btn"'), 'Mercado Pago va primero en el HTML');
+});
+

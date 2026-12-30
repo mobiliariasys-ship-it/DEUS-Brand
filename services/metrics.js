@@ -435,7 +435,11 @@ function registrarVenta(v) {
     // 27-oct-2026, en vez de los tapones. Se guarda por lo mismo.
     correas: Number(v.correas) > 0 ? Number(v.correas) : 0,
     // Cargada a mano desde el panel: es de las que el panel deja quitar.
-    manual: !!v.manual
+    manual: !!v.manual,
+    // La comuna y el color de las de Webpay y Flow (30-dic-2026): su pedido no queda en pedidos.json y el correo que
+    // pide la reseña cruza la venta con su envío de Starken (services/pedir-resena.js). Solo si vienen.
+    ...(v.comuna ? { comuna: String(v.comuna).slice(0, 40) } : {}),
+    ...(v.color ? { color: String(v.color).slice(0, 20) } : {})
   });
   const ticket = asignarTicket({ nombre: v.nombre, orden: v.orden, email: v.email });
   sumarEvento('co:5pago');
@@ -666,9 +670,10 @@ function reclamarInstagram({ orden, instagram, nombre } = {}) {
 
 // El nombre y el correo de una venta que se pagó con pocos datos, cuando el cliente los completa
 // (services/datos-envio.js).
-function completarVenta(orden, { nombre, email } = {}) {
+function completarVenta(orden, { nombre, email, comuna } = {}) {
   const venta = buscarVenta(orden), ticket = buscarTicketPorOrden(orden);
   if (venta && nombre) venta.nombre = String(nombre).slice(0, 90);
+  if (venta && comuna) venta.comuna = String(comuna).slice(0, 40);
   if (ticket && nombre) ticket.nombre = String(nombre).slice(0, 90);
   if (ticket && email) ticket.email = String(email).slice(0, 120);
   if (venta || ticket) guardar();
@@ -677,7 +682,8 @@ function completarVenta(orden, { nombre, email } = {}) {
 
 function obtenerTickets() { return tickets; }
 // Las compras de la web con el correo de su ticket y si llevaban banda (30-dic-2026: la reseña a los compradores
-// antiguos, services/pedir-resena.js). Todas las pasarelas: los pedidos de Flow y Webpay no quedan en pedidos.json.
+// antiguos y la de Webpay y Flow, services/pedir-resena.js). Todas las pasarelas: los pedidos de Flow y Webpay no
+// quedan en pedidos.json.
 function comprasConCorreo() {
   const porOrden = new Map();
   for (const v of ventas) if (v && v.orden) porOrden.set(String(v.orden), v);
@@ -686,7 +692,7 @@ function comprasConCorreo() {
     if (!t || !t.email) continue;
     const v = porOrden.get(String(t.orden || ''));
     out.push({ email: t.email, nombre: t.nombre || (v && v.nombre) || '', orden: String(t.orden || ''), fecha: (v && v.fecha) || t.fecha,
-      conBanda: !(v && (v.soloTapones || v.soloCorreas)) });
+      conBanda: !(v && (v.soloTapones || v.soloCorreas)), metodo: (v && v.metodo) || '', comuna: (v && v.comuna) || '', color: (v && v.color) || '' });
   }
   return out;
 }

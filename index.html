@@ -5783,8 +5783,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
               <!-- La garantía sobre los botones de pago: fija para todos (el dueño, 29-dic-2026: «pone el B, déjalo definitivo»). -->
               <div class="co-garantia"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#81c798" stroke-width="1.6" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span><b>10 días para probarla.</b> Si no es para ti, te devolvemos tu dinero.</span></div>
               <div class="pay-buttons">
-              <!-- El orden lo decide la tienda sola según cuál termina pagado más veces en cada navegador
-                   (PRUEBAS_T → medios): en Instagram, Mercado Pago; en Safari o Chrome, Webpay (26-dic-2026). -->
+              <!-- Mercado Pago primero para todos desde el 30-dic-2026 (lo eligió el dueño: con las dos opciones a la
+                   vista la gente confía más). Lo aplica PRUEBAS_T → medios, con la b como elegida en el servidor. -->
               <button type="button" class="btn-pay" id="mp-btn" onclick="iniciarPago()">
                 <span class="pay-logo"><img src="img/img-2fe04405.webp" alt="Mercado Pago" class="l-mp" loading="lazy" decoding="async"></span>
                 <span class="pay-txt"><span class="pay-tit">Pagar con Mercado Pago</span><small class="pay-sub">Con tu cuenta, saldo o tarjetas</small></span>
@@ -10838,11 +10838,12 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //  - formulario (tf1): el checkout corto cabe en una pantalla, con los botones de pago a la vista. c pide
 //    nombre y correo; lo demás, después de pagar (la b, nombre y teléfono, se sacó el 28-dic-2026: era la que
 //    menos vendía). Entra al abrir el checkout quien todavía no ha puesto su dirección.
-//  - medios (tm1): qué medio de pago va primero (a = Webpay, b = Mercado Pago). La guía el servidor
-//    con los pagos de verdad: manda un reparto para los navegadores de Instagram, Facebook y TikTok
-//    (pesosEn.app) y otro para los normales. Si no llega, Mercado Pago primero en los de las apps y
-//    Webpay en los normales: es donde cada uno falla menos (26-dic-2026). Los dos se ven siempre: esconder el
-//    otro se probó dos días y el dueño lo cerró («dejar las dos opciones de pago es lo mejor», 29-dic-2026).
+//  - medios (tm1): qué medio de pago va primero (a = Webpay, b = Mercado Pago). Desde el 30-dic-2026, Mercado
+//    Pago primero para todos: lo eligió el dueño («parece que la gente le da más confianza cuando ve dos opciones
+//    de pago»), y es también el respaldo si no llega el reparto. Antes la guiaba el servidor con los pagos de
+//    verdad, con un reparto para los navegadores de Instagram, Facebook y TikTok (pesosEn.app) y otro para los
+//    normales. Los dos se ven siempre: esconder el otro se probó dos días y el dueño lo cerró («dejar las dos
+//    opciones de pago es lo mejor», 29-dic-2026).
 //  - vuelve (te1): quien abrió la compra, no compró y vuelve con su descuento de la ruleta puesto. b = abajo le sale «Tu DEUS Band negra te espera»
 //    con «Comprar» (porEsperar, en la ruleta). Entra cuando le tocaría verlo; el paso es abrir la compra de nuevo.
 //  - lleva (tl1): terminó de girar la ruleta. b = la compra se le abre sola con el premio puesto; a = se queda en su
@@ -10968,7 +10969,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
         if (!banda) { if (!ver) marcar(); return 'a'; }
         var v = conDatos ? 'a' : version('formulario') || 'a';
         if (!conDatos) entrar('formulario');
-        PINTAR.medios(version('medios') || (typeof EN_APP !== 'undefined' && EN_APP ? 'b' : 'a')); entrar('medios');
+        PINTAR.medios(version('medios') || 'b'); entrar('medios'); // si no llega el reparto, Mercado Pago primero (30-dic-2026)
         ['orden', 'vuelve'].forEach(paso);
         if (!ver) marcar();
         return v;

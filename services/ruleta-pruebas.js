@@ -252,11 +252,15 @@ const PRUEBAS = {
   // va GUIADA: cada día mira cuál se usa más y cuál falla menos en los pagos de verdad (motivos-pago.js →
   // comparar, guiaMedios) y lo pone primero, por separado en Instagram y en los navegadores normales. El otro orden sigue saliendo a unos pocos, para comprobarlo con ventas: quien
   // elige Mercado Pago puede ser distinto de quien elige Webpay, y eso solo lo dice la prueba. a = como estaba.
+  // Desde el 30-dic-2026 Mercado Pago va primero para todos, también en Safari y Chrome: lo eligió el dueño («muestra las
+  // dos opciones de pago, solo deja Mercado Pago primera; parece que la gente le da más confianza cuando ve dos opciones
+  // de pago»). La guía queda armada por si la reabre (se saca `elegida`).
   medios: {
     familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar', guiada: true,
     nombre: 'Qué medio de pago va primero',
     prefijo: 'tm1', mide: 'ventas por cada 100 que abren el checkout', quienes: 'personas que abrieron el checkout',
     arranque: 60, decidir: Infinity, // no queda fija: se revisa todos los días
+    elegida: { version: 'b', fecha: '2026-12-30' },
     versiones: { a: 'Webpay primero (como estaba)', b: 'Mercado Pago primero' },
     cortos: { a: 'A (Webpay primero)', b: 'B (Mercado Pago primero)' },
     checkout: { parte: 'Qué medio de pago va primero', a: 'con Webpay primero', b: 'con Mercado Pago primero' },
