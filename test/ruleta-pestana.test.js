@@ -207,7 +207,7 @@ test('la pestaña chica: angosta, a la misma altura, se aparta junto a «Únete 
   // Al bajar: solo lee medidas y cambia una clase; mira la línea solo si está a su lado (no en el computador).
   const i = html.indexOf('(function apartarPastilla() {');
   const f = html.slice(i, html.indexOf('})();', i));
-  assert.match(f, /tab\.classList\.toggle\('aparte', l\.bottom > a\.top - 12 && l\.top < a\.bottom \+ 12 && l\.left < a\.right \+ 24\);/);
+  assert.match(f, /tab\.classList\.toggle\('aparte', l\.bottom > a\.top - 12 && l\.top < a\.bottom \+ 12 && l\.left < a\.right \+ 80\);/);
   assert.match(f, /window\.addEventListener\('scroll', function \(\) \{ if \(!pend\) \{ pend = true; requestAnimationFrame\(mirar\); \} \}, \{ passive: true \}\);/);
   // El precio la vuelve a pintar al poner o sacar el premio.
   assert.ok(html.includes('window.deusPintarFlota = pintarFlota;'));

@@ -3922,7 +3922,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // El precio la vuelve a pintar cuando se pone o se saca el premio (pintarPrecios()).
   window.deusPintarFlota = pintarFlota;
   // La pastilla no se queda junto a «Únete a +1.000 usuarios» (el dueño, 30-dic-2026: «recuerda lo de los 1000 usuarios
-  // en lo de la pastilla»): mientras esa línea pasa a su lado, se aparta. Lee dos medidas por cuadro al bajar.
+  // en lo de la pastilla»): mientras esa píldora pasa a su lado, se aparta, también la de la banda asomada, que empieza
+  // más adentro (en el computador va en la otra columna y no se aparta). Lee dos medidas por cuadro al bajar.
   (function apartarPastilla() {
     var tab = document.getElementById('ruleta-tab'), pend = false;
     if (!tab) return;
@@ -3931,7 +3932,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       var linea = document.querySelector('.join-line');
       if (!linea || !tab.classList.contains('mini')) { tab.classList.remove('aparte'); return; }
       var a = tab.getBoundingClientRect(), l = linea.getBoundingClientRect();
-      tab.classList.toggle('aparte', l.bottom > a.top - 12 && l.top < a.bottom + 12 && l.left < a.right + 24);
+      tab.classList.toggle('aparte', l.bottom > a.top - 12 && l.top < a.bottom + 12 && l.left < a.right + 80);
     }
     window.addEventListener('scroll', function () { if (!pend) { pend = true; requestAnimationFrame(mirar); } }, { passive: true });
   })();
