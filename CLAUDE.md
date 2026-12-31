@@ -233,8 +233,12 @@ aprende» en Hoy, herramienta `tienda_aprende` de la IA DEUS). Mismo motor, fami
 por el dueño: con «$0» primero compraron 8 de 577 personas y con «20 días», 11 de 568), **formulario** (cuántos datos pide el checkout: a = todos a la vista, con región
 y comuna para escribir o elegir; c = solo
 nombre y correo, que cabe en una pantalla; la b, solo nombre y teléfono, se sacó el 28-dic-2026 porque era la que menos
-vendía: «saca el de nombre y teléfono, es el que menos deja»). El dueño: «unos nombre y teléfono, otros
-nombre y correo, y que se mantenga la mejor») y **medios** (qué medio de pago va primero). **La garantía de 10 días va fija
+vendía: «saca el de nombre y teléfono, es el que menos deja». El dueño: «unos nombre y teléfono, otros
+nombre y correo, y que se mantenga la mejor». **Cerrada el 31-dic-2026 con la a**, por el dueño («deja solo la a»): sospechaba
+que sin la dirección a la vista la gente desconfiaba. Iban parejas (13 de 125 compraron con la a y 14 de 133 con la c), pero en
+Instagram ganaba la a (11 de 100 contra 7 de 104), y con la c la compra le llegaba a Meta sin teléfono ni comuna. Después de
+apretar pagar se iban igual con las dos, así que lo que se pierde en Mercado Pago y Webpay no es por la dirección. Con la a hay
+que bajar un poco para ver los botones de pago en un iPhone; para pagar sigue bastando el teléfono o el correo) y **medios** (qué medio de pago va primero). **La garantía de 10 días va fija
 sobre los botones de pago** (`.co-garantia`): se probó del 26 al 29-dic-2026 y la cerró el dueño («pone el B, déjalo
 definitivo»): con ella compraron 12 de 24 personas que empezaron a llenar sus datos y sin ella 6 de 14. **«Únete a +1.000 usuarios» va
 fijo justo bajo la compra** (`.join-line`, sobre las cifras): lo cerró el dueño el mismo día («déjalo fijo»). Ahí compraron

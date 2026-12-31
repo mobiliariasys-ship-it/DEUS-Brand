@@ -16,6 +16,10 @@ delete P.PRUEBAS.medios.elegida;
 // El correo de la ruleta también se cerró ese día, y una prueba de aquí lo usa para ver que la ruleta decide con correos.
 const ORDEN_ELEGIDA = P.PRUEBAS.orden.elegida, LLEVA_ELEGIDA = P.PRUEBAS.lleva.elegida, CORREO_ELEGIDA = P.PRUEBAS.correo.elegida;
 delete P.PRUEBAS.orden.elegida; delete P.PRUEBAS.lleva.elegida; delete P.PRUEBAS.correo.elegida;
+// El formulario lo cerró el dueño el 31-dic-2026 con la A («dale, deja solo la a»): las pruebas del motor del checkout
+// (y la de Instagram, que usa esta prueba) corren sin la elegida; la elegida se prueba aparte, al final.
+const FORM_ELEGIDA = P.PRUEBAS.formulario.elegida;
+delete P.PRUEBAS.formulario.elegida;
 const leer = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const HTML = leer('index.html'), ADMIN = leer('admin.html'), SERVER = leer('server.js');
 const TIENDA = Object.keys(P.PRUEBAS).filter(k => P.familiaDe(k) === 'tienda');
@@ -615,4 +619,27 @@ test('«$0» a la izquierda y la compra que se abre sola: cerradas por el dueño
   assert.ok(HTML.includes('if (ganador(t)) return ganador(t);'));
   assert.ok(HTML.includes("if (v === 'b' && c && c.children.length === 2) c.insertBefore(c.children[1], c.children[0]);"));
   assert.ok(HTML.includes("lleva: function (mirar) { try { var v = version('lleva'); if (v && !mirar) entrar('lleva'); return v === 'b'; }"));
+});
+
+test('el formulario: cerrado por el dueño el 31-dic-2026 con la A (todos los datos), y el panel en personas', () => {
+  // «dale, deja solo la a»: le parecía que sin la dirección a la vista la gente desconfiaba.
+  assert.deepStrictEqual(FORM_ELEGIDA, { version: 'a', fecha: '2026-12-31' });
+  P.PRUEBAS.formulario.elegida = FORM_ELEGIDA;
+  try {
+    assert.strictEqual(P.configDe(P.normalizar(null, '2026-12-30')).formulario.ganador, null, 'antes de ese día seguía repartiendo');
+    const st = P.normalizar(null, '2026-12-30');
+    st.pruebas.formulario.dias['2026-12-29'] = { a: { n: 125, correos: 26, ventas: 13, ig: { n: 100, correos: 23, ventas: 11 } }, c: { n: 133, correos: 25, ventas: 14, ig: { n: 104, correos: 16, ventas: 7 } } };
+    P.evaluar(st, '2026-12-31', {});
+    assert.deepStrictEqual(P.configDe(st).formulario, { pesos: { a: 1 }, ganador: 'a' });
+    const r = P.resumenDe(st, '2026-12-31', 'tienda'), f = r.pruebas.find(x => x.clave === 'formulario');
+    assert.ok(!/de ser la mejor/.test(f.texto), 'sin un % que no llegó al 95%');
+    assert.match(f.texto, /^La eligió el dueño el 31-dic: A \(todos los datos\)\. Ahora la ven todos/);
+    assert.match(f.texto, /Hasta ese día: A \(todos los datos\), compraron 13 de 125 personas y 26 aprietan pagar; C \(nombre y correo\), compraron 14 de 133 y 25 aprietan pagar\.$/);
+    const parte = r.mejorCheckout.partes.find(x => x.clave === 'formulario');
+    assert.strictEqual(parte.version, 'a'); assert.strictEqual(parte.estado, 'decidida');
+    assert.match(parte.detalle, /^Lo eligió el dueño el 31-dic: ahora lo ven todos\.$/);
+  } finally { delete P.PRUEBAS.formulario.elegida; }
+  // La página: la ganadora manda sobre la que tenía guardada, y sin reparto también parte con todos los datos.
+  assert.ok(HTML.includes('if (ganador(t)) return ganador(t);'));
+  assert.ok(HTML.includes("var v = conDatos ? 'a' : version('formulario') || 'a';"));
 });

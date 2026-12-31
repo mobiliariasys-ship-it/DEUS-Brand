@@ -287,6 +287,11 @@ const PRUEBAS = {
     versiones: { a: 'Todos los datos a la vista', c: 'Solo nombre y correo, en una pantalla: lo demás se pide después de pagar' },
     cortos: { a: 'A (todos los datos)', c: 'C (nombre y correo)' },
     checkout: { parte: 'Cuántos datos pedir', a: 'con todos los datos a la vista', c: 'con solo nombre y correo en una pantalla' },
+    // La cerró el dueño el 31-dic-2026 con la a («dale, deja solo la a»): le parecía que sin la dirección a la vista la
+    // gente desconfiaba. En total iban parejas (13 de 125 personas compraron con la a y 14 de 133 con la c), pero en
+    // Instagram la a iba adelante (11 de 100 contra 7 de 104), y con la a Meta recibe el teléfono y la comuna de la compra.
+    // Para pagar sigue bastando el teléfono o el correo.
+    elegida: { version: 'a', fecha: '2026-12-31' },
   },
   // Qué medio de pago va primero («que el sistema lo analice: cuál es el sistema de pago que menos problemas
   // ofrece y ponerlo primero»; y el 27-dic-2026, «según el que se ocupe más y tenga menos errores»). El orden
