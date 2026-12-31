@@ -1,0 +1,15 @@
+[
+  {"clave": "volcan", "foto": "img/llevala/volcan.webp", "titulo": "En el lago", "texto": "Sin pantalla: miras el paisaje, no el reloj", "ia": true},
+  {"clave": "cafe", "foto": "img/llevala/cafe.webp", "titulo": "Con un café", "texto": "Rosada, para todos los días", "ia": true},
+  {"clave": "patagonia", "foto": "img/llevala/patagonia.webp", "titulo": "En la Patagonia", "texto": "Unos 20 días de batería", "ia": true},
+  {"clave": "saltos", "foto": "img/llevala/saltos.webp", "titulo": "En el sur", "texto": "Con la correa gris", "ia": true},
+  {"clave": "pega", "foto": "img/llevala/pega.webp", "titulo": "En la pega", "texto": "Elegante y sin distraerte", "ia": true},
+  {"clave": "despues-de-correr", "foto": "img/llevala/despues-de-correr.webp", "titulo": "Después de correr", "texto": "Tu entrenamiento queda registrado", "ia": true},
+  {"clave": "chiloe", "foto": "img/llevala/chiloe.webp", "titulo": "En Chiloé", "texto": "Con envío gratis a todo Chile", "ia": true},
+  {"clave": "atardecer", "foto": "img/llevala/atardecer.webp", "titulo": "Al atardecer", "texto": "Tus pasos y pulsaciones, en tu celular", "ia": true},
+  {"clave": "bosque", "foto": "img/llevala/bosque.webp", "titulo": "En el bosque", "texto": "Rosada, con 2 correas incluidas", "ia": true},
+  {"clave": "cerro", "foto": "img/llevala/cerro.webp", "titulo": "En el cerro", "texto": "Liviana hasta la cumbre", "ia": true},
+  {"clave": "parque", "foto": "img/llevala/parque.webp", "titulo": "En el parque", "texto": "Póntela y sal a trotar", "ia": true},
+  {"clave": "muelle", "foto": "img/llevala/muelle.webp", "titulo": "Al amanecer", "texto": "La app te muestra cómo dormiste", "ia": true, "aviso": "Los pinos y cerros parecen de Europa"},
+  {"clave": "glaciar", "foto": "img/llevala/glaciar.webp", "titulo": "Con frío", "texto": "Cómoda bajo la parka", "ia": true, "aviso": "Se parece al Perito Moreno, que está en Argentina"}
+]

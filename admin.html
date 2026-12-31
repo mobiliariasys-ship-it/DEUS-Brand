@@ -460,6 +460,26 @@
   .rp-meta{font-size:.66rem;color:var(--muted);line-height:1.5;}
   .rp-acc{display:flex;flex-direction:column;gap:6px;flex:none;}
   .rp-oculta img,.rp-oculta .rp-cuerpo{opacity:.45;}
+  /* Fotos de la web, todas juntas (services/galeria.js) */
+  .gl{max-width:600px;margin:0 0 24px;padding:14px;border:1px solid var(--cyan);border-radius:12px;}
+  .gl [hidden]{display:none!important;}
+  .gl-g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0;}
+  .gl-f{min-width:0;}
+  .gl-foto{position:relative;display:block;width:100%;aspect-ratio:4/5;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:var(--card2);cursor:pointer;}
+  .gl-foto img{width:100%;height:100%;object-fit:cover;display:block;opacity:.4;}
+  .gl-foto.si{border-color:var(--cyan);} .gl-foto.si img{opacity:1;}
+  .gl-foto i{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:.86rem;background:rgba(6,12,20,.65);border:1.5px solid #fff;color:transparent;}
+  .gl-foto.si i{background:var(--cyan);border-color:var(--cyan);color:#06121c;}
+  .gl-tit{display:block;width:100%;margin-top:5px;padding:4px 0;background:none;border:0;color:var(--ink);font:inherit;font-size:.72rem;line-height:1.3;text-align:left;cursor:pointer;overflow-wrap:anywhere;}
+  .gl-tit small{display:block;color:var(--muted);font-size:.64rem;}
+  .gl-tit small.ojo{color:var(--gold,#e8b464);}
+  .gl-ed{grid-column:1/-1;display:grid;gap:8px;padding:12px;border-radius:10px;background:var(--card2);}
+  .gl-ed input{font-size:16px;}
+  .gl .btn.grande{width:100%;padding:13px;font-size:.88rem;}
+  .gl-mas{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;}
+  .gl-mas input[type=file]{position:absolute;width:1px;height:1px;opacity:0;}
+  .gl-mas label.btn{cursor:pointer;} .gl-mas input:focus-visible+label{outline:2px solid var(--cyan);}
+  .gl-oculta img{opacity:.35;}
   .rp-h{margin:6px 0 4px;font-size:.86rem;color:#fff;}
   .rp-ayuda{font-size:.72rem;color:var(--muted);line-height:1.5;margin:0 0 6px;}
   .rp-sub{margin:16px 0 2px;font-size:.66rem;color:var(--cyan);letter-spacing:.5px;text-transform:uppercase;font-weight:600;}
@@ -1934,7 +1954,7 @@
     </section>
 
     <section id="sec-resenas" class="plegable cerrada">
-      <div class="sec-h"><h2>⭐ Reseñas · subir a la web</h2><div class="sec-h-acc"><span class="pill" id="rp-total"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-resenas')">Mostrar ▾</button></div></div>
+      <div class="sec-h"><h2>⭐ Reseñas y fotos · subir a la web</h2><div class="sec-h-acc"><span class="pill" id="rp-total"></span><button class="btn ghost plegar-btn" onclick="plegar('sec-resenas')">Mostrar ▾</button></div></div>
       <!-- Las que mandan los compradores desde el correo que les llega cuando ya recibieron su banda (27-dic-2026). -->
       <div class="rp-aprobar" id="rp-aprobar-caja" style="display:none">
         <h3 class="rp-h">📬 Por aprobar</h3>
@@ -1943,6 +1963,21 @@
         <div id="rp-lista-aprobar"></div>
       </div>
       <p class="rp-ayuda rp-correo" id="rp-correo" hidden></p>
+      <!-- Fotos de la sección «De la pega a la Patagonia», debajo de las reseñas en la tienda: se publican todas juntas
+           (pedido del dueño, 31-dic-2026). No son reseñas: sin nombres ni estrellas, y las hechas con IA lo dicen. -->
+      <div class="gl" id="gl">
+        <h3 class="rp-h">📸 Fotos en la web · todas a la vez</h3>
+        <p class="rp-ayuda">Salen en «De la pega a la Patagonia», justo debajo de las reseñas. Toca una foto para ponerla o sacarla, y su texto para cambiarlo.</p>
+        <div class="gl-g" id="gl-bandeja"></div>
+        <div class="gl-mas">
+          <input type="file" id="gl-archivos" accept="image/*" multiple onchange="glElegir(this)"><label class="btn ghost" for="gl-archivos">＋ Agregar fotos mías</label>
+          <label class="vm-chk" id="gl-ia-caja" hidden><input type="checkbox" id="gl-ia" checked> Las que agregué son hechas con IA (la web lo dice)</label>
+        </div>
+        <button class="btn grande" id="gl-ok" onclick="glPublicar()" hidden></button>
+        <div class="vm-msg" id="gl-msg" aria-live="polite"></div>
+        <div id="gl-web-caja" hidden><h4 class="rp-sub" id="gl-web-t"></h4><div class="gl-g" id="gl-web"></div></div>
+      </div>
+      <h3 class="rp-h">⭐ Subir una reseña</h3>
       <div class="rp-form">
         <div class="vm-grid">
           <div class="vm-campo"><label for="rp-autor">Quién la escribió</label><input id="rp-autor" maxlength="60" placeholder="@usuario o nombre" autocomplete="off"></div>
@@ -2262,20 +2297,22 @@
     if(src!==img) src.width=src.height=0;
     return c;
   }
-  function rpAchicar(file){
+  // lados y calidades: los de una reseña si no se dicen (las fotos de la galería van más livianas).
+  function rpAchicar(file, lados, calidades){
+    lados=lados||RP_LADOS; calidades=calidades||RP_CALIDADES;
     return new Promise(function(ok, mal){
       var url=URL.createObjectURL(file), img=new Image();
       img.onload=function(){
         try{
           var tipo=rpWebp?'image/webp':'image/jpeg', lado=Math.max(img.naturalWidth, img.naturalHeight), r=null;
-          for(var i=0; i<RP_LADOS.length && !r; i++){
-            var k=Math.min(1, RP_LADOS[i]/lado), w=Math.round(img.naturalWidth*k), h=Math.round(img.naturalHeight*k);
+          for(var i=0; i<lados.length && !r; i++){
+            var k=Math.min(1, lados[i]/lado), w=Math.round(img.naturalWidth*k), h=Math.round(img.naturalHeight*k);
             var c=rpEscalar(img, w, h);
-            for(var j=0; j<RP_CALIDADES.length; j++){
-              var d=c.toDataURL(tipo, RP_CALIDADES[j]);
+            for(var j=0; j<calidades.length; j++){
+              var d=c.toDataURL(tipo, calidades[j]);
               r={ datos:d, ancho:w, alto:h };
               if(rpBytes(d)<=RP_MAX_BYTES) break;
-              if(j===RP_CALIDADES.length-1 && i<RP_LADOS.length-1) r=null; // no entró: otra vuelta más chica
+              if(j===calidades.length-1 && i<lados.length-1) r=null; // no entró: otra vuelta más chica
             }
             c.width=c.height=0;
           }
@@ -2320,6 +2357,111 @@
       .catch(function(e){ rpMsg(e.message, 'var(--red)'); })
       .then(function(){ btn.disabled=false; });
   }
+  // ── Fotos en la web, todas a la vez (services/galeria.js) ──
+  // La bandeja junta las que ya vienen listas y las que elija del celular; «Publicar» las manda todas.
+  var gl={ bandeja:[], web:[], abierta:null, ocupado:false, n:0 };
+  function glMsg(t, c){ var m=document.getElementById('gl-msg'); m.style.color=c||'var(--muted)'; m.textContent=t; }
+  function glPedir(ruta, cuerpo){
+    return fetch(BASE+'/admin/galeria'+ruta+'?clave='+encodeURIComponent(clave), cuerpo ? { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(cuerpo) } : undefined)
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error||'No se pudo. Intenta de nuevo.'); return j; }); });
+  }
+  function glSrc(f, admin){ return f.charAt(0)==='/' ? BASE+f+(admin?'?clave='+encodeURIComponent(clave):'') : '/'+f; }
+  function cargarGaleria(){
+    return glPedir('').then(function(d){
+      gl.web=d.fotos||[];
+      var listas=d.listas||[];
+      // Las que ya tocó siguen como las dejó; entran las nuevas y salen las que ya se publicaron.
+      gl.bandeja=gl.bandeja.filter(function(x){ return !x.clave || listas.some(function(l){ return l.clave===x.clave; }); });
+      listas.forEach(function(l, i){
+        if(!gl.bandeja.some(function(x){ return x.clave===l.clave; })) gl.bandeja.splice(i, 0, { k:'l-'+l.clave, clave:l.clave, img:glSrc(l.foto), titulo:l.titulo, texto:l.texto, aviso:l.aviso||'', si:!l.aviso });
+      });
+      glPintar();
+    }).catch(function(e){ glMsg(e.message, 'var(--red)'); });
+  }
+  function glEl(tag, clase, texto){ var e=document.createElement(tag); if(clase) e.className=clase; if(texto!=null) e.textContent=texto; return e; }
+  function glEditor(x, enWeb){
+    var ed=glEl('div', 'gl-ed vm-campo');
+    [['titulo','Título',40],['texto','Texto (opcional)',80]].forEach(function(c){
+      var l=glEl('label', '', c[1]), i=glEl('input'); i.id='gl-ed-'+c[0]; l.htmlFor=i.id; i.maxLength=c[2]; i.value=x[c[0]]||''; i.autocomplete='off';
+      if(!enWeb) i.oninput=function(){ x[c[0]]=i.value; };
+      ed.appendChild(l); ed.appendChild(i);
+    });
+    var pie=glEl('div', 'rp-botones'), ok=glEl('button', 'btn', enWeb?'Guardar':'Listo'); ok.type='button';
+    ok.onclick=function(){
+      if(!enWeb){ gl.abierta=null; glPintar(); return; }
+      glAccion(x.id, '', { titulo:document.getElementById('gl-ed-titulo').value, texto:document.getElementById('gl-ed-texto').value }, 'Guardado. Se ve en la web en menos de un minuto.');
+    };
+    pie.appendChild(ok);
+    if(enWeb){
+      var v=glEl('button', 'btn ghost', x.visible?'Ocultar':'Mostrar'), b=glEl('button', 'btn ghost', 'Borrar'); v.type=b.type='button';
+      v.onclick=function(){ glAccion(x.id, '', { visible:!x.visible }, x.visible?'Oculta: ya no sale en la web.':'De vuelta en la web.'); };
+      b.onclick=function(){ if(confirm('¿Borrar esta foto de la web?')) glAccion(x.id, '/borrar', {}, 'Borrada.'); };
+      pie.appendChild(v); pie.appendChild(b);
+    } else if(!x.clave){
+      var q=glEl('button', 'btn ghost', 'Quitar'); q.type='button';
+      q.onclick=function(){ gl.bandeja=gl.bandeja.filter(function(y){ return y!==x; }); gl.abierta=null; glPintar(); };
+      pie.appendChild(q);
+    }
+    ed.appendChild(pie);
+    return ed;
+  }
+  function glGrilla(caja, items, enWeb){
+    caja.textContent='';
+    items.forEach(function(x){
+      var k=enWeb?x.id:x.k, f=glEl('div', 'gl-f'), foto=glEl('button', 'gl-foto'+(enWeb||x.si?' si':'')+(enWeb&&!x.visible?' gl-oculta':'')), img=glEl('img');
+      foto.type='button'; img.loading='lazy'; img.alt=x.titulo||'Foto'; img.src=enWeb?glSrc(x.foto, true):x.img; foto.appendChild(img);
+      function abrir(){ gl.abierta=gl.abierta===k?null:k; glPintar(); }
+      if(enWeb){ foto.setAttribute('aria-label', 'Editar '+x.titulo); foto.onclick=abrir; }
+      else { foto.appendChild(glEl('i', '', '✓')); foto.setAttribute('aria-pressed', x.si?'true':'false'); foto.setAttribute('aria-label', 'Poner '+(x.titulo||'esta foto')); foto.onclick=function(){ x.si=!x.si; glPintar(); }; }
+      var t=glEl('button', 'gl-tit', (x.titulo||'Ponle un título')+'\u00a0✏️'); t.type='button'; t.onclick=abrir;
+      if(enWeb&&!x.visible) t.appendChild(glEl('small', 'ojo', 'Oculta')); else if(x.aviso) t.appendChild(glEl('small', 'ojo', x.aviso)); else if(x.texto) t.appendChild(glEl('small', '', x.texto));
+      f.appendChild(foto); f.appendChild(t); caja.appendChild(f);
+      if(gl.abierta===k) caja.appendChild(glEditor(x, enWeb));
+    });
+  }
+  function glPintar(){
+    var van=gl.bandeja.filter(function(x){ return x.si; }).length, ok=document.getElementById('gl-ok');
+    glGrilla(document.getElementById('gl-bandeja'), gl.bandeja, false);
+    glGrilla(document.getElementById('gl-web'), gl.web, true);
+    ok.hidden=!gl.bandeja.length; ok.disabled=!van||gl.ocupado; ok.textContent=van?(van===1?'Publicar 1 foto':'Publicar las '+van+' fotos'):'Marca las que quieras publicar';
+    document.getElementById('gl-ia-caja').hidden=!gl.bandeja.some(function(x){ return !x.clave; });
+    document.getElementById('gl-web-caja').hidden=!gl.web.length;
+    document.getElementById('gl-web-t').textContent='En la web ahora · '+gl.web.filter(function(x){ return x.visible; }).length;
+  }
+  function glElegir(campo){
+    var archivos=[].slice.call(campo.files||[]), mal=0; campo.value='';
+    if(!archivos.length) return;
+    // De a una: varias fotos grandes a la vez llenan la memoria del teléfono.
+    archivos.reduce(function(p, a, i){
+      return p.then(function(){ glMsg('Preparando '+(i+1)+' de '+archivos.length+'…'); return rpAchicar(a, [1200], [0.82, 0.72]); })
+        .then(function(r){ gl.bandeja.push({ k:'n-'+(++gl.n), img:r.datos, datos:r.datos, titulo:'', texto:'', si:true }); glPintar(); }, function(){ mal++; });
+    }, Promise.resolve()).then(function(){
+      glMsg(mal ? 'No se pudo leer '+mal+' de las fotos. Las demás están listas.' : 'Listas. Ponles un título y publica.', mal?'var(--red)':'');
+    });
+  }
+  function glPublicar(){
+    if(gl.ocupado) return;
+    var van=gl.bandeja.filter(function(x){ return x.si; }), sin=van.filter(function(x){ return !String(x.titulo||'').trim(); })[0];
+    if(!van.length) return;
+    if(sin){ gl.abierta=sin.k; glPintar(); glMsg('A una foto le falta el título.', 'var(--red)'); var i=document.getElementById('gl-ed-titulo'); if(i) i.focus(); return; }
+    var listas=van.filter(function(x){ return x.clave; }), nuevas=van.filter(function(x){ return !x.clave; }), ia=document.getElementById('gl-ia').checked, hechas=0;
+    gl.ocupado=true; gl.abierta=null; glPintar(); glMsg('Publicando…');
+    (listas.length ? glPedir('/listas', { fotos:listas.map(function(x){ return { clave:x.clave, titulo:x.titulo, texto:x.texto }; }) }) : Promise.resolve())
+      .then(function(){
+        hechas+=listas.length;
+        return nuevas.reduce(function(p, x){
+          return p.then(function(){ glMsg('Subiendo '+(hechas+1)+' de '+van.length+'…'); return glPedir('', { titulo:x.titulo, texto:x.texto, ia:ia, foto:x.datos }); })
+            .then(function(){ hechas++; gl.bandeja=gl.bandeja.filter(function(y){ return y!==x; }); });
+        }, Promise.resolve());
+      })
+      .then(function(){ glMsg((hechas===1?'Publicada.':'Publicadas las '+hechas+'.')+' Se ven en la web en menos de un minuto.', 'var(--green)'); },
+        function(e){ glMsg((hechas?'Quedaron '+hechas+' publicadas. ':'')+e.message, 'var(--red)'); })
+      .then(function(){ gl.ocupado=false; return cargarGaleria(); });
+  }
+  function glAccion(id, accion, cuerpo, listo){
+    glPedir('/'+encodeURIComponent(id)+accion, cuerpo).then(function(){ gl.abierta=null; glMsg(listo, 'var(--green)'); return cargarGaleria(); })
+      .catch(function(e){ glMsg(e.message, 'var(--red)'); });
+  }
   // ── Las que están en la web ──
   // Junta las reseñas fijas del HTML de la web (se leen de index.html, con su
   // data-rid) con las subidas desde el panel. En la tienda salen al azar en cada visita
@@ -2348,6 +2490,7 @@
     return res;
   }
   function cargarResenasPanel(){
+    if(!gl.ocupado && !gl.abierta) cargarGaleria();
     var vacia=document.getElementById('rp-vacia');
     Promise.all([
       fetch(BASE+'/admin/resenas?clave='+encodeURIComponent(clave)).then(function(r){ return r.json(); }),

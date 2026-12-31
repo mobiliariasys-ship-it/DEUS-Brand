@@ -1199,6 +1199,22 @@ html.mn-quieto,html.mn-quieto body{overflow:hidden;}
 .rv-arrow:hover{color:#fff;background:rgba(0,0,0,.75);}
 .rv-arrow.l{left:-6px;} .rv-arrow.r{right:-6px;}
 @media(min-width:900px){.rv-arrow{display:flex;}}
+/* «De la pega a la Patagonia»: fotos de la banda en distintos lugares, bajo las reseñas (pedido del dueño, 31-dic-2026).
+   Se publican desde el panel (services/galeria.js); sin fotos publicadas, la sección no existe para nadie. */
+.lleva{max-width:1100px;margin:0 auto;padding:30px 0 28px;}
+.lleva-g{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 24px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.lleva-g::-webkit-scrollbar{display:none;}
+.lleva-c{position:relative;flex:0 0 78%;max-width:300px;margin:0;aspect-ratio:4/5;border-radius:14px;overflow:hidden;scroll-snap-align:center;background:#202f41;}
+.lleva-c img{width:100%;height:100%;object-fit:cover;display:block;}
+.lleva-c figcaption{position:absolute;left:0;right:0;bottom:0;padding:54px 16px 15px;background:linear-gradient(transparent,rgba(6,12,20,.86));color:#fff;display:flex;flex-direction:column;gap:3px;}
+.lleva-c b{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:1.65rem;letter-spacing:1.5px;line-height:1;}
+.lleva-c span{font-size:.86rem;line-height:1.35;color:#dfe6ee;}
+.lleva-c i{position:absolute;top:10px;right:10px;font-style:normal;font-size:.62rem;color:#fff;background:rgba(6,12,20,.6);border-radius:20px;padding:3px 8px;}
+.lleva-n{text-align:center;font-size:.68rem;color:var(--silver);margin:14px 24px 0;}
+/* En el celular las fotos llegan hasta el borde de la pantalla, para que se note que siguen al deslizar. */
+@media(max-width:899px){.lleva .reviews-carr{margin:0 -24px;}}
+@media(min-width:900px){.lleva-g{padding:0;}}
+.lleva .rv-arrow{top:50%;} .lleva .rv-arrow.l{left:6px;} .lleva .rv-arrow.r{right:6px;}
 .rv-hint{text-align:center;font-size:.65rem;letter-spacing:2px;color:var(--silver);text-transform:uppercase;margin:0 0 12px;}
 .rv-hint b{color:#dbdcdf;font-variant-numeric:tabular-nums;}
 .review-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;}
@@ -8635,6 +8651,21 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     </div>
   </section>
 
+  <!-- Fotos de la banda en distintos lugares, publicadas desde el panel (services/galeria.js). No son reseñas: van en su
+       propia sección, sin nombres ni estrellas, y si son hechas con IA lo dice. La arma pintarLlevala(). -->
+  <section class="lleva" id="llevala" aria-label="La DEUS Band en distintos lugares" hidden>
+    <div class="reviews-head">
+      <div class="reviews-kicker">Todo el día contigo</div>
+      <h2 class="reviews-title">De la pega a la Patagonia</h2>
+    </div>
+    <div class="reviews-carr">
+      <div class="lleva-g" id="llevalaCarr"></div>
+      <button class="rv-arrow l" type="button" onclick="moverLlevala(-1)" aria-label="Foto anterior">‹</button>
+      <button class="rv-arrow r" type="button" onclick="moverLlevala(1)" aria-label="Foto siguiente">›</button>
+    </div>
+    <p class="lleva-n" id="llevalaNota" hidden>Imágenes ilustrativas creadas con IA</p>
+  </section>
+
   <!-- SOFT: cómo funciona en 2 pasos, funciones (cada tarjeta abre su
        explicación en #fn-modal), batería de 20 días y comparativa. Con los
        grises del sitio y sin el celeste de la promo. (La caja blanca que se
@@ -10814,6 +10845,31 @@ function rehacerModalResenas(){
       if(Array.isArray(d.resenas) && d.resenas.length) sumarResenasPanel(d.resenas);
     })
     .catch(function(){});
+})();
+// ── «De la pega a la Patagonia»: las fotos que el dueño publica juntas desde el panel (services/galeria.js) ──
+// Si todas son de IA, lo dice una nota al pie; si hay de las dos, cada una de IA lleva su etiqueta.
+function pintarLlevala(fotos){
+  var sec=document.getElementById('llevala'), carr=document.getElementById('llevalaCarr');
+  if(!sec || !carr || !fotos.length) return;
+  var base=(window.DEUS_API_BASE||'').replace(/\/$/,''), todasIA=fotos.every(function(f){ return f.ia; });
+  carr.textContent='';
+  fotos.forEach(function(f){
+    var c=document.createElement('figure'), img=document.createElement('img'), p=document.createElement('figcaption'), b=document.createElement('b');
+    c.className='lleva-c'; img.loading='lazy'; img.decoding='async'; img.alt='DEUS Band puesta: '+f.titulo.toLowerCase();
+    img.src=f.foto.charAt(0)==='/' ? base+f.foto : f.foto;
+    b.textContent=f.titulo; p.appendChild(b);
+    if(f.texto){ var t=document.createElement('span'); t.textContent=f.texto; p.appendChild(t); }
+    c.appendChild(img); c.appendChild(p);
+    if(f.ia && !todasIA){ var i=document.createElement('i'); i.textContent='Hecha con IA'; c.appendChild(i); }
+    carr.appendChild(c);
+  });
+  document.getElementById('llevalaNota').hidden=!todasIA;
+  sec.hidden=false;
+}
+function moverLlevala(d){ var c=document.getElementById('llevalaCarr'), t=c.firstElementChild; if(t) c.scrollBy({left:d*(t.offsetWidth+12)*2, behavior:'smooth'}); }
+(function(){
+  fetch((window.DEUS_API_BASE||'').replace(/\/$/,'')+'/galeria/lista').then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(d){ if(d && Array.isArray(d.fotos)) pintarLlevala(d.fotos); }).catch(function(){});
 })();
 // ── Rollo de fotos de las reseñas (encima de la tarjeta "Materiales y sensor") ──
 // Toma las fotos del carrusel en el orden en que se ven (al azar en cada visita), incluidas las subidas

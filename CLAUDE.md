@@ -411,6 +411,18 @@ con «Ver más reseñas», cada grupo barajado aparte, al armarse la página (es
 del panel entran en un lugar al azar de su grupo. El panel ya no las ordena: el orden que guardaba (`/admin/resenas/orden`) no
 se usa.
 
+## Fotos de la web, todas a la vez: «De la pega a la Patagonia»
+
+Pedido del dueño del 31-dic-2026 («un sistema para que pueda ponerlas todas a la vez»). Sección de la tienda justo debajo de
+las reseñas (`#llevala` y `pintarLlevala` en `index.html`), que no existe para nadie hasta que él publica fotos en el panel:
+Reseñas → «📸 Fotos en la web · todas a la vez» (`gl…` en `admin.html`, `services/galeria.js`). Ahí marca las que ya vienen
+listas (`services/datos/galeria-lista.json`, archivos en `img/llevala/`, 800 × 1000) o elige varias del celular, les cambia
+título y texto y las publica con un botón. **No las publiques tú: las publica él.**
+**Una foto de IA nunca va como reseña**: ni con nombre, ni con Instagram, ni con una opinión inventada. Las reseñas son solo
+de compradores reales. En esta sección van con un título y una frase cierta de la banda, y la página dice que son de IA (una
+nota al pie si todas lo son; si hay de las dos, una etiqueta en cada una). Los paisajes tienen que parecer de Chile. Para
+sumar fotos listas, agrégalas a `galeria-lista.json` con `ia: true`; con `aviso` parten sin marcar y se ve por qué.
+
 ## Correos a todos: «¿Qué te faltó?» y la reseña a compradores antiguos
 
 Pedido del dueño del 30-dic-2026 («sacarle más provecho a los correos enviando a todos los correos que tenemos almacenados sin

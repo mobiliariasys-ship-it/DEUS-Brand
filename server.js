@@ -65,6 +65,7 @@ const rescate_ = require('./services/rescate');
 const vigiaCorreos_ = require('./services/vigia-correos');
 const avisosPush = require('./services/avisos-push');
 const resenas = require('./services/resenas');
+const galeria = require('./services/galeria'); // fotos de «De la pega a la Patagonia», bajo las reseñas
 const usoPanel_ = require('./services/uso-panel');
 const impuestos_ = require('./services/impuestos');
 const actividad_ = require('./services/actividad');
@@ -3026,6 +3027,48 @@ app.get('/resenas/foto/:id', async (req, res) => {
   }
 });
 
+// ── Fotos de «De la pega a la Patagonia» (services/galeria.js): se publican varias a la vez desde el panel ──
+app.get('/admin/galeria', (req, res) => { if (exigirClave(req, res)) res.json(galeria.panel()); });
+app.post('/admin/galeria/listas', async (req, res) => {
+  if (!exigirClave(req, res)) return;
+  try { res.json({ ok: true, fotos: await galeria.publicarListas(req.body && req.body.fotos) }); } catch (e) { errorResena(res, e); }
+});
+app.post('/admin/galeria', async (req, res) => {
+  if (!exigirClave(req, res)) return;
+  try { res.json({ ok: true, foto: await galeria.subir(req.body) }); } catch (e) { errorResena(res, e); }
+});
+app.post('/admin/galeria/:id', async (req, res) => {
+  if (!exigirClave(req, res)) return;
+  try {
+    const r = await galeria.cambiar(req.params.id, req.body);
+    if (!r) return res.status(404).json({ error: 'No existe esa foto.' });
+    res.json({ ok: true, foto: r });
+  } catch (e) { errorResena(res, e); }
+});
+app.post('/admin/galeria/:id/borrar', async (req, res) => {
+  if (!exigirClave(req, res)) return;
+  try {
+    if (!(await galeria.borrar(req.params.id))) return res.status(404).json({ error: 'No existe esa foto.' });
+    res.json({ ok: true });
+  } catch (e) { errorResena(res, e); }
+});
+app.get('/galeria/lista', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json({ fotos: galeria.publicas() });
+});
+app.get('/galeria/foto/:id', async (req, res) => {
+  try {
+    const admin = claveAdminOk(req), f = await galeria.foto(req.params.id, { incluirOcultas: admin });
+    if (!f) return res.status(404).send('No encontrada');
+    res.set('Content-Type', f.tipo);
+    res.set('Cache-Control', admin ? 'private, no-store' : 'public, max-age=31536000, immutable');
+    res.send(f.buf);
+  } catch (e) {
+    console.error('[galeria] foto:', e.message);
+    res.status(500).send('Error');
+  }
+});
+
 // Reportes de ventas de Mercado Libre (services/datos/mercadolibre-*.json, los
 // arma scripts/ml_reporte.py desde el Excel de ML). Van en orden de fecha y
 // cada uno se aplica una sola vez (metrics.importarMercadoLibre lo anota).
@@ -3053,6 +3096,7 @@ async function arrancar() {
   importarReportesML();
   await atletas.init(); // carga equipos, atletas y sus días
   await resenas.init(); // reseñas cargadas desde el panel
+  await galeria.init(); // fotos de la sección bajo las reseñas
   await enviosStarken.precargar().catch(e => console.error('[envios-starken] no se pudo cargar:', e.message)); // su Dashboard de envíos de Starken
   const pedidosGuardados = await persist.load('pedidos.json', []);
   pedidos.push(...pedidosGuardados);
