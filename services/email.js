@@ -1138,10 +1138,11 @@ async function enviarPremioRuleta(datos) {
       ? 'Tus tapones de oído DEUS van de regalo en el mismo paquete que tu banda.'
       : 'Este es tu premio. El botón de abajo abre la tienda con tu código ya aplicado.';
   // Las correas: el color de la de tela (negra o gris) se elige en la web al usar
-  // el código, no acá (pedido del dueño: elegir en dos lugares confundía).
+  // el código, no acá (pedido del dueño: elegir en dos lugares confundía). La foto
+  // muestra solo las 2 del premio: con la gris al lado parecían 3 (el dueño, 31-dic-2026).
   const medio = premio.tipo === 'correa'
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eeeeee;border-radius:10px;margin:0 0 18px"><tr>
-         <td style="padding:10px 6px 10px 12px;width:112px;text-align:center"><img src="${SITIO}/img/correa-silicona.webp" alt="" height="64" style="height:64px;border:0"> <img src="${SITIO}/img/correa-nylon-negra.webp" alt="" height="64" style="height:64px;border:0"> <img src="${SITIO}/img/correa-nylon-gris.webp" alt="" height="64" style="height:64px;border:0"></td>
+         <td style="padding:10px 6px 10px 12px;width:84px;text-align:center"><img src="${SITIO}/img/correa-silicona.webp" alt="" height="64" style="height:64px;border:0"> <img src="${SITIO}/img/correa-nylon-negra.webp" alt="" height="64" style="height:64px;border:0"></td>
          <td style="padding:10px 12px 10px 4px;text-align:left;font-size:13.5px;color:#444;line-height:1.45"><b style="color:#111">Silicona negra + tela negra o gris:</b> el color de la de tela lo eliges en la web cuando uses tu código.</td>
        </tr></table>`
     : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eeeeee;border-radius:10px;margin:0 0 18px"><tr>

@@ -533,6 +533,8 @@ test('el correo del premio lleva el código, el envío gratis y el botón que lo
   // Desde el 31-dic-2026 son 2 correas extra (pedido del dueño).
   assert.match(correa.subject, /2 correas extra \+ envío gratis/);
   assert.ok(correa.html.includes('<b>4 correas</b>'));
+  // La foto muestra las 2 correas del premio, no 3 (con la gris al lado parecían 3).
+  assert.strictEqual((correa.html.match(/img\/correa-(silicona|nylon-[a-z]+)\.webp/g) || []).length, 2);
 });
 
 test('el correo de despacho dice qué correa del premio meter en el paquete', async () => {
