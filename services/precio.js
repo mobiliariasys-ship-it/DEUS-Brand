@@ -99,11 +99,12 @@ function calcularMonto({ cantidad, tapones, correas, soloTapones, soloCorreas, s
   };
 }
 
-// Premios de la ruleta que cambian el paquete: 1 correa de TELA (no el par
-// silicona + tela de las correas extra) del color que eligió, a $0.
+// Premios de la ruleta que cambian el paquete: 2 correas extra, a $0. Desde el
+// 31-dic-2026 es el par de las correas extra (silicona negra + tela del color que
+// eligió); antes era 1 correa de tela (pedido del dueño: «pone dos correas extra»).
 const CORREA_PREMIO = {
-  negra: { nombre: 'Correa de tela negra (premio ruleta)', detalle: '1 correa de nylon negra' },
-  gris:  { nombre: 'Correa de tela gris (premio ruleta)',  detalle: '1 correa de nylon gris' },
+  negra: { nombre: '2 correas extra negras (premio ruleta)', detalle: 'Correa de silicona negra + correa de nylon negra' },
+  gris:  { nombre: '2 correas extra grises (premio ruleta)', detalle: 'Correa de silicona negra + correa de nylon gris' },
 };
 // Cuánto descuenta un premio de la ruleta. El % es sobre las bandas de la
 // compra; el monto fijo ($3.000) va una vez por compra. El % se redondea

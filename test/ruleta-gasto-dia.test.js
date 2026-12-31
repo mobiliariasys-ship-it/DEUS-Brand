@@ -53,7 +53,7 @@ test('suma por día lo que se llevó cada comprador, con el descuento real de su
   assert.strictEqual(d.correas, 1);
   assert.strictEqual(d.tapones, 0);
   assert.strictEqual(d.estimado, false, 'los tres traen el descuento real');
-  assert.deepStrictEqual(d.detalle, { '7% OFF': { n: 1, pesos: 4830 }, '$3.000 OFF': { n: 1, pesos: 3000 }, 'Correa extra': { n: 1, pesos: 0 } });
+  assert.deepStrictEqual(d.detalle, { '7% OFF': { n: 1, pesos: 4830 }, '$3.000 OFF': { n: 1, pesos: 3000 }, '2 correas extra': { n: 1, pesos: 0 } });
 });
 
 test('las compras de antes (sin descuento guardado) se calculan con la regla del premio y las bandas de la venta', async () => {

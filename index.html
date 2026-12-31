@@ -3172,6 +3172,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 .rl-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
 .rl-col{display:flex;align-items:center;gap:10px;border:1px solid #3a3a43;background:#111114;border-radius:12px;padding:8px 12px;color:#f2f2f2;font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer;}
 .rl-col img{height:58px;width:auto;}
+/* Las 2 correas del premio (silicona + tela): juntas, para que «Tela high tech» quepa en una línea desde 390 px (31-dic-2026). */
+.rl-col img+img{margin-left:-6px;}
+.rl-col:has(img+img){gap:7px;padding-left:10px;padding-right:9px;}
 .rl-col small{display:block;font-weight:400;font-size:11px;color:#8a8a93;margin-top:2px;}
 .rl-col.on{border-color:#f0c3ca;background:rgba(240,195,202,.08);box-shadow:0 0 0 1px #f0c3ca inset;}
 .rl-col .ck{margin-left:auto;width:18px;height:18px;border-radius:50%;border:1.5px solid #4a4a53;flex:none;}
@@ -3203,6 +3206,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 .rlc-tachado{color:#707b94;font-size:.9em;margin-right:6px;}
 .rlc-card{display:flex;align-items:center;gap:12px;margin:12px 0 2px;background:#0c1b11;border:1px solid #81c798;border-radius:12px;padding:12px;}
 .rlc-card img{height:64px;width:auto;flex:none;margin:0 4px;}
+.rlc-card img+img{margin-left:-14px;}
 .rlc-emoji{font-size:30px;flex:none;margin:0 6px;}
 .rlc-info{flex:1;min-width:0;text-align:left;}
 .rlc-tag{font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:#5ebeee;font-weight:700;}
@@ -3301,7 +3305,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // puntero, y el 5% abajo en gris.
   var GAJOS = [
     { id: 'd7000',   a: '$7.000',  b: 'OFF', nivel: 7 },
-    { id: 'correa',  a: 'CORREA',  b: 'EXTRA', nivel: 4 },
+    { id: 'correa',  a: '2 CORREAS', b: 'EXTRA', nivel: 4 },
     { id: 'p10',     a: '10%',     b: 'OFF', nivel: 6 },
     { id: 'd3000',   a: '$3.000',  b: 'OFF', nivel: 1 },
     { id: 'p5',      a: '5%',      b: 'OFF', nivel: 2 },
@@ -3891,7 +3895,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // codigoVivo: su código, ya revisado con el servidor (sirve y no lo usó):
   // recién ahí se le puede ofrecer otro lanzamiento.
   var gajoApagado = -1, codigoVivo = null;
-  function nombrePremio(p) { return p.tipo === 'correa' ? 'Correa extra' : p.tipo === 'tapones' ? 'Tapones de oído' : p.etiqueta; }
+  function nombrePremio(p) { return p.tipo === 'correa' ? '2 correas extra' : p.tipo === 'tapones' ? 'Tapones de oído' : p.etiqueta; }
   // Ruleta del costado (12-dic-2026): antes de girar dice «$10.000» (el premio
   // mayor); con un premio vivo, cuál es, en corto (abre la pantalla del
   // premio). Antes se escondía con el premio usado o vencido, y el dueño la
@@ -3914,7 +3918,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     b.classList.toggle('mini', !!enPrecio);
     if (!enPrecio) b.classList.remove('aparte');
     var vivo = falta || (giro && !e.usado && Date.now() < Date.parse(e.vence));
-    var corto = function (p) { return p.tipo === 'correa' ? 'Correa' : p.tipo === 'tapones' ? 'Tapones' : p.etiqueta; };
+    var corto = function (p) { return p.tipo === 'correa' ? '2 correas' : p.tipo === 'tapones' ? 'Tapones' : p.etiqueta; };
     var usado = giro && !!e.usado, vencido = giro && !vivo && !usado;
     b.hidden = false;
     b.querySelector('.rl-flota-pre').textContent = vivo ? (dos ? 'Tienes' : 'Tu premio ·') : usado ? 'Sorteo' : 'Gana hasta';
@@ -4292,7 +4296,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   function opcion(x, n, i, vencido) {
     var p = x.premio, det;
     if (p.tipo === 'descuento') { var pb = precio(), d = p.monto ? p.monto : Math.ceil(pb * p.pct / 100); det = '<s>' + clp(pb) + '</s> <b>' + clp(pb - d) + '</b>'; }
-    else if (p.tipo === 'correa') det = '3 correas: +1 de tela';
+    else if (p.tipo === 'correa') det = '4 correas: +2 extra';
     else det = 'De regalo con tu banda';
     return '<div class="rl-op"><div class="rl-op-k">' + n + '</div><div class="rl-op-p">' + esc(nombrePremio(p)) + '</div>' +
       '<div class="rl-op-d">' + det + '</div><div class="rl-op-c">' + esc(x.codigo) + '</div>' +
@@ -4366,10 +4370,11 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       abajo = cod + enviado + (!vencido && codigoAplicado() === verCod ? '<div class="rl-fino" style="margin:-4px 0 12px;color:#7fc9a0">Listo: ya ves este precio en toda la página.</div>' : '');
     } else if (pr.tipo === 'correa') {
       var col = e.color === 'gris' ? 'gris' : 'negra';
-      medio = '<p class="rl-texto">Tu DEUS Band llega con <b>3 correas</b>: las 2 de siempre + <b>1 de tela extra</b>, del color que elijas.</p>' +
+      // Desde el 31-dic-2026 son 2 correas extra (pedido del dueño): una de silicona negra y una de tela del color que elige.
+      medio = '<p class="rl-texto">Tu DEUS Band llega con <b>4 correas</b>: las 2 de siempre + <b>2 extra</b>, de silicona y de tela.</p>' +
         '<div class="rl-colk">Elige el color de tu correa de tela</div><div class="rl-cols">' +
-        '<button type="button" class="rl-col' + (col === 'negra' ? ' on' : '') + '" data-color="negra"><img src="img/correa-nylon-negra.webp" alt=""><span>Negra<small>Tela high tech</small></span><i class="ck"></i></button>' +
-        '<button type="button" class="rl-col' + (col === 'gris' ? ' on' : '') + '" data-color="gris"><img src="img/correa-nylon-gris.webp" alt=""><span>Gris<small>Tela high tech</small></span><i class="ck"></i></button></div>';
+        '<button type="button" class="rl-col' + (col === 'negra' ? ' on' : '') + '" data-color="negra"><img src="img/correa-silicona.webp" alt=""><img src="img/correa-nylon-negra.webp" alt=""><span>Negra<small>Tela high tech</small></span><i class="ck"></i></button>' +
+        '<button type="button" class="rl-col' + (col === 'gris' ? ' on' : '') + '" data-color="gris"><img src="img/correa-silicona.webp" alt=""><img src="img/correa-nylon-gris.webp" alt=""><span>Gris<small>Tela high tech</small></span><i class="ck"></i></button></div>';
       abajo = cod + enviado;
     } else {
       medio = '<p class="rl-texto">Tus <b>tapones de oído DEUS</b> van de regalo en el mismo paquete que tu banda.</p>';
@@ -4886,7 +4891,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       abajo.querySelector('.rl-abajo-ir').textContent = 'Participar';
       return moverRelojAbajo();
     }
-    abajo.querySelector('.rl-abajo-t b').textContent = pr.tipo === 'correa' ? 'Tu correa extra te espera' : pr.tipo === 'tapones' ? 'Tus tapones te esperan' : 'Tu ' + pr.etiqueta + ' te espera';
+    abajo.querySelector('.rl-abajo-t b').textContent = pr.tipo === 'correa' ? 'Tus 2 correas te esperan' : pr.tipo === 'tapones' ? 'Tus tapones te esperan' : 'Tu ' + pr.etiqueta + ' te espera';
     abajo.querySelector('.rl-abajo-t small').textContent = 'Dinos a qué correo te lo mandamos';
     abajo.querySelector('.rl-abajo-ir').textContent = 'Guardar';
   }
@@ -7253,7 +7258,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           inp.value = cod;
           inp.readOnly = true;
           btn.textContent = 'Quitar';
-          const nombre = (pr.tipo === 'correa' ? 'correa de tela extra' : pr.tipo === 'tapones' ? 'tapones de oído de regalo' : String(pr.etiqueta || 'premio'))
+          const nombre = (pr.tipo === 'correa' ? '2 correas extra' : pr.tipo === 'tapones' ? 'tapones de oído de regalo' : String(pr.etiqueta || 'premio'))
             + (pr.pctExtra ? ' + ' + Number(pr.pctExtra) + '% OFF' : '') + (pr.mejoradoDe ? ' (mejorado)' : '');
           const par = parDeLaRuleta();
           msg.className = 'rlc-msg bien';
@@ -7262,9 +7267,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           if (pr.tipo === 'correa') {
             const col = premioRuleta.color === 'gris' ? 'gris' : 'negra';
             extra.innerHTML =
-              '<div class="rlc-card"><img src="img/correa-nylon-' + (col === 'gris' ? 'gris' : 'negra') + '.webp" alt="">' +
+              '<div class="rlc-card"><img src="img/correa-silicona.webp" alt=""><img src="img/correa-nylon-' + (col === 'gris' ? 'gris' : 'negra') + '.webp" alt="">' +
               '<div class="rlc-info"><div class="rlc-tag">🎁 Premio ruleta · ' + cod + '</div>' +
-              '<div class="rlc-name">Correa de tela <b>' + col + '</b></div>' +
+              '<div class="rlc-name">Silicona + tela <b>' + col + '</b></div>' +
               '<div class="rlc-cols"><em>Color</em>' +
               '<button type="button" class="' + (col === 'negra' ? 'on' : '') + '" onclick="elegirColorPremio(\'negra\')"><i style="background:#1b1b1b"></i>Negra' + (col === 'negra' ? ' ✓' : '') + '</button>' +
               '<button type="button" class="' + (col === 'gris' ? 'on' : '') + '" onclick="elegirColorPremio(\'gris\')"><i style="background:#8d8d8d"></i>Gris' + (col === 'gris' ? ' ✓' : '') + '</button>' +
@@ -7708,7 +7713,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
             // $18.990 por cada uno y los anota en el correo de despacho.
             correas: checkoutTapones ? [] : listaCorreas(),
             // Código de la ruleta: el backend lo vuelve a validar y calcula el
-            // premio (descuento, correa de tela del color elegido o tapones).
+            // premio (descuento, 2 correas extra con la de tela del color elegido, o tapones).
             // Sin código en una compra de solo correas: el premio es sobre la banda.
             codigoPremio: (!checkoutTapones && !checkoutSoloCorreas && premioRuleta) ? premioRuleta.codigo : '',
             colorPremio: (!checkoutTapones && !checkoutSoloCorreas && premioRuleta && premioRuleta.color) || '',

@@ -40,7 +40,11 @@ test('el precio final sale de la misma cuenta que el correo (1 banda)', () => {
   assert.strictEqual(ctxRec(DIEZ_MIL).final, '$58.990');
   assert.strictEqual(ctxRec({ tipo: 'descuento', pct: 10, etiqueta: '10% OFF' }).final, '$62.091');
   assert.strictEqual(ctxRec({ tipo: 'correa' }).final, null, 'una correa no baja el precio: no se promete uno');
-  assert.match(G.texto('rec1', 'c', ctxRec({ tipo: 'correa' })).asunto, /Correa extra en tu DEUS Band/);
+  assert.match(G.texto('rec1', 'c', ctxRec({ tipo: 'correa' })).asunto, /2 correas extra en tu DEUS Band/);
+  // Con el premio de las correas no se repite «+ 2 correas»: la caja trae 4.
+  assert.strictEqual(G.texto('rec1', 'b', ctxRec({ tipo: 'correa' })).asunto, '🚚 2 correas extra + envío gratis');
+  assert.match(G.texto('rec1', 'c', ctxRec({ tipo: 'correa' })).previa, /Con 4 correas incluidas/);
+  assert.match(G.texto('rec1', 'b', ctxRec({ tipo: 'descuento', pct: 10, etiqueta: '10% OFF' })).asunto, /\+ 2 correas$/);
   assert.strictEqual(ctxRec(DIEZ_MIL).hora, '18:00');
   assert.strictEqual(ctxRec(DIEZ_MIL).cuando, 'hoy');
 });

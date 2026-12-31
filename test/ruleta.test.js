@@ -399,7 +399,7 @@ test('lo que se cobra con cada premio', () => {
   // El envío no se descuenta, y en una compra de solo tapones el premio no va.
   assert.strictEqual(calcularMonto({ cantidad: 1, shippingCost: 4000, premio: { tipo: 'descuento', monto: 3000 } }).total, PRECIO - 3000 + 4000);
   assert.strictEqual(calcularMonto({ cantidad: 1, soloTapones: true, premio: { tipo: 'descuento', monto: 3000 } }).descuento, 0);
-  assert.strictEqual(nombreProducto({ qty: 1, correaPremio: 'gris' }), 'DEUS Band + Correa de tela gris (premio ruleta)');
+  assert.strictEqual(nombreProducto({ qty: 1, correaPremio: 'gris' }), 'DEUS Band + 2 correas extra grises (premio ruleta)');
 });
 
 test('el navegador no puede mandar la correa del premio como un par extra pagado', () => {
@@ -529,7 +529,10 @@ test('el correo del premio lleva el código, el envío gratis y el botón que lo
   // (3-dic-2026: el botón lleva al final la marca del correo, &c=premio, para contar los clics.)
   assert.ok(correa.html.includes('https://deusbrand.cl/?premio=CORREA-K7Q2&c=premio"'));
   assert.ok(!correa.html.includes('&color='), 'el correo no debe hacer elegir el color');
-  assert.ok(correa.html.includes('el color lo eliges en la web cuando uses tu código'));
+  assert.ok(correa.html.includes('el color de la de tela lo eliges en la web cuando uses tu código'));
+  // Desde el 31-dic-2026 son 2 correas extra (pedido del dueño).
+  assert.match(correa.subject, /2 correas extra \+ envío gratis/);
+  assert.ok(correa.html.includes('<b>4 correas</b>'));
 });
 
 test('el correo de despacho dice qué correa del premio meter en el paquete', async () => {
@@ -538,7 +541,7 @@ test('el correo de despacho dice qué correa del premio meter en el paquete', as
     { id: '123', transaction_amount: 65990, payer: { email: 'c@gmail.com' } },
     { customer: { name: 'Camila' }, color: 'negra', correas: [], correaPremio: 'gris', descuento: 3000, codigoPremio: 'DEUS3K-K7Q2', shipping: { cost: 0, address: {} } }
   ));
-  assert.ok(d.html.includes('INCLUIR EN EL PAQUETE: CORREA DE TELA GRIS (PREMIO RULETA)'));
+  assert.ok(d.html.includes('INCLUIR EN EL PAQUETE: 2 CORREAS EXTRA GRISES (PREMIO RULETA)'));
   assert.ok(d.html.includes('Premio ruleta DEUS3K-K7Q2: −$3.000'));
   assert.match(d.subject, /\+ ➕ CORREAS/);
 });
@@ -816,7 +819,7 @@ test('el correo del segundo lanzamiento trae los dos códigos, cada uno con su b
   }));
   assert.deepStrictEqual(m.to, ['camila@gmail.com']);
   assert.match(m.subject, /Tus 2 premios/);
-  assert.match(m.subject, /elige 7% OFF o Correa extra/);
+  assert.match(m.subject, /elige 7% OFF o 2 correas extra/);
   for (const c of ['DEUS7-K7Q2AB', 'CORREA-M3P9ZZ']) {
     assert.ok(m.html.includes(c), 'falta ' + c);
     assert.ok(m.html.includes('https://deusbrand.cl/?premio=' + c + '&c=premio2"'), 'falta el botón de ' + c);

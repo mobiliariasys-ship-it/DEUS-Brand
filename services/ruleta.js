@@ -80,7 +80,9 @@ const { precioBanda, descuentoPremio } = require('./precio');
 const PREMIOS = [
   { id: 'd3000',   etiqueta: '$3.000 OFF',     tipo: 'descuento', monto: 3000, prob: 0.03,  prefijo: 'DEUS3K' },
   { id: 'p5',      etiqueta: '5% OFF',         tipo: 'descuento', pct: 5,      prob: 0.003, prefijo: 'DEUS5' },
-  { id: 'correa',  etiqueta: 'Correa extra',   tipo: 'correa',                 prob: 0.015, prefijo: 'CORREA' },
+  // Desde el 31-dic-2026 son 2 correas extra (pedido del dueño: «en vez de una correa extra pone dos correas extra»):
+  // el par de silicona negra + tela del color que elige, el mismo que se vende en el checkout (ver CORREA_PREMIO).
+  { id: 'correa',  etiqueta: '2 correas extra', tipo: 'correa',                 prob: 0.015, prefijo: 'CORREA' },
   { id: 'p7',      etiqueta: '7% OFF',         tipo: 'descuento', pct: 7,      prob: 0.03,  prefijo: 'DEUS7' },
   { id: 'd7000',   etiqueta: '$7.000 OFF',     tipo: 'descuento', monto: 7000, prob: 0.02,  prefijo: 'DEUS7K' },
   // El $10.000 va en dorado en la ruleta de la página (GAJOS, dorado: true).
@@ -110,7 +112,7 @@ const VIGENCIA_MANUAL_MS = 48 * 60 * 60 * 1000;
 const BOLETO_MS = 24 * 60 * 60 * 1000;
 const RESERVA_MS = 30 * 60 * 1000;         // al empezar a pagar, el código se aparta 30 min
 const REENVIO_MS = 10 * 60 * 1000;         // a un mismo correo, máximo un reenvío cada 10 min
-const COLORES_CORREA = ['negra', 'gris'];  // correas de tela que hay en stock
+const COLORES_CORREA = ['negra', 'gris'];  // color de la correa de tela del premio (la de silicona es negra)
 const ARCHIVO = 'ruleta.json';
 // Recordatorio (pedido del dueño, 21-nov-2026): a quien no compró, 5 horas
 // después de que se le generó el código, un correo que le recuerda que su

@@ -784,7 +784,7 @@ async function enviarPagoConfirmado(payment, pedido, { completos = false } = {})
   const envioCosto = pedido?.shipping?.cost;
   const correas = normalizarCorreas(pedido?.correas);
   // Lo que hay que meter en el paquete además de la banda: las correas extra
-  // pagadas y la correa de tela del premio de la ruleta.
+  // pagadas y las 2 correas extra del premio de la ruleta.
   const correaPremio = CORREA_PREMIO[pedido?.correaPremio] || null;
   const incluir = correas.map(k => CORREAS[k].nombre).concat(correaPremio ? [correaPremio.nombre] : []);
   const colorWa = pedido?.color ? ' ' + String(pedido.color).toLowerCase() : '';
@@ -1116,7 +1116,7 @@ async function enviarPremioRuleta(datos) {
   const premio = datos.premio || {};
   const codigo = String(datos.codigo || '');
   const link = (extra) => `${SITIO}/?premio=${encodeURIComponent(codigo)}${extra || ''}${marca('premio')}`;
-  const titulo = premio.tipo === 'correa' ? 'Correa extra'
+  const titulo = premio.tipo === 'correa' ? '2 correas extra'
     : premio.tipo === 'tapones' ? 'Tapones de oído'
     : premio.etiqueta;
   // "viernes 6 de noviembre a las 15:42" (hora de Chile).
@@ -1127,22 +1127,22 @@ async function enviarPremioRuleta(datos) {
   const descuento = premio.monto ? premio.monto : (premio.pct ? Math.ceil(precio * premio.pct / 100) : 0);
   const check = (texto) => `<tr><td style="padding:9px 0;width:30px;vertical-align:middle"><span style="display:inline-block;width:22px;height:22px;border-radius:11px;background:#0a7d2c;color:#ffffff;font-weight:bold;font-size:13px;line-height:22px;text-align:center">✓</span></td><td style="padding:9px 0;font-size:14px;color:#222;text-align:left">${texto}</td></tr>`;
   const beneficios = (premio.tipo === 'correa'
-    ? check('<b>Correa de tela extra</b> de regalo, negra o gris')
+    ? check('<b>2 correas extra</b> de regalo: silicona negra + tela negra o gris')
     : premio.tipo === 'tapones'
       ? check('<b>Tapones de oído DEUS</b> de regalo con tu banda')
       : check(`<b>${premio.monto ? money(premio.monto) + ' de descuento' : premio.pct + '% de descuento'}</b> en tu DEUS Band`))
     + check('<b>Envío gratis</b> a todo Chile, llega en 1 a 2 días');
   const lead = premio.tipo === 'correa'
-    ? 'Tu DEUS Band llega con <b>3 correas</b>: las 2 de siempre más 1 de tela extra, del color que elijas.'
+    ? 'Tu DEUS Band llega con <b>4 correas</b>: las 2 de siempre más 2 extra, una de silicona negra y una de tela del color que elijas.'
     : premio.tipo === 'tapones'
       ? 'Tus tapones de oído DEUS van de regalo en el mismo paquete que tu banda.'
       : 'Este es tu premio. El botón de abajo abre la tienda con tu código ya aplicado.';
-  // La correa: el color (negra o gris) se elige en la web al usar el código,
-  // no acá (pedido del dueño: elegir en dos lugares confundía).
+  // Las correas: el color de la de tela (negra o gris) se elige en la web al usar
+  // el código, no acá (pedido del dueño: elegir en dos lugares confundía).
   const medio = premio.tipo === 'correa'
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eeeeee;border-radius:10px;margin:0 0 18px"><tr>
-         <td style="padding:10px 6px 10px 12px;width:84px;text-align:center"><img src="${SITIO}/img/correa-nylon-negra.webp" alt="" height="64" style="height:64px;border:0"> <img src="${SITIO}/img/correa-nylon-gris.webp" alt="" height="64" style="height:64px;border:0"></td>
-         <td style="padding:10px 12px 10px 4px;text-align:left;font-size:13.5px;color:#444;line-height:1.45"><b style="color:#111">Negra o gris:</b> el color lo eliges en la web cuando uses tu código.</td>
+         <td style="padding:10px 6px 10px 12px;width:112px;text-align:center"><img src="${SITIO}/img/correa-silicona.webp" alt="" height="64" style="height:64px;border:0"> <img src="${SITIO}/img/correa-nylon-negra.webp" alt="" height="64" style="height:64px;border:0"> <img src="${SITIO}/img/correa-nylon-gris.webp" alt="" height="64" style="height:64px;border:0"></td>
+         <td style="padding:10px 12px 10px 4px;text-align:left;font-size:13.5px;color:#444;line-height:1.45"><b style="color:#111">Silicona negra + tela negra o gris:</b> el color de la de tela lo eliges en la web cuando uses tu código.</td>
        </tr></table>`
     : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eeeeee;border-radius:10px;margin:0 0 18px"><tr>
          <td style="padding:10px;width:88px"><img src="${SITIO}/img/thumb-negra.webp" alt="DEUS Band" width="78" height="78" style="width:78px;height:78px;border-radius:8px;display:block;border:0"></td>
@@ -1191,12 +1191,12 @@ async function enviarDosPremiosRuleta(datos, email) {
   const fv = new Date(datos.otro.vence || datos.vence);
   const vence = fv.toLocaleDateString('es-CL', { timeZone: 'America/Santiago', weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')
     + ' a las ' + fv.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false });
-  const titulo = p => p.tipo === 'correa' ? 'Correa extra' : p.tipo === 'tapones' ? 'Tapones de oído' : p.etiqueta;
+  const titulo = p => p.tipo === 'correa' ? '2 correas extra' : p.tipo === 'tapones' ? 'Tapones de oído' : p.etiqueta;
   const tarjeta = (x, n) => {
     const p = x.premio || {};
     const codigo = String(x.codigo || '');
     const d = p.monto ? p.monto : (p.pct ? Math.ceil(precio * p.pct / 100) : 0);
-    const detalle = p.tipo === 'correa' ? 'Tu DEUS Band con <b>3 correas</b>: las 2 de siempre + 1 de tela extra, negra o gris (la eliges en la web).'
+    const detalle = p.tipo === 'correa' ? 'Tu DEUS Band con <b>4 correas</b>: las 2 de siempre + 2 extra, silicona negra y tela negra o gris (la eliges en la web).'
       : p.tipo === 'tapones' ? '<b>Tapones de oído DEUS</b> de regalo en el mismo paquete que tu banda.'
       : `DEUS Band a <s style="color:#999">${money(precio)}</s> <b style="color:#111;font-size:16px">${money(precio - d)}</b>`;
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e6dcc6;border-radius:12px;margin:0 0 14px"><tr><td style="padding:14px 16px;text-align:left">
@@ -1251,9 +1251,9 @@ async function enviarDosPremiosRuleta(datos, email) {
 // { ok, status, cuerpo } para detenerse si se acaba la cuota del día.
 function textoMejora(c) {
   const p = c.premio || {}, a = c.antes || {};
-  const nombre = x => x.tipo === 'correa' ? 'correa extra' : x.tipo === 'tapones' ? 'tapones de oído de regalo' : x.etiqueta;
+  const nombre = x => x.tipo === 'correa' ? '2 correas extra' : x.tipo === 'tapones' ? 'tapones de oído de regalo' : x.etiqueta;
   if (p.mejoradoDe) return { titulo: `Tu premio sube a ${p.etiqueta}`, corto: `de ${a.etiqueta} pasa a ${p.etiqueta}` };
-  if (p.pctExtra) return { titulo: `${a.tipo === 'tapones' ? 'Tapones de oído' : 'Correa extra'} + ${p.pctExtra}% OFF`, corto: `a tu ${nombre(a)} le sumamos un ${p.pctExtra}% de descuento` };
+  if (p.pctExtra) return { titulo: `${a.tipo === 'tapones' ? 'Tapones de oído' : '2 correas extra'} + ${p.pctExtra}% OFF`, corto: `a tus ${nombre(a)} les sumamos un ${p.pctExtra}% de descuento` };
   return { titulo: `${p.etiqueta} + envío gratis`, corto: '' };
 }
 function asuntoRecordatorioRuleta(codigos, vez, horasQuedan) {
@@ -1274,7 +1274,7 @@ function asuntoRecordatorioRuleta(codigos, vez, horasQuedan) {
   if (p.mejoradoDe) return `🔥🎁 Te subimos el premio a ${p.etiqueta} · tu código vence pronto ⏰`;
   if (p.pctExtra) return a.tipo === 'tapones'
     ? `🔥💸 +${p.pctExtra}% OFF a tus tapones de regalo · vencen pronto ⏰`
-    : `🔥💸 +${p.pctExtra}% OFF a tu correa extra · vence pronto ⏰`;
+    : `🔥💸 +${p.pctExtra}% OFF a tus 2 correas extra · vence pronto ⏰`;
   return `🔥🎁 No pierdas tu ${p.etiqueta || 'premio'} · tu código DEUS vence pronto ⏰`;
 }
 // Diseño de los correos de la ruleta (27-dic-2026, el dueño: «mira ese correo fome y poco
@@ -1303,7 +1303,7 @@ function cuandoVence(vence, ahora = Date.now()) {
 }
 function nombrePremio(p) {
   p = p || {};
-  if (p.tipo === 'correa') return 'correa extra' + (p.pctExtra ? ' + ' + p.pctExtra + '% OFF' : '');
+  if (p.tipo === 'correa') return '2 correas extra' + (p.pctExtra ? ' + ' + p.pctExtra + '% OFF' : '');
   if (p.tipo === 'tapones') return 'tapones de regalo' + (p.pctExtra ? ' + ' + p.pctExtra + '% OFF' : '');
   return p.etiqueta || 'premio';
 }
@@ -1382,7 +1382,7 @@ function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan, email, ganch
     : dos && nMejorados > 1 ? 'Te mejoramos tus premios'
     : dos && mejorado ? 'Te mejoramos uno de tus premios'
     : p.mejoradoDe ? `Tu premio sube a ${celeste(p.etiqueta)}`
-    : p.pctExtra ? `Le sumamos ${celeste(p.pctExtra + '% OFF')} ${a.tipo === 'tapones' ? 'a tus tapones de regalo' : 'a tu correa extra'}`
+    : p.pctExtra ? `Le sumamos ${celeste(p.pctExtra + '% OFF')} ${a.tipo === 'tapones' ? 'a tus tapones de regalo' : 'a tus 2 correas extra'}`
     : `Tu ${celeste(nombrePremio(p))} te está esperando`;
   const od = segundo ? segundo.d : 0;
   const otro = segundo ? `<div style="background:${ESTILO_PREMIO.tarjeta};border-radius:10px;padding:12px 14px;font-size:13px;color:${ESTILO_PREMIO.suave};line-height:1.55;text-align:left">Tu otro premio: <b style="color:${ESTILO_PREMIO.texto}">${nombrePremio(segundo.c.premio)}</b>${od > 0 ? ' (DEUS Band a ' + money(precio - od) + ')' : ''} · código <b style="color:${ESTILO_PREMIO.texto};letter-spacing:1px">${String(segundo.c.codigo || '')}</b><br><a href="${linkDe(segundo.c)}" style="color:${ESTILO_PREMIO.celeste};font-weight:bold;text-decoration:none">Usar este →</a></div>` : '';
@@ -1391,7 +1391,7 @@ function htmlRecordatorioRuleta({ codigos, vence, vez, horasQuedan, email, ganch
     barra: ultimo ? `⏰ Vence ${cuando ? cuando.largo : 'en ' + quedan}` : `⏰ ${dos ? 'Tus códigos vencen' : 'Tu código vence'} ${cuando ? cuando.largo : 'el ' + venceTxt}`,
     antetitulo: ultimo ? 'Último aviso' : 'Recordatorio de tu premio',
     titulo, lead, precio, descuento: top.d,
-    regalo: p.tipo === 'correa' ? '+ correa de tela extra de regalo (negra o gris)' : p.tipo === 'tapones' ? '+ tapones de oído de regalo' : '',
+    regalo: p.tipo === 'correa' ? '+ 2 correas extra de regalo (silicona + tela negra o gris)' : p.tipo === 'tapones' ? '+ tapones de oído de regalo' : '',
     boton: p.tipo === 'descuento' && !p.pctExtra ? (p.monto ? 'Usar mis ' : 'Usar mi ') + p.etiqueta : 'Usar mi premio',
     link: linkDe(top.c), codigo: String(top.c.codigo || ''), otro,
     letraChica: `${dos ? 'Los dos vencen' : 'Tu código vence'} el <b>${venceTxt}</b>${cuando ? ' (' + cuando.corto + ')' : ''}. Un solo uso, en una compra hecha con <b>este mismo correo</b>.${dos ? ' Al usar uno, el otro se anula.' : ''}`,

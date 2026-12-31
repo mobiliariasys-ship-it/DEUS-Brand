@@ -163,8 +163,8 @@ test('dice lo que corresponde: antes de girar, con premio vivo, usado o vencido 
   r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, sorteo: '2026-12' });
   assert.deepStrictEqual(r, { hidden: false, texto: 'Tu premio · 10% OFF', aria: 'Tu premio de la ruleta: 10% OFF', participa: true });
   r = pintar({ estado: 'giro', premio: { id: 'correa', etiqueta: 'Correa extra', tipo: 'correa' }, codigo: 'X', vence: luego });
-  assert.strictEqual(r.texto, 'Tu premio · Correa', 'en la pestaña va corto');
-  assert.strictEqual(r.aria, 'Tu premio de la ruleta: Correa extra');
+  assert.strictEqual(r.texto, 'Tu premio · 2 correas', 'en la pestaña va corto');
+  assert.strictEqual(r.aria, 'Tu premio de la ruleta: 2 correas extra');
   r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, otro: { premio: { id: 'd3000', etiqueta: '$3.000 OFF' } } });
   assert.strictEqual(r.texto, 'Tienes 2 premios');
   assert.strictEqual(r.aria, 'Tus premios de la ruleta: elige uno');
@@ -191,7 +191,7 @@ test('dice lo que corresponde: antes de girar, con premio vivo, usado o vencido 
   assert.strictEqual(r.aria, 'Tu premio de la ruleta ya está en el precio');
   // Una correa o unos tapones no cambian el precio: la pestaña sigue grande y los dice.
   r = pintar({ estado: 'giro', premio: { id: 'correa', etiqueta: 'Correa extra', tipo: 'correa' }, codigo: 'X', vence: luego }, guardado({ tipo: 'correa' }));
-  assert.deepStrictEqual([delBoton.mini, r.texto], [false, 'Tu premio · Correa']);
+  assert.deepStrictEqual([delBoton.mini, r.texto], [false, 'Tu premio · 2 correas']);
   r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego }, { premioEnPagina: () => null });
   assert.deepStrictEqual([delBoton.mini, delBoton.aparte], [false, false], 'sin premio en el precio, grande y a la vista');
   // Guardado roto o tocado a mano: grande.

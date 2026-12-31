@@ -23,17 +23,18 @@ const ETAPAS = { rec1: 'cr1', rec2: 'cr2', resc1: 'cs1', resc2: 'cs2' };
 const money = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
 
 // ── Datos comunes que usan los ganchos ──
-// oferta: el premio en corto («$10.000 OFF», «10% OFF», «Correa extra + 5% OFF»).
+// oferta: el premio en corto («$10.000 OFF», «10% OFF», «2 correas extra + 5% OFF»).
+// correas: las que trae la caja; con el premio de las correas, 4 (las 2 de siempre + las 2 del premio).
 // final: el precio de la DEUS Band con el premio (solo si el premio descuenta plata).
 function ofertaDe(premio, precio) {
   const p = premio || {};
   const descuento = (p.tipo === 'descuento' ? (p.monto ? p.monto : Math.ceil(precio * (p.pct || 0) / 100)) : 0)
     + (p.pctExtra ? Math.ceil(precio * p.pctExtra / 100) : 0);
   let oferta;
-  if (p.tipo === 'correa') oferta = 'Correa extra' + (p.pctExtra ? ' + ' + p.pctExtra + '% OFF' : '');
+  if (p.tipo === 'correa') oferta = '2 correas extra' + (p.pctExtra ? ' + ' + p.pctExtra + '% OFF' : '');
   else if (p.tipo === 'tapones') oferta = 'Tapones de regalo' + (p.pctExtra ? ' + ' + p.pctExtra + '% OFF' : '');
   else oferta = p.etiqueta || 'tu premio';
-  return { oferta, final: descuento > 0 ? money(precio - descuento) : null, mejorado: !!(p.mejoradoDe || p.pctExtra) };
+  return { oferta, final: descuento > 0 ? money(precio - descuento) : null, mejorado: !!(p.mejoradoDe || p.pctExtra), correas: p.tipo === 'correa' ? '4 correas' : '2 correas' };
 }
 function horaChile(t) {
   return new Date(t).toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -51,12 +52,12 @@ const GANCHOS = {
   rec1: {
     a: () => null,
     b: c => ({
-      asunto: `🚚 ${c.oferta} + envío gratis + 2 correas`,
+      asunto: `🚚 ${c.oferta} + envío gratis${c.correas === '4 correas' ? '' : ' + 2 correas'}`,
       previa: `${c.mejorado ? 'Te mejoramos tu premio. ' : ''}Tu código vence ${c.cuando} a las ${c.hora}. Llega en 1 a 2 días a todo Chile.`,
     }),
     c: c => ({
       asunto: c.final ? `💰 Tu DEUS Band a ${c.final} + envío gratis` : `💰 ${c.oferta} en tu DEUS Band + envío gratis`,
-      previa: `${c.mejorado ? 'Te mejoramos tu premio. ' : ''}Con 2 correas incluidas y 3 cuotas sin interés. Vence ${c.cuando} a las ${c.hora}.`,
+      previa: `${c.mejorado ? 'Te mejoramos tu premio. ' : ''}Con ${c.correas} incluidas y 3 cuotas sin interés. Vence ${c.cuando} a las ${c.hora}.`,
     }),
     d: c => ({
       asunto: `💸 $0 al mes, para siempre · ${c.oferta}`,
@@ -67,14 +68,14 @@ const GANCHOS = {
     a: () => null,
     b: c => ({
       asunto: c.final ? `⏰ ${c.horas} h: tu DEUS Band a ${c.final}` : `⏰ ${c.horas} h para usar tu ${c.oferta}`,
-      previa: `Último aviso: vence ${c.cuando} a las ${c.hora}. Envío gratis y 2 correas incluidas.`,
+      previa: `Último aviso: vence ${c.cuando} a las ${c.hora}. Envío gratis y ${c.correas} incluidas.`,
     }),
     c: c => ({
       asunto: `🔥 Último aviso: ${c.oferta} + envío gratis`,
       previa: `Te quedan ${c.horas} ${c.horas === 1 ? 'hora' : 'horas'}: vence ${c.cuando} a las ${c.hora}. Después el código deja de servir.`,
     }),
     d: c => ({
-      asunto: `⏰ Vence ${c.cuando}: ${c.oferta} + 2 correas`,
+      asunto: `⏰ Vence ${c.cuando}: ${c.oferta}${c.correas === '4 correas' ? '' : ' + 2 correas'}`,
       previa: `Quedan ${c.horas} ${c.horas === 1 ? 'hora' : 'horas'}. Silicona deportiva + nylon, envío gratis a todo Chile.`,
     }),
   },
@@ -90,7 +91,7 @@ const GANCHOS = {
     }),
     d: c => ({
       asunto: `🚚 ${c.oferta} + envío gratis en 1-2 días`,
-      previa: `Te guardamos este descuento hasta ${c.cuando} a las 12:00. Incluye 2 correas.`,
+      previa: `Te guardamos este descuento hasta ${c.cuando} a las 12:00. Incluye ${c.correas}.`,
     }),
   },
   resc2: {
@@ -105,7 +106,7 @@ const GANCHOS = {
     }),
     d: c => ({
       asunto: `🔋 20 días sin cargarla · ${c.oferta}`,
-      previa: `Tu descuento vence ${c.cuando} a las 12:00. Envío gratis y 2 correas incluidas.`,
+      previa: `Tu descuento vence ${c.cuando} a las 12:00. Envío gratis y ${c.correas} incluidas.`,
     }),
   },
 };
