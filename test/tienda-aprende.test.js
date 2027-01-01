@@ -88,7 +88,11 @@ test('una compra suma una vez a cada versión que vio la persona', async () => {
 });
 
 // ── La página ──
-function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '', referrer = '' } = {}) {
+// El reloj de la página simulada: por defecto el 31-dic-2026, antes de que partiera «triple» (1-ene-2027), que estas pruebas
+// no esperan (se prueba en sorteo-clientes.test.js). Sin esto fallaban solas desde ese día.
+const ANTES_DE_TRIPLE = Date.UTC(2026, 11, 31, 12);
+const relojEn = t => class extends Date { constructor(...a) { super(...(a.length ? a : [t])); } static now() { return t; } };
+function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '', referrer = '', ahora = ANTES_DE_TRIPLE } = {}) {
   const i = HTML.indexOf("(function () {\n  var CLAVE = 'deus-tienda-prueba';"), j = HTML.indexOf('\n})();\n', i);
   assert.ok(i > 0 && j > i, 'falta el bloque de las pruebas de la tienda');
   const enviados = [], relojes = [];
@@ -104,7 +108,7 @@ function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '',
   const window = { deusEvento: e => enviados.push(e), IntersectionObserver: function (f) { ojo = f; this.observe = this.disconnect = () => {}; } };
   if (conf) window.deusPruebas = { then: f => { f(conf); return { catch: () => {} }; } };
   const ctx = vm.createContext({
-    window, IntersectionObserver: window.IntersectionObserver, URLSearchParams, location: { search: url }, navigator: { userAgent: ua }, EN_APP: app,
+    window, IntersectionObserver: window.IntersectionObserver, URLSearchParams, location: { search: url }, navigator: { userAgent: ua }, EN_APP: app, Date: relojEn(ahora),
     localStorage: almacen(ls), sessionStorage: almacen(ss),
     document: { referrer, getElementById: id => els[id] || null, createElement: () => ({ style: {}, setAttribute() {} }),
       querySelector: q => (q === '.join-line' ? linea : q === '.buybox' ? { insertAdjacentElement() {} } : q === '#checkout-overlay .pay-buttons' ? botones : null) },
@@ -474,6 +478,19 @@ test('con ganadora la ven todos sin contar; sin reparto a tiempo, la página de 
   assert.deepStrictEqual([p.orden(), p.enviados, p.marcas()], [['cero', 'bat'], ['accion:tj1-a'], ['tj1-a']]);
   const s = pagina({}); s.pasan2s(); s.baja(); s.checkout(true);
   assert.deepStrictEqual([s.orden(), s.enviados, s.marcas(), s.ls], [['bat', 'cero'], [], [], {}]);
+});
+
+test('sin reparto a tiempo, quien tenía guardada una versión también ve la página de siempre (31-dic-2026)', () => {
+  // Con señal lenta, quien tuvo la c del formulario (ya cerrada) la seguía viendo: usaba la que tenía guardada.
+  const guardada = () => ({ 'deus-tienda-prueba': JSON.stringify({ v: { formulario: 'c', medios: 'a', orden: 'b', lleva: 'b', vuelve: 'b' }, en: { formulario: 1, medios: 1 }, g: {}, i: {} }) });
+  const s = pagina({ ls: guardada() }); s.pasan2s(); s.baja();
+  assert.strictEqual(s.checkout(true, false), 'a', 'todos los datos a la vista');
+  s.paga();
+  assert.deepStrictEqual([s.primero(), s.orden(), s.enviados, s.marcas()], ['mp-btn', ['bat', 'cero'], [], []], 'Mercado Pago primero, el orden de siempre y sin contar');
+  assert.deepStrictEqual(JSON.parse(s.ls['deus-tienda-prueba']).v.formulario, 'c', 'no se le borra: si el reparto llega en otra visita, manda la ganadora');
+  // Con el reparto, la ganadora manda sobre la guardada.
+  const conf = reparto({}); conf.formulario = { pesos: { a: 1 }, ganador: 'a' };
+  assert.strictEqual(pagina({ conf, ls: guardada() }).checkout(true, false), 'a');
 });
 
 test('/?tienda=… muestra una versión sin contarla', () => {

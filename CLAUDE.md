@@ -298,7 +298,8 @@ personas 6 volvieron a abrir la compra y ninguna compró; sin él, compró 1 de 
 00:00 de Chile): decir o no que, si ganas el sorteo y eres cliente, te llevas 3 DEUS Band. **lleva** (pedido del dueño, 27-dic-2026,
 «el 50% de las veces»): al terminar de girar, la compra se abre sola con el premio puesto a los 3,5 s, salvo que la persona
 toque algo (`llevarSolo`). **Desde el 30-dic-2026 no se abre sola para nadie** (la a, la cerró el dueño con «dale las 3»):
-compraron 7 de 204 personas que giraron con ella y 8 de 234 sin ella. Cuando una prueba se cierra sin llegar al 95%, el panel
+compraron 7 de 204 personas que giraron con ella y 8 de 234 sin ella. Si el reparto no llega en 2 s, esa visita ve la página de siempre, también quien tenía guardada otra versión (desde el
+1-ene-2027: con señal lenta se seguía viendo el checkout corto ya cerrado). Cuando una prueba se cierra sin llegar al 95%, el panel
 dice lo que juntó cada versión, en personas, y no un % (`juntadoVersiones`). Prueba nueva: en `PRUEBAS` del servicio y en
 `PRUEBAS_T` de `index.html`; una que se retira, su prefijo a `RETIRADAS`. Al leer el embudo, ojo: 6 de cada 10
 checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta, que lo abre solo.

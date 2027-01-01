@@ -85,6 +85,7 @@ test('desde el 30-dic-2026 nadie ve «te espera» (la sacó el dueño) y el pane
   assert.ok(!/de ser la mejor/.test(r.texto), r.texto);
   assert.match(r.texto, /^La eligió el dueño el 30-dic: A \(sin aviso\)\. Ahora la ven todos \(Sin aviso \(como estaba\)\)\. Hasta ese día: A \(sin aviso\), compraron 1 de 13 personas y 4 vuelven a abrir la compra; B \(te espera\), compraron 0 de 15 y 6 vuelven a abrir la compra\.$/);
   // La página: la ganadora manda sobre la versión que ya tenía guardada, y sin reparto tampoco sale.
-  assert.ok(HTML.includes('if (ganador(t)) return ganador(t);\n    var x = leer(); if (valida(t, x.v[t])) return x.v[t];'));
+  assert.ok(/if \(ganador\(t\)\) return ganador\(t\);\n(?: *\/\/.*\n)* *if \(!conf\) return null;\n *var x = leer\(\); if \(valida\(t, x\.v\[t\]\)\) return x\.v\[t\];/.test(HTML),
+    'la ganadora primero; sin reparto, nada guardado (1-ene-2027)');
   assert.ok(HTML.includes("versionEspera = (window.deusTienda && window.deusTienda.vuelve && window.deusTienda.vuelve()) || 'a';"));
 });

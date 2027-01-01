@@ -11062,6 +11062,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   // La marca que lleva la compra a su versión. Una compra de solo correas (o solo tapones) no es
   // venta de banda (pedido del dueño): con ese checkout abierto no hay marcas.
   function marcar() {
+    if (!conf) return; // esta visita ve la página de siempre: no suma a ninguna versión
     var x = leer();
     for (var t in PRUEBAS_T) PRUEBAS_T[t].v.forEach(function (v) { ['', '-ig'].forEach(function (s) {
       var k = 'deus-ev-accion:' + PRUEBAS_T[t].p + '-' + v + '-cli' + s;
@@ -11073,6 +11074,9 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   function version(t) {
     if (ver) return ver[t] || null;
     if (ganador(t)) return ganador(t);
+    // Sin el reparto (no llegó en 2 s), la página de siempre, también para quien ya tenía una versión guardada: si no,
+    // con señal lenta seguía viendo una prueba ya cerrada (la c del formulario, 31-dic-2026).
+    if (!conf) return null;
     var x = leer(); if (valida(t, x.v[t])) return x.v[t];
     var c = conf && conf[t], enApp = typeof EN_APP !== 'undefined' && EN_APP;
     var pesos = c && ((c.pesosEn && c.pesosEn[enApp ? 'app' : 'normal']) || c.pesos); if (!pesos) return null;
@@ -11087,12 +11091,12 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     return guardar(x) ? sale : null;
   }
   function entrar(t) {
-    var x = leer(); if (ver || ganador(t) || !valida(t, x.v[t])) return;
+    var x = leer(); if (ver || !conf || ganador(t) || !valida(t, x.v[t])) return;
     if (!x.en[t]) { x.en[t] = Date.now(); if (t === 'medios' ? typeof EN_APP !== 'undefined' && EN_APP : porInstagram(x)) x.i[t] = 1; guardar(x); evento(PRUEBAS_T[t].p + '-' + x.v[t] + ig(x, t)); }
     marcar();
   }
   function paso(t) {
-    var x = leer(); if (ver || ganador(t) || !x.en[t] || x.g[t] || !valida(t, x.v[t])) return;
+    var x = leer(); if (ver || !conf || ganador(t) || !x.en[t] || x.g[t] || !valida(t, x.v[t])) return;
     x.g[t] = Date.now(); guardar(x); evento(PRUEBAS_T[t].p + '-' + x.v[t] + '-giro' + ig(x, t));
   }
   // El mensaje de las 3 bandas: tres fotos de la banda del sorteo en abanico, un título y, si cabe, una línea chica.
