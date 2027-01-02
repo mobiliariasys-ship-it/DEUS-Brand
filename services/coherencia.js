@@ -96,6 +96,21 @@ const dias = ({ desde, hasta }) => `${desde} a ${hasta} días`;
 // «2 a 3 días hábiles en regiones más lejanas» no contradice: habla de una región aparte y no pasa de lo que se promete ahí.
 const lejos = (t, i, m, v) => Number(m[1]) > v.envio.desde && Number(m[2]) <= v.envio.regiones && /regi[oó]n|lejan/i.test(t.slice(Math.max(0, i - 75), i + m[0].length + 45).replace(/regi[oó]n metropolitana/gi, ''));
 
+// Frases que ofrecen otro giro u otra oportunidad de girar.
+const OFRECE_OTRO = /otra oportunidad|segunda oportunidad|giros? de regalo|regalamos (?:1|un) giro|(?:1|un) giro m[aá]s\b|otro giro|segundo giro|otro lanzamiento|(?:lanza|gira)(?:r|s)? otra vez|vuelves? a girar|gira(?:r|s)? de nuevo/gi;
+// Lo que solo corre con el segundo giro prendido (OTRO_LANZAMIENTO en index.html, RULETA_OTRO en el servidor; el dueño lo apagó
+// el 27-dic-2026: «deja solo un giro, no dos»): sus dos pantallas y la rama `regalo` de la del premio. Se deja en blanco sin
+// mover las líneas.
+const enBlanco = s => s.replace(/[^\n]/g, ' ');
+function sinSegundoGiro(crudo) {
+  let t = crudo;
+  for (const f of ['pantallaOtroLanzamiento', 'lanzarOtraVez']) {
+    const i = t.indexOf('function ' + f + '('), fin = i < 0 ? -1 : t.indexOf('\n  }\n', i);
+    if (fin > i) t = t.slice(0, i) + enBlanco(t.slice(i, fin)) + t.slice(fin);
+  }
+  return t.replace(/\(regalo \? ((?:'(?:[^'\\\n]|\\.)*'(?:\s*\+\s*)?)+)\s*:\s*''\)/g, (m, x) => m.replace(x, enBlanco(x)));
+}
+
 const REGLAS = [
   {
     id: 'precio', nombre: 'precios', verdad: v => `${clp(v.banda)}, o ${v.cuotas} cuotas de ${clp(v.cuota)}; correas extra a ${clp(precio_.CORREAS_PRICE)}`,
@@ -139,6 +154,22 @@ const REGLAS = [
         .concat(buscar(lugares, /entre nuestros compradores|tickets? (?:del sorteo|autom[aá]tico)/gi, () => 'el sorteo antiguo entre compradores ya no existe', fuera))
         // Que no hace falta comprar es cierto y va en las bases; en la tienda el dueño pidió no ponerlo (1-ene-2027).
         .concat(buscar(lugares, /sin comprar tambi[eé]n|no (?:hace falta|es necesario|necesitas) comprar/gi, () => 'dejarlo solo en las bases', l => l.publico && !['bases', 'chat'].includes(l.id)));
+    },
+  },
+  {
+    // «Otra oportunidad» quedó arriba de la ruleta cuando vuelve a salir, al lado de «1 giro por persona», y lo vio el dueño
+    // (2-ene-2027: «te dije que la página tenga conciencia sobre esos detalles sin coherencia»). Lo que se mira es el sentido,
+    // no una palabra: nada visible ofrece otro giro u otra oportunidad. Volver a girar sí es verdad cuando el premio venció.
+    id: 'giro', nombre: 'un solo giro', verdad: v => `${v.giros} giro por persona; se vuelve a girar solo cuando el premio venció`,
+    revisar: ({ lugares }) => {
+      const t = lugares.find(l => l.id === 'tienda').partes[0];
+      const prendido = /\bvar OTRO_LANZAMIENTO = true\b/.test(t.crudo), servidor = process.env.RULETA_OTRO === 'si';
+      // Con el segundo giro apagado, lo que solo corre con él prendido no lo ve nadie: no cuenta.
+      const vivos = prendido ? lugares : lugares.map(l => (l.id !== 'tienda' ? l : { ...l, partes: l.partes.map(p => (p === t ? { ...p, texto: leido(sinSegundoGiro(p.crudo)) } : p)) }));
+      const out = buscar(vivos, OFRECE_OTRO, (m, x, i) => (/^(?:vuelves? a girar|gira(?:r|s)? de nuevo)$/i.test(m[0]) && /venci/i.test(x.slice(Math.max(0, i - 160), i + 160))
+        ? '' : prendido && servidor ? '' : 'un solo giro por persona: nada ofrece otro giro (se vuelve a girar solo cuando el premio venció)'));
+      if (prendido && !servidor && !out.length) out.push({ lugar: 'la ruleta', archivo: t.archivo, linea: lineaDe(t.crudo, t.crudo.indexOf('var OTRO_LANZAMIENTO')), dice: 'la página ofrece un segundo giro (OTRO_LANZAMIENTO)', deberia: 'el servidor lo rechaza: prender RULETA_OTRO=si o apagarlo en la página' });
+      return out;
     },
   },
   {
@@ -263,4 +294,4 @@ function armar(base, v, ahora, demora) {
   };
 }
 
-module.exports = { revisar, verdades, PROMESAS, LUGARES, REGLAS, sinComentarios, leido, revisarPlazo };
+module.exports = { revisar, verdades, PROMESAS, LUGARES, REGLAS, sinComentarios, leido, revisarPlazo, sinSegundoGiro };
