@@ -265,7 +265,8 @@ let guardado = { clave: null, reglas: null, lugares: null };
  */
 function revisar({ ahora = Date.now(), ganadores = null, demora = null, raiz = RAIZ, leer = null, existe = null } = {}) {
   const v = { ...verdades(ahora), ahora };
-  const gana = ganadores || Object.fromEntries(Object.entries(P.PRUEBAS).filter(([, d]) => d.elegida).map(([k, d]) => [k, d.elegida.version]));
+  // Sin la base (al probar antes de publicar): las que eligió el dueño y las que se decidieron solas y ya se anotaron.
+  const gana = ganadores || Object.fromEntries(Object.entries(P.PRUEBAS).filter(([, d]) => d.elegida || d.decidida).map(([k, d]) => [k, (d.elegida || d.decidida).version]));
   const clave = JSON.stringify([raiz, v.mes, v.banda, gana]), sirve = !leer && !existe;
   if (!sirve || guardado.clave !== clave) {
     const lugares = leerLugares(v, leer || (a => fs.readFileSync(path.join(raiz, a), 'utf8')));

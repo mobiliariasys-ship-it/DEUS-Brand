@@ -3200,22 +3200,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 @keyframes rlFlash{0%{opacity:0}10%{opacity:1}100%{opacity:0}}
 .rl-ganador{animation:rlGanador 1.3s ease-out both;}
 @keyframes rlGanador{0%{opacity:0}12%{opacity:1}30%{opacity:.5}50%{opacity:1}100%{opacity:.9}}
-/* La ruleta se prende la primera vez que se abre sola (el dueño, 27-dic-2026: «que sea más llamativo cuando se abre
-   la primera vez, con un fondo o unos bordes fluorescentes que combinen»; opción 3 de 3): primero parpadea el aro, como un
-   letrero de neón, y después se ilumina el borde. Menos de 2 s y queda suave. La luz son capas quietas a las que solo les
-   cambia la opacidad: animar la sombra misma se pega en los celulares lentos. El botón va por encima: sigue blanco. */
-.rl-marco{position:relative;display:flex;width:100%;max-width:370px;isolation:isolate;}
-.rl-halo{display:none;}
-.rl-card.estreno + .rl-halo{display:block;position:absolute;inset:0;z-index:-1;border-radius:20px;pointer-events:none;will-change:opacity;box-shadow:0 0 0 1.5px rgba(255,196,222,.85),0 0 16px 1px rgba(255,79,160,.62),0 0 54px 3px rgba(255,63,152,.36),0 0 150px 26px rgba(150,20,85,.34);animation:rlNeonBorde 1.7s ease-out both;}
-.rl-halo::after,.rl-card.estreno .rl-aro::before,.rl-card.estreno .rl-aro::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;will-change:opacity;}
-.rl-halo::after{opacity:0;box-shadow:0 0 0 2px #fff0f7,0 0 26px 4px rgba(255,79,160,.95),0 0 84px 12px rgba(255,63,152,.6);animation:rlNeonGolpe 1.7s ease-out .48s both;}
-.rl-card.estreno .rl-aro::after{box-shadow:0 0 0 2px #ffd3e6,0 0 9px 4px #ff5fa9,0 0 34px 8px rgba(255,63,152,.75),0 0 64px 14px rgba(255,63,152,.3);animation:rlNeonAro 1.7s linear both;}
-.rl-card.estreno .rl-aro::before{opacity:0;box-shadow:0 0 0 3px #fff,0 0 16px 7px #ff7bb9,0 0 60px 16px rgba(255,63,152,.9);animation:rlNeonGolpe 1.7s ease-out both;}
-.rl-card.estreno .rl-form{position:relative;z-index:1;}
-@keyframes rlNeonAro{0%,8%{opacity:0}9%,15%{opacity:1}17%,24%{opacity:.1}29%,100%{opacity:1}}
-@keyframes rlNeonGolpe{0%,24%{opacity:0}30%{opacity:1}72%,100%{opacity:0}}
-@keyframes rlNeonBorde{0%,34%{opacity:0}58%,100%{opacity:1}}
-@media (prefers-reduced-motion: reduce){.rl-card.estreno + .rl-halo,.rl-halo::after,.rl-card.estreno .rl-aro::before,.rl-card.estreno .rl-aro::after{animation:none;}}
+/* Cuando se abre sola se ve igual que cuando vuelve a salir, sin la luz de neón de la primera vez (el dueño, 2-ene-2027:
+   «que cuando se abra sola sea como la segunda foto, ya que la primera es muy invasiva»). */
+.rl-marco{position:relative;display:flex;width:100%;max-width:370px;}
 @media (prefers-reduced-motion: reduce){.rl-capa,.rl-card{transition:none;}.rl-rueda.golpe .rl-giro,.rl-card.temblor,.rl-ganador{animation:none;}.rl-flash{display:none;}}
 </style>
 
@@ -3351,7 +3338,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   var CLAVE_PRUEBA = 'deus-ruleta-prueba';
   // g = la que ganó, en una prueba ya decidida: la ven todos también si el reparto no alcanza a llegar (con señal lenta se
   // sorteaba de nuevo una ya cerrada). Al decidirse una se pone acá: services/coherencia.js avisa si falta o no calza.
-  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'c'] }, correo: { p: 'rpc', v: ['a', 'b'], g: 'a' }, aviso: { p: 'rpa', v: ['a', 'b'], g: 'a' }, diseno: { p: 'rpd', v: ['a', 'b', 'c', 'd'] }, interes: { p: 'rpi', v: ['a', 'b'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'], g: 'b' }, usar: { p: 'rpu', v: ['a', 'b'], g: 'b' } };
+  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'c'], g: 'a' }, correo: { p: 'rpc', v: ['a', 'b'], g: 'a' }, aviso: { p: 'rpa', v: ['a', 'b'], g: 'a' }, diseno: { p: 'rpd', v: ['a', 'b', 'c', 'd'] }, interes: { p: 'rpi', v: ['a', 'b'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'], g: 'b' }, usar: { p: 'rpu', v: ['a', 'b'], g: 'b' } };
   var ESPERA_PRUEBA = { a: 3000, c: 20000 };
   var confPrueba = null;
   function leerPrueba() { try { var x = JSON.parse(localStorage.getItem(CLAVE_PRUEBA) || 'null'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
@@ -3973,8 +3960,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       document.addEventListener('keydown', teclaEsc);
       requestAnimationFrame(function () { if (capa) capa.classList.add('abierta'); });
     }
-    // El marco mide lo mismo que la tarjeta: lleva la luz de la primera vez (.rl-halo) detrás de ella.
-    capa.innerHTML = '<div class="rl-marco"><div class="rl-card" id="rl-card">' + html + '</div><div class="rl-halo" aria-hidden="true"></div></div>';
+    capa.innerHTML = '<div class="rl-marco"><div class="rl-card" id="rl-card">' + html + '</div></div>';
     var card = document.getElementById('rl-card');
     card.querySelector('.rl-x').addEventListener('click', cerrarRuleta);
     prepararLienzo(card);
@@ -4000,7 +3986,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // sinPrueba: vuelve a girar porque se le venció el premio. Ve la casilla donde la vio antes, pero no
   // cuenta de nuevo en la prueba del correo.
   // conCorreo: en la c no se pudo girar sin correo (se cortó la conexión): lo pide antes, como en la a.
-  var estrenada = false;
   function pantallaInicio(segunda, sinPrueba, conCorreo) {
     gajoApagado = -1;
     var previo = leer();
@@ -4034,9 +4019,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     card.classList.toggle('cd-abajo', abajoCd);
     card.classList.toggle('cd-chapa', chapa);
     card.classList.add('inicio');
-    // Se prende solo cuando se abre sola por primera vez. Si la pincha (la pestaña, la barra de arriba, la de abajo o el
-    // cupón) se abre normal, como antes (el dueño, el mismo día); tampoco al volver ni al repetir la pantalla por un error.
-    if (origenRuleta === 'inicio' && !previo.estado && !estrenada) { estrenada = true; card.classList.add('estreno'); }
     if (!relojSorteo) relojSorteo = setInterval(moverCuentaSorteo, 1000);
     card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
     // Despierta el servidor mientras la persona escribe su correo (si estaba
@@ -4045,7 +4027,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     // contaba como un intento fallido de código.
     pedirSorteo();
     if (despues) card.querySelector('#rl-btn').addEventListener('click', girarPrimero);
-    if (sola) girarSola(card.classList.contains('estreno') && !quieto ? 1500 : 650);
+    if (sola) girarSola(650);
     else card.querySelector('#rl-form').addEventListener('submit', function (e) { e.preventDefault(); intentarGiro(); });
   }
   // Versión c: gira sin dejar nada. Lo que sale queda guardado en su navegador hasta que deje su correo.

@@ -1,33 +1,19 @@
 'use strict';
-// La ruleta se prende la primera vez que se abre (el dueño, 27-dic-2026: «que sea más llamativo cuando se abre la primera
-// vez, con un fondo o unos bordes fluorescentes que combinen»; opción 3: primero el aro y después el borde).
+// La ruleta se prendía como un letrero de neón la primera vez que se abría sola (el dueño, 27-dic-2026, opción 3). El
+// 2-ene-2027 la sacó: «que cuando se abra sola sea como la segunda foto, ya que la primera es muy invasiva». Desde ese día
+// se abre igual que cuando vuelve a salir: sin luz rosada alrededor de la tarjeta ni del aro.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
-test('solo la primera vez que se abre sola: si la pincha, sale normal como antes', () => {
-  const linea = HTML.match(/if \(origenRuleta === 'inicio' && !previo\.estado && !estrenada\) \{[^\n]*\}/)[0];
-  const nueva = new Function('var estrenada = false; return function (origenRuleta, previo) { var c = []; var card = { classList: { add: function (x) { c.push(x); } } }; ' + linea + ' return c; };');
-  for (const origen of ['pestana', 'barra', 'abajo', 'cupon', '']) assert.deepStrictEqual(nueva()(origen, {}), [], origen + ': la pinchó');
-  const abrir = nueva();
-  assert.deepStrictEqual(abrir('inicio', { estado: 'visto' }), [], 'ya la conocía');
-  assert.deepStrictEqual(abrir('inicio', {}), ['estreno']);
-  assert.deepStrictEqual(abrir('inicio', {}), [], 'la misma visita, por un error: no parpadea de nuevo');
+test('cuando se abre sola ya no se prende como neón: se ve igual que cuando vuelve a salir', () => {
+  for (const x of ['estreno', 'rl-halo', 'rlNeon']) assert.ok(!HTML.includes(x), x + ' no vuelve');
+  assert.ok(HTML.includes(`capa.innerHTML = '<div class="rl-marco"><div class="rl-card" id="rl-card">' + html + '</div></div>';`));
+  assert.match(HTML, /\.rl-marco\{position:relative;display:flex;width:100%;max-width:370px;\}/);
+  // La tarjeta es la misma se abra sola o la abran: ninguna clase depende de que se haya abierto sola.
+  const f = /function pantallaInicio\([^)]*\) \{[\s\S]*?\n  \}/.exec(HTML)[0];
+  assert.ok(!/origenRuleta === 'inicio'/.test(f), 'pantallaInicio no distingue si se abrió sola');
   assert.strictEqual((HTML.match(/abrirRuleta\('inicio'\)/g) || []).length, 1, 'el único lugar donde se abre sola');
-});
-
-test('la luz va detrás de la tarjeta, solo cambia de opacidad y no tiñe el botón', () => {
-  assert.ok(HTML.includes(`'<div class="rl-marco"><div class="rl-card" id="rl-card">' + html + '</div><div class="rl-halo" aria-hidden="true"></div></div>'`));
-  assert.match(HTML, /\.rl-card\.estreno \+ \.rl-halo\{[^}]*z-index:-1;[^}]*pointer-events:none;/);
-  assert.match(HTML, /\.rl-card\.estreno \.rl-form\{position:relative;z-index:1;\}/);
-  for (const k of ['rlNeonAro', 'rlNeonGolpe', 'rlNeonBorde']) {
-    const cuadros = HTML.match(new RegExp('@keyframes ' + k + '\\{((?:[^{}]*\\{[^}]*\\})+)\\}'))[1];
-    assert.deepStrictEqual([...new Set([...cuadros.matchAll(/\{([a-z-]+):/g)].map(m => m[1]))], ['opacity'], k + ' anima solo la opacidad');
-  }
-  // Parpadea dos veces: menos de 3 destellos por segundo, para no molestar a quien es sensible a la luz.
-  const aro = HTML.match(/@keyframes rlNeonAro\{(.*)\}\n/)[1];
-  assert.strictEqual((aro.match(/opacity:1/g) || []).length, 2);
-  assert.match(HTML, /@media \(prefers-reduced-motion: reduce\)\{\.rl-card\.estreno \+ \.rl-halo,[^}]*animation:none;\}\}/);
 });

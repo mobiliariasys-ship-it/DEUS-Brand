@@ -268,8 +268,10 @@ test('tienda: le toca una versión con el reparto de hoy, siempre la misma, y en
 });
 
 test('tienda: en otra visita pone la marca de sus pruebas; con ganadora, la ven todos y no se cuenta', () => {
-  const t = tienda({ guardado: { v: { momento: 'c' }, en: { momento: 1 } } });
-  assert.strictEqual(t.ss['deus-ev-accion:rpm-c-cli'], '1');
+  // La del momento se decidió sola el 2-ene-2027 (ganó la a, con su g en la página): la que corre aquí es la del diseño.
+  const t = tienda({ guardado: { v: { momento: 'c', diseno: 'c' }, en: { momento: 1, diseno: 1 } } });
+  assert.strictEqual(t.ss['deus-ev-accion:rpd-c-cli'], '1');
+  assert.ok(!('deus-ev-accion:rpm-c-cli' in t.ss), 'el momento ya se decidió: su compra no suma a la que perdió');
   assert.ok(!('deus-ev-accion:rpc-a-cli' in t.ss) && !('deus-ev-accion:rpc-b-cli' in t.ss), 'no entró a la del correo');
   assert.strictEqual(t.run("versionPrueba('correo')"), 'a', 'decidida: la que ganó, aunque no llegue el reparto');
   assert.strictEqual(t.run("versionPrueba('interes')"), null, 'sin entrar a una que corre, la de antes');
@@ -279,9 +281,10 @@ test('tienda: en otra visita pone la marca de sus pruebas; con ganadora, la ven 
   assert.deepStrictEqual(g.enviados, [], 'decidida: ya no cuenta');
   // Sin respuesta del servidor: reparto parejo en las que corren; en las decididas, siempre la que ganó y sin contar.
   const sinConf = tienda();
-  assert.ok(['a', 'c'].includes(sinConf.run("entrarPrueba('momento')")));
+  assert.ok(['a', 'b'].includes(sinConf.run("entrarPrueba('interes')")));
   const yaDecididas = ['correo', 'aviso', 'reloj', 'usar'];
   assert.deepStrictEqual(yaDecididas.map(k => sinConf.run("entrarPrueba('" + k + "')")), yaDecididas.map(k => YA_ELEGIDAS[k]));
+  assert.strictEqual(sinConf.run("entrarPrueba('momento')"), RP.PRUEBAS.momento.decidida.version, 'la que se decidió sola, igual');
   assert.deepStrictEqual(sinConf.enviados.length, 1);
   // Quien traía guardada la prueba retirada entra a la nueva sin arrastrar nada.
   const viejo = tienda({ guardado: { v: { momento: 'c', mensaje: 'b' }, en: { momento: 1, mensaje: 1 } }, conf: { momento: { pesos: { c: 1 }, ganador: null }, correo: { pesos: { a: 1 }, ganador: null } } });
@@ -293,7 +296,7 @@ test('tienda: en otra visita pone la marca de sus pruebas; con ganadora, la ven 
   assert.strictEqual(mira.run("entrarPrueba('correo')"), 'b');
   mira.run('giroPrueba()');
   assert.deepStrictEqual(mira.enviados, []);
-  assert.strictEqual(mira.run("ganadorPrueba('momento')"), null, 'una versión que no existe no hace nada');
+  assert.strictEqual(mira.run("ganadorPrueba('momento')"), 'a', 'una versión que no existe no hace nada: queda la que ganó');
 });
 
 // El dueño, 30-dic-2026: «armar las cuatro». Quien tenía la b del momento o la c o la d del correo entra de nuevo a
@@ -309,8 +312,9 @@ test('tienda: quien tenía una versión que se sacó entra de nuevo, como person
   assert.ok(!('tiro' in t.prueba()), 'lo que giró en la c ya no cuenta');
   t.run('giroPrueba()');
   assert.deepStrictEqual(t.enviados.slice(2), ['rpm-a-giro', 'rpc-b-giro']);
-  // Y ya no se pueden mirar: /?ruleta=correo:c no hace nada.
-  assert.strictEqual(tienda({ busca: '?ruleta=correo:c,momento:b' }).run("ganadorPrueba('correo') + ganadorPrueba('momento')"), 'anull');
+  // Y ya no se pueden mirar: /?ruleta=correo:c no hace nada (queda la que ganó: la a en las dos; el momento se decidió
+  // solo el 2-ene-2027).
+  assert.strictEqual(tienda({ busca: '?ruleta=correo:c,momento:b' }).run("ganadorPrueba('correo') + ganadorPrueba('momento')"), 'aa');
 });
 
 // Las dos pruebas nuevas del 30-dic-2026: qué dice el aviso de abajo y qué pasa al minuto de ver el precio.

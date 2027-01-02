@@ -102,6 +102,6 @@ test('gira sola: con «Participar» y la pestaña dorada en la versión C, siemp
   assert.match(f, /if \(!btn \|\| btn\.form\) return;/, 'en la a y la b el botón es del formulario del correo: no gira sola');
   assert.match(f, /if \(capa && document\.getElementById\('rl-btn'\) === btn && !btn\.disabled\) girarPrimero\(\);/, 'si la cerró o ya pinchó, no gira otra vez');
   assert.ok(HTML.includes("var sola = despues && !sinPrueba && (suya === 'd' || origenRuleta === 'abajo' || origenRuleta === 'pestana');"));
-  assert.ok(HTML.includes("if (sola) girarSola(card.classList.contains('estreno') && !quieto ? 1500 : 650);"), 'espera a que se prenda el neón');
+  assert.ok(HTML.includes("if (sola) girarSola(650);"), 'ya no espera el neón: se sacó el 2-ene-2027');
   assert.strictEqual(HTML.match(/girarSola\(/g).length, 2, 'un solo lugar la llama');
 });

@@ -150,7 +150,8 @@ retroalimente para darme mejores resultados en absorción de datos»; tarjeta
 `ruleta_aprende` de la IA DEUS, modelo en `services/ruleta-pruebas.js`). Corren
 seis pruebas (dos ya las eligió el dueño): **momento** (cuándo se abre sola al entrar: a = 3 s, la de antes;
 b = 10 s; c = al bajar a las reseñas o a los 20 s; se mide en correos por cada
-100 visitantes nuevos que se quedan 3 s) y **correo** (cómo pide el correo; el
+100 visitantes nuevos que se quedan 3 s; **se decidió sola el 2-ene-2027 con la a**, 14 correos por cada 100 contra 12
+con la c, y va con `g` en la página y `decidida` en el servicio) y **correo** (cómo pide el correo; el
 dueño, 27-dic-2026: «la posición donde va el correo, en la parte de
 arriba, como sistema, e identificar cuál le va mejor»; a = bajo la ruleta, la de
 antes; b = arriba, bajo el título; c = primero gira, ve lo que ganó y ahí deja su
@@ -198,9 +199,9 @@ que cuente: `/?ruleta=correo:b` (o `diseno:c`, `interes:b`). A cada visitante le
 ve esa (`deus-ruleta-prueba` en su navegador); cada día la que va ganando recibe
 más visitas, ninguna baja de 10%, y con 95% de seguridad tres días seguidos (y
 800 por versión) queda para todos. Si una junta más correos pero vende
-claramente menos que la de antes, no gana. Cuando se abre sola por primera vez se prende como un
-neón (clase `estreno`; opción 3 del dueño, 27-dic-2026: «solo la primera vez; si pinchan, que se abra normal como antes»):
-la luz anima solo la opacidad, para que no se pegue en celulares lentos. Antes de cambiar cuándo se abre la
+claramente menos que la de antes, no gana. **Cuando se abre sola se ve igual que cuando vuelve a salir**: la luz de neón
+rosada de la primera vez (clase `estreno`, del 27-dic-2026) la sacó el dueño el 2-ene-2027 («que cuando se abra sola sea
+como la segunda foto, ya que el primero es muy invasivo»). No le vuelvas a poner luz ni brillo alrededor. Antes de cambiar cuándo se abre la
 ruleta o su texto de entrada, mirá cómo van (es lo que la prueba está midiendo):
 `curl -sS https://deusbrand.cl/admin/metricas/ruleta-pruebas`. Para una prueba
 nueva, agregala en `PRUEBAS` del servicio y en `PRUEBAS_RL` de `index.html`.
@@ -332,7 +333,9 @@ premios de la ruleta, pruebas (la que ganó queda puesta), español de Chile (t�
   real y avisa si llegan a tiempo menos de 8 de cada 10). Sale en «🧠 El sistema aprende en conjunto» (una línea si todo calza), en
   la herramienta `coherencia` de la IA DEUS (y en `noCalza` de sus números, solo si hay algo) y en
   `curl -sS https://deusbrand.cl/admin/metricas/coherencia`. Ahí `mejoras` trae lo que no ve el dueño: una prueba que se decidió
-  sola y todavía no lleva su `g` en la página. Ponla la próxima vez que publiques.
+  sola y todavía no lleva su `g` en la página. Ponla la próxima vez que publiques, y anota en su prueba del servicio
+  `decidida: { version, fecha }` (como la del momento): la decisión vive en la base, y sin eso el test, que corre sin ella,
+  cree que la prueba sigue corriendo y reclama por la `g`.
 - **El plazo de envío es uno**: «1-2 días» y, donde cabe, «hasta 3 en las regiones más lejanas». Hasta ese día las políticas,
   la descripción de Google y dos correos decían «1 a 3». El chat les decía a los clientes cerca de 9 días hábiles: la lectura
   del Historial de Starken marcó 177 envíos antiguos como entregados el mismo día y la cuenta creyó que llegaron entonces

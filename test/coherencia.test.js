@@ -84,10 +84,13 @@ test('una prueba decidida queda puesta en la página, y una que corre no queda f
   assert.match(con('index.html', "medios: { p: 'tm1', v: ['a', 'b'], g: 'b' }", "medios: { p: 'tm1', v: ['a', 'b'], g: 'a' }").problemas[0].deberia, /la B, que es la que ganó/);
   assert.match(con('index.html', "interes: { p: 'rpi', v: ['a', 'b'] }", "interes: { p: 'rpi', v: ['a', 'b'], g: 'a' }").problemas[0].deberia, /esa prueba está corriendo/);
   // La que se decide sola no es problema del dueño: ya la ven todos. Queda anotada para la próxima vez que se publique.
-  const elegidas = Object.fromEntries(Object.entries(P.PRUEBAS).filter(([, d]) => d.elegida).map(([k, d]) => [k, d.elegida.version]));
-  const r = C.revisar({ ganadores: { ...elegidas, momento: 'a' } });
+  const cerradas = Object.fromEntries(Object.entries(P.PRUEBAS).filter(([, d]) => d.elegida || d.decidida).map(([k, d]) => [k, (d.elegida || d.decidida).version]));
+  const r = C.revisar({ ganadores: { ...cerradas, interes: 'b' } });
   assert.deepStrictEqual([r.ok, r.problemas.length, r.mejoras.length], [true, 0, 1]);
-  assert.match(r.mejoras[0].dice, /«Cuándo se abre la ruleta al entrar» ya se decidió: ganó la A/);
+  assert.match(r.mejoras[0].dice, /«Al minuto de ver el precio: abrir la ruleta o iluminar la pestaña» ya se decidió: ganó la B/);
+  // La del momento se decidió sola el 2-ene-2027 y ya lleva su g: sin la base, la revisión la da por cerrada igual.
+  assert.strictEqual(P.PRUEBAS.momento.decidida.version, 'a');
+  assert.ok(leer('index.html').includes("momento: { p: 'rpm', v: ['a', 'c'], g: 'a' }"));
 });
 
 test('compara el plazo prometido con lo que de verdad demoran los envíos', () => {

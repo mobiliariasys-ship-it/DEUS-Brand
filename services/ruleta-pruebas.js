@@ -80,6 +80,10 @@ const PRUEBAS = {
       c: 'Al bajar a las reseñas o a los 20 segundos',
     },
     cortos: { a: 'A (3 s)', c: 'C (reseñas o 20 s)' },
+    // Se decidió sola el 2-ene-2027: ganó la A con 97% (14 correos por cada 100 visitantes nuevos, contra 12 con la C). La
+    // decisión vive en la base; `decidida` la deja escrita también acá, para que la revisión de coherencia (que corre sin
+    // la base) sepa que la `g` de la página es la que ganó. No es una elegida: la eligieron los números, no el dueño.
+    decidida: { version: 'a', fecha: '2027-01-02' },
   },
   correo: {
     nombre: 'Cómo pide el correo la ruleta',
