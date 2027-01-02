@@ -1,6 +1,6 @@
 {
   "fuente": "Cartola de la cuenta corriente (Banco Falabella) que sube el dueño cada mes. Solo fecha y monto: el detalle con nombres queda en su página privada de la cartola.",
-  "mesesRevisados": ["2026-07", "2026-09", "2026-10", "2026-11"],
+  "mesesRevisados": ["2026-07", "2026-09", "2026-10", "2026-11", "2026-12"],
   "devoluciones": [
     { "fecha": "2026-09-02", "monto": 54990, "nota": "Devolución a cliente" },
     { "fecha": "2026-09-16", "monto": 62990, "nota": "Devolución con el envío descontado: $68.990 − $6.000" },
@@ -14,6 +14,7 @@
     { "fecha": "2026-11-05", "monto": 68990, "nota": "Devolución completa" },
     { "fecha": "2026-11-10", "monto": 68990, "nota": "Devolución completa" },
     { "fecha": "2026-11-10", "monto": 68990, "nota": "Devolución completa" },
-    { "fecha": "2026-11-25", "monto": 68990, "nota": "Devolución completa" }
+    { "fecha": "2026-11-25", "monto": 68990, "nota": "Devolución completa" },
+    { "fecha": "2026-12-09", "monto": 68990, "nota": "Devolución completa" }
   ]
 }
