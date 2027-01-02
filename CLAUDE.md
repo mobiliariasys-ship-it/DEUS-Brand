@@ -440,6 +440,10 @@ de 2026 es de 1. Le cuesta 2 bandas más al mes (cerca de $42.000 con el envío)
   con la correa de tela gris), sin «Un premio por visitarnos», y el título en tres líneas: la banda, «3 ganadores · tú eliges el
   color» y «premio seguro de hasta $10.000». Está medido para que en un iPhone dentro de Instagram (390 × 672) y en un Android
   chico (360 × 640) se vean sin bajar las bandas, el correo, el botón y el contador: si agregas una línea, sácala de otra parte.
+  Entre los tramos de alto del CSS el contador se cortaba (el dueño, 2-ene-2027: «¿es mi idea o queda recortado el contador?»; en un
+  iPhone 13 a 16 dentro de Instagram, 390 × 664, no se veían «DÍAS · HORAS · MIN · SEG»): desde ese día `encajarRueda` achica la rueda
+  lo justo para que el contador quepa entero (nunca bajo 0,56) y la tarjeta termina bajo lo último que se ve entero, sin nada cortado
+  a la mitad («No, gracias» y las bases se ven bajando). En los celulares altos no cambia nada (`test/ruleta-contador-entero.test.js`).
   También en el aviso de abajo, la pestaña, bajo el premio (`bloqueSorteo`), bajo la compra (`.s3-pag`), `success.html` y el correo
   de la compra (`notaSorteo`). **En el checkout no va** (el dueño, el mismo día: «no es necesario poner participa por otra gratis»).
 - **Las bases** (`bases-sorteo.html`) se cambian **antes** de que parta el mes, nunca a mitad. La de los 3 ganadores fue la

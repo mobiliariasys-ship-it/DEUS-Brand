@@ -3597,7 +3597,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         if (!g || !g.correo) return;
         ultimoGanador = g;
         var el = document.getElementById('rl-sorteo-gan');
-        if (el) el.textContent = quienesGanaron(g);
+        if (el) { el.textContent = quienesGanaron(g); encajarRueda(); }
       }).catch(function () {});
     } catch (e) {}
   }
@@ -3999,6 +3999,51 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     card.addEventListener('pointerdown', rayoAlPuntero);
     return card;
   }
+  // El contador del sorteo se ve entero, sin bajar (el dueño, 2-ene-2027: «¿es mi idea o queda recortado el contador?»).
+  // El CSS achica la rueda por tramos de alto de pantalla, y entre un tramo y otro las etiquetas del contador quedaban bajo
+  // el borde: en un iPhone 13 a 16 dentro de Instagram (664 px) y en casi todo lo de menos de 640. Si no cabe, la rueda se
+  // achica lo justo (nunca bajo 0,56), y la tarjeta termina bajo lo último que se ve entero: así nada queda cortado a la
+  // mitad («No, gracias» y las bases se ven bajando). Si ni así cabe (iPhone SE), termina bajo el botón, como antes.
+  var RUEDA_LADO = 262, RUEDA_MIN = 0.56, AIRE_ABAJO = 14; // el aire entre el contador y «No, gracias»
+  function encajarRueda() {
+    var card = document.getElementById('rl-card');
+    if (!card || !card.classList.contains('inicio')) return;
+    var rueda = card.querySelector('.rl-rueda'), form = card.querySelector('#rl-form'), cuenta = card.querySelector('.rl-cdr');
+    if (!rueda || !form) return;
+    rueda.style.transform = rueda.style.marginTop = rueda.style.marginBottom = card.style.maxHeight = '';
+    if (card.scrollHeight <= card.clientHeight + 1) { if (lienzo) ajustarLienzo(); return; }
+    // Medido en px de la tarjeta: al abrirse todavía está un poco achicada (su entrada).
+    var caja = card.getBoundingClientRect(), k = caja.height ? card.offsetHeight / caja.height : 1;
+    var alto = card.clientHeight, pad = parseFloat(getComputedStyle(card).paddingBottom) || 0;
+    var y = function (el, lado) {
+      if (!el || !el.getClientRects().length) return 0;
+      return (el.getBoundingClientRect()[lado] - card.getBoundingClientRect().top) * k - card.clientTop + card.scrollTop;
+    };
+    var fondo = function (el) { return y(el, 'bottom'); };
+    var falta = Math.max(fondo(form), fondo(cuenta)) + Math.min(pad, AIRE_ABAJO) - alto;
+    if (falta > 0) {
+      var cs = getComputedStyle(rueda), m = /^matrix\(([^,]+)/.exec(cs.transform), s0 = m ? parseFloat(m[1]) : 1;
+      var arriba0 = parseFloat(cs.marginTop) || 0, abajo0 = parseFloat(cs.marginBottom) || 0;
+      var menos = Math.min(falta, Math.max(0, (s0 - RUEDA_MIN) * RUEDA_LADO));
+      if (menos >= 1) {
+        rueda.style.transform = 'scale(' + (s0 - menos / RUEDA_LADO).toFixed(3) + ')';
+        rueda.style.marginTop = (arriba0 - menos / 2).toFixed(1) + 'px';
+        rueda.style.marginBottom = (abajo0 - menos / 2).toFixed(1) + 'px';
+      }
+    }
+    // Termina bajo lo último que cabe entero, antes de que asome lo que sigue (en el aire de abajo se vería cortado).
+    var partes = [form, cuenta, card.querySelector('.rl-gan'), card.querySelector('#rl-no'), card.querySelector('.rl-fino')];
+    var fin = 0, sigue = Infinity;
+    partes.forEach(function (el) { var b = fondo(el); if (b && b + Math.min(pad, AIRE_ABAJO) <= alto + 0.5) fin = Math.max(fin, b); });
+    partes.forEach(function (el) { var t = y(el, 'top'); if (t && t >= fin - 0.5 && fondo(el) > fin + 0.5) sigue = Math.min(sigue, t); });
+    if (fin && card.scrollHeight > card.clientHeight + 1) card.style.maxHeight = Math.floor(Math.min(fin + pad, sigue) + card.offsetHeight - card.clientHeight) + 'px';
+    if (lienzo) ajustarLienzo();
+  }
+  // Al girar el celular o cambiar el alto; no mientras escribe su correo (el teclado cambia el alto y la rueda saltaría).
+  window.addEventListener('resize', function () {
+    var a = document.activeElement;
+    if (!(a && a.tagName === 'INPUT' && capa && capa.contains(a))) encajarRueda();
+  });
   // Textos del 20-nov-2026 (para llegar a 100 correos al día): solo el 13% de
   // quienes la veían giraba. Ahora dice de entrada que todos los gajos son
   // premio y que basta el correo. La reaparición decía «Otra oportunidad» arriba: la sacó el dueño el 2-ene-2027
@@ -4060,6 +4105,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     // ganador del sorteo. Antes despertaba validando un código inventado, que
     // contaba como un intento fallido de código.
     pedirSorteo();
+    encajarRueda();
+    try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(encajarRueda); } catch (e) {}
     if (despues) card.querySelector('#rl-btn').addEventListener('click', girarPrimero);
     if (sola) girarSola(650);
     else card.querySelector('#rl-form').addEventListener('submit', function (e) { e.preventDefault(); intentarGiro(); });
