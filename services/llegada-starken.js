@@ -24,6 +24,10 @@ const { CHILE } = require('./comunas-chile');
 const DIA = 86400000;
 const MIN_ENTREGAS = 4;      // envíos entregados para usar el promedio real de una zona
 const MAX_HUECO = 1;         // días hábiles entre la lectura sin entregar y la entregada
+// Una lectura que se puso al día: muchos «Entregado» de golpe y la mitad había salido hace más de una semana. No llegaron
+// ese día, así que no se sabe cuánto demoraron. Pasó a fines de diciembre de 2026, al empezar a leerse el Historial: 177 de una
+// vez, con 9 días hábiles de mediana, y el chat se los decía a los clientes como el plazo de su zona.
+const DE_GOLPE = 12, DE_GOLPE_DIAS = 5;
 
 // Plazo en días hábiles desde la emisión, por región (= routes/shipping.js;
 // test/llegada-starken.test.js cuida que no se separen).
@@ -99,9 +103,11 @@ function medidas(filas) {
     if (!f || f.estado !== 'Entregado' || !esFecha(f.emision) || !esFecha(f.entregado) || !esFecha(f.sinEntregarVisto)) continue;
     if (f.entregado < f.emision || habilesEntre(f.sinEntregarVisto, f.entregado) > MAX_HUECO) continue;
     const z = zona(f.comuna);
-    if (z) out.push({ z, d: Math.max(1, habilesEntre(f.emision, f.entregado)) });
+    if (z) out.push({ z, d: Math.max(1, habilesEntre(f.emision, f.entregado)), dia: f.entregado });
   }
-  return out;
+  const porDia = {};
+  for (const x of out) (porDia[x.dia] = porDia[x.dia] || []).push(x.d);
+  return out.filter(x => porDia[x.dia].length < DE_GOLPE || mediana(porDia[x.dia]) <= DE_GOLPE_DIAS);
 }
 /** Cuántos llegaron en 1, 2, 3 o más días hábiles, en Santiago y en regiones: para compararlo con lo que promete la tienda. Solo cuentas. */
 function demoraReal(filas) {

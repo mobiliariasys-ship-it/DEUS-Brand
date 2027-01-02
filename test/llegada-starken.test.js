@@ -121,6 +121,20 @@ test('con entregas medidas manda lo que de verdad demoró la zona (lejos no siem
   assert.match(l.plazoZona(l.zona('Talca'), { porComuna: {}, porRegion: { Maule: { entregas: 2, desde: 5, hasta: 6 } } }).texto, /^2 a 3/);
 });
 
+// Encontrado el 1-ene-2027 al revisar la coherencia de la web: la tienda prometía 1-2 días y el chat, a quien preguntaba por su
+// envío, le decía 9 o más.
+test('una lectura que se puso al día (muchos entregados de golpe) no cuenta como lo que demoran los envíos', () => {
+  const dia = n => '2026-12-' + String(n).padStart(2, '0');
+  const deGolpe = [1, 2, 3, 4, 7, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22].flatMap((n, i) => [entregado('g' + i, 'Ñuñoa', dia(n), '2026-12-28', '2026-12-28'), entregado('h' + i, 'Temuco', dia(n), '2026-12-28', '2026-12-28')]);
+  assert.deepStrictEqual(l.plazosReales(deGolpe), { porComuna: {}, porRegion: {} });
+  assert.strictEqual(l.demoraReal(deGolpe).todos.entregas, 0);
+  const e = l.estimar({ estado: 'Tránsito', emision: HOY, comuna: 'Ñuñoa', estadoDia: HOY }, { hoy: HOY, reales: l.plazosReales(deGolpe) });
+  assert.match(e.plazoZona, /^1 a 2 días hábiles/, 'vuelve al plazo normal de su zona');
+  // Un día bueno, con muchos entregados que salieron hace poco, sí cuenta.
+  const normal = Array.from({ length: 14 }, (_, i) => entregado('n' + i, 'Ñuñoa', i % 2 ? '2026-12-28' : '2026-12-29', '2026-12-29', '2026-12-30'));
+  assert.deepStrictEqual(l.demoraReal(normal).santiago, { entregas: 14, en1: 7, en2: 14, en3: 14, mediana: 1.5, maximo: 2 });
+});
+
 // ── Con los envíos guardados (services/envios-starken.js) ──
 
 function almacen() {
