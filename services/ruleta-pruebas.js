@@ -28,6 +28,8 @@
 //    a = se le abre la ruleta encima (como estaba; del 24 al 30-dic la vieron así 278 y dejaron su correo 13), b = se
 //    ilumina la pestaña dorada, sin tapar la banda que está mirando. Correos por cada 100 que llegan a ese momento, con
 //    el freno de ventas en las dos versiones: la que se queda no puede ser la que vende menos.
+//  - tamano (desde el 1-ene-2027): cuando la ruleta se abre sola, ¿grande, tapando la pantalla (a, como estaba), o chica,
+//    abajo, sin tapar la página (b)? Correos por cada 100 que la ven abrirse sola, con el freno de ventas en las dos.
 //  - reloj (desde el 27-dic-2026): dónde va el contador del sorteo. a = sobre la ruleta (como estaba), b = abajo de todo,
 //    c = en la etiqueta de arriba, en una línea. También en correos por cada 100 que ven la ruleta.
 //  - usar (desde el 27-dic-2026): a quien ganó sin dejar su correo (c y d de la anterior), ¿se le ofrece «Usarlo
@@ -150,6 +152,24 @@ const PRUEBAS = {
       b: 'Se ilumina la pestaña dorada, sin tapar nada',
     },
     cortos: { a: 'A (se abre)', b: 'B (se ilumina la pestaña)' },
+  },
+  // El dueño, 1-ene-2027, con la imagen de la ruleta que dice 3: «testeemos esta ruleta, hacerla menos invasiva, más pequeña, y
+  // esta que queda en grande». Cuando se abre sola, la grande tapa la pantalla entera; la chica sale abajo, sobre la barra de
+  // compra, y la página se sigue usando. Las dos piden lo mismo y giran en grande. Decide por correos, con el freno de ventas
+  // en las dos: la que se queda no puede ser la que vende menos.
+  tamano: {
+    nombre: 'La ruleta que se abre sola: grande o chica',
+    prefijo: 'rpt',
+    mide: 'correos por cada 100 que la ven abrirse sola',
+    quienes: 'personas a las que se les abrió sola',
+    arranque: 150,
+    decidir: 800,
+    frenoParejo: true,
+    versiones: {
+      a: 'Grande: tapa la pantalla (como estaba)',
+      b: 'Chica: abajo, sin tapar la página ni «Comprar ahora»; crece al girar',
+    },
+    cortos: { a: 'A (grande)', b: 'B (chica)' },
   },
   // Idea del dueño (27-dic-2026, con una captura): «quizás el contador podría quedar abajo de la ruleta, hazlo como otra
   // opción, juega con opciones válidas y con coherencia». El reloj del sorteo empujaba el botón hacia abajo: en un iPhone
@@ -857,7 +877,7 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
   }
   return {
     ok: true,
-    explicacion: 'Cuatro pruebas de la ruleta que se ajustan solas (pedido del dueño, 23-dic-2026). A cada visitante le toca una versión de cada una. ' +
+    explicacion: 'Las pruebas de la ruleta que se ajustan solas (pedido del dueño, 23-dic-2026). A cada visitante le toca una versión de cada una. ' +
       'Cada día la que va ganando recibe más visitas (ninguna baja de 10%); cuando una es la mejor con 95% de seguridad tres días seguidos y con datos suficientes, queda para todos. ' +
       'Si una deja claramente menos ventas que la de antes, no gana. «Seguridad» = probabilidad de que sea la mejor con lo juntado hasta ahora. ' +
       'En la C y la D del correo la persona gira primero y deja su correo después (en la D gira sola apenas se abre): `giraron` es cuántas giraron, y `correos` cuántas lo dejaron. ' +

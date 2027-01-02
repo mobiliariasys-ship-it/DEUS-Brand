@@ -66,7 +66,7 @@ test('10: el logo sube al inicio sin recargar', () => {
 
 test('1: el "atrás" cierra la ventana abierta en vez de salir de la tienda', () => {
   for (const v of ["['checkout', '#checkout-overlay.show:not(.cerrando)', '#checkout-overlay .checkout-close']",
-                   "['ruleta', '.rl-capa.abierta', '.rl-capa.abierta .rl-x']",
+                   "['ruleta', '.rl-capa.abierta:not(.chica)', '.rl-capa.abierta .rl-x']",
                    "['carrito', '#cart-drawer.open', '#cart-drawer .cart-drawer-close']"]) {
     assert.ok(script.includes(v), 'falta ' + v);
   }

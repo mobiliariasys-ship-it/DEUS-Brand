@@ -8,8 +8,8 @@ const path = require('path');
 const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 test('solo la primera vez que se abre sola: si la pincha, sale normal como antes', () => {
-  const linea = HTML.match(/if \(origenRuleta === 'inicio' && !previo\.estado && !estrenada\) \{[^\n]*\}/)[0];
-  const nueva = new Function('var estrenada = false; return function (origenRuleta, previo) { var c = []; var card = { classList: { add: function (x) { c.push(x); } } }; ' + linea + ' return c; };');
+  const linea = HTML.match(/if \(origenRuleta === 'inicio' && !previo\.estado && !estrenada && !grande\) \{[^\n]*\}/)[0];
+  const nueva = new Function('var estrenada = false, grande = false; return function (origenRuleta, previo) { var c = []; var card = { classList: { add: function (x) { c.push(x); } } }; ' + linea + ' return c; };');
   for (const origen of ['pestana', 'barra', 'abajo', 'cupon', '']) assert.deepStrictEqual(nueva()(origen, {}), [], origen + ': la pinchó');
   const abrir = nueva();
   assert.deepStrictEqual(abrir('inicio', { estado: 'visto' }), [], 'ya la conocía');

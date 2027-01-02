@@ -110,7 +110,7 @@ test('la prueba «triple» parte sola el 1 de enero a las 00:00 de Chile', () =>
 test('todo lo que habla del sorteo dice 3: la ruleta, el aviso, la pestaña, la compra y el pago listo', () => {
   assert.ok(HTML.includes("<span>Gana hasta <b>3 DEUS Band</b> gratis</span>' + TRES_BANDAS"), 'el título de la ruleta, con las tres bandas');
   assert.ok(HTML.includes("var REGLA_SORTEO = 'Si ganas te llevas <b>1</b>; si eres cliente, <b>3</b>.';"), 'y la regla, entera, justo abajo');
-  assert.strictEqual(HTML.split("quedas en el sorteo. ' + REGLA_SORTEO").length, 2, 'igual la primera vez que en «otra oportunidad»');
+  assert.strictEqual(HTML.split("quedas en el sorteo. ' + REGLA_SORTEO").length, 3, 'igual en la grande (también en «otra oportunidad») que en la chica');
   assert.ok(HTML.includes("'Gana hasta <em>3 DEUS Band <span>gratis</span></em>'") && HTML.includes("'🎁 Gana hasta 3 DEUS Band gratis'"));
   // Bajo el premio: quien ya compró con él es cliente, así que son 3 seguro.
   const bloque = /function bloqueSorteo\(e\) \{[\s\S]*?\n  \}/.exec(HTML)[0];

@@ -69,7 +69,7 @@ test('el motor entiende los eventos de los correos y los separa de los de la rul
   assert.strictEqual(P.leerEvento('accion:cr1-z'), null);
   assert.strictEqual(P.leerEvento('accion:rpm-a').prueba, 'momento', 'la ruleta sigue igual');
   const st = P.vacio('2026-12-25');
-  assert.strictEqual(P.resumenDe(st, '2026-12-25').pruebas.length, 7, 'el resumen de la ruleta no trae las de los correos');
+  assert.strictEqual(P.resumenDe(st, '2026-12-25').pruebas.length, 8, 'el resumen de la ruleta no trae las de los correos');
   const co = P.resumenDe(st, '2026-12-25', 'correos');
   assert.deepStrictEqual(co.pruebas.map(p => p.clave), ['rec1', 'rec2', 'resc1', 'resc2']);
   assert.ok(co.pruebas.every(p => p.versiones.every(v => 'enviados' in v && 'clics' in v && 'clicsPor100' in v)));
