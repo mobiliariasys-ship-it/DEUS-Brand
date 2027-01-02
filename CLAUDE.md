@@ -241,7 +241,9 @@ nombre y correo, y que se mantenga la mejor». **Cerrada el 31-dic-2026 con la a
 que sin la dirección a la vista la gente desconfiaba. Iban parejas (13 de 125 compraron con la a y 14 de 133 con la c), pero en
 Instagram ganaba la a (11 de 100 contra 7 de 104), y con la c la compra le llegaba a Meta sin teléfono ni comuna. Después de
 apretar pagar se iban igual con las dos, así que lo que se pierde en Mercado Pago y Webpay no es por la dirección. Con la a hay
-que bajar un poco para ver los botones de pago en un iPhone; para pagar sigue bastando el teléfono o el correo) y **medios** (qué medio de pago va primero). **La garantía de 10 días va fija
+que bajar un poco para ver los botones de pago en los iPhone que no son Plus ni Pro Max (desde el 2-ene-2027, en el celular el
+checkout parte más arriba y las casillas van más juntas, y el borde de abajo se difumina en vez de cortar el botón blanco de
+Webpay: «no queda bien cuadrada la parte de abajo de pagar con Webpay»); para pagar sigue bastando el teléfono o el correo) y **medios** (qué medio de pago va primero). **La garantía de 10 días va fija
 sobre los botones de pago** (`.co-garantia`): se probó del 26 al 29-dic-2026 y la cerró el dueño («pone el B, déjalo
 definitivo»): con ella compraron 12 de 24 personas que empezaron a llenar sus datos y sin ella 6 de 14. **«Únete a +1.000 usuarios» va
 fijo justo bajo la compra** (`.join-line`, sobre las cifras): lo cerró el dueño el mismo día («déjalo fijo»). Ahí compraron
@@ -467,7 +469,11 @@ Las reseñas de la tienda salen **en otro orden en cada visita** (pedido del due
 aleatorias cada vez que alguien entre»; `barajarResenas` en `index.html`): las con foto o video primero y las de solo texto
 con «Ver más reseñas», cada grupo barajado aparte, al armarse la página (están más abajo: no se mueve nada en pantalla). Las
 del panel entran en un lugar al azar de su grupo. El panel ya no las ordena: el orden que guardaba (`/admin/resenas/orden`) no
-se usa.
+se usa. **El video va siempre primero** (el dueño, 2-ene-2027: «el video siempre déjalo primero»), y lo que va después lo
+decide la prueba **resenas** de «La tienda aprende» (tr1; «testea cómo quedan mejor las reseñas, en qué orden»): a = al azar,
+como estaba; b = primero las que cuentan que llegó bien y cómo los atendieron; c = primero una de cada color (gris, rosada y
+negra). Qué reseña va en cada una está en `ORDEN_RESENAS` (`index.html`) y lo pone `ordenarResenas`, también cuando llegan las
+del panel. Entra quien llega a ver las reseñas; el paso es abrir la compra. Mírala con `/?tienda=resenas:b`.
 
 ## Fotos de la web, todas a la vez: «De la pega a la Patagonia»
 
