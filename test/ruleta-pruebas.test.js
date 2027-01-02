@@ -352,15 +352,20 @@ test('tienda: el aviso de abajo y el minuto después del precio se reparten ante
 // mismas pero en rosado, testeemos esos 4»).
 test('tienda: el diseño del aviso entra al verlo, cuenta el toque una vez y aparte el correo', () => {
   const d = RP.PRUEBAS.diseno;
-  assert.deepStrictEqual([Object.keys(d.versiones), d.prefijo, d.frenoParejo, d.sinAntes], [['a', 'b', 'c', 'd'], 'rpd', true, true]);
+  assert.deepStrictEqual([Object.keys(d.versiones), d.prefijo, d.frenoParejo, d.sinAntes], [['a', 'c'], 'rpd', true, true]);
   assert.deepStrictEqual(RP.leerEvento('accion:rpd-c-giro'), { prueba: 'diseno', version: 'c', que: 'giro' });
-  assert.deepStrictEqual(RP.leerEvento('accion:rpd-d-tira'), { prueba: 'diseno', version: 'd', que: 'tira' });
-  const t = tienda({ conf: { momento: { pesos: { a: 1 }, ganador: null }, diseno: { pesos: { a: 0, b: 0, c: 1, d: 0 }, ganador: null } } });
+  assert.deepStrictEqual(RP.leerEvento('accion:rpd-a-tira'), { prueba: 'diseno', version: 'a', que: 'tira' });
+  // La b y la d (la banda asomada) se sacaron el 2-ene-2027: sus eventos se botan y quien las tenía entra de nuevo.
+  for (const ev of ['accion:rpd-b', 'accion:rpd-d-giro', 'accion:rpd-b-tira']) assert.ok(RP.leerEvento(ev) === null && RP.esEvento(ev), ev);
+  const vieja = tienda({ guardado: { v: { diseno: 'b' }, en: { diseno: 1 } }, conf: { momento: { pesos: { a: 1 }, ganador: null }, diseno: { pesos: { a: 0, b: 1, c: 1, d: 1 }, ganador: null } } });
+  assert.strictEqual(vieja.run("entrarPrueba('diseno')"), 'c', 'la b no vuelve a salir aunque el servidor le deje peso');
+  assert.deepStrictEqual(vieja.enviados, ['rpd-c'], 'entra como persona nueva');
+  const t = tienda({ conf: { momento: { pesos: { a: 1 }, ganador: null }, diseno: { pesos: { a: 0, c: 1 }, ganador: null } } });
   assert.strictEqual(t.run("asignarPrueba('diseno')"), 'c');
   t.run('tocoAviso()'); assert.deepStrictEqual(t.enviados, [], 'sin haberlo visto no cuenta');
   t.run("entrarPrueba('diseno'); tocoAviso(); tocoAviso(); giroPrueba(); giroPrueba();");
   assert.deepStrictEqual(t.enviados, ['rpd-c', 'rpd-c-giro', 'rpd-c-tira']);
-  assert.strictEqual(tienda({ busca: '?ruleta=diseno:d' }).run("asignarPrueba('diseno')"), 'd');
+  assert.strictEqual(tienda({ busca: '?ruleta=diseno:a' }).run("asignarPrueba('diseno')"), 'a');
   const ta = HTML.slice(HTML.indexOf('  var DISENOS = '), HTML.indexOf('  // Lo que falta de verdad para el cierre del sorteo'));
   assert.ok(ta.includes("{ a: 'con-ruleta', b: 'con-banda', c: 'con-ruleta rosa', d: 'con-banda rosa' }"));
   assert.ok(HTML.includes("if (!antes && !w && !porGuardar(e)) entrarPrueba('diseno');"), 'no el de su compra ni el de su premio');
@@ -369,10 +374,10 @@ test('tienda: el diseño del aviso entra al verlo, cuenta el toque una vez y apa
 
 test('el resumen del diseño habla de cuántos lo tocaron, sin una «de antes»', async () => {
   const h = nuevo();
-  for (const [v, n, toca] of [['a', 300, 6], ['b', 300, 20], ['c', 300, 7], ['d', 300, 8]]) { await sumar(h.s, 'rpd-' + v, n); await sumar(h.s, 'rpd-' + v + '-giro', toca); await sumar(h.s, 'rpd-' + v + '-tira', 3); }
+  for (const [v, n, toca] of [['a', 300, 6], ['c', 300, 20]]) { await sumar(h.s, 'rpd-' + v, n); await sumar(h.s, 'rpd-' + v + '-giro', toca); await sumar(h.s, 'rpd-' + v + '-tira', 3); }
   h.reloj.dia = sig(h.reloj.dia); await h.s.config();
   const p = (await h.s.resumen()).pruebas.find(x => x.clave === 'diseno');
-  assert.match(p.texto, /^Va ganando B \(banda celeste\): tocaron el aviso 20 de 300 personas\. Seguridad: \d+%/);
+  assert.match(p.texto, /^Va ganando C \(ruleta rosada\): tocaron el aviso 20 de 300 personas\. Seguridad: \d+%/);
   assert.deepStrictEqual([p.versiones[1].correos, p.versiones[1].dejaron, p.paso], [20, 3, 'tocaron el aviso']);
 });
 
@@ -448,7 +453,7 @@ test('panel: «🎯 La ruleta aprende» muestra cada prueba con sus versiones', 
   vm.runInContext('pintarRuletaAprende(r)', ctx);
   const html = els['ru-aprende-pruebas'].innerHTML;
   assert.strictEqual((html.match(/class="ru-ap"/g) || []).length, 7);
-  assert.strictEqual((html.match(/class="ru-ap-v[ "]/g) || []).length, 17, 'una fila por versión: 2 + 2 + 2 + 4 + 2 + 3 + 2');
+  assert.strictEqual((html.match(/class="ru-ap-v[ "]/g) || []).length, 15, 'una fila por versión: 2 + 2 + 2 + 2 + 2 + 3 + 2');
   // La de «Usarlo ahora» se lee sola: cuántos abren la compra y cuántos dejan su correo.
   assert.ok(html.includes('20 entraron · 5 dejaron su correo · 8 abrieron la compra con su premio · 0 ventas') && html.includes('40 <small>de 100</small>'));
   assert.ok(!html.includes('giraron'), 'ya ninguna gira antes de dejar su correo');

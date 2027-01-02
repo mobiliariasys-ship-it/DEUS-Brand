@@ -3338,7 +3338,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   var CLAVE_PRUEBA = 'deus-ruleta-prueba';
   // g = la que ganó, en una prueba ya decidida: la ven todos también si el reparto no alcanza a llegar (con señal lenta se
   // sorteaba de nuevo una ya cerrada). Al decidirse una se pone acá: services/coherencia.js avisa si falta o no calza.
-  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'c'], g: 'a' }, correo: { p: 'rpc', v: ['a', 'b'], g: 'a' }, aviso: { p: 'rpa', v: ['a', 'b'], g: 'a' }, diseno: { p: 'rpd', v: ['a', 'b', 'c', 'd'] }, interes: { p: 'rpi', v: ['a', 'b'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'], g: 'b' }, usar: { p: 'rpu', v: ['a', 'b'], g: 'b' } };
+  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'c'], g: 'a' }, correo: { p: 'rpc', v: ['a', 'b'], g: 'a' }, aviso: { p: 'rpa', v: ['a', 'b'], g: 'a' }, diseno: { p: 'rpd', v: ['a', 'c'] }, interes: { p: 'rpi', v: ['a', 'b'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'], g: 'b' }, usar: { p: 'rpu', v: ['a', 'b'], g: 'b' } };
   var ESPERA_PRUEBA = { a: 3000, c: 20000 };
   var confPrueba = null;
   function leerPrueba() { try { var x = JSON.parse(localStorage.getItem(CLAVE_PRUEBA) || 'null'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
@@ -3368,7 +3368,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     return PRUEBAS_RL[t].v.indexOf(v) >= 0 ? v : null;
   }
   // Su versión de la prueba t: la que tenía o una sorteada con el reparto de hoy. Quien tenía una que se sacó (la b del
-  // momento y la c y la d del correo, 30-dic-2026) entra de nuevo, como persona nueva. Devuelve true si cambió.
+  // momento y la c y la d del correo, 30-dic-2026; la b y la d del diseño del aviso, 2-ene-2027) entra de nuevo, como
+  // persona nueva. Devuelve true si cambió.
   function suVersion(x, t) {
     x.v = x.v || {}; x.en = x.en || {};
     if (PRUEBAS_RL[t].v.indexOf(x.v[t]) >= 0) return false;
@@ -4840,7 +4841,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   }
   // Giró y no guardó su premio (versión c): la barra dice cuál es y que falta su correo. Si no, invita al sorteo:
   // «Gana una de las 3 DEUS Band gratis» (son 3 ganadores; «3 ganadores» en la línea del reloj no cabía) y el reloj (el dueño,
-  // 30-dic-2026; nada de «giro gratis»: hay uno solo), con el diseño que le tocó. El texto es el mismo en los cuatro: la prueba sigue comparando solo el diseño.
+  // 30-dic-2026; nada de «giro gratis»: hay uno solo), con el diseño que le tocó. El texto es el mismo en todos: la prueba sigue comparando solo el diseño.
+  // Desde el 2-ene-2027 se reparten solo la a y la c (la ruleta asomada); la b y la d (la banda) ya no le tocan a nadie.
   var DISENOS = { a: 'con-ruleta', b: 'con-banda', c: 'con-ruleta rosa', d: 'con-banda rosa' };
   function textoAbajo(pr) {
     var clave = pr ? pr.id : 'invita ' + DISENOS[asignarPrueba('diseno')]; if (abajo.getAttribute('data-gano') === clave) return;
