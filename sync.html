@@ -59,7 +59,7 @@ input{width:100%;font-family:inherit;font-size:.85rem;background:#0a0a0a;color:#
   <h2>Desde la banda</h2>
   <button class="primary" id="btn-ble">Conectar banda</button>
   <div class="hint" id="hint-ble">
-    Conectá la pulsera y se suben solos los días que tenga guardados.
+    Conecta la pulsera y se suben solos los días que tenga guardados.
     Necesita Chrome en Android — en iPhone no se puede por una restricción de Apple.
   </div>
   <div id="aviso-ble"></div>
@@ -97,7 +97,7 @@ function mostrarResultado(hoy) {
   r.className = 'resultado ' + hoy.zona;
   r.style.display = 'block';
   $('r-puntaje').textContent = hoy.puntaje;
-  $('r-zona').textContent = { verde: 'Podés exigirte', amarilla: 'Bajá un cambio', roja: 'Hoy toca recuperar' }[hoy.zona] || hoy.zona;
+  $('r-zona').textContent = { verde: 'Puedes exigirte', amarilla: 'Baja un cambio', roja: 'Hoy toca recuperar' }[hoy.zona] || hoy.zona;
   $('r-msg').textContent = hoy.mensaje || '';
   $('r-ses').textContent = hoy.sesion || '';
   if (hoy.descargo) $('descargo').textContent = hoy.descargo;
@@ -136,8 +136,8 @@ async function enviar(dias) {
   if (!navigator.bluetooth) {
     $('btn-ble').disabled = true;
     $('hint-ble').innerHTML = '<b>Este navegador no puede conectar la banda.</b> '
-      + 'Usá Chrome en Android. En iPhone no se puede por una restricción de Apple — '
-      + 'mientras tanto, cargá los datos a mano acá abajo.';
+      + 'Usa Chrome en Android. En iPhone no se puede por una restricción de Apple — '
+      + 'mientras tanto, carga los datos a mano acá abajo.';
   }
 })();
 
@@ -171,7 +171,7 @@ function esperarContadores(car, ms = 12000) {
     };
     const reloj = setTimeout(() => {
       car.removeEventListener('characteristicvaluechanged', alSonar);
-      reject(new Error('La banda no envió datos. Movés la muñeca y probá de nuevo.'));
+      reject(new Error('La banda no envió datos. Mueve la muñeca y prueba de nuevo.'));
     }, ms);
     car.addEventListener('characteristicvaluechanged', alSonar);
   });
@@ -190,7 +190,7 @@ async function leerBanda() {
     svc = await dev.gatt.getPrimaryService(SVC_DEUS);
   } catch (e) {
     dev.gatt.disconnect();
-    throw new Error('Ese dispositivo no es una DEUS Band. Probá de nuevo y elegí la pulsera de la lista.');
+    throw new Error('Ese dispositivo no es una DEUS Band. Prueba de nuevo y elige la pulsera de la lista.');
   }
 
   const car = await svc.getCharacteristic(CHR_CONT);
@@ -206,7 +206,7 @@ async function leerBanda() {
     } catch (e) { /* se sigue por notificaciones */ }
   }
   if (!contadores && (car.properties.notify || car.properties.indicate)) {
-    aviso('aviso-ble', 'Conectado. Esperando datos — movés un poco la muñeca…', true);
+    aviso('aviso-ble', 'Conectado. Esperando datos — mueve un poco la muñeca…', true);
     await car.startNotifications();
     contadores = await esperarContadores(car).finally(() => {
       try { dev.gatt.disconnect(); } catch (e) {}
@@ -241,13 +241,13 @@ $('btn-manual').onclick = async () => {
   dia.suenoHoras  = num($('m-sueno').value);
   dia.pulsoReposo = num($('m-pulso').value);
   dia.carga       = num($('m-carga').value);
-  if (!dia.fecha) { aviso('aviso-manual', 'Elegí la fecha.', false); return; }
+  if (!dia.fecha) { aviso('aviso-manual', 'Elige la fecha.', false); return; }
   if (dia.suenoHoras === undefined && dia.pulsoReposo === undefined && dia.carga === undefined) {
-    aviso('aviso-manual', 'Cargá al menos un dato.', false); return;
+    aviso('aviso-manual', 'Carga al menos un dato.', false); return;
   }
   try {
     const r = await enviar([dia]);
-    aviso('aviso-manual', r.guardados ? 'Guardado.' : 'No se guardó: revisá los valores.', !!r.guardados);
+    aviso('aviso-manual', r.guardados ? 'Guardado.' : 'No se guardó: revisa los valores.', !!r.guardados);
     mostrarResultado(r.hoy);
   } catch (e) { aviso('aviso-manual', e.message, false); }
 };

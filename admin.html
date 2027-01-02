@@ -730,6 +730,13 @@
   .si-paso b{display:block;font-size:1.05rem;}
   .si-paso small{display:block;font-size:.68rem;color:#a9b4b4;line-height:1.3;margin-top:2px;}
   .si-quien{font-size:.78rem;color:#a9b4b4;margin:0 0 6px;}
+  /* 🧭 La web razona su coherencia: una línea si todo calza; si no, qué y dónde. */
+  .si-coh{margin:0 0 12px;padding:9px 12px;border-radius:12px;border:1px solid rgba(63,217,160,.28);background:rgba(63,217,160,.07);font-size:.82rem;line-height:1.45;}
+  .si-coh.mal{border-color:rgba(232,180,100,.5);background:rgba(232,180,100,.09);}
+  .si-coh summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center;min-height:32px;} .si-coh summary::-webkit-details-marker{display:none;}
+  .si-coh summary small{margin-left:auto;color:#a9b4b4;white-space:nowrap;}
+  .si-coh li{display:block;padding:6px 0;border-top:1px solid rgba(255,255,255,.06);} .si-coh ul{margin:6px 0 0;padding:0;}
+  .si-coh li b{font-weight:600;} .si-coh li small{display:block;color:#a9b4b4;} .si-coh .no{color:#e8b464;}
   .si-txt{font-size:.86rem;line-height:1.5;margin:0 0 10px;}
   .si-lista{margin:6px 0 10px;padding:0;list-style:none;font-size:.82rem;line-height:1.45;}
   .si-lista li{padding:7px 0;border-top:1px solid rgba(255,255,255,.06);}
@@ -1433,7 +1440,7 @@
         <button class="rango-btn" id="selb-7" onclick="selUltimos(7)">Últimos 7</button>
         <button class="rango-btn" id="selb-14" onclick="selUltimos(14)">Últimos 14</button>
         <button class="rango-btn" id="selb-0" onclick="selUltimos(0)">Los 30</button>
-        <span class="rango-nota">o tocá las barras para elegir días sueltos</span>
+        <span class="rango-nota">o toca las barras para elegir días sueltos</span>
       </div>
       <div class="sel-res" id="conv-sel-res"></div>
     </section>
@@ -1699,7 +1706,7 @@
               <option>Mercado Libre</option>
               <option>Presencial</option><option>Transferencia</option><option>Otro</option>
             </select></div>
-          <div class="vm-campo ancho" id="vm-ml-nota" style="display:none;font-size:.72rem;color:#e7cf9c;line-height:1.45;">Poné el precio completo de la venta (ej. $68.990), no lo que te deposita ML. El panel le descuenta lo que se queda Mercado Libre (publicidad, comisión, envío y devoluciones, según su resumen de los últimos 30 días) y el costo de la banda. La venta no entra en la conversión de la web ni en el sorteo.<div id="vm-ml-calc" style="margin-top:6px;color:#cfcfcf;"></div></div>
+          <div class="vm-campo ancho" id="vm-ml-nota" style="display:none;font-size:.72rem;color:#e7cf9c;line-height:1.45;">Pon el precio completo de la venta (ej. $68.990), no lo que te deposita ML. El panel le descuenta lo que se queda Mercado Libre (publicidad, comisión, envío y devoluciones, según su resumen de los últimos 30 días) y el costo de la banda. La venta no entra en la conversión de la web ni en el sorteo.<div id="vm-ml-calc" style="margin-top:6px;color:#cfcfcf;"></div></div>
           <div class="vm-campo ancho" id="vm-monto-ver" style="font-size:.74rem;color:#7fc9a0;margin-top:-4px;"></div>
           <div class="vm-campo"><label>Nombre (opcional)</label><input id="vm-nombre" placeholder="Cliente"></div>
           <div class="vm-campo ancho"><label>ID de pago (opcional)</label><input id="vm-orden" placeholder="se genera solo si lo dejás vacío"></div>
@@ -3280,7 +3287,7 @@
       html+='<div class="alerta"><b>⚠️ El chatbot está fallando</b> — '+f.n+
             ' intento'+(f.n===1?'':'s')+' sin respuesta hoy.'+
             (f.motivo? '<br><small>Motivo: '+esc(f.motivo)+'</small>':'')+
-            '<br><small>Revisá ANTHROPIC_API_KEY y el saldo en Render.</small></div>';
+            '<br><small>Revisa ANTHROPIC_API_KEY y el saldo en Render.</small></div>';
     }
     cont.innerHTML=html;
   }
@@ -4403,7 +4410,7 @@
     });
     var r=promedioSel();
     if(!r.dias){
-      caja.innerHTML='<span style="color:#7d7d86">Tocá las barras del gráfico o usá un atajo para ver el promedio de esos días.</span>';
+      caja.innerHTML='<span style="color:#7d7d86">Toca las barras del gráfico o usa un atajo para ver el promedio de esos días.</span>';
     } else {
       var txt='<span class="big">'+pct1(r.pond)+'</span>'+
         'promedio de '+r.dias+(r.dias===1?' día':' días')+
@@ -4712,11 +4719,21 @@
       .then(function(d){ if(d && !d.error) pintarSistema(d); })
       .catch(function(){});
   }
+  // 🧭 La web razona su propia coherencia (el dueño, 1-ene-2027: «que la web esté en constante razonamiento de coherencia»;
+  // services/coherencia.js). Una línea si todo calza; al tocarla, lo que la web promete hoy. Si algo no calza, va abierta.
+  function htmlCoherencia(c){
+    if(!c || !c.reglas) return '';
+    var hora=''; try{ hora=new Date(c.revisado).toLocaleTimeString('es-CL',{ timeZone:'America/Santiago', hour:'2-digit', minute:'2-digit', hour12:false }); }catch(e){}
+    var mal=(c.problemas||[]).map(function(p){ return '<li class="no"><b>'+esc(p.regla.charAt(0).toUpperCase()+p.regla.slice(1))+', en '+esc(p.lugar)+'</b><small>Dice «'+esc(p.dice)+'». Debería decir: '+esc(p.deberia)+'.</small></li>'; }).join('');
+    var bien=c.reglas.filter(function(r){ return r.ok; }).map(function(r){ return '<li>✓ <b>'+esc(r.nombre.charAt(0).toUpperCase()+r.nombre.slice(1))+'</b><small>'+esc(r.verdad)+'</small></li>'; }).join('');
+    return '<details class="si-coh'+(c.ok?'':' mal')+'"'+(c.ok?'':' open')+'><summary><span aria-hidden="true">🧭</span><b>'+(c.ok?'La web dice lo mismo en todas partes':esc(c.texto))+'</b><small>'+(hora?'revisado '+esc(hora):'')+'</small></summary><ul>'+mal+bien+(c.dato?'<li><small>'+esc(c.dato)+'</small></li>':'')+'</ul></details>';
+  }
   function pintarSistema(d){
     var el=document.getElementById('si-cuerpo'); if(!el) return;
     var f=d.fichas||{}, b=d.bitacora||{}, h='';
     var nota=document.getElementById('si-nota');
     if(nota){ nota.textContent=(f.personas||0).toLocaleString('es-CL')+' fichas'; nota.style.display=''; }
+    h+=htmlCoherencia(d.coherencia);
     var ig=(f.embudo||[]).filter(function(g){ return g.clave==='instagram'; })[0], todos=(f.embudo||[]).filter(function(g){ return g.clave==='todos'; })[0];
     var g=(ig && ig.personas>=50) ? ig : todos;
     if(g && g.personas>=50){
@@ -7284,7 +7301,7 @@
     var btn = document.getElementById('vm-ok');
     var monto = vmMontoLeido();
     var ml = document.getElementById('vm-metodo').value === 'Mercado Libre';
-    if (!monto || monto <= 0) { msg.style.color = '#e07a6a'; msg.textContent = ml ? 'Poné el precio de la venta.' : 'Poné el monto que se cobró.'; return; }
+    if (!monto || monto <= 0) { msg.style.color = '#e07a6a'; msg.textContent = ml ? 'Pon el precio de la venta.' : 'Pon el monto que se cobró.'; return; }
     // Ningún producto vale menos de $1.000: casi seguro faltan ceros.
     if (monto < 1000) { msg.style.color = '#e07a6a'; msg.textContent = 'El monto ' + money0(monto) + ' es muy bajo. Escribe el monto completo, por ejemplo 68990.'; return; }
     var unidades = parseInt(document.getElementById('vm-unidades').value, 10) || 1;
@@ -8049,7 +8066,7 @@
     if(presu) body.dailyBudget=Number(presu);
     fetch(BASE+'/admin/ads/duplicate?clave='+encodeURIComponent(clave),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
       .then(function(r){ return r.json(); })
-      .then(function(d){ if(d.error){ alert(d.error); return; } alert('Campaña duplicada (queda en pausa) — revisala en Ads Manager.'); cargarAds(); })
+      .then(function(d){ if(d.error){ alert(d.error); return; } alert('Campaña duplicada (queda en pausa) — revísala en Ads Manager.'); cargarAds(); })
       .catch(function(){ alert('Error de red'); });
   }
 

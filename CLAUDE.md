@@ -314,6 +314,27 @@ Prueba nueva: en `PRUEBAS` del servicio y en `PRUEBAS_T` de `index.html`; al dec
 `PRUEBAS_RL`), que es lo que se ve si el reparto no llega a tiempo; una que se retira, su prefijo a `RETIRADAS`. Al leer el embudo, ojo: 6 de cada 10
 checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta, que lo abre solo.
 
+## La web razona su propia coherencia
+
+Pedido del dueño del 1-ene-2027: «que la web esté en constante razonamiento de coherencia». `services/coherencia.js` tiene una sola
+lista de verdades (`PROMESAS` y lo que sale de `precio.js`, `ruleta.js` y `ruleta-pruebas.js`) y un revisor que lee la tienda, las
+páginas de después de pagar, las bases, los correos, el chat armado, el panel y las páginas internas, y dice qué no calza, en qué
+línea y qué debería decir: precios y cuotas, plazo de envío, garantía, batería, correas y usuarios, sorteo del mes, premios de la
+ruleta, pruebas (la que ganó queda puesta), español de Chile (tú, no vos) y fotos o enlaces rotos.
+- **Antes de publicar**: `node --test test/coherencia.test.js`. Si falla, no publiques: corrige el lugar que nombra. Si lo que
+  cambió es la verdad (un precio, un plazo, el premio), cámbiala en `PROMESAS` o en su servicio y el test te dice cada lugar que
+  quedó atrás. Una promesa nueva que se diga en más de una parte lleva su regla en `REGLAS`.
+- **Todo el día en el servidor** (cada 20 minutos y al abrir el panel), porque hay verdades que cambian solas: el mes del sorteo,
+  una prueba que se decide, lo que de verdad demoran los envíos (`demoraReal`: con 30 entregas medidas compara lo prometido con lo
+  real y avisa si llegan a tiempo menos de 8 de cada 10). Sale en «🧠 El sistema aprende en conjunto» (una línea si todo calza), en
+  la herramienta `coherencia` de la IA DEUS (y en `noCalza` de sus números, solo si hay algo) y en
+  `curl -sS https://deusbrand.cl/admin/metricas/coherencia`. Ahí `mejoras` trae lo que no ve el dueño: una prueba que se decidió
+  sola y todavía no lleva su `g` en la página. Ponla la próxima vez que publiques.
+- **El plazo de envío es uno**: «1-2 días» y, donde cabe, «hasta 3 en las regiones más lejanas». Hasta ese día las políticas,
+  la descripción de Google y dos correos decían «1 a 3». El chat les decía a los clientes cerca de 9 días hábiles: la lectura
+  del Historial de Starken marcó 177 envíos antiguos como entregados el mismo día y la cuenta creyó que llegaron entonces
+  (`DE_GOLPE` en `services/llegada-starken.js` los descarta).
+
 ## Una prueba decidida sale del panel
 
 Pedido del dueño del 1-ene-2027: «saca todas las decididas del dashboard, que entre dentro de cómo se tiene que comportar el

@@ -784,13 +784,33 @@ function sistemaAprende() {
   })().finally(() => { c.prom = null; });
   return c.prom;
 }
+// La web razona su propia coherencia (pedido del dueño, 1-ene-2027; services/coherencia.js): lo que dicen la tienda, los
+// correos, el chat, el panel y las pruebas contra lo que es verdad hoy. Cada 20 minutos y al abrir el panel: los archivos se
+// leen una vez por publicación, lo demás no cuesta nada. Si aparece algo nuevo que no calza, queda en el registro.
+const coherencia_ = require('./services/coherencia');
+let coherenciaVista = '';
+async function coherencia() {
+  const conf = await pruebasRuleta.config();
+  const r = coherencia_.revisar({
+    ganadores: Object.fromEntries(Object.entries(conf).filter(([, x]) => x.ganador).map(([k, x]) => [k, x.ganador])),
+    demora: require('./services/llegada-starken').demoraReal(enviosStarken.filasEnMemoria())
+  });
+  const ve = r.problemas.map(p => `${p.archivo || p.lugar}:${p.linea || ''} ${p.dice}`).join(' | ');
+  if (ve !== coherenciaVista) { coherenciaVista = ve; console[ve ? 'warn' : 'log']('[coherencia]', r.texto, ve); }
+  return r;
+}
+setTimeout(function revisarCoherencia() {
+  coherencia().catch(e => console.error('[coherencia]', e.message));
+  setTimeout(revisarCoherencia, 20 * 60000).unref();
+}, 90000).unref();
 app.get('/admin/sistema-aprende', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
   res.set('Cache-Control', 'no-store');
   try {
     // Sin las pruebas ya decididas, como en el resto del panel.
     const r = await sistemaAprende(), g = await pruebasRuleta.config(), f = r && r.fichas;
-    res.json(f && Array.isArray(f.pruebas) ? { ...r, fichas: { ...f, pruebas: f.pruebas.filter(p => !(g[p.clave] && g[p.clave].ganador)) } } : r);
+    const co = await coherencia().catch(e => { console.error('[coherencia]', e.message); return null; });
+    res.json({ ...r, ...(f && Array.isArray(f.pruebas) ? { fichas: { ...f, pruebas: f.pruebas.filter(p => !(g[p.clave] && g[p.clave].ganador)) } } : {}), coherencia: co });
   }
   catch (e) { console.error('[sistema-aprende]', e.message); res.status(500).json({ error: 'No se pudo armar el análisis: ' + e.message }); }
 });
@@ -2172,7 +2192,7 @@ const asistente = asistente_.crearAsistente({
       correosCheckout_.registro().resumen({ dias: 7, compradores: metrics.obtenerTickets().map(t => t.email).filter(Boolean), lista: 0 }).catch(() => null)
     ]);
     const correosDelCheckout = correosCo ? { dias: correosCo.dias, dejaron: correosCo.dejaron, compraron: correosCo.compraron, sinComprar: correosCo.sinComprar } : null;
-    return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos, actividad: actividad.resumen(), ultimoCorreo, seguridad: seguridad.resumen(), pagosPerdidos, correosDelCheckout });
+    return asistente_.armarDatos({ resumen: d.resumen, campañas: d.campañas, pedidos: pedidosRecientes, chats, usoPanel: uso, impuestos, actividad: actividad.resumen(), ultimoCorreo, seguridad: seguridad.resumen(), pagosPerdidos, correosDelCheckout, coherencia: await coherencia().catch(() => null) });
   },
   leerCorreos: n => correos.recientes(n),
   // Cómo van los correos que manda la tienda (Resend), sin correos de clientes.
@@ -2194,6 +2214,7 @@ const asistente = asistente_.crearAsistente({
   tiendaAprende: () => tiendaAprende(),
   // Todo junto: fichas por persona y la bitácora con números (28-dic-2026).
   sistemaAprende: async () => sistemaAprende_.paraLaIA(await sistemaAprende()),
+  coherencia: () => coherencia(),
   // Las de la tarea (Higgsfield) o las fotos de sus anuncios en Meta, que baja
   // el servidor (distintas cada hora en «meta_otras»).
   verImagenes: (cuales, cantidad) => /^meta_/.test(cuales)
@@ -2715,6 +2736,11 @@ app.get('/admin/metricas/sistema-aprende', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;
   try { res.json(await sistemaAprende()); }
   catch (e) { res.status(500).json({ error: 'No se pudo armar el análisis: ' + e.message }); }
+});
+app.get('/admin/metricas/coherencia', async (req, res) => {
+  if (!claveMetricasOk(req, res)) return;
+  try { res.json(await coherencia()); }
+  catch (e) { res.status(500).json({ error: 'No se pudo revisar la coherencia: ' + e.message }); }
 });
 app.get('/admin/metricas/tienda-aprende', async (req, res) => {
   if (!claveMetricasOk(req, res)) return;

@@ -125,6 +125,7 @@ test('con entregas medidas manda lo que de verdad demoró la zona (lejos no siem
 // envío, le decía 9 o más.
 test('una lectura que se puso al día (muchos entregados de golpe) no cuenta como lo que demoran los envíos', () => {
   const dia = n => '2026-12-' + String(n).padStart(2, '0');
+  const entregado = (of, comuna, emision, sinEntregarVisto, el) => ({ of, comuna, emision, estado: 'Entregado', sinEntregarVisto, entregado: el });
   const deGolpe = [1, 2, 3, 4, 7, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22].flatMap((n, i) => [entregado('g' + i, 'Ñuñoa', dia(n), '2026-12-28', '2026-12-28'), entregado('h' + i, 'Temuco', dia(n), '2026-12-28', '2026-12-28')]);
   assert.deepStrictEqual(l.plazosReales(deGolpe), { porComuna: {}, porRegion: {} });
   assert.strictEqual(l.demoraReal(deGolpe).todos.entregas, 0);

@@ -263,7 +263,7 @@ const HORAS = leerHoras(process.env.ASISTENTE_HORAS);
  * @param {Array}  [p.chats]    chatLog.listar(): conversaciones del chat de la tienda (solo se cuentan)
  * @param {number} [p.ahoraMs]
  */
-function armarDatos({ resumen, campañas, pedidos, chats, usoPanel, impuestos, actividad, ultimoCorreo, seguridad, pagosPerdidos, correosDelCheckout, ahoraMs } = {}) {
+function armarDatos({ resumen, campañas, pedidos, chats, usoPanel, impuestos, actividad, ultimoCorreo, seguridad, pagosPerdidos, correosDelCheckout, coherencia, ahoraMs } = {}) {
   const ahora = ahoraMs || Date.now();
   const out = { ...(resumen || {}) };
   // Cómo usa el dueño el panel (services/uso-panel.js) y el IVA estimado del
@@ -278,6 +278,8 @@ function armarDatos({ resumen, campañas, pedidos, chats, usoPanel, impuestos, a
   // dejaron su correo en el checkout: solo cuentas, sin correos ni órdenes.
   if (pagosPerdidos) out.pagosPerdidos = pagosPerdidos;
   if (correosDelCheckout) out.correosDelCheckout = correosDelCheckout;
+  // Lo que la web dice distinto en dos partes (services/coherencia.js): viene solo si hay algo.
+  if (coherencia && !coherencia.ok) out.noCalza = coherencia.problemas.slice(0, 10).map(p => `${p.regla}: en ${p.lugar} dice «${p.dice}»; debería decir ${p.deberia}`);
   out.correos = ultimoCorreo
     ? { ultimoQueLlego: ultimoCorreo, nota: 'Los correos se leen con ver_correos.' }
     : { nota: 'Todavía no llega ningún correo: falta instalar en el Gmail del dueño el script de correos del panel (automatizacion/gmail-correos-ia.gs, 3 minutos). Si pregunta por sus correos, díselo.' };
@@ -347,6 +349,7 @@ Cómo leer los números (ver_numeros):
 - Las campañas traen el gasto SIN IVA de los últimos 7 días; sus compras son las que Meta se atribuye, que pueden no calzar con las ventas reales.
 - En los números no ves datos personales de clientes, a propósito: solo cuentas de pedidos y chats. Cuando el dueño pregunte por un cliente o un pedido puntual (si pagó, si ya se envió, su N° de seguimiento), búscalo con buscar_pedido por el nombre, el número de pedido o el N° de seguimiento y respóndele con eso. Es solo para ese momento: nunca lo guardes en tu memoria, ideas, aprendizajes ni búsquedas en internet. Los N° de seguimiento de Starken se anotan solos: cada correo «Solicitud creada» que llega a su Gmail trae el PDF de etiquetas, el servidor lo lee y cruza cada N° con su pedido (por eso un pedido puede salir enviado con su «starken.of»). Si un envío dice soloEtiqueta, el N° es seguro pero el estado real no: para el estado, que toque el marcador en Starken → Historial. Si sale enviado sin N° de seguimiento, puede que esa tanda todavía no se lea: dile que está en el correo «Solicitud creada» de Starken o en su cuenta de Starken. Cuando pregunte cómo va un envío, en qué estado está o cuántos días de atraso lleva, búscalo con envios_starken (su Dashboard de envíos de Starken, por el nombre o el N° OF): ahí están también los que no compraron por la web (Mercado Libre, a mano). Respóndele con una actualización breve que pueda reenviarle al cliente tal cual (pedido del dueño, 12-dic-2026): en qué va y desde cuándo (estadoAl + llegada.significa, por ejemplo «al 11 dic, 17:46 ya estaba en la sucursal de Starken de Temuco y sale a reparto»), cuándo se estima que llegue (llegada.estimada) y por qué en media línea (llegada.plazoZona: salen desde Calera de Tango, y si hay entregas medidas es lo que de verdad demora esa zona, que no siempre va con la distancia), y el link de seguimiento, donde el cliente ve cada movimiento con su hora. Si llegada.ojo dice algo, eso va primero. Nunca inventes horas, sucursales ni movimientos que no te llegaron: el detalle de cada movimiento solo está en el link de Starken; y si el estado es de otro día, dilo. Después, aparte y para él: días de atraso y la alerta si hay. Sin texto te da los atrasados.
 - Los pedidos pagados sin enviar (operacion.pagadosSinEnviar): no se los recuerdes en cada revisión ni al final de otras respuestas. Como mucho una vez al día, solo si alguno lleva más de 3 días, en una línea y sin pedirle que toque «Avisar al cliente» en cada uno. Si operacion.yaSeLoRecordaste existe, no lo repitas salvo que te pregunte o que haya uno nuevo. Los que salen despachados en su Dashboard de envíos de Starken ya no cuentan (despachadosSegunStarken): si cree que mandó otros, que toque el marcador «DEUS → Starken» en Starken → Historial para ponerlo al día. Para la dirección, el teléfono o lo que escribió en el chat, dile en qué sección del panel está (Pedidos, Chat).
+- noCalza (viene solo si hay algo): cosas que la web dice distinto en dos partes, o promesas que los datos no cumplen. El sistema lo revisa solo todo el día. Es de lo primero que le cuentas al dueño, en una línea y en simple, y se arregla con pedir_cambio_web. Antes de proponer un texto, un precio, un plazo o una promesa, revisa con la herramienta coherencia qué dice la web hoy: lo que propongas no puede contradecirla.
 
 Cómo te retroalimentas (esto es lo que te hace mejorar cada día):
 - Memoria: cuando aprendas algo que sirva después (una decisión o preferencia del dueño, algo del negocio que no está en los números, una lección de qué funcionó), guárdalo con guardar_memoria. Si una nota ya no es cierta, bórrala. Usa tu memoria: no le repitas al dueño una recomendación que ya descartó o que ya falló.
@@ -612,6 +615,14 @@ const HERRAMIENTAS = [
       'si dos pruebas se estorban y cuántas compras trae un correo de la ruleta. 2) la bitácora con números: cada día con cambios en la tienda, el checkout, la ruleta o los correos, medido en el paso que debía mover, ' +
       'todos juntos en un mismo modelo que descuenta la gente de Meta y Google, el día de la semana y las fechas; y el nivel de cada semana. Solo dice «subió» o «bajó» con 95% de seguridad. ' +
       'Úsala cuando el dueño pregunte qué cambios sirvieron, cómo va el embudo por persona o qué le conviene más, y antes de proponer un cambio a la tienda. No reemplaza a ruleta_aprende ni a tienda_aprende: es una segunda mirada.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false }
+  },
+  {
+    name: 'coherencia',
+    description: 'La web razona su propia coherencia (pedido del dueño, 1-ene-2027; sale en la tarjeta «🧠 El sistema aprende en conjunto»): un revisor lee lo que dicen la tienda, las páginas de pago, las bases del sorteo, los correos, ' +
+      'el chat y el panel, y lo compara con lo que es verdad hoy: precios, plazo de envío, garantía, batería, correas, usuarios, premio del sorteo del mes, premios de la ruleta, pruebas (la que ganó queda puesta) y que no haya fotos ni enlaces rotos. ' +
+      'También compara el plazo prometido con lo que de verdad demoran los envíos. «reglas» trae cada tema con su «verdad» (lo que la web promete hoy) y «problemas», lo que no calza, con dónde está y qué debería decir. ' +
+      'Úsala antes de proponer cualquier texto, precio, plazo o promesa, y cuando el dueño pregunte si la web está bien o qué promete.',
     input_schema: { type: 'object', properties: {}, additionalProperties: false }
   },
   {
@@ -1019,6 +1030,7 @@ function crearAsistente({
   correosATodos = async () => null,
   tiendaAprende = async () => null,
   sistemaAprende = async () => null,
+  coherencia = async () => null,
   verImagenes = async () => [],
   pedirImagenes = async () => { throw new Error('Los pedidos de imágenes no están disponibles.'); },
   web = WEB_ACTIVA, maxBusquedas = MAX_BUSQUEDAS_DIA, horaLectura = HORA_LECTURA, diasLectura = DIAS_LECTURA,
@@ -1244,6 +1256,11 @@ function crearAsistente({
       const r = await sistemaAprende();
       if (!r) return { nota: 'El análisis en conjunto no está disponible ahora.' };
       return r;
+    }
+    if (nombre === 'coherencia') {
+      const r = await coherencia();
+      if (!r) return { nota: 'La revisión de coherencia no está disponible ahora.' };
+      return { ok: r.ok, texto: r.texto, revisado: r.revisado, dato: r.dato, reglas: r.reglas.map(x => ({ tema: x.nombre, verdad: x.verdad, ok: x.ok })), problemas: r.problemas.slice(0, 20) };
     }
     if (nombre === 'tienda_aprende') {
       const r = await tiendaAprende();

@@ -923,7 +923,7 @@ async function enviarConfirmacionCliente(datos) {
             <tr><td style="padding:10px 0 0;color:#888;border-top:1px solid #e2e2e2">Total pagado</td><td style="text-align:right;padding-top:10px;border-top:1px solid #e2e2e2"><b style="font-size:16px">${money(datos.monto)}</b></td></tr>
           </table>
         </div>
-        <p style="margin:22px 0 6px">El envío llega en <b>1 a 3 días hábiles</b>.</p>
+        <p style="margin:22px 0 6px">El envío llega en <b>1 a 2 días hábiles</b> (hasta 3 en las regiones más lejanas).</p>
         ${notaSorteo()}
         <p style="margin-top:26px;color:#555">Gracias por confiar en DEUS. ✨</p>
       </div>
@@ -969,7 +969,7 @@ async function enviarEnvioDespachado(datos) {
           ${datos.color ? `<div style="margin-top:10px;color:#888;font-size:13px">DEUS Band — ${String(datos.color).toUpperCase()}</div>` : ''}
         </div>
         ${trackUrl ? `<p style="text-align:center;margin:0 0 22px"><a href="${trackUrl}" style="display:inline-block;background:#080808;color:#fff;text-decoration:none;padding:12px 26px;border-radius:8px;font-size:14px">Seguir mi envío</a></p>` : ''}
-        <p style="margin:0 0 6px">El envío llega en <b>1 a 3 días hábiles</b>.</p>
+        <p style="margin:0 0 6px">El envío llega en <b>1 a 2 días hábiles</b> (hasta 3 en las regiones más lejanas).</p>
         <p style="margin-top:26px;color:#555">Gracias por confiar en DEUS. ✨</p>
       </div>
       <div style="background:#f0f0f0;padding:16px 24px;text-align:center;color:#999;font-size:12px">
