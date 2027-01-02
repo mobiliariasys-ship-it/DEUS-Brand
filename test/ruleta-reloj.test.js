@@ -12,7 +12,8 @@ test('la prueba está en el servidor y en la página, con las mismas versiones y
   const def = RP.PRUEBAS.reloj;
   assert.deepStrictEqual(Object.keys(def.versiones), ['a', 'b', 'c']);
   assert.strictEqual(RP.familiaDe('reloj'), 'ruleta');
-  assert.ok(HTML.includes("reloj: { p: 'rpr', v: ['a', 'b', 'c'] }"));
+  assert.ok(HTML.includes("reloj: { p: 'rpr', v: ['a', 'b', 'c'], g: 'b' }"), 'decidida: abajo para todos, también si no llega el reparto');
+  assert.ok(HTML.includes("var lugar = segunda === true || sinPrueba ? versionPrueba('reloj') : entrarPrueba('reloj')"), 'y también en «otra oportunidad», donde seguía arriba');
   assert.deepStrictEqual(RP.leerEvento('accion:rpr-b'), { prueba: 'reloj', version: 'b', que: 'entra' });
   assert.deepStrictEqual(RP.leerEvento('accion:rpr-c-giro'), { prueba: 'reloj', version: 'c', que: 'giro' });
   assert.deepStrictEqual(RP.leerEvento('accion:rpr-a-cli'), { prueba: 'reloj', version: 'a', que: 'cli' });

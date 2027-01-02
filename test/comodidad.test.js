@@ -14,7 +14,7 @@ const ini = html.indexOf('// ── Comodidad (pedidos del dueño, 22-nov-2026) 
 const script = html.slice(ini, html.indexOf('</script>', ini));
 
 test('2: en el celular los campos llevan letra de 16px (el iPhone no agranda la página)', () => {
-  assert.match(html, /@media \(hover:none\) and \(pointer:coarse\)\{\s*\.shipping-input,\.chat-input,\.resena-input,\.rifa-input,\.qty-dialog-input\{font-size:16px;\}/);
+  assert.match(html, /@media \(hover:none\) and \(pointer:coarse\)\{\s*\.shipping-input,\.chat-input,\.resena-input,\.qty-dialog-input\{font-size:16px;\}/);
   assert.match(html, /\.rl-in\{[^}]*font-size:16px/, 'el correo de la ruleta ya tenía 16px');
 });
 

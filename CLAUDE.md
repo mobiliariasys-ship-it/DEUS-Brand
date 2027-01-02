@@ -177,17 +177,18 @@ las cuatro») la b del momento y la c y la d del correo ya no se reparten: junta
 d, la mitad que la a y la b) y vendían menos (3 de 550, contra 12 de 1.015). Quien las tenía entra de nuevo a una de las que
 quedan, como persona nueva (`suVersion` en `index.html`), y sus eventos se botan (`RETIRADAS`); el código de la c y la d queda
 solo para quien ya giró y tiene su premio por guardar (`pantallaGuardar` no mira la versión). Ese día se sumaron dos:
-**aviso** (qué dice el aviso de abajo a quien cerró la ruleta sin dejar su correo: a = «Gana una DEUS Band», como estaba;
+**aviso** (qué dice el aviso de abajo a quien cerró la ruleta sin dejar su correo: a = «Gana una DEUS Band», como estaba (desde el
+1-ene-2027 dice «Gana hasta 3 DEUS Band gratis»);
 b = «🎁 1 giro gratis», con la ruletita girando y «Girar»; correos por cada 100 que lo ven: del 24 al 30-dic lo
 vieron 1.744 y lo tocaron 47; **la cerró él ese mismo día**: «queda raro giro gratis, mejor solo deja gana una DEUS Band
 gratis en las dos situaciones». No vuelvas a poner «giro gratis» en el aviso ni en la pestaña), **diseno** (cómo se ve ese aviso, los cuatro que eligió él el
 30-dic-2026: a = la ruleta asomada en celeste, b = la banda asomada en celeste, c y d = las mismas en rosado; `DISENOS` y
 `.rl-abajo.asoma` en `index.html`. Decide cuántos lo tocan de cada 100 que lo ven, y aparte se ve cuántos dejan su correo) e **interes** (al minuto de ver el precio sin dejar su correo: a = se abre la ruleta encima, como
-estaba; b = se ilumina la pestaña dorada con «🎁 Gana una DEUS Band gratis», sin tapar nada, `iluminarPestana`; las dos gastan la
+estaba; b = se ilumina la pestaña dorada con «🎁 Gana hasta 3 DEUS Band gratis», sin tapar nada, `iluminarPestana`; las dos gastan la
 misma única reaparición). En interes el freno va en las dos direcciones (`frenoParejo`): la que vende claramente menos no gana,
 sea cual sea (el dueño aprobó «esta no puede bajar las ventas»). Para que el dueño elija una versión sin esperar
-el 95%, se pone `elegida: { version, fecha }` en su prueba: desde ese día la ven todos, como una ganadora, y el panel dice
-que la eligió él. Desde
+el 95%, se pone `elegida: { version, fecha }` en su prueba: desde ese día la ven todos, como una ganadora, y sale del panel
+(ver «Una prueba decidida sale del panel»). Desde
 ese día es **un solo giro por persona** («deja solo un giro, no dos»): no hay giro
 de regalo ni se anuncia (`OTRO_LANZAMIENTO` en `index.html` y `RULETA_OTRO` en el
 servidor); los pares que ya existían siguen sirviendo. Para mirar una versión sin
@@ -246,7 +247,8 @@ fijo justo bajo la compra** (`.join-line`, sobre las cifras): lo cerró el dueñ
 esa línea, una píldora luminosa montada en el borde de la caja de compra: a = con la banda asomada, b = de lado a lado con el
 número grande (la que se ve si no llega el reparto). La banda va del color elegido (`pintarPildora`,
 `img/pildora-negra.webp` y `img/pildora-rosada.webp`, en la misma pose; con la gris va la negra, porque trae la misma banda de
-silicona). No hay una «de antes»: `sinAntes`. La b va más chica y más angosta que la fila de
+silicona). No hay una «de antes»: `sinAntes`. **La cerró el dueño el 1-ene-2027 con la a** («ya ganó»): con la banda compraron
+10 de 199 personas que bajaron hasta ahí y de lado a lado, 2 de 224; va escrita así en la página. La b iba más chica y más angosta que la fila de
 «Comprar ahora», con luz suave: grande y brillante lo opacaba (el dueño, el mismo día: «se ve opacado… pero tampoco que quede
 fome»). **La a no se toca**: va grande y con toda su luz, como la eligió («esta no me la modifiques»). El botón de esa caja lleva la misma luz, más fuerte, para que se entienda que al comprar se unen a los 1.000 (pedido suyo); sigue
 blanco, quieto y con su texto. La de qué ve quien toca «Usar mi descuento» en la ruleta la cerró el dueño el
@@ -295,14 +297,27 @@ compra de la banda, no fue a pagar y vuelve (de 3 minutos a 7 días) ve abajo «
 y su premio, y «Comprar» lo deja donde quedó; desde el 28-dic-2026 solo si giró y tiene su descuento puesto (pedido del dueño; al resto le toca «Gana una DEUS Band») (`porEsperar` y `recordarCompra` en `index.html`). **Desde el 30-dic-2026 no le
 sale a nadie**: la sacó el dueño («saca eso… no está funcionando, ¿o sí?»), con `elegida` en la prueba. Con el aviso, de 15
 personas 6 volvieron a abrir la compra y ninguna compró; sin él, compró 1 de 13. Además tapaba las estrellas. **triple** (idea del dueño, parte sola el 1-ene-2027 a las
-00:00 de Chile): decir o no que, si ganas el sorteo y eres cliente, te llevas 3 DEUS Band. **lleva** (pedido del dueño, 27-dic-2026,
+00:00 de Chile): decir o no que, si ganas el sorteo y eres cliente, te llevas 3 DEUS Band. **Cerrada el mismo 1-ene-2027 con la b**,
+por el dueño («que salga que se sortean 3, que tenga sentido toda la web y el dashboard y los tests»): con la ruleta diciendo 3 a
+todos, no se podía esconder en la compra a la mitad; iban parejas (3 de 132 personas con el aviso y 4 de 140 sin él). **lleva** (pedido del dueño, 27-dic-2026,
 «el 50% de las veces»): al terminar de girar, la compra se abre sola con el premio puesto a los 3,5 s, salvo que la persona
 toque algo (`llevarSolo`). **Desde el 30-dic-2026 no se abre sola para nadie** (la a, la cerró el dueño con «dale las 3»):
 compraron 7 de 204 personas que giraron con ella y 8 de 234 sin ella. Si el reparto no llega en 2 s, esa visita ve la página de siempre, también quien tenía guardada otra versión (desde el
 1-ene-2027: con señal lenta se seguía viendo el checkout corto ya cerrado). Cuando una prueba se cierra sin llegar al 95%, el panel
-dice lo que juntó cada versión, en personas, y no un % (`juntadoVersiones`). Prueba nueva: en `PRUEBAS` del servicio y en
-`PRUEBAS_T` de `index.html`; una que se retira, su prefijo a `RETIRADAS`. Al leer el embudo, ojo: 6 de cada 10
+dice lo que juntó cada versión, en personas, y no un % (`juntadoVersiones`; solo en `/admin/metricas`, el panel ya no la muestra).
+Prueba nueva: en `PRUEBAS` del servicio y en `PRUEBAS_T` de `index.html`; al decidirse, su ganadora va en `g` (ahí o en
+`PRUEBAS_RL`), que es lo que se ve si el reparto no llega a tiempo; una que se retira, su prefijo a `RETIRADAS`. Al leer el embudo, ojo: 6 de cada 10
 checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta, que lo abre solo.
+
+## Una prueba decidida sale del panel
+
+Pedido del dueño del 1-ene-2027: «saca todas las decididas del dashboard, que entre dentro de cómo se tiene que comportar el
+razonamiento en el dashboard». En «La ruleta aprende», «Los correos aprenden», «El checkout aprende», «La tienda aprende» y «El
+sistema aprende en conjunto» salen solo las pruebas que están corriendo (`corriendo` en `services/ruleta-pruebas.js`, que usa
+`/admin/ruleta`). La que se decide, porque la eligió él o porque llegó sola al 95%, se va ese mismo día con la ganadora puesta
+para todos, y una tarjeta sin pruebas corriendo desaparece entera: no le dejes un «todavía no hay pruebas». Lo que juntó no se
+borra: sigue en `/admin/metricas/ruleta-pruebas` y `tienda-aprende`, y la IA DEUS lo recibe aparte (`yaDecididas`) para responder
+solo si él pregunta.
 
 ## El sistema aprende en conjunto
 
@@ -374,7 +389,17 @@ sorteo de diciembre el premio es 1. Desde el de enero (`SORTEO_CLIENTES_DESDE` e
 en la web participa sola en su mes (sale de los tickets de `metrics.js`, uno por compra; sin correo participa con su n° de
 orden y se le avisa por teléfono) y, si el ganador compró antes de que terminara el mes, se lleva 3. Comprar no da más
 probabilidades. Las reglas van en `bases-sorteo.html`: se cambian ahí **antes** de que parta el mes, nunca a mitad. El chat
-las dice según la fecha (`textoSorteo`). El sorteo antiguo «una banda y tapones entre los compradores» ya no existe.
+las dice según la fecha (`textoSorteo`).
+
+**Desde el 1-ene-2027 todo lo que habla del sorteo dice el 3** (el dueño: «revisa la ruleta, que salga que se sortean 3, que tenga
+sentido toda la web y el dashboard y los tests»), siempre como lo que es: «hasta 3» en los títulos y, cerca, la regla entera: «si
+ganas te llevas 1; si eres cliente, 3». Está en la ruleta (`TRES_BANDAS` y `REGLA_SORTEO`), el aviso de abajo, la pestaña, bajo el
+premio (`bloqueSorteo`: a quien ya usó su premio en una compra le dice 3, sin «hasta»), la compra (escrito en la página,
+`.s3-pag`), el checkout (`#co-triple`), `success.html` y el correo de la compra (`notaSorteo`). No escribas «Gana una DEUS Band» ni
+«se sortean 3» a secas. En el panel hay **un solo sorteo**, en Ruleta (`#ru-sorteo-caja`; el menú «Sorteo» lleva ahí), con el
+premio de cada mes y cuántos de los que participan ya son clientes. El sorteo antiguo «una banda y tapones entre los compradores»
+ya no existe: el 1-ene-2027 se sacaron su ventana de la tienda, los «Tickets del sorteo» del panel (tenían su propio «Elegir
+ganador», solo entre compradores) y `POST /sorteo`.
 
 ## Estrellas doradas y limpias
 
@@ -449,7 +474,7 @@ respeta). «¿Qué te faltó?» sigue esperando su «Enviar». Se puede pausar; 
   respuesta va después del «#» de `opinion.html`, que la manda por `POST /ruleta/opinion`: así un revisor de enlaces no
   responde por nadie. Al responder, su 10% por 48 h, solo con su correo (`ruleta.generar('p10', { campana: 'que-falto' })`,
   una sola vez aunque cambie la respuesta). Lo que dice la página a cada respuesta son solo promesas reales de la tienda. No
-  habla del sorteo de 3 bandas: ensuciaría la prueba «triple».
+  habla del sorteo: la pregunta es una sola.
 - **Reseña a compradores antiguos** (`elegirAntiguos` en `services/pedir-resena.js`): una vuelta, una vez por persona, a
   quien compró una banda en la web y nunca recibió el correo de reseñas, de todas las pasarelas (los tickets de `metrics.js`,
   `comprasConCorreo`), si su última compra fue hace al menos 12 días. De a 12 cada 30 minutos, hasta 150 al día, con su propio

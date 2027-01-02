@@ -866,6 +866,17 @@ async function enviarPagoConfirmado(payment, pedido, { completos = false } = {})
 // ── Correo AL CLIENTE: su compra fue recibida ──
 // datos: { email, name, monto, id, color, carrier, address }
 // completar: el link para dejar lo que falta (compró con pocos datos); pide: qué falta, en palabras.
+// Desde enero de 2027 cada compra pagada participa sola en el sorteo de su mes y, como ya es cliente, si gana son 3
+// (services/ruleta.js). La tienda se lo promete antes de pagar y acá se lo confirma (el dueño, 1-ene-2027: «que tenga
+// sentido toda la web»). Lo mismo dice success.html.
+function notaSorteo(ahora = Date.now()) {
+  const { mesChile, nombreMes, SORTEO_CLIENTES_DESDE, BANDAS_CLIENTE } = require('./ruleta'), mes = mesChile(ahora);
+  if (mes < SORTEO_CLIENTES_DESDE) return '';
+  return `<div style="margin:20px 0 0;background:#fdf0f6;border:1px solid #f3bcd6;border-radius:10px;padding:14px 16px;color:#5b2440;text-align:center">
+          <b style="font-size:15px">🎁 Ya participas en el sorteo de ${nombreMes(mes)}</b><br>Si ganas, te llevas <b>${BANDAS_CLIENTE} DEUS Band</b> gratis. No tienes que hacer nada más.
+          <div style="font-size:12px;margin-top:5px"><a href="https://deusbrand.cl/bases-sorteo.html" style="color:#8a3a62">Bases del sorteo</a></div>
+        </div>`;
+}
 async function enviarConfirmacionCliente(datos) {
   const email = (datos.email || '').trim();
   // Sin correo válido no hay a quién escribir (ej: Webpay no entrega el email del comprador)
@@ -913,6 +924,7 @@ async function enviarConfirmacionCliente(datos) {
           </table>
         </div>
         <p style="margin:22px 0 6px">El envío llega en <b>1 a 3 días hábiles</b>.</p>
+        ${notaSorteo()}
         <p style="margin-top:26px;color:#555">Gracias por confiar en DEUS. ✨</p>
       </div>
       <div style="background:#f0f0f0;padding:16px 24px;text-align:center;color:#999;font-size:12px">
@@ -1008,26 +1020,6 @@ async function enviarPedirResena(datos) {
   const n = nombreParaSaludo(datos.nombre), nombre = /^[a-záéíóúñü'-]{2,20}$/i.test(n) ? n : '';
   const asunto = (datos.prueba ? '[Prueba] ' : '') + asuntoPedirResena(nombre);
   return resendDetallado(asunto, htmlPedirResena({ ...datos, nombre, email }), null, email, require('./baja').cabeceras(email), datos.prueba ? 'marketing' : 'masivo');
-}
-
-// ── Correo AL DUEÑO: alguien canjeó un ticket del sorteo mensual ──
-async function enviarTicketSorteo(t) {
-  const html = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #eee">
-      <div style="background:#20160a;color:#e7cf9c;padding:18px 22px">
-        <h2 style="margin:0;letter-spacing:1px">🎟️ NUEVO TICKET — Sorteo mensual</h2>
-      </div>
-      <div style="padding:22px;font-size:14px">
-        <table style="width:100%;border-collapse:collapse">
-          <tr><td style="padding:7px 0;color:#888">N° de ticket</td><td style="text-align:right"><b>${t.numero ? '#' + String(t.numero).padStart(4, '0') : '—'}</b></td></tr>
-          <tr><td style="padding:7px 0;color:#888">Nombre</td><td style="text-align:right"><b>${(t.nombre||'—').replace(/</g,'&lt;')}</b></td></tr>
-          <tr><td style="padding:7px 0;color:#888">Instagram</td><td style="text-align:right"><b>${(t.instagram||'—').replace(/</g,'&lt;')}</b></td></tr>
-          <tr><td style="padding:7px 0;color:#888">N° de orden de envío</td><td style="text-align:right"><b>${(t.orden||'—').replace(/</g,'&lt;')}</b></td></tr>
-        </table>
-        <p style="margin-top:16px;font-size:12px;color:#999">Fecha: ${new Date(t.fecha||Date.now()).toLocaleString('es-CL')}<br>Guarda este correo: es tu registro de participantes del mes.</p>
-      </div>
-    </div>`;
-  await enviarCorreo(`🎟️ Ticket sorteo — ${t.nombre || 'sin nombre'} (orden ${t.orden || '—'})`, html);
 }
 
 // ── Aviso al dueño cuando NO se pudo iniciar un pago ──────────────────────
@@ -1624,4 +1616,4 @@ async function enviarGanadorSorteo(datos) {
   return ok;
 }
 
-module.exports = { enviarPedirResena, htmlPedirResena, asuntoPedirResena, enviarQueFalto, htmlQueFalto, ASUNTO_QUE_FALTO, PREVIA_QUE_FALTO, alFrenoGmail, frenadoPara, esperaGmailPara, premioEnPausa, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, linkWhatsAppPedido, nombreParaSaludo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };
+module.exports = { notaSorteo, enviarPedirResena, htmlPedirResena, asuntoPedirResena, enviarQueFalto, htmlQueFalto, ASUNTO_QUE_FALTO, PREVIA_QUE_FALTO, alFrenoGmail, frenadoPara, esperaGmailPara, premioEnPausa, enviarCorreo, enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarResena, enviarPagoFallido, enviarPremioRuleta, enviarPromo1111, ASUNTO_1111, html1111, enviarRecordatorioRuleta, asuntoRecordatorioRuleta, htmlRecordatorioRuleta, enviarRescate, asuntoRescate, htmlRescate, enviarGanadorSorteo, numeroWhatsApp, linkWhatsApp, linkWhatsAppPedido, nombreParaSaludo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, reintentarCola, probarCorreoDueno, _probar };

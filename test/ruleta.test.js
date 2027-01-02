@@ -97,11 +97,12 @@ test('premio a la vista y opción B: los dos premios en el título y «Girar y p
   assert.ok(ini > 0, 'falta pantallaInicio');
   const fn = HTML.slice(ini, HTML.indexOf('\n  }\n', ini));
   assert.ok(HTML.includes("var MAYOR = (GAJOS.filter(function (g) { return g.dorado; })[0] || {}).a || '$10.000';"));
-  // Opción 1 de los textos (13-dic-2026): primero la banda, «Gana una DEUS
-  // Band gratis», y abajo «y hasta $10.000 en descuentos» con el monto dorado.
-  assert.ok(fn.includes(`'<div class="rl-tit rl-tit-dos"><span class="rl-tit2"><span>Gana una <b>DEUS Band</b> gratis</span><img class="rl-banda" src="img/sorteo-banda.webp"`));
+  // Opción 1 de los textos (13-dic-2026): primero la banda y abajo «y hasta $10.000 en descuentos» con el monto dorado.
+  // Desde el 1-ene-2027, «Gana hasta 3 DEUS Band gratis» con las tres en abanico (el dueño: «que salga que se sortean 3»).
+  assert.ok(fn.includes(`'<div class="rl-tit rl-tit-dos"><span class="rl-tit2 tres"><span>Gana hasta <b>3 DEUS Band</b> gratis</span>' + TRES_BANDAS + '</span>' +`));
+  assert.ok(HTML.includes(`Array(4).join('<img class="rl-banda" src="img/sorteo-banda.webp"`), 'tres bandas');
   assert.ok(fn.includes(`'<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +`));
-  assert.ok(!fn.includes('Gana hasta'), 'quedó el título viejo «Gana hasta $10.000 + una DEUS Band gratis»');
+  assert.ok(!fn.includes('Gana hasta $') && !fn.includes('Gana una'), 'quedó un título viejo');
   // Cada línea va entera (sin cortarse) y la 1ª se achica con el ancho: con
   // 7vw, en un celular de 360 px la banda se salía de la tarjeta.
   assert.match(HTML, /\.rl-tit-dos \.rl-tit2\{[^}]*font-size:min\(28px,calc\(\(100vw - 116px\) \/ 10\.5\)\);white-space:nowrap;\}/);
@@ -132,7 +133,7 @@ test('aparece a los 3 segundos y el giro dura máximo 3 segundos', () => {
   // 20-nov-2026: de 5,4 a 3 s (el 55% de las visitas se iba antes de verla).
   assert.match(HTML, /var ESPERA_MS = 3000;/);
   // Y dice de entrada que todos los gajos son premio.
-  assert.ok(HTML.includes('<b>Premio seguro</b> y quedas participando en el sorteo. Solo con tu correo.'));
+  assert.ok(HTML.includes("'<b>Premio seguro</b> y quedas en el sorteo. ' + REGLA_SORTEO"));
   assert.ok(HTML.includes('Todos los gajos son premio'));
   // El reloj avanza de a 200 ms y solo con la pestaña a la vista. Desde el
   // 12-dic-2026 es esperaVisible, para anotar a qué segundo se fue quien no
@@ -164,8 +165,8 @@ test('segunda oportunidad: al cerrar el checkout sin pagar, una sola vez', () =>
 test('la pestaña del sorteo ahora abre la ruleta', () => {
   assert.ok(HTML.includes('id="ruleta-tab" onclick="abrirRuleta()"'));
   assert.ok(!HTML.includes('onclick="abrirRifa()" role="button"'), 'quedó la pestaña del sorteo');
-  // La ventana del sorteo sigue: noviembre se sortea igual con quienes ya participan.
-  assert.ok(HTML.includes('id="rifaOverlay"'));
+  // Su ventana se sacó el 1-ene-2027: hablaba del sorteo de noviembre, solo entre compradores y con tapones.
+  assert.ok(!HTML.includes('rifaOverlay'));
 });
 
 test('un giro por persona: el mismo correo (con puntos o +etiqueta en Gmail) recibe el mismo premio', async () => {
@@ -871,7 +872,7 @@ test('un solo giro (27-dic-2026): no hay giro de regalo, la letra chica lo dice 
   const ini = HTML.slice(HTML.indexOf('  function pantallaInicio(segunda, sinPrueba, conCorreo) {'), HTML.indexOf('  // «¿Quisiste decir'));
   assert.ok(ini.includes('Todos los gajos son premio · 1 giro por persona · '));
   assert.ok(!/2 giros|1 de regalo|en cada giro/.test(ini), 'quedó un texto de los dos giros');
-  assert.ok(ini.includes("'<b>Premio seguro</b> y quedas participando en el sorteo. Solo con tu correo.'"));
+  assert.ok(ini.includes("'<b>Premio seguro</b> y quedas en el sorteo. ' + REGLA_SORTEO"));
   // El servidor tampoco lo da (RULETA_OTRO=si lo vuelve a prender).
   const src = leer('server.js');
   const ep = src.slice(src.indexOf("app.post('/ruleta/otra'"));

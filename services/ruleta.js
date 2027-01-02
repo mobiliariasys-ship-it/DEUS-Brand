@@ -183,7 +183,7 @@ const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LARGO_CODIGO = 6;
 const FORMATO_CODIGO = /^[A-Z0-9]{3,8}-[A-Z0-9]{4,8}$/;
 
-// ── Sorteo mensual: una DEUS Band gratis al mes ──
+// ── Sorteo mensual: una DEUS Band gratis al mes (tres, si la gana un cliente) ──
 // Pedido del dueño (1-dic-2026): "deja tu correo y participa por una gratis
 // al mes", para que más gente gire. La banda NO es un gajo de la ruleta: se
 // sortea UNA al mes, cuando el mes ya terminó, entre todos los que dejaron
@@ -625,14 +625,17 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
     const meses = new Set(Object.keys(estado.sorteo));
     for (const c of comprasConClave()) if (c.mes >= SORTEO_CLIENTES_DESDE) meses.add(c.mes);
     return [...meses].sort().reverse().map(mes => {
-      const s = estado.sorteo[mes] || { p: {}, ganadores: [] }, p = participantesDe(mes);
+      const s = estado.sorteo[mes] || { p: {}, ganadores: [] }, p = participantesDe(mes), nuevas = mes >= SORTEO_CLIENTES_DESDE;
+      const conCompra = nuevas ? new Set(comprasConClave().filter(c => c.mes <= mes).map(c => c.clave)) : null;
       const g = ganadorVigente(s);
       const iso = x => new Date(x).toISOString();
       return {
         mes,
         nombre: nombreMes(mes) + ' ' + mes.slice(0, 4),
         participantes: Object.keys(p).length,
-        ...(mes >= SORTEO_CLIENTES_DESDE ? { porCompra: Object.values(p).filter(x => x.orden).length, bandasCliente: BANDAS_CLIENTE } : {}),
+        // clientes: los que, si salen, se llevan 3.
+        ...(nuevas ? { porCompra: Object.values(p).filter(x => x.orden).length, clientes: Object.keys(p).filter(k => conCompra.has(k)).length, bandasCliente: BANDAS_CLIENTE } : {}),
+        premio: nuevas ? `1 DEUS Band, o ${BANDAS_CLIENTE} si gana un cliente` : '1 DEUS Band',
         cerrado: mes < actual,
         ganador: g ? { id: idGanador(g), email: g.email, ...(g.bandas ? { cliente: g.cliente, bandas: g.bandas, orden: g.orden || null } : {}), fecha: iso(g.fecha), plazo: iso(g.plazo), candidatos: g.candidatos, mismaConexion: g.mismaConexion } : null,
         anulados: (s.ganadores || []).filter(x => x.anulado).map(x => ({ email: idGanador(x), fecha: iso(x.anulado.fecha), motivo: x.anulado.motivo })),

@@ -50,7 +50,8 @@
 // precio. Solo cuentas: nada de clientes.
 //
 // El dueño puede elegir una sin esperar el 95% (`elegida` en la prueba): desde ese día la ven todos, como una ganadora,
-// y el panel dice que la eligió él. El 30-dic-2026 eligió la b del contador («dejémosla abajo no más») y la b de «Usarlo
+// y queda anotado que la eligió él. Una prueba decidida, por él o sola, sale del panel el mismo día (`corriendo`; el dueño,
+// 1-ene-2027: «saca todas las decididas del dashboard»): la ganadora queda puesta y lo que juntó sigue en /admin/metricas. El 30-dic-2026 eligió la b del contador («dejémosla abajo no más») y la b de «Usarlo
 // ahora» («déjalo, es mejor»).
 
 const ARCHIVO = 'ruleta-pruebas.json';
@@ -114,7 +115,8 @@ const PRUEBAS = {
     elegida: { version: 'a', fecha: '2026-12-30' },
   },
   // Los cuatro diseños que eligió el dueño ese mismo día («ruleta asomada celeste, neón celeste con la banda asomada y las
-  // mismas pero en rosado, testeemos esos 4»). Dicen lo mismo, así que decide cuál se toca más (47 de los 1.744 que vieron el
+  // mismas pero en rosado, testeemos esos 4»). Dicen lo mismo (desde el 1-ene-2027, «Gana hasta 3 DEUS Band gratis»: el texto
+  // cambió a la vez en los cuatro), así que decide cuál se toca más (47 de los 1.744 que vieron el
   // de antes); aparte se ve cuántos dejan su correo. No hay una «de antes»: el freno de ventas va entre todas.
   // Mínimos simulados con las 265 personas que lo ven al día: si uno se toca bastante más, decide en 2 a 6 semanas y eligió
   // bien 27 de 29 veces.
@@ -267,6 +269,9 @@ const PRUEBAS = {
     arranque: 200, decidir: 1500, ventasMin: 100,
     versiones: { a: 'Píldora con la banda asomada, del color elegido', b: 'Píldora de lado a lado, con el número grande' },
     cortos: { a: 'A (con la banda)', b: 'B (de lado a lado)' },
+    // La cerró el dueño el 1-ene-2027 («ya ganó»): con la banda compraron 10 de 199 personas que bajaron hasta ahí y de lado
+    // a lado, 2 de 224. Era el diseño que él había pedido no tocar. Va escrita así en la página, sin esperar al reparto.
+    elegida: { version: 'a', fecha: '2027-01-01' },
   },
   // ── El checkout aprende (pedido del dueño, 26-dic-2026: «con que tenga el número puedo pedirle los datos
   // después; quiero absorber más ventas y tener un sistema de checkout de testeo para convertir mejor»). Del 12
@@ -337,6 +342,10 @@ const PRUEBAS = {
     arranque: 200, decidir: 1500, ventasMin: 100,
     versiones: { a: 'Sin decirlo', b: 'Se lo dice bajo la compra, al ganar en la ruleta y arriba en el checkout' },
     cortos: { a: 'A (sin decirlo)', b: 'B (te llevas 3)' },
+    // La cerró el dueño el mismo 1-ene-2027: «revisa la ruleta, que salga que se sortean 3, que tenga sentido toda la web y
+    // el dashboard y los tests». Con la ruleta diciendo 3 a todos, esconderlo en la compra a la mitad no tenía sentido. Iban
+    // parejas: compraron 4 de 140 personas sin decirlo y 3 de 132 con el aviso.
+    elegida: { version: 'b', fecha: '2027-01-01' },
   },
   // El dueño, 27-dic-2026: «que los lleve al checkout cuando terminen de girar la ruleta… el 50% de las veces, para
   // testear». En 7 días 449 dejaron su correo en la ruleta y 145 usaron su premio. Ojo al leerla: del 6 al 26-dic, de los
@@ -857,6 +866,16 @@ function resumenDe(st, hoy, familia = 'ruleta', contexto = null) {
   };
 }
 
+// ── Lo que muestra el panel ── (el dueño, 1-ene-2027: «saca todas las decididas del dashboard, que entre dentro de cómo se
+// tiene que comportar el razonamiento en el dashboard»). Solo las que corren: la que se decide sale sola ese mismo día, con
+// la ganadora ya puesta para todos. Lo juntado no se borra: sigue en resumenDe() y en /admin/metricas.
+const decidida = p => !!p && p.estado === 'decidida';
+function corriendo(r) {
+  if (!r || !Array.isArray(r.pruebas)) return r;
+  const pruebas = r.pruebas.filter(p => !decidida(p)), del = r.mejorCheckout && pruebas.some(p => p.delCheckout);
+  return { ...r, pruebas, decididas: r.pruebas.length - pruebas.length, ...(r.mejorCheckout && !del ? { mejorCheckout: null } : {}) };
+}
+
 // ── El mejor checkout hasta ahora (pedido del dueño, 26-dic-2026: «un sistema de aprendizaje de cuál sería el
 // mejor checkout») ── El checkout se arma con las pruebas que traen `checkout`. Corren a la vez y cada persona ve
 // una combinación, así que se comparan todas las formas de armarlo sin repartir la gente en ocho grupos. Junta lo
@@ -980,5 +999,5 @@ function servicio({ load, save, hoy = hoyChile, esperaGuardarMs = 5000, guias = 
 
 module.exports = {
   PRUEBAS, PISO, SEGURIDAD, DIAS_SEGUIDOS, ARCHIVO, familiaDe, impactoDe,
-  leerEvento, esEvento, probMejor, probPeor, pesosDe, guiaMedios, conGuia, mejorCheckout, evaluar, configDe, resumenDe, totales, normalizar, vacio, servicio,
+  corriendo, decidida, leerEvento, esEvento, probMejor, probPeor, pesosDe, guiaMedios, conGuia, mejorCheckout, evaluar, configDe, resumenDe, totales, normalizar, vacio, servicio,
 };

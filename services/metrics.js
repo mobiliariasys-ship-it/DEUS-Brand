@@ -52,8 +52,8 @@ const conversionesPorDia = {};
 let conversionesN = 0;     // total de compras rastreadas desde el frontend
 const conversionesOrdenes = []; // n° de orden ya contados (dedup webhook + success.html), capado
 const ventas = [];         // { monto, fecha, metodo, nombre, orden }
-// Tickets del sorteo. Se asigna 1 por compra confirmada (número correlativo),
-// automáticamente. { numero, nombre, orden, email, instagram, verificado, automatico, fecha }
+// Un ticket por compra confirmada (número correlativo), automático: es el registro de cada compra y, desde enero de
+// 2027, su participación en el sorteo del mes (services/ruleta.js). { numero, nombre, orden, email, instagram, verificado, automatico, fecha }
 const tickets = [];
 // Ventas por FUERA de la web (hoy: Mercado Libre). Van en su propia lista a
 // propósito: son plata real y entran en la utilidad diaria, pero no pasaron
@@ -651,23 +651,6 @@ function asignarTicket({ nombre, orden, email } = {}) {
   return ticket;
 }
 
-// Canje manual: el comprador agrega su Instagram para que le avisemos si gana.
-// Si ya tiene ticket (asignado al pagar), le adjunta el Instagram; si no existe
-// pero la orden está confirmada, crea el ticket ahí mismo. Devuelve el ticket
-// (o null si la orden no corresponde a un pago confirmado).
-function reclamarInstagram({ orden, instagram, nombre } = {}) {
-  if (!ordenConfirmada(orden)) return null;
-  let ticket = buscarTicketPorOrden(orden);
-  if (!ticket) ticket = asignarTicket({ nombre, orden });
-  let ig = String(instagram || '').trim().slice(0, 60);
-  if (ig && ig[0] !== '@') ig = '@' + ig;
-  const yaTenia = !!ticket.instagram;
-  if (ig) ticket.instagram = ig;
-  if (nombre && !ticket.nombre) ticket.nombre = String(nombre).slice(0, 90);
-  guardar();
-  return { ticket, yaTenia };
-}
-
 // El nombre y el correo de una venta que se pagó con pocos datos, cuando el cliente los completa
 // (services/datos-envio.js).
 function completarVenta(orden, { nombre, email, comuna } = {}) {
@@ -993,7 +976,7 @@ function snapshot() {
 
 module.exports = {
   init, ping, registrarVenta, ordenConfirmada, buscarVenta, snapshot, visitantesEnVivo, ventasPorDia, minutoChile,
-  asignarTicket, reclamarInstagram, completarVenta, obtenerTickets, comprasConCorreo, ticketsTotal, buscarTicketPorOrden, ventaYaRegistrada, importarMercadoLibre,
+  asignarTicket, completarVenta, obtenerTickets, comprasConCorreo, ticketsTotal, buscarTicketPorOrden, ventaYaRegistrada, importarMercadoLibre,
   quitarMLNetasCargadasAMano, ML_PRECIO_COMPLETO_DESDE, ventasManualesDelDia, quitarVentaManual, resetTiempoPromedio, resetConducta, registrarCheckout, registrarEvento, registrarConversion,
   registrarFalloChat, ventasPorHora, alVender, resumenVentas, ventasDesde, ultimaHora, promedioDeLaHora,
   ventasPorMomento, sesionesPorDia, perfilVisitasPorHora, FUENTES_META

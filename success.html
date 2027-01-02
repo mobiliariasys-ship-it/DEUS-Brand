@@ -159,6 +159,13 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:2.7rem;letter-spacing:3px;line-
 .card>p{color:#b9c6d4;font-size:.95rem;line-height:1.6;margin-bottom:26px;}
 a{display:inline-block;padding:14px 30px;border:1px solid #47607c;border-radius:12px;color:#f3f8fc;text-decoration:none;font-size:.88rem;transition:background .2s;}
 a:hover{background:#273649;}
+/* El sorteo del mes: el mismo rosado de la tienda. */
+.sorteo{display:flex;align-items:center;gap:12px;text-align:left;margin:0 0 24px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,125,184,.6);background:linear-gradient(120deg,rgba(255,95,169,.16),rgba(255,95,169,.05));font-size:.9rem;line-height:1.4;color:#d3dbe5;}
+.sorteo span{font-size:1.6rem;line-height:1;}
+.sorteo b{display:block;color:#fff;font-weight:500;}
+.sorteo em{font-style:normal;font-weight:500;color:#ffa3cc;}
+.sorteo a{display:inline;padding:0;border:0;border-radius:0;font-size:inherit;color:inherit;text-decoration:underline;text-underline-offset:2px;}
+.sorteo a:hover{background:none;}
 [hidden]{display:none!important;}
 </style>
 </head>
@@ -173,8 +180,21 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <p id="s-texto">Tu DEUS Band está en camino.<br>Recibirás un correo con el detalle de tu pedido.</p>
   <!-- Si pagó con pocos datos, datos.js pide acá lo que falta para despachar. -->
   <div id="datos-envio"></div>
+  <!-- Cada compra pagada participa sola en el sorteo de su mes y, si gana un cliente, son 3 (services/ruleta.js). -->
+  <div class="sorteo" id="s-sorteo" hidden><span aria-hidden="true">🎁</span><div><b>Ya participas en el sorteo de <i id="s-mes" style="font-style:normal">este mes</i></b>Si ganas, <em>te llevas 3 DEUS Band</em>. <a href="/bases-sorteo.html">Bases</a></div></div>
   <a href="/" id="s-volver">Volver al inicio</a>
 </div>
+<script>
+// Solo a quien vuelve de pagar (trae la referencia de su pago).
+(function () {
+  try {
+    var q = new URLSearchParams(location.search), s = document.getElementById('s-sorteo');
+    if (!(q.get('orden') || q.get('payment_id') || q.get('collection_id'))) return;
+    document.getElementById('s-mes').textContent = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', month: 'long' }).format(new Date());
+    s.hidden = false;
+  } catch (e) {}
+})();
+</script>
 <script>
 window.deusDatosListo = function (estado) {
   var t = document.getElementById('s-texto'), v = document.getElementById('s-volver');

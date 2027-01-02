@@ -317,7 +317,6 @@
   .ru-ap{border:1px solid var(--border);border-radius:12px;padding:10px 12px 2px;margin-bottom:10px;}
   .ru-ap-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.78rem;font-weight:700;color:#e8e8ee;margin-bottom:4px;}
   .ru-ap-est{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.6rem;font-weight:700;background:rgba(242,193,78,.14);color:#f2c14e;}
-  .ru-ap-est.decidida{background:rgba(63,217,160,.14);color:var(--green,#3fd9a0);}
   .ru-ap-est.arrancando{background:rgba(160,160,170,.14);color:#b8b8c2;}
   .ru-ap .ru-mejor{margin:2px 0 6px;}
   .ru-ap-mide{font-size:.64rem;color:#8a8a92;margin-bottom:6px;}
@@ -352,6 +351,7 @@
   .ru-so-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px;font-size:.78rem;color:#e8e8ee;}
   .ru-so-top span{font-size:.68rem;color:#8a8a92;}
   .ru-so-est{font-size:.7rem;color:#8a8a92;}
+  .ru-so-est + .btn{margin-top:8px;}
   .ru-so-gan{font-size:.78rem;color:#e8e8ee;margin-bottom:8px;}
   .ru-so-gan b{word-break:break-all;}
   .ru-so-alerta{display:block;margin-top:5px;font-size:.66rem;color:#f0b35a;}
@@ -408,7 +408,7 @@
   /* Grupos del panel: Plata, Conversión, Operación y Registros. */
   .grupo-h{margin:38px 0 14px;padding-bottom:9px;border-bottom:1px solid var(--border-soft);color:var(--faint);
     font-size:.72rem;font-weight:600;letter-spacing:2px;text-transform:uppercase;}
-  /* Secciones plegables (Últimas ventas y Tickets del sorteo): cerradas solo
+  /* Secciones plegables (Últimas ventas): cerradas solo
      se ve el título; el botón Mostrar/Ocultar las abre (ver plegar()). */
   .plegable.cerrada > :not(.sec-h){display:none !important;}
   .plegable.cerrada .solo-abierta{display:none;}
@@ -539,9 +539,6 @@
   .scroll{overflow-x:auto;}
 
   /* Winner */
-  .winner{margin-top:14px;background:linear-gradient(135deg,#08222b,#0d0d0d);border:1px solid rgba(30,200,240,.4);border-radius:14px;padding:20px;text-align:center;display:none;}
-  .winner.show{display:block;}
-  .winner .big{font-size:1.4rem;font-weight:800;color:var(--cyan);margin:5px 0;letter-spacing:.5px;}
 
   /* Charts */
   .chart-container{width:100%;overflow-x:auto;background:#0b0b0b;border-radius:12px;padding:14px;border:1px solid var(--border-soft);}
@@ -739,6 +736,8 @@
   .si-lista li.subio{color:#3fd9a0;} .si-lista li.bajo{color:#ff8a7a;}
   .si-mas{margin:4px 0 10px;} .si-mas summary{cursor:pointer;font-size:.84rem;color:#d4af37;padding:6px 0;}
   .ti-mejor[hidden]{display:none;}
+  /* Una tarjeta sin pruebas corriendo no ocupa lugar. */
+  #sec-tienda[hidden],#sec-checkout-aprende[hidden],.ru-mom[hidden]{display:none!important;}
   .ti-mejor h3{margin:0 0 4px;font-size:.98rem;}
   .ti-mejor p{margin:0;font-size:.88rem;line-height:1.5;}
   .ti-parte{display:flex;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(63,217,160,.2);font-size:.86rem;line-height:1.45;}
@@ -1271,6 +1270,7 @@
            el celular este menú se esconde y las pestañas van abajo (#tabbar). -->
       <button class="nav-i active" onclick="irA('top',this)"><span class="ico">🏠</span> Hoy</button>
       <button class="nav-i" onclick="irA('sec-ruleta',this)"><span class="ico">🎡</span> Ruleta</button>
+      <div class="nav-grupo nav-sub"><button class="nav-i" onclick="irA('ru-sorteo-caja',this)"><span class="ico">🎁</span> Sorteo</button></div>
       <button class="nav-i" onclick="irA('sec-utilidad',this)"><span class="ico">💰</span> Utilidad</button>
       <div class="nav-grupo nav-sub"><button class="nav-i" onclick="irA('sec-utilmes',this)"><span class="ico">📅</span> Por mes</button></div>
       <button class="nav-i" onclick="abrirIA()"><span class="ico">🤖</span> IA DEUS</button>
@@ -1292,7 +1292,6 @@
       <button class="nav-i" onclick="irA('sec-resenas',this)"><span class="ico">⭐</span> Reseñas</button>
       <button class="nav-i" onclick="irA('sec-chat',this)"><span class="ico">💬</span> Chat</button>
       <button class="nav-i" onclick="irA('sec-ventas',this)"><span class="ico">💳</span> Ventas</button>
-      <button class="nav-i" onclick="irA('sec-sorteo',this)"><span class="ico">🎟️</span> Sorteo</button>
       </div>
       <div class="nav-sep"></div>
       <button class="nav-i" id="aviso-btn" data-aviso="corto" onclick="activarAvisoVentas()"><span class="ico">🔔</span> <span class="aviso-txt">Activar aviso</span></button>
@@ -1389,7 +1388,7 @@
     <section id="sec-tienda">
       <div class="sec-h"><h2>🛒 La tienda aprende</h2><span class="pill" id="ti-aprende-nota" style="display:none"></span></div>
       <div id="ti-aprende-pruebas"></div>
-      <div class="ru-gen-nota">Cada persona ve siempre la misma versión. Gana la que vende más bandas (una compra de solo correas no cuenta): con 95% de seguridad tres días seguidos y un mínimo de ventas queda para todos. Cada una demora de uno a dos meses. Antes de eso, la que va ganando puede cambiar.</div>
+      <div class="ru-gen-nota">Cada persona ve siempre la misma versión. Gana la que vende más bandas (una compra de solo correas no cuenta): con 95% de seguridad tres días seguidos y un mínimo de ventas queda para todos y sale de acá. Cada una demora de uno a dos meses. Antes de eso, la que va ganando puede cambiar.</div>
       <div class="empty" id="ti-aprende-empty" style="display:none">Las cuentas aparecen con las primeras visitas.</div>
     </section>
 
@@ -1507,7 +1506,7 @@
       <div class="ru-mom" id="ru-aprende">
         <div class="ru-dia-h"><span>🎯 La ruleta aprende · pruebas que se ajustan solas</span><span class="pill" id="ru-aprende-nota" style="display:none"></span></div>
         <div id="ru-aprende-pruebas"></div>
-        <div class="ru-gen-nota">A cada visitante le toca una versión de cada prueba y siempre ve esa. «Recibe hoy»: qué parte de las visitas nuevas le toca hoy (la que va ganando recibe más; ninguna baja de 10%). «De ser la mejor»: la probabilidad, con lo juntado hasta ahora. Con 95% tres días seguidos, la ganadora queda para todos. Si una junta más correos pero vende claramente menos que la de antes, no gana (🛑).</div>
+        <div class="ru-gen-nota">A cada visitante le toca una versión de cada prueba y siempre ve esa. «Recibe hoy»: qué parte de las visitas nuevas le toca hoy (la que va ganando recibe más; ninguna baja de 10%). «De ser la mejor»: la probabilidad, con lo juntado hasta ahora. Con 95% tres días seguidos, la ganadora queda para todos y la prueba sale de acá. Si una junta más correos pero vende claramente menos que la de antes, no gana (🛑).</div>
         <div class="empty" id="ru-aprende-empty" style="display:none">Arrancó el 23-dic: las cuentas aparecen con las primeras visitas.</div>
       </div>
       <!-- Los correos aprenden (pedido del dueño, 25-dic-2026): cada correo de la ruleta prueba
@@ -1516,7 +1515,7 @@
       <div class="ru-mom" id="co-aprende">
         <div class="ru-dia-h"><span>📨 Los correos aprenden · asuntos que se ajustan solos</span><span class="pill" id="co-aprende-nota" style="display:none"></span></div>
         <div id="co-aprende-pruebas"></div>
-        <div class="ru-gen-nota">Cada recordatorio y rescate sale con uno de sus ganchos (A = el asunto de antes). «Recibe hoy»: qué parte de los envíos le toca hoy; el que junta más clics sale más, ninguno baja de 10%, y con 95% de seguridad tres días seguidos queda para todos.</div>
+        <div class="ru-gen-nota">Cada recordatorio y rescate sale con uno de sus ganchos (A = el asunto de antes). «Recibe hoy»: qué parte de los envíos le toca hoy; el que junta más clics sale más, ninguno baja de 10%, y con 95% de seguridad tres días seguidos queda para todos y sale de acá.</div>
         <div class="empty" id="co-aprende-empty" style="display:none">Arrancó el 25-dic: las cuentas aparecen con los primeros correos.</div>
       </div>
       <!-- Qué anuncio junta más correos (pedido del dueño, 27-dic-2026: «quiero identificar cuál anuncio absorbe más
@@ -1563,12 +1562,13 @@
       <div class="ru-mejor" id="ru-mejor"></div>
       <div class="scroll"><table id="t-ru-premios" class="ru-rank"><thead><tr><th>Premio</th><th>Ganaron</th><th>Compraron</th><th>Conversión</th><th>Aún pueden comprar</th></tr></thead><tbody></tbody></table></div>
       <div class="empty" id="ru-premios-empty" style="display:none">Todavía nadie ha girado la ruleta.</div>
-      <!-- Sorteo mensual (desde el 1-dic-2026): cada correo de la ruleta
-           participa por una DEUS Band gratis en el sorteo de su mes. -->
-      <div class="ru-gen">
-        <div class="ru-gen-h">🎁 Sorteo mensual · 1 DEUS Band gratis <small style="font-weight:400;opacity:.75">(desde enero, 3 si gana un cliente)</small></div>
+      <!-- Sorteo mensual (desde el 1-dic-2026): cada correo de la ruleta y, desde enero de 2027, cada compra participan por
+           una DEUS Band gratis en el sorteo de su mes; si gana un cliente, son 3. Es el único sorteo del panel: los
+           «Tickets del sorteo» entre compradores, con su propio «Elegir ganador», se sacaron el 1-ene-2027. -->
+      <div class="ru-gen" id="ru-sorteo-caja">
+        <div class="ru-gen-h">🎁 Sorteo del mes · 1 DEUS Band, o 3 si gana un cliente</div>
         <div id="ru-sorteo"></div>
-        <div class="ru-gen-nota">Participan los correos que se dejan en la ruleta durante el mes (uno por persona) y, desde enero de 2027, también cada compra pagada en la web, sin hacer nada. Si el ganador es cliente (compró en deusbrand.cl antes de que terminara el mes), se lleva 3 DEUS Band: antes de despachar, revisa que su compra no se haya devuelto. Si dice que compró con otro correo, búscalo por su RUT o teléfono. Se sortea cuando termina el mes: al sortear, al ganador le llega un correo y tiene 7 días para responder con su nombre, RUT y dirección. Si no responde, o hizo trampa, vuelve a sortear. Bases: deusbrand.cl/bases-sorteo.html</div>
+        <div class="ru-gen-nota">Es lo mismo que dicen la ruleta, la compra, el chat y las bases. Participan los correos que se dejan en la ruleta durante el mes (uno por persona) y cada compra pagada en la web, sin hacer nada. Si el ganador es cliente (compró en deusbrand.cl antes de que terminara el mes), se lleva 3 DEUS Band: antes de despachar, revisa que su compra no se haya devuelto. Si dice que compró con otro correo, búscalo por su RUT o teléfono. Se sortea cuando termina el mes: al sortear, al ganador le llega un correo y tiene 7 días para responder con su nombre, RUT y dirección. Si no responde, o hizo trampa, vuelve a sortear. Bases: deusbrand.cl/bases-sorteo.html</div>
       </div>
       <div class="ru-gen">
         <div class="ru-gen-h">🎟️ Generar códigos</div>
@@ -2021,13 +2021,6 @@
       <div class="empty" id="ventas-empty" style="display:none">Sin ventas registradas todavía.</div>
     </section>
 
-    <section id="sec-sorteo" class="plegable cerrada">
-      <div class="sec-h"><h2>🎟️ Tickets del sorteo</h2><div class="sec-h-acc"><span class="pill" id="s-tickets">0</span><button class="btn solo-abierta" onclick="elegirGanador()">Elegir ganador 🎲</button><button class="btn ghost plegar-btn" onclick="plegar('sec-sorteo')">Mostrar ▾</button></div></div>
-      <div class="winner" id="winner"></div>
-      <div class="scroll"><table id="t-tickets"><thead><tr><th>N° ticket</th><th>Nombre</th><th>Instagram</th><th>N° orden</th><th>Fecha</th></tr></thead><tbody></tbody></table></div>
-      <div class="empty" id="tickets-empty" style="display:none">Aún no hay tickets canjeados.</div>
-    </section>
-
     <div class="mas-pie" data-pest="mas">
       <button type="button" class="btn ghost aviso-pie" id="aviso-btn-2" data-aviso onclick="activarAvisoVentas()">🔔 <span class="aviso-txt">Activar aviso de ventas</span></button>
       <button type="button" class="btn ghost" id="btn-self-2" onclick="toggleSelf()">Excluir mis vistas</button>
@@ -2108,7 +2101,6 @@
   function guardarClave(k){ try{ localStorage.setItem('deus-admin-key',k); }catch(e){} }
   function borrarClave(){ try{ localStorage.removeItem('deus-admin-key'); }catch(e){} }
   var clave=leerClave();
-  var tickets=[];
 
   // Números y fechas con un formateador guardado en la misma función:
   // toLocaleString('es-CL') arma uno nuevo en cada llamada y los gráficos lo
@@ -2122,7 +2114,7 @@
   // Secciones plegables: empiezan cerradas para que el panel muestre primero
   // lo que se mira a diario. Desde el 2-dic-2026 (pedido del dueño) también
   // checkout, gasto por hora, Ads, canales, conducta, qué lleva a comprar,
-  // negocio y reseñas, además de Últimas ventas y Tickets del sorteo.
+  // negocio y reseñas, además de Últimas ventas.
   // Sin `abrir` alterna; con true/false abre o cierra.
   function plegar(id, abrir){
     var s=document.getElementById(id); if(!s) return;
@@ -4281,7 +4273,6 @@
     var mlHoy = d.ventas.mlHoy || { count: 0, monto: 0 };
     document.getElementById('s-vent-hoy').childNodes[0].nodeValue=(d.ventas.hoy.count + mlHoy.count)+' ';
     document.getElementById('s-vent-hoy-m').textContent=money(d.ventas.hoy.monto + mlHoy.monto) + (mlHoy.count ? ' · ' + mlHoy.count + ' ML' : '');
-    document.getElementById('s-tickets').textContent=d.ticketsTotal+(d.ticketsTotal===1?' ticket':' tickets');
     pintarFaltanDatos(d.datosPendientes);
     pintarPedidos(d.pedidos);
     ULT_CONDUCTA_DIA = d.conductaPorDia || null;
@@ -4312,8 +4303,6 @@
     if(st) st.textContent = d.stockSinContar ? 'Hay · sin contar' : (d.stock===undefined||d.stock===null) ? '—' : d.stock;
     var cb=document.getElementById('canal-base');
     if(cb) cb.textContent=nComp+' compras rastreadas'+(hayFiltro()?' en el periodo':'');
-    tickets=d.tickets||[];
-    rows('#t-tickets',tickets,function(t){ return '<td><b>#'+String(t.numero||0).padStart(4,"0")+'</b></td><td>'+esc(t.nombre||'—')+'</td><td>'+esc(t.instagram||'—')+'</td><td>'+esc(t.orden)+'</td><td>'+fecha(t.fecha)+'</td>'; },'tickets-empty');
     rows('#t-ventas',d.ventas.ultimas||[],function(v){ return '<td>'+fecha(v.fecha)+'</td><td>'+esc(v.nombre||'—')+'</td><td>'+esc(v.metodo)+'</td><td>'+money(v.monto)+'</td>'; },'ventas-empty');
     var u30=d.ultimos30||[];
     var totalVistas=0; u30.forEach(function(x){ totalVistas+=x.vistas; });
@@ -5002,7 +4991,10 @@
   // 🎯 La ruleta aprende (23-dic-2026): cada prueba con sus versiones (lo que juntó cada una,
   // qué parte de las visitas recibe hoy y su probabilidad de ser la mejor). `r` es el resumen de
   // services/ruleta-pruebas.js que trae /admin/ruleta.
-  var RU_AP_ESTADO = { arrancando: 'Arrancando', aprendiendo: 'Aprendiendo', decidida: 'Decidida ✓' };
+  // Una prueba decidida no sale en el panel (el dueño, 1-ene-2027: «saca todas las decididas del dashboard, que entre dentro
+  // de cómo se tiene que comportar el razonamiento»): se va sola el día que se decide, con la ganadora ya puesta para todos,
+  // y una tarjeta sin pruebas corriendo desaparece entera. Lo que juntó cada una sigue en /admin/metricas.
+  var RU_AP_ESTADO = { arrancando: 'Arrancando', aprendiendo: 'Aprendiendo' };
   // 🏆 El mejor checkout hasta ahora: lo que va ganando en cada parte (services/ruleta-pruebas.js → mejorCheckout).
   function pintarMejorCheckout(r){
     var c = document.getElementById('ti-mejor'); if (!c) return;
@@ -5071,12 +5063,13 @@
   function pintarRuletaAprende(r, o){
     o = o || { id: 'ru-aprende', unidad: 'c/100', quien: 'entraron', exito: 'correos', reparto: 'de las visitas' };
     var cont = document.getElementById(o.id + '-pruebas'); if (!cont) return;
-    var pruebas = (r && r.pruebas) || [];
+    var pruebas = ((r && r.pruebas) || []).filter(function(p){ return p.estado !== 'decidida'; });
+    var tarjeta = document.getElementById(o.caja || o.id);
+    if (tarjeta) tarjeta.hidden = !!(r && r.pruebas) && !pruebas.length;
     var vacia = !pruebas.length || pruebas.every(function(p){ return (p.versiones || []).every(function(v){ return !v.n; }); });
     document.getElementById(o.id + '-empty').style.display = vacia ? 'block' : 'none';
     var nota = document.getElementById(o.id + '-nota');
-    var dec = pruebas.filter(function(p){ return p.estado === 'decidida'; }).length;
-    nota.textContent = pruebas.length ? (dec ? dec + ' de ' + pruebas.length + ' decidida' + (dec > 1 ? 's' : '') : pruebas.length + ' pruebas aprendiendo') : '';
+    nota.textContent = pruebas.length ? pruebas.length + (pruebas.length > 1 ? ' pruebas corriendo' : ' prueba corriendo') : '';
     nota.style.display = pruebas.length ? '' : 'none';
     if (vacia) { cont.innerHTML = ''; return; }
     var coma = function(x){ return x == null ? '—' : String(x).replace('.', ','); };
@@ -5086,18 +5079,18 @@
     cont.innerHTML = pruebas.map(function(p){
       var arr = p.estado === 'arrancando';
       // En las que deciden con ventas, «va ganando» solo con 75% de seguridad: con menos van parejos.
-      var mejor = p.ganador ? p.ganador.version : (!arr && p.lider && (!o.ventas || p.lider.seguridad >= 0.75) ? p.lider.version : null);
+      var mejor = !arr && p.lider && (!o.ventas || p.lider.seguridad >= 0.75) ? p.lider.version : null;
       // Lo que decide: correos o clics por cada 100; en la tienda, ventas.
       var tasa = function(v){ return o.ventas ? v.ventasPor100 : v.correosPor100; };
       var max = Math.max.apply(null, (p.versiones || []).map(function(v){ return tasa(v) || 0; }).concat([0.0001]));
       var filas = (p.versiones || []).map(function(v){
         var top = v.version === mejor;
-        var marca = v.frenada ? '<span class="ru-ap-tag fr">🛑 vende menos</span>' : top ? '<span class="ru-ap-tag">' + (p.ganador ? '✓ ganó' : '✓ va ganando') + '</span>' : '';
+        var marca = v.frenada ? '<span class="ru-ap-tag fr">🛑 vende menos</span>' : top ? '<span class="ru-ap-tag">✓ va ganando</span>' : '';
         // En la tienda, en personas (el dueño, 27-dic-2026: «no por %, por gente») y con los de Instagram aparte.
         var ig = v.instagram && v.instagram.personas ? 'Por Instagram, ' + num0(v.instagram.ventas) + ' de ' + num0(v.instagram.personas) + ' · ' : '';
         // En la versión en que gira primero: cuántos giraron y cuántos de ellos dejaron su correo.
         var det = (o.ventas ? ig : num0(v.n) + ' ' + o.quien + ' · ' + (v.giraron != null ? num0(v.giraron) + ' giraron · ' : v.dejaron != null ? num0(v.dejaron) + ' dejaron su correo · ' : '')) + num0(v.correos) + ' ' + (p.paso ? esc(p.paso) : o.exito) + (o.ventas ? '' : ' · ' + num0(v.ventas) + (v.ventas === 1 ? ' venta' : ' ventas')) +
-          (p.ganador ? '' : ' · recibe hoy ' + fmtPct((v.reparto || 0) * 100, 0) + ' ' + o.reparto + (arr || v.frenada ? '' : ' · ' + pct0(v.probMejor) + ' de ser la mejor'));
+          ' · recibe hoy ' + fmtPct((v.reparto || 0) * 100, 0) + ' ' + o.reparto + (arr || v.frenada ? '' : ' · ' + pct0(v.probMejor) + ' de ser la mejor');
         return '<div class="ru-ap-v' + (top ? ' top' : '') + (v.frenada ? ' fr' : '') + '"><div class="ru-ap-v1"><b>' + esc(v.corto) + '</b>' + marca +
           '<span class="ru-ap-num">' + (o.ventas ? num0(v.ventas) + ' <small>de ' + num0(v.n) + (v.ventas === 1 ? ' compró' : ' compraron') + '</small>' : coma(tasa(v)) + ' <small>' + (p.unidad ? esc(p.unidad) : o.unidad) + '</small>') + '</span></div>' +
           '<div class="ru-ap-barra"><i style="width:' + Math.round((tasa(v) || 0) / max * 100) + '%"></i></div>' +
@@ -5138,11 +5131,11 @@
     pintarRuletaAprende(ruleta.pruebas);
     pintarRuletaAprende(ruleta.pruebasCorreos, { id: 'co-aprende', unidad: 'clics/100', quien: 'enviados', exito: 'clics', reparto: 'de los envíos' });
     // Las de la tienda, en dos tarjetas: el checkout y la página.
-    var pt = ruleta.pruebasTienda, deVentas = function(id){ return { id: id, unidad: 'ventas/100', quien: 'personas', ventas: true, reparto: 'de las visitas' }; };
+    var pt = ruleta.pruebasTienda, deVentas = function(id, caja){ return { id: id, caja: caja, unidad: 'ventas/100', quien: 'personas', ventas: true, reparto: 'de las visitas' }; };
     var soloLas = function(si){ return pt ? { pruebas: (pt.pruebas || []).filter(function(p){ return !!p.delCheckout === si; }) } : null; };
     pintarMejorCheckout(pt);
-    pintarRuletaAprende(soloLas(true), deVentas('ch-aprende'));
-    pintarRuletaAprende(soloLas(false), deVentas('ti-aprende'));
+    pintarRuletaAprende(soloLas(true), deVentas('ch-aprende', 'sec-checkout-aprende'));
+    pintarRuletaAprende(soloLas(false), deVentas('ti-aprende', 'sec-tienda'));
     // Tarjeta de arriba: correos de hoy y su variación contra ayer a esta hora.
     var ch = correosHoyVsAyer(pers), vC = document.getElementById('s-correos-hoy'), mC = document.getElementById('s-correos-hoy-m');
     correosHoyN = ch.hoy;
@@ -5237,7 +5230,8 @@
     var cap = function(s){ s = String(s||''); return s.charAt(0).toUpperCase() + s.slice(1); };
     var attr = function(s){ return esc(s).replace(/"/g, '&quot;'); };
     el.innerHTML = meses.map(function(m){
-      var h = '<div class="ru-so-mes"><div class="ru-so-top"><b>' + esc(cap(m.nombre)) + '</b><span>' + m.participantes + (m.participantes===1 ? ' participante' : ' participantes') + (m.porCompra ? ' · ' + m.porCompra + ' por comprar' : '') + '</span></div>';
+      var h = '<div class="ru-so-mes"><div class="ru-so-top"><b>' + esc(cap(m.nombre)) + '</b><span>' + num0(m.participantes) + (m.participantes===1 ? ' participante' : ' participantes') + (m.porCompra ? ' · ' + num0(m.porCompra) + ' por comprar' : '') + '</span></div>' +
+        '<div class="ru-so-est">🎁 Premio: ' + esc(m.premio || '1 DEUS Band') + (m.clientes != null ? ' · ' + num0(m.clientes) + (m.clientes===1 ? ' ya es cliente' : ' ya son clientes') : '') + '</div>';
       if(!m.cerrado){
         h += '<div class="ru-so-est">⏳ En curso · se sortea cuando termine el mes</div>';
       } else if(!m.ganador){
@@ -8057,20 +8051,6 @@
       .then(function(r){ return r.json(); })
       .then(function(d){ if(d.error){ alert(d.error); return; } alert('Campaña duplicada (queda en pausa) — revisala en Ads Manager.'); cargarAds(); })
       .catch(function(){ alert('Error de red'); });
-  }
-
-  function elegirGanador(){
-    if(!tickets.length){ return; }
-    var w=document.getElementById('winner'); w.classList.add('show');
-    var i=0, spins=18+Math.floor(Math.random()*8);
-    var iv=setInterval(function(){
-      var t=tickets[Math.floor(Math.random()*tickets.length)];
-      w.innerHTML='<div style="font-size:.7rem;letter-spacing:2px;color:#888">SORTEANDO…</div><div class="big">'+esc(t.nombre)+'</div>';
-      if(++i>=spins){ clearInterval(iv);
-        var g=tickets[Math.floor(Math.random()*tickets.length)];
-        w.innerHTML='<div style="font-size:.66rem;letter-spacing:3px;color:var(--cyan)">🏆 GANADOR DEL MES</div><div class="big">Ticket #'+String(g.numero||0).padStart(4,"0")+'</div><div style="color:#eee;font-size:.95rem;margin-top:2px">'+esc(g.nombre||"—")+'</div><div style="color:#bbb;font-size:.8rem">'+esc(g.instagram||"sin Instagram")+' · orden '+esc(g.orden)+'</div>';
-      }
-    },70);
   }
 
   // ── El panel se adapta solo a cómo lo usa el dueño (pedido del 4-dic-2026:

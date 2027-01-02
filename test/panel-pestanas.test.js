@@ -232,7 +232,7 @@ test('la IA DEUS: en el celular es una pestaña a pantalla completa y se cierra 
   assert.match(extraer('cerrarIA'), /pestanaIA\(false\)/);
 });
 
-test('el menú del PC queda corto: Hoy, Ruleta, Utilidad (con Por mes), IA DEUS y Más con el resto', () => {
+test('el menú del PC queda corto: Hoy, Ruleta (con Sorteo), Utilidad (con Por mes), IA DEUS y Más con el resto', () => {
   const lado = HTML.slice(HTML.indexOf('<aside class="sidebar"'), HTML.indexOf('</aside>'));
   const principal = lado.replace(/<div class="nav-grupo[^>]*>[\s\S]*?<\/div>/g, '');
   const botones = s => [...s.matchAll(/<button class="nav-i[^"]*"[^>]*>(?:<span class="ico">[^<]*<\/span>)?\s*([^<]+)<\/button>/g)].map(m => m[1].trim());
@@ -240,7 +240,9 @@ test('el menú del PC queda corto: Hoy, Ruleta, Utilidad (con Por mes), IA DEUS 
   assert.match(lado, /onclick="irA\('sec-utilidad',this\)"><span class="ico">💰<\/span> Utilidad<\/button>\s*<div class="nav-grupo nav-sub"><button class="nav-i" onclick="irA\('sec-utilmes',this\)"><span class="ico">📅<\/span> Por mes<\/button><\/div>/);
   const grupo = lado.match(/<div class="nav-grupo" id="nav-grupo">([\s\S]*?)<\/div>/)[1];
   assert.deepStrictEqual(botones(grupo), ['Gráficos', 'Checkout', 'Gasto por hora', 'Ads', 'Ideas de anuncios', 'Canales', 'Conducta', 'Convierte',
-    'Negocio', 'Pedidos', 'Envíos', 'Reseñas', 'Chat', 'Ventas', 'Sorteo']);
+    'Negocio', 'Pedidos', 'Envíos', 'Reseñas', 'Chat', 'Ventas']);
+  // El sorteo del mes vive en la Ruleta: «Tickets del sorteo», con su propio «Elegir ganador», se sacó el 1-ene-2027.
+  assert.match(lado, /<span class="ico">🎡<\/span> Ruleta<\/button>\s*<div class="nav-grupo nav-sub"><button class="nav-i" onclick="irA\('ru-sorteo-caja',this\)"><span class="ico">🎁<\/span> Sorteo<\/button><\/div>/);
   assert.match(lado, /<button class="nav-i nav-mas" id="nav-mas" onclick="pestana\('mas'\)"><span class="ico">☰<\/span> Más<\/button>/);
 });
 

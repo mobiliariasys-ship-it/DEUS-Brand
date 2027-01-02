@@ -9,7 +9,7 @@ const flowRoutes = require('./routes/flow');
 const equipoRoutes = require('./routes/equipo');
 const chatRoutes = require('./routes/chat');
 const atletas = require('./services/atletas');
-const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarTicketSorteo, enviarResena, enviarPagoFallido, enviarPremioRuleta, premioEnPausa, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, alFrenoGmail, esperaGmailPara, enviarPedirResena, enviarQueFalto, htmlQueFalto, htmlPedirResena, ASUNTO_QUE_FALTO, PREVIA_QUE_FALTO, asuntoPedirResena } = require('./services/email');
+const { enviarPedidoNuevo, enviarPagoConfirmado, enviarConfirmacionCliente, enviarEnvioDespachado, enviarResena, enviarPagoFallido, enviarPremioRuleta, premioEnPausa, enviarGanadorSorteo, diagnostico, saludCorreos, iniciarCorreos, alFallarVenta, alFrenoGmail, esperaGmailPara, enviarPedirResena, enviarQueFalto, htmlQueFalto, htmlPedirResena, ASUNTO_QUE_FALTO, PREVIA_QUE_FALTO, asuntoPedirResena } = require('./services/email');
 const colores_ = require('./services/colores');
 const correo_ = require('./services/correo');
 const datosEnvio = require('./services/datos-envio');
@@ -739,7 +739,9 @@ app.get('/admin/ruleta', async (req, res) => {
   const s = ruleta_.servicio();
   let pruebas = null;
   let pruebasCorreos = null, pruebasTienda = null;
-  try { pruebas = await pruebasRuleta.resumen(); pruebasCorreos = await pruebasRuleta.resumen('correos'); pruebasTienda = await tiendaAprende(); } catch (e) { console.error('[ruleta-pruebas] resumen:', e.message); }
+  // Al panel van solo las que corren: la que se decide sale sola (el dueño, 1-ene-2027; ver corriendo()).
+  const { corriendo } = pruebasRuleta_;
+  try { pruebas = corriendo(await pruebasRuleta.resumen()); pruebasCorreos = corriendo(await pruebasRuleta.resumen('correos')); pruebasTienda = corriendo(await tiendaAprende()); } catch (e) { console.error('[ruleta-pruebas] resumen:', e.message); }
   let embudo = null;
   try { embudo = await embudoCorreos(); } catch (e) { console.error('[embudo-correos]:', e.message); }
   res.json({ ...(await s.resumen()), personas: await s.lista(), sorteo: await s.resumenSorteo(), pruebas, pruebasCorreos, pruebasTienda, embudo });
@@ -785,7 +787,11 @@ function sistemaAprende() {
 app.get('/admin/sistema-aprende', async (req, res) => {
   if (!clavePanelOk(req, res)) return;
   res.set('Cache-Control', 'no-store');
-  try { res.json(await sistemaAprende()); }
+  try {
+    // Sin las pruebas ya decididas, como en el resto del panel.
+    const r = await sistemaAprende(), g = await pruebasRuleta.config(), f = r && r.fichas;
+    res.json(f && Array.isArray(f.pruebas) ? { ...r, fichas: { ...f, pruebas: f.pruebas.filter(p => !(g[p.clave] && g[p.clave].ganador)) } } : r);
+  }
   catch (e) { console.error('[sistema-aprende]', e.message); res.status(500).json({ error: 'No se pudo armar el análisis: ' + e.message }); }
 });
 
@@ -1187,40 +1193,6 @@ app.get('/pedidos', (req, res) => {
   if (!clave) return res.status(404).json({ error: 'No disponible' });
   if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
   res.json(pedidos);
-});
-
-// ── Sorteo mensual ──
-// El ticket se asigna AUTOMÁTICAMENTE al confirmarse el pago (1 por compra, en
-// metrics.registrarVenta). Este endpoint es opcional: el comprador agrega su
-// Instagram a su ticket ya existente para que le avisemos si gana.
-app.post('/sorteo', async (req, res) => {
-  const nombre = (req.body?.nombre || '').toString().trim().slice(0, 90);
-  const orden = (req.body?.orden || '').toString().trim().slice(0, 60);
-  const instagram = (req.body?.instagram || '').toString().trim().slice(0, 60);
-
-  if (!orden || !instagram) {
-    return res.status(400).json({ error: 'Completa n° de orden e Instagram.' });
-  }
-
-  // Solo si ese n° de orden corresponde a un pago YA CONFIRMADO (los 3 métodos).
-  const r = metrics.reclamarInstagram({ orden, instagram, nombre });
-  if (!r) {
-    return res.status(404).json({ error: 'No encontramos ese n° de orden entre los pagos confirmados. Revisa el número en tu correo de confirmación de compra.' });
-  }
-  // Avisamos al dueño (registro en su correo).
-  enviarTicketSorteo(r.ticket).catch(e => console.error('[sorteo] email:', e.message));
-
-  res.json({ ok: true, duplicado: r.yaTenia, ticket: r.ticket.numero });
-});
-
-// Lista de tickets del mes (admin, protegida con STOCK_KEY)
-// Uso: /sorteo/lista?clave=MICLAVE
-app.get('/sorteo/lista', (req, res) => {
-  const clave = (process.env.STOCK_KEY || '').trim();
-  if (!clave) return res.status(404).json({ error: 'No disponible' });
-  if ((req.query.clave || '') !== clave) return res.status(403).json({ error: 'Clave incorrecta' });
-  const tks = metrics.obtenerTickets();
-  res.json({ total: tks.length, tickets: tks });
 });
 
 // ── Presencia: latido de cada visitante para contar "en vivo" ──

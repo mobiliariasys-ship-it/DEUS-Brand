@@ -15,6 +15,8 @@ const vm = require('vm');
 const RP = require('../services/ruleta-pruebas');
 // El correo de la ruleta lo cerró el dueño el 30-dic-2026 con la A («esas cosas que no venden nada, sácalas»). Estas
 // pruebas usan el correo para probar el motor (en fechas de 2027): sin la elegida. La elegida se prueba aparte, al final.
+// Las que ya eligió el dueño, antes de sacárselas a algunas para probar el motor.
+const YA_ELEGIDAS = Object.fromEntries(Object.entries(RP.PRUEBAS).filter(([, d]) => d.elegida).map(([k, d]) => [k, d.elegida.version]));
 const CORREO_ELEGIDA = RP.PRUEBAS.correo.elegida;
 delete RP.PRUEBAS.correo.elegida;
 
@@ -204,7 +206,7 @@ test('servidor: rutas, eventos aparte de la conducta y ventas por los dos camino
   // Solo lectura con la clave de métricas, y en /admin/ruleta para el panel.
   const i = SERVER.indexOf("app.get('/admin/metricas/ruleta-pruebas'");
   assert.ok(i > 0 && SERVER.slice(i, i + 200).includes('if (!claveMetricasOk(req, res)) return;'));
-  assert.ok(SERVER.includes("try { pruebas = await pruebasRuleta.resumen(); pruebasCorreos = await pruebasRuleta.resumen('correos'); pruebasTienda = await tiendaAprende(); }"));
+  assert.ok(SERVER.includes("try { pruebas = corriendo(await pruebasRuleta.resumen()); pruebasCorreos = corriendo(await pruebasRuleta.resumen('correos')); pruebasTienda = corriendo(await tiendaAprende()); }"), 'al panel, solo las que corren');
   // Sus eventos no gastan claves de la conducta ni van al recorrido de la visita.
   assert.match(SERVER, /if \(pruebasRuleta_\.esEvento\(req\.body\?\.ev\)\) \{\n\s+pruebasRuleta\.anotarEvento\(req\.body\?\.ev, !!req\.body\?\.esOwner\)[^\n]*\n\s+return res\.sendStatus\(204\);\n\s+\}\n\s+metrics\.registrarEvento/);
   // Ventas: success.html y el aviso de Mercado Pago (las marcas viajan aparte en la metadata).
@@ -258,15 +260,18 @@ test('tienda: en otra visita pone la marca de sus pruebas; con ganadora, la ven 
   const t = tienda({ guardado: { v: { momento: 'c' }, en: { momento: 1 } } });
   assert.strictEqual(t.ss['deus-ev-accion:rpm-c-cli'], '1');
   assert.ok(!('deus-ev-accion:rpc-a-cli' in t.ss) && !('deus-ev-accion:rpc-b-cli' in t.ss), 'no entró a la del correo');
-  assert.strictEqual(t.run("versionPrueba('correo')"), null, 'sin entrar ve la de antes');
+  assert.strictEqual(t.run("versionPrueba('correo')"), 'a', 'decidida: la que ganó, aunque no llegue el reparto');
+  assert.strictEqual(t.run("versionPrueba('interes')"), null, 'sin entrar a una que corre, la de antes');
   const g = tienda({ guardado: { v: { momento: 'a' }, en: { momento: 1 } }, conf: { momento: { pesos: { c: 1 }, ganador: 'c' }, correo: { pesos: { a: 0.5, b: 0.5 }, ganador: null } } });
   assert.strictEqual(g.run("entrarPrueba('momento')"), 'c', 'la ganadora, aunque antes le tocara otra');
   g.run('giroPrueba()');
   assert.deepStrictEqual(g.enviados, [], 'decidida: ya no cuenta');
-  // Sin respuesta del servidor: reparto parejo.
+  // Sin respuesta del servidor: reparto parejo en las que corren; en las decididas, siempre la que ganó y sin contar.
   const sinConf = tienda();
   assert.ok(['a', 'c'].includes(sinConf.run("entrarPrueba('momento')")));
-  assert.ok(['a', 'b'].includes(sinConf.run("entrarPrueba('correo')")));
+  const yaDecididas = ['correo', 'aviso', 'reloj', 'usar'];
+  assert.deepStrictEqual(yaDecididas.map(k => sinConf.run("entrarPrueba('" + k + "')")), yaDecididas.map(k => YA_ELEGIDAS[k]));
+  assert.deepStrictEqual(sinConf.enviados.length, 1);
   // Quien traía guardada la prueba retirada entra a la nueva sin arrastrar nada.
   const viejo = tienda({ guardado: { v: { momento: 'c', mensaje: 'b' }, en: { momento: 1, mensaje: 1 } }, conf: { momento: { pesos: { c: 1 }, ganador: null }, correo: { pesos: { a: 1 }, ganador: null } } });
   assert.strictEqual(viejo.run("entrarPrueba('correo')"), 'a');
@@ -294,7 +299,7 @@ test('tienda: quien tenía una versión que se sacó entra de nuevo, como person
   t.run('giroPrueba()');
   assert.deepStrictEqual(t.enviados.slice(2), ['rpm-a-giro', 'rpc-b-giro']);
   // Y ya no se pueden mirar: /?ruleta=correo:c no hace nada.
-  assert.strictEqual(tienda({ busca: '?ruleta=correo:c,momento:b' }).run("ganadorPrueba('correo') || ganadorPrueba('momento')"), null);
+  assert.strictEqual(tienda({ busca: '?ruleta=correo:c,momento:b' }).run("ganadorPrueba('correo') + ganadorPrueba('momento')"), 'anull');
 });
 
 // Las dos pruebas nuevas del 30-dic-2026: qué dice el aviso de abajo y qué pasa al minuto de ver el precio.
@@ -312,7 +317,7 @@ test('tienda: el aviso de abajo y el minuto después del precio se reparten ante
   assert.strictEqual(tienda({ busca: '?ruleta=interes:b' }).run("asignarPrueba('interes')"), 'b', 'se puede mirar sin que cuente');
   // El aviso dice lo mismo para todos (cerrada por el dueño el 30-dic-2026).
   const ta = HTML.slice(HTML.indexOf('  function textoAbajo(pr) {'), HTML.indexOf('  // Lo que falta de verdad para el cierre del sorteo'));
-  assert.ok(ta.includes("innerHTML = 'Gana una <em>DEUS Band <span>gratis</span></em>';") && ta.includes("textContent = 'Participar';"));
+  assert.ok(ta.includes("innerHTML = 'Gana hasta <em>3 DEUS Band <span>gratis</span></em>';") && ta.includes("textContent = 'Participar';"));
   assert.ok(!/giro gratis/i.test(HTML.replace(/^\s*(\/\/|\/\*).*$/gm, '')), 'el dueño: «queda raro giro gratis»');
   assert.deepStrictEqual(RP.PRUEBAS.aviso.elegida, { version: 'a', fecha: '2026-12-30' });
   assert.ok(HTML.includes("      if (!antes) evento(w ? 'espera-vista' : 'ruleta-abajo-vista');") && !HTML.includes("entrarPrueba('aviso')"));
@@ -440,7 +445,20 @@ test('panel: «🎯 La ruleta aprende» muestra cada prueba con sus versiones', 
   assert.match(html, /entraron · [\d.]+ correos · [\d.]+ ventas? · recibe hoy \d+% de las visitas · \d+% de ser la mejor/);
   assert.ok(html.includes('✓ va ganando'));
   assert.strictEqual(els['ru-aprende-empty'].style.display, 'none');
-  assert.strictEqual(els['ru-aprende-nota'].textContent, '7 pruebas aprendiendo');
+  assert.strictEqual(els['ru-aprende-nota'].textContent, '7 pruebas corriendo');
+  assert.strictEqual(els['ru-aprende'].hidden, false);
+  // El dueño, 1-ene-2027: «saca todas las decididas del dashboard». La que se decide sale sola, y sin ninguna corriendo se
+  // va la tarjeta entera. Los resultados no se borran: siguen en el resumen de siempre.
+  ctx.r.pruebas.forEach((p, i) => { if (i > 1) p.estado = 'decidida'; });
+  vm.runInContext('pintarRuletaAprende(r)', ctx);
+  assert.strictEqual((els['ru-aprende-pruebas'].innerHTML.match(/class="ru-ap"/g) || []).length, 2);
+  assert.strictEqual(els['ru-aprende-nota'].textContent, '2 pruebas corriendo');
+  assert.ok(!/decidida|ganó</i.test(els['ru-aprende-pruebas'].innerHTML));
+  const solo = RP.corriendo(ctx.r);
+  assert.deepStrictEqual([solo.pruebas.length, solo.decididas, ctx.r.pruebas.length], [2, 5, 7]);
+  ctx.r.pruebas.forEach(p => { p.estado = 'decidida'; });
+  vm.runInContext('pintarRuletaAprende(r)', ctx);
+  assert.strictEqual(els['ru-aprende'].hidden, true);
   // Sin datos todavía: el aviso.
   vm.runInContext('pintarRuletaAprende(null)', ctx);
   assert.strictEqual(els['ru-aprende-empty'].style.display, 'block');

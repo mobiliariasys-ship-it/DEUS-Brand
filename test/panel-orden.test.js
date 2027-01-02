@@ -2,7 +2,7 @@
 // Orden del panel (pedido del dueño, 30-oct-2026): "Dentro del checkout" va
 // justo debajo de la utilidad diaria y el gasto por hora después, las
 // secciones van agrupadas (Plata, Conversión, Operación) y las últimas ventas
-// y los tickets del sorteo quedan plegados al final.
+// quedan plegadas al final (los tickets del sorteo antiguo se sacaron el 1-ene-2027).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -29,7 +29,7 @@ test('las secciones van agrupadas y los registros plegados al final', () => {
   // El 2-dic también se sacaron "Pedidos recientes" y el embudo general con su título
   // "Conversión · dónde se cae la venta".
   const orden = ['sec-utilidad', 'sec-ruleta', 'sec-utilmes', 'sec-checkout', 'sec-gastoh', 'sec-ads', 'sec-canales', 'sec-conducta',
-    'sec-convierte', 'sec-negocio', 'sec-pedidos', 'sec-resenas', 'sec-chat', 'sec-ventas', 'sec-sorteo'];
+    'sec-convierte', 'sec-negocio', 'sec-pedidos', 'sec-resenas', 'sec-chat', 'sec-ventas'];
   const posiciones = orden.map(pos);
   assert.deepStrictEqual(posiciones, posiciones.slice().sort((a, b) => a - b), 'orden de las secciones');
   assert.strictEqual((HTML.match(/<div class="grupo-h">/g) || []).length, 5);
@@ -37,15 +37,14 @@ test('las secciones van agrupadas y los registros plegados al final', () => {
   const plata2 = HTML.indexOf('<div class="grupo-h">💸 Plata · checkout, anuncios y canales</div>');
   assert.ok(pos('sec-utilidad') < ru && ru < pos('sec-ruleta'), 'el título de la ruleta va entre la utilidad diaria y la ruleta');
   assert.ok(pos('sec-utilmes') < plata2 && plata2 < pos('sec-checkout'), 'el resto de Plata lleva su título después de la utilidad por mes');
-  for (const id of ['sec-ventas', 'sec-sorteo']) {
+  for (const id of ['sec-ventas']) {
     assert.match(HTML, new RegExp('<section id="' + id + '" class="plegable cerrada">'), id + ' empieza plegada');
     assert.match(HTML, new RegExp("onclick=\"plegar\\('" + id + "'\\)\">Mostrar ▾</button>"));
   }
 });
 
-test('el conteo de tickets pasa a la sección plegada y la barra lateral la abre', () => {
-  assert.ok(!HTML.includes('<div class="k">Tickets sorteo</div>'), 'ya no va en las tarjetas de arriba');
-  assert.strictEqual((HTML.match(/id="s-tickets"/g) || []).length, 1);
+test('la barra lateral abre la sección plegada, y los tickets del sorteo antiguo ya no están', () => {
+  assert.ok(!/sec-sorteo|s-tickets|t-tickets|Tickets sorteo/.test(HTML), 'el único sorteo es el del mes, en la Ruleta');
   assert.match(HTML, /function irA\(id, el\)\{ marcarUso\(id,'n'\); var t=document\.getElementById\(id\); if\(t && t\.classList\.contains\('cerrada'\)\) plegar\(id, true\);/);
   // Barra lateral en el mismo orden que el panel. Desde las pestañas (opción 2,
   // 13-dic-2026) cada sección cuelga de la suya: «Por mes» de Utilidad, la

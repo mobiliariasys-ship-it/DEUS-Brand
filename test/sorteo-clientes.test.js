@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('node:vm');
 const ruleta = require('../services/ruleta');
 const P = require('../services/ruleta-pruebas');
 const leer = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -101,5 +102,47 @@ test('la prueba «triple» parte sola el 1 de enero a las 00:00 de Chile', () =>
   assert.deepStrictEqual([r.texto, r.inicio, r.versiones.length], ['Parte sola el 1-ene.', '2027-01-01', 2]);
   assert.ok(HTML.includes('var TRIPLE_DESDE = Date.UTC(2027, 0, 1, 3);'));
   assert.strictEqual(ruleta.mesChile(Date.UTC(2027, 0, 1, 3)) + ruleta.mesChile(Date.UTC(2027, 0, 1, 3) - 1), '2027-012026-12');
-  assert.ok(HTML.includes('function hayTriple() { return ver ? !!ver.triple : Date.now() >= TRIPLE_DESDE; }'));
+  assert.ok(HTML.includes('function hayTriple() { return !!(ver && ver.triple) || Date.now() >= TRIPLE_DESDE; }'));
+});
+
+// El dueño, 1-ene-2027: «revisa la ruleta, que salga que se sortean 3, que tenga sentido toda la web y el dashboard y los
+// tests». La regla no cambió (1 banda; 3 si el ganador es cliente): ahora la dicen todos, y de la misma forma.
+test('todo lo que habla del sorteo dice 3: la ruleta, el aviso, la pestaña, la compra y el pago listo', () => {
+  assert.ok(HTML.includes("<span>Gana hasta <b>3 DEUS Band</b> gratis</span>' + TRES_BANDAS"), 'el título de la ruleta, con las tres bandas');
+  assert.ok(HTML.includes("var REGLA_SORTEO = 'Si ganas te llevas <b>1</b>; si eres cliente, <b>3</b>.';"), 'y la regla, entera, justo abajo');
+  assert.strictEqual(HTML.split("quedas en el sorteo. ' + REGLA_SORTEO").length, 2, 'igual la primera vez que en «otra oportunidad»');
+  assert.ok(HTML.includes("'Gana hasta <em>3 DEUS Band <span>gratis</span></em>'") && HTML.includes("'🎁 Gana hasta 3 DEUS Band gratis'"));
+  // Bajo el premio: quien ya compró con él es cliente, así que son 3 seguro.
+  const bloque = /function bloqueSorteo\(e\) \{[\s\S]*?\n  \}/.exec(HTML)[0];
+  const di = e => vm.runInNewContext(bloque + '; bloqueSorteo(e)', { e, mesActual: () => '2027-01', nombreMes: () => 'enero', BASES: 'Bases', esc: x => x }).replace(/<[^>]+>/g, '');
+  assert.strictEqual(di({ sorteo: '2027-01' }), '🎁Participas por hasta 3 DEUS BandSorteo de enero · si ganas te llevas 1; si compras, 3 · Bases');
+  assert.strictEqual(di({ sorteo: '2027-01', usado: true }), '🎁Participas por 3 DEUS BandSorteo de enero · ya eres cliente: si ganas, son 3 · Bases');
+  assert.match(di({ sorteo: '2026-12', email: 'a@b.cl' }), /^🎁Participa por hasta 3 DEUS Band/);
+  // En la compra va escrito en la página: no espera al servidor ni aparece después.
+  assert.match(HTML, /<div class="join-line con-banda">[\s\S]{0,900}<div class="s3-pag"><div class="s3">[\s\S]{0,600}Cómprala hoy: si ganas el sorteo, <em>te llevas 3<\/em>/);
+  // Después de pagar se lo confirman la página y el correo; solo a quien trae un pago.
+  const listo = leer('success.html');
+  assert.match(listo, /id="s-sorteo" hidden>[\s\S]*?Ya participas en el sorteo de[\s\S]*?te llevas 3 DEUS Band/);
+  assert.match(listo, /if \(!\(q\.get\('orden'\) \|\| q\.get\('payment_id'\) \|\| q\.get\('collection_id'\)\)\) return;/);
+  const { notaSorteo } = require('../services/email');
+  assert.match(notaSorteo(Date.parse('2027-01-15T12:00:00Z')).replace(/<[^>]+>/g, ''), /Ya participas en el sorteo de eneroSi ganas, te llevas 3 DEUS Band gratis/);
+  assert.strictEqual(notaSorteo(Date.parse('2026-12-15T12:00:00Z')), '', 'en diciembre las compras no participaban');
+});
+
+test('el sorteo antiguo, una banda y tapones entre los compradores, no queda en ninguna parte', () => {
+  for (const f of ['index.html', 'admin.html', 'server.js', 'services/email.js', 'services/metrics.js', 'success.html']) {
+    assert.ok(!/abrirRifa|rifaOverlay|canjearTicket|reclamarInstagram|enviarTicketSorteo|elegirGanador|entre nuestros compradores|Tickets del sorteo(?!»)/.test(leer(f)), f);
+  }
+  assert.ok(!/app\.post\('\/sorteo'/.test(leer('server.js')));
+});
+
+test('el panel: un solo sorteo, con su premio y cuántos de los que participan ya son clientes', async () => {
+  const { s } = nuevo({ compras: [compra('Cliente@gmail.com', '2026-11-20T12:00:00Z', 'A1'), compra('nueva@gmail.com', '2027-01-05T12:00:00Z', 'A2')] });
+  await s.girar('cliente@gmail.com'); await s.girar('otra@gmail.com');
+  const ene = (await s.resumenSorteo()).find(m => m.mes === '2027-01');
+  assert.deepStrictEqual([ene.participantes, ene.porCompra, ene.clientes, ene.premio], [3, 1, 2, '1 DEUS Band, o 3 si gana un cliente']);
+  const panel = leer('admin.html');
+  assert.strictEqual(panel.split('id="ru-sorteo"').length, 2);
+  assert.match(panel, /onclick="irA\('ru-sorteo-caja',this\)"><span class="ico">🎁<\/span> Sorteo<\/button>/);
+  assert.ok(panel.includes("🎁 Premio: ' + esc(m.premio || '1 DEUS Band')"));
 });

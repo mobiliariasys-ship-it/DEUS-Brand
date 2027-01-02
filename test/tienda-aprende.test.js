@@ -9,6 +9,8 @@ const vm = require('vm');
 const P = require('../services/ruleta-pruebas');
 // Desde el 30-dic-2026 Mercado Pago va primero para todos (lo eligió el dueño). Estas pruebas corren en 2027 y revisan
 // cómo la guiaba antes, que queda armada por si la reabre: sin la elegida. La elegida se prueba aparte, al final.
+// Las que ya eligió el dueño, antes de sacárselas a algunas para probar el motor.
+const YA_ELEGIDAS = Object.fromEntries(Object.entries(P.PRUEBAS).filter(([, d]) => d.elegida).map(([k, d]) => [k, d.elegida.version]));
 const MEDIOS_ELEGIDA = P.PRUEBAS.medios.elegida;
 delete P.PRUEBAS.medios.elegida;
 // «$0» a la izquierda y la compra que se abre sola las cerró el dueño el 30-dic-2026 con la A («esas cosas que no
@@ -130,7 +132,8 @@ const reparto = v => Object.fromEntries(TIENDA.map(k => [k, { pesos: { [v[k] || 
 test('la página y el servidor conocen las mismas pruebas y versiones', () => {
   const m = HTML.match(/var PRUEBAS_T = (\{.*\});/);
   const servidor = {};
-  for (const k of TIENDA) servidor[k] = { p: P.PRUEBAS[k].prefijo, v: Object.keys(P.PRUEBAS[k].versiones) };
+  // g: en las decididas, la que ganó, para quien no alcanza a recibir el reparto.
+  for (const k of TIENDA) servidor[k] = { p: P.PRUEBAS[k].prefijo, v: Object.keys(P.PRUEBAS[k].versiones), ...(YA_ELEGIDAS[k] ? { g: YA_ELEGIDAS[k] } : {}) };
   assert.deepStrictEqual(plano(vm.runInNewContext('(' + m[1] + ')')), servidor);
   const prefijos = Object.values(P.PRUEBAS).map(x => x.prefijo);
   assert.strictEqual(new Set(prefijos).size, prefijos.length, 'sin prefijos repetidos');
@@ -434,8 +437,8 @@ test('las marcas de la prueba retirada (td1) no se cuentan en ninguna parte', ()
 
 // También del 26 al 29-dic-2026 («déjalo fijo»): justo bajo la compra compraron 12 de 594 personas y al final, 3 de 324.
 test('«Únete a +1.000 usuarios» va fijo justo bajo la compra, sobre las cifras, y su prueba ya no cuenta', () => {
-  assert.strictEqual(HTML.split('<div class="join-line">').length, 2, 'una sola vez');
-  const u = HTML.indexOf('<div class="join-line">');
+  assert.strictEqual(HTML.split('<div class="join-line con-banda">').length, 2, 'una sola vez');
+  const u = HTML.indexOf('<div class="join-line con-banda">');
   assert.ok(u > HTML.indexOf('<div class="buybox">') && u < HTML.indexOf('<div class="specs" id="specs">') && u < HTML.indexOf('<div class="app-badge-sub">'));
   assert.ok(!('usuarios' in P.PRUEBAS) && !/tu1/.test(HTML));
   assert.ok(P.esEvento('accion:tu1-b') && P.esEvento('accion:tu1-a-cli') && P.leerEvento('accion:tu1-b') === null);
@@ -453,10 +456,12 @@ test('la garantía de 10 días va fija sobre los botones de pago, y lo de esa pr
 });
 
 // «Testeemos la 12 y la 13, en la 12 que se cambie el color de la banda cuando seleccionen el rosado» (el dueño, 30-dic-2026).
-test('la píldora de los usuarios: con la banda del color elegido (a) o de lado a lado (b)', () => {
+// Dos días después: «ya ganó». Con la banda compraron 10 de 199 personas y de lado a lado, 2 de 224: queda para todos.
+test('la píldora de los usuarios: con la banda del color elegido, para todos y sin esperar al reparto', () => {
+  assert.deepStrictEqual(P.PRUEBAS.pildora.elegida, { version: 'a', fecha: '2027-01-01' });
   assert.strictEqual(pagina({ conf: reparto({ pildora: 'a' }) }).pildora(), true);
   assert.strictEqual(pagina({ conf: reparto({ pildora: 'b' }) }).pildora(), false);
-  const s = pagina({}); s.pasan2s(); assert.strictEqual(s.pildora(), false, 'sin el reparto, la de lado a lado, que no necesita nada');
+  const s = pagina({}); s.pasan2s(); assert.strictEqual(s.pildora(), true, 'sin el reparto, la que ganó');
   const f = /function pintarPildora\(\) \{[\s\S]*?\n\}/.exec(HTML)[0], c = new Set();
   const pinta = color => { vm.runInNewContext(f + 'pintarPildora()', { selectedColor: color, document: { querySelector: () => ({ classList: { toggle: (x, si) => (si ? c.add(x) : c.delete(x)) } }) } }); return c.has('rosada'); };
   assert.deepStrictEqual(['negra', 'rosada', 'gris'].map(pinta), [false, true, false], 'la gris trae la banda negra de silicona');
@@ -467,9 +472,9 @@ test('la píldora de los usuarios: con la banda del color elegido (a) o de lado 
   assert.match(HTML, /\.join-line\{[^}]*height:48px;/);
   assert.match(HTML, /\.join-line\.con-banda\{[^}]*height:60px;[^}]*0 0 26px rgba\(129,206,240,\.5\)/, 'la de la banda, como la eligió el dueño: «esta no me la modifiques»');
   // El aviso de las 3 bandas (desde el 1-ene) va después: la píldora está montada en el borde de la caja.
-  assert.match(HTML, /var c = document\.querySelector\('\.join-line'\);\n\s+if \(v === 'b' && c && !document\.querySelector\('\.s3-pag'\)\) c\.insertAdjacentHTML\('afterend'/);
-  const st = P.vacio(dia(0)); st.pruebas.pildora.dias[dia(0)] = { a: { n: 900, correos: 90, ventas: 24 }, b: { n: 900, correos: 80, ventas: 9 } };
-  P.evaluar(st, dia(1)); assert.match(P.resumenDe(st, dia(1), 'tienda').pruebas.find(x => x.clave === 'pildora').texto, /^Va ganando A \(con la banda\): compraron 24 de 900 personas; con B \(de lado a lado\), 9 de 900\. Seguridad:/);
+  assert.match(HTML, /<span class="jl-u">usuarios<\/span><\/div>\s*<!--[^>]*-->\s*<div class="s3-pag">/);
+  const st = P.vacio(dia(0)); st.pruebas.pildora.dias[dia(0)] = { a: { n: 199, correos: 26, ventas: 10 }, b: { n: 224, correos: 27, ventas: 2 } };
+  P.evaluar(st, '2027-01-01'); assert.match(P.resumenDe(st, '2027-01-01', 'tienda').pruebas.find(x => x.clave === 'pildora').texto, /^La eligió el dueño el 1-ene: A \(con la banda\)[\s\S]*A \(con la banda\), compraron 10 de 199 personas[\s\S]*B \(de lado a lado\), compraron 2 de 224/);
 });
 
 test('con ganadora la ven todos sin contar; sin reparto a tiempo, la página de siempre', () => {
@@ -573,7 +578,7 @@ test('el checkout tiene su propia tarjeta en Hoy, con el mejor arriba', () => {
   assert.ok(ADMIN.indexOf('id="ti-mejor"') < ADMIN.indexOf('id="ch-aprende-pruebas"'));
   const r = P.resumenDe(P.vacio(dia(0)), dia(0), 'tienda').pruebas;
   assert.deepStrictEqual(r.filter(x => x.delCheckout).map(x => x.clave), ['formulario', 'medios']);
-  assert.match(ADMIN, /pintarRuletaAprende\(soloLas\(true\), deVentas\('ch-aprende'\)\);\n\s+pintarRuletaAprende\(soloLas\(false\), deVentas\('ti-aprende'\)\);/);
+  assert.match(ADMIN, /pintarRuletaAprende\(soloLas\(true\), deVentas\('ch-aprende', 'sec-checkout-aprende'\)\);\n\s+pintarRuletaAprende\(soloLas\(false\), deVentas\('ti-aprende', 'sec-tienda'\)\);/);
 });
 
 test('los dos medios de pago se ven siempre: la prueba de esconder uno se cerró (el dueño, 29-dic-2026)', () => {
