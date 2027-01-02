@@ -92,14 +92,26 @@ const cuantil = (xs, q) => { const s = [...xs].sort((a, b) => a - b); return s[M
  * Lo que demoraron de verdad los envíos ya entregados, por comuna y por región.
  * @param {Array} filas  las guardadas en services/envios-starken.js
  */
-function plazosReales(filas) {
-  const porComuna = {}, porRegion = {};
+// Los entregados con su día conocido: la zona y los días hábiles desde que se emitió la etiqueta.
+function medidas(filas) {
+  const out = [];
   for (const f of Array.isArray(filas) ? filas : []) {
     if (!f || f.estado !== 'Entregado' || !esFecha(f.emision) || !esFecha(f.entregado) || !esFecha(f.sinEntregarVisto)) continue;
     if (f.entregado < f.emision || habilesEntre(f.sinEntregarVisto, f.entregado) > MAX_HUECO) continue;
     const z = zona(f.comuna);
-    if (!z) continue;
-    const d = Math.max(1, habilesEntre(f.emision, f.entregado));
+    if (z) out.push({ z, d: Math.max(1, habilesEntre(f.emision, f.entregado)) });
+  }
+  return out;
+}
+/** Cuántos llegaron en 1, 2, 3 o más días hábiles, en Santiago y en regiones: para compararlo con lo que promete la tienda. Solo cuentas. */
+function demoraReal(filas) {
+  const m = medidas(filas), cuenta = xs => ({ entregas: xs.length, en1: xs.filter(d => d <= 1).length, en2: xs.filter(d => d <= 2).length, en3: xs.filter(d => d <= 3).length, mediana: xs.length ? mediana(xs) : null, maximo: xs.length ? Math.max(...xs) : null });
+  const rm = m.filter(x => x.z.region === 'Metropolitana').map(x => x.d), reg = m.filter(x => x.z.region !== 'Metropolitana').map(x => x.d);
+  return { santiago: cuenta(rm), regiones: cuenta(reg), todos: cuenta(rm.concat(reg)) };
+}
+function plazosReales(filas) {
+  const porComuna = {}, porRegion = {};
+  for (const { z, d } of medidas(filas)) {
     (porComuna[z.comuna] = porComuna[z.comuna] || []).push(d);
     (porRegion[z.region] = porRegion[z.region] || []).push(d);
   }
@@ -209,4 +221,4 @@ function estimar(f, { hoy, reales } = {}) {
 // El mismo link que arma la página de Starken para «Compartir seguimiento».
 const linkSeguimiento = of => 'https://starken.cl/seguimiento?codigo=' + encodeURIComponent(String(of || '').replace(/\D/g, ''));
 
-module.exports = { estimar, plazoZona, plazosReales, zona, sumarHabiles, habilesEntre, esHabil, linkSeguimiento, PLAZO_REGION, SIGNIFICA, MIN_ENTREGAS };
+module.exports = { estimar, plazoZona, plazosReales, demoraReal, zona, sumarHabiles, habilesEntre, esHabil, linkSeguimiento, PLAZO_REGION, SIGNIFICA, MIN_ENTREGAS };

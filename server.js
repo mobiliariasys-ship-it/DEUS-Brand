@@ -2543,6 +2543,8 @@ app.get('/admin/metricas/envios', async (req, res) => {
       envios: { guardados: filas.length, deEtiquetas: filas.filter(f => f.etiqueta).length, conEstadoDelDashboard: filas.filter(f => f.visto).length },
       // Cuántos hay en cada estado de los emitidos en los últimos 30 días, y cuándo se leyeron por última vez.
       estados30dias: await enviosStarken.cuentaPorEstado(30).catch(() => null),
+      // Cuántos días hábiles demoran de verdad, para compararlo con lo que promete la tienda (solo cuentas).
+      demoraReal: require('./services/llegada-starken').demoraReal(filas),
       // El correo que pide la reseña cuando la banda ya llegó (solo cuentas).
       pedirResena: await pedirResena.estado().catch(e => ({ error: e.message })),
       ultimos60Pedidos: { pagados: pagados.length, conNumeroStarken: pagados.filter(p => p.enStarken).length, sinEnviarNiNumero: pagados.filter(p => !p.enviado).length }

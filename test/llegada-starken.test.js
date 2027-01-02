@@ -105,6 +105,10 @@ test('con entregas medidas manda lo que de verdad demoró la zona (lejos no siem
     // No cuenta: entre la lectura sin entregar y la entregada pasaron días (no se sabe cuándo llegó).
     entregado('9', 'Antofagasta', '2026-11-02', '2026-11-03', '2026-11-20')
   ];
+  // Para comparar con lo que promete la tienda: solo cuentas, Santiago aparte de las regiones.
+  assert.deepStrictEqual(l.demoraReal(filas.concat(entregado('10', 'Ñuñoa', '2026-11-23', '2026-11-24', '2026-11-25'))), {
+    santiago: { entregas: 1, en1: 0, en2: 1, en3: 1, mediana: 2, maximo: 2 }, regiones: { entregas: 8, en1: 4, en2: 4, en3: 4, mediana: 2.5, maximo: 4 },
+    todos: { entregas: 9, en1: 4, en2: 5, en3: 5, mediana: 2, maximo: 4 } });
   const r = l.plazosReales(filas);
   assert.strictEqual(r.porRegion.Antofagasta.entregas, 4);
   assert.strictEqual(r.porComuna.Parral.mediana, 4);
