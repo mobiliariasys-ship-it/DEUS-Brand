@@ -156,7 +156,8 @@ test('las bases, el chat, los correos y el panel dicen lo mismo que hace el sort
 
 test('la ruleta: las 3 bandas de color grandes arriba, «3 ganadores», que eligen el color y el premio seguro', () => {
   const i = HTML.indexOf('  function pantallaInicio('), ini = HTML.slice(i, HTML.indexOf('\n  }\n', i));
-  assert.ok(ini.includes("segunda === true ? '<span class=\"rl-tag\">🎁 Otra oportunidad</span>' : '') + TRES_BANDAS +"), 'las bandas van primero');
+  assert.ok(ini.includes("(chapa ? htmlChapaSorteo() : '') + TRES_BANDAS +"), 'las bandas van primero');
+  assert.ok(!/Otra oportunidad/.test(ini), 'al reaparecer no dice «Otra oportunidad»: la sacó el dueño (2-ene-2027)');
   const titulo = sinTags(ini.slice(ini.indexOf('<div class="rl-tit rl-tit-dos">'), ini.indexOf('(abajoCd ?')).replace(/' \+ esc\(MAYOR\) \+ '/, '$10.000').replace(/' \+\s+'/g, ' '));
   assert.match(titulo, /^Gana una DEUS Band gratis3 ganadores · tú eliges el color y premio seguro de hasta \$10\.000/);
   assert.ok(!/Un premio por visitarnos/.test(HTML), 'el dueño lo sacó (1-ene-2027)');

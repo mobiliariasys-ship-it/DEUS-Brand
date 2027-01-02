@@ -3972,7 +3972,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   }
   // Textos del 20-nov-2026 (para llegar a 100 correos al día): solo el 13% de
   // quienes la veían giraba. Ahora dice de entrada que todos los gajos son
-  // premio y que basta el correo; la reaparición dice que es otra oportunidad.
+  // premio y que basta el correo. La reaparición decía «Otra oportunidad» arriba: la sacó el dueño el 2-ene-2027
+  // («saca eso de otra oportunidad»); ahora se ve igual que la primera vez.
   // «Premio a la vista» (pedido del dueño, 12-dic-2026): el título nombra el
   // premio mayor en dorado (antes «Gira y gana») y el correo va justo bajo la
   // rueda: en el iPhone quedaba al fondo y el «No, gracias» se cortaba.
@@ -4000,7 +4001,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     // dueño, 27-dic-2026). No al repetir la pantalla (se le venció lo que ganó): ahí aprieta «Girar gratis».
     var sola = despues && !sinPrueba && (suya === 'd' || origenRuleta === 'abajo' || origenRuleta === 'pestana');
     // Prueba del contador: dónde va la cuenta del sorteo.
-    // En «otra oportunidad» también va donde lo dejó el dueño (abajo): hasta el 1-ene-2027 ahí seguía arriba.
+    // Al reaparecer también va donde lo dejó el dueño (abajo): hasta el 1-ene-2027 ahí seguía arriba.
     var lugar = segunda === true || sinPrueba ? versionPrueba('reloj') : entrarPrueba('reloj'), abajoCd = lugar === 'b', chapa = lugar === 'c' && formaCd === 'reloj';
     var cuenta = (chapa ? '' : htmlCuentaSorteo()) +
       '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc(quienesGanaron(ultimoGanador)) : '') + '</div>';
@@ -4010,7 +4011,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
       htmlBotonGiro() + '</form>';
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
-      (chapa ? htmlChapaSorteo() : segunda === true ? '<span class="rl-tag">🎁 Otra oportunidad</span>' : '') + TRES_BANDAS +
+      (chapa ? htmlChapaSorteo() : '') + TRES_BANDAS +
       '<div class="rl-tit rl-tit-dos"><span class="rl-tit2">Gana una <b>DEUS Band</b> gratis</span><span class="rl-gs">3 ganadores · tú eliges el color</span>' +
       '<span class="rl-tit3">y premio seguro de hasta <b class="oro">' + esc(MAYOR) + '</b></span></div>' +
       (abajoCd ? (arriba ? texto + form + rueda(rot) : texto + rueda(rot) + form) + cuenta
