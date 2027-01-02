@@ -184,7 +184,9 @@ b = «🎁 1 giro gratis», con la ruletita girando y «Girar»; correos por cad
 vieron 1.744 y lo tocaron 47; **la cerró él ese mismo día**: «queda raro giro gratis, mejor solo deja gana una DEUS Band
 gratis en las dos situaciones». No vuelvas a poner «giro gratis» en el aviso ni en la pestaña), **diseno** (cómo se ve ese aviso, los cuatro que eligió él el
 30-dic-2026: a = la ruleta asomada en celeste, b = la banda asomada en celeste, c y d = las mismas en rosado; `DISENOS` y
-`.rl-abajo.asoma` en `index.html`. Decide cuántos lo tocan de cada 100 que lo ven, y aparte se ve cuántos dejan su correo) e **interes** (al minuto de ver el precio sin dejar su correo: a = se abre la ruleta encima, como
+`.rl-abajo.asoma` en `index.html`. Decide cuántos lo tocan de cada 100 que lo ven, y aparte se ve cuántos dejan su correo.
+**Desde el 2-ene-2027 quedan solo la a y la c** (la ruleta asomada): la b y la d las sacó él («dale»), porque con la banda lo
+tocaron 4 de 306 personas y con la ruleta, 14 de 289; van en `RETIRADAS`) e **interes** (al minuto de ver el precio sin dejar su correo: a = se abre la ruleta encima, como
 estaba; b = se ilumina la pestaña dorada con «🎁 Gana una de las 3 DEUS Band gratis», sin tapar nada, `iluminarPestana`; las dos gastan la
 misma única reaparición). El 2-ene-2027 se sumaron dos para que no cierren tanto la ruleta que se abre sola (el dueño: «hace la 1
 y la 2»): **afuera** (tocar afuera de la tarjeta: a = la cierra, como estaba; b = no la cierra, quedan la ✕ y «No, gracias», y la

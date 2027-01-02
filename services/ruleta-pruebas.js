@@ -22,8 +22,9 @@
 //  - aviso (desde el 30-dic-2026): qué dice el aviso de abajo a quien cerró la ruleta sin dejar su correo. a = «Gana una
 //    DEUS Band» con la banda y «Participar» (como estaba), b = «🎁 1 giro gratis» con la ruletita girando y
 //    «Girar». La cerró el dueño ese mismo día con la a, que ahora dice «gratis». Del 24 al 30-dic lo vieron 1.744 personas y lo tocaron 47. Se mide en correos por cada 100 que lo ven.
-//  - diseno (desde el 30-dic-2026): cómo se ve ese aviso. a = la ruleta asomada en celeste, b = la banda asomada en
-//    celeste, c y d = las mismas en rosado. Decide cuántos lo tocan de cada 100 que lo ven.
+//  - diseno (desde el 30-dic-2026): cómo se ve ese aviso. a = la ruleta asomada en celeste, c = la misma en rosado.
+//    Decide cuántos lo tocan de cada 100 que lo ven. La b y la d (la banda asomada, en celeste y en rosado) se sacaron
+//    el 2-ene-2027.
 //  - interes (desde el 30-dic-2026): a quien lleva un minuto en la página después de ver el precio sin dejar su correo.
 //    a = se le abre la ruleta encima (como estaba; del 24 al 30-dic la vieron así 278 y dejaron su correo 13), b = se
 //    ilumina la pestaña dorada, sin tapar la banda que está mirando. Correos por cada 100 que llegan a ese momento, con
@@ -131,19 +132,20 @@ const PRUEBAS = {
   // bien 27 de 29 veces.
   diseno: {
     nombre: 'Cómo se ve el aviso de abajo',
-    prefijo: 'rpd', tira: 'abcd', aparte: 'dejaron', paso: 'tocaron el aviso', unidad: 'de 100', sinAntes: true,
+    prefijo: 'rpd', tira: 'ac', aparte: 'dejaron', paso: 'tocaron el aviso', unidad: 'de 100', sinAntes: true,
     mide: 'cuántos lo tocan, de cada 100 que ven el aviso',
     quienes: 'personas que vieron el aviso de abajo',
     arranque: 200,
     decidir: 500,
     frenoParejo: true,
+    // La b y la d (la banda asomada, en celeste y en rosado) las sacó el dueño el 2-ene-2027 («dale», a la propuesta de
+    // dejar solo la ruleta para que se decida antes): del 30-dic al 2-ene, con la banda tocaron el aviso 4 de 306 personas y
+    // con la ruleta, 14 de 289. Quien tenía la b o la d entra de nuevo a la a o la c, como persona nueva (RETIRADAS).
     versiones: {
       a: 'La ruleta asomada, en celeste',
-      b: 'La banda asomada, en celeste',
       c: 'La ruleta asomada, en rosado',
-      d: 'La banda asomada, en rosado',
     },
-    cortos: { a: 'A (ruleta celeste)', b: 'B (banda celeste)', c: 'C (ruleta rosada)', d: 'D (banda rosada)' },
+    cortos: { a: 'A (ruleta celeste)', c: 'C (ruleta rosada)' },
   },
   // La de antes interrumpe a quien está mirando la banda: por eso el freno va en las dos (frenoParejo).
   interes: {
@@ -429,12 +431,13 @@ const IG_PARTE = 0.75;  // con esta parte de los mínimos (personas y ventas), I
 // tu1: dónde va «Únete a +1.000 usuarios». La dejó fija el dueño el mismo día, justo bajo la compra («déjalo fijo»), con
 // 87% de seguridad: ahí compraron 12 de 594 personas y al final de la página, 3 de 324.
 // rpm-b, rpc-c y rpc-d: la b del momento (a los 10 s) y la c y la d del correo (giran primero), sacadas el 30-dic-2026.
+// rpd-b y rpd-d: la banda asomada en el aviso de abajo, en celeste y en rosado, sacadas el 2-ene-2027.
 // rpt: la ruleta que se abre sola, grande o chica abajo sin tapar la página. La pidió el dueño el 1-ene-2027 y la sacó ese
 // mismo día, a la hora de publicada («vuelve a como antes lo de la ruleta»): la grande la vieron 6 personas y la chica, 9.
 // Va siempre la grande.
 // ts3: decir o no, en la compra, que si ganas el sorteo y eres cliente te llevas 3. Corrió solo el 1-ene-2027: compraron 4 de
 // 148 personas sin decírselo y 3 de 136 con el aviso. Ese día el dueño cambió el premio a 3 ganadores, una banda cada uno.
-const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tp1-|tu1-|rpt-|ts3-|tf1-b(-|$)|rpm-b(-|$)|rpc-[cd](-|$))/;
+const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tp1-|tu1-|rpt-|ts3-|tf1-b(-|$)|rpm-b(-|$)|rpc-[cd](-|$)|rpd-[bd](-|$))/;
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };
