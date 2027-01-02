@@ -3341,7 +3341,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   //    tarjeta, a = la cierra (como estaba), b = no la cierra: quedan la ✕ y «No, gracias», y la tarjeta le marca la ✕
   //    (avisarCerrar). Entra quien ve la pantalla de girar, como la del correo.
   //  - dedo (rpg, el mismo día): cuando se abre sola al entrar, a = a los 3 s aunque esté deslizando la página (como
-  //    estaba), b = si está deslizando, espera a que pare, hasta 3 s más (moviendoDedo). Entra a los 3 s, como la del momento.
+  //    estaba), b = si está deslizando, espera a que pare y se abre 1,5 s después (como mucho a los 10 s; moviendoDedo).
+  //    Entra a los 3 s, como la del momento.
   // La del mensaje (rpx, anunciar los «2 giros gratis») se retiró ese día junto con el giro de regalo.
   // Se cuenta una vez por persona: rp?-<v> al entrar y rp?-<v>-giro al dejar su correo. En cada
   // visita de alguien que está en una prueba queda rp?-<v>-cli entre las acciones de la sesión
@@ -4823,16 +4824,27 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   var CLAVE_ABAJO_X = 'deus-ruleta-abajo-x', ABAJO_ESPERA_MS = 8000, ABAJO_PAUSA_MS = 24 * 60 * 60 * 1000;
   var abajo = null, abajoAlto = 0;
   // Pedido del dueño (16-dic-2026): «cuando se muevan desaparezca y cuando se
-  // quede quieto aparezca con un buen timing». Mientras desliza (la página o
-  // un carrusel) la barra se va; vuelve cuando lleva QUIETO_MS sin moverse.
+  // quede quieto aparezca con un buen timing». Mientras desliza la página hacia
+  // arriba o abajo la barra se va; vuelve cuando lleva QUIETO_MS sin moverse.
   // El botón de IA DEUS queda arriba mientras tanto, para que no salte.
+  // Lo que se mueve de lado no la esconde (el dueño, 2-ene-2027: «que cuando muevan las reseñas lateralmente no se cierre»):
+  // el carrusel de reseñas al deslizarlo, y el rollo de fotos de las reseñas, que avanza solo y la tenía escondida todo el
+  // rato que estaba en pantalla.
   var QUIETO_MS = 1100, ultimoMov = 0, ultimoY = window.scrollY || 0, timerQuieto = 0;
+  // Se movió de lado si su scroll de arriba-abajo quedó igual (un carrusel siempre está en 0).
+  var arribaDe = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function seMueveDeLado(el) {
+    if (!el || el.nodeType !== 1) return false;
+    var y = el.scrollTop || 0, antes = arribaDe && arribaDe.has(el) ? arribaDe.get(el) : 0;
+    if (arribaDe) arribaDe.set(el, y);
+    return Math.abs(y - antes) < 2;
+  }
   document.addEventListener('scroll', function (ev) {
     if (ev.target === document || ev.target === document.documentElement) {
       var y = window.scrollY || 0;
       if (Math.abs(y - ultimoY) < 6) return; // rebote del celular o la barra del navegador
       ultimoY = y;
-    }
+    } else if (seMueveDeLado(ev.target)) return;
     ultimoMov = Date.now();
     if (!abajo) return;
     if (abajo.classList.contains('on')) pintarAbajo();
@@ -5028,9 +5040,10 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // El panel lo muestra en «Visitas que no vieron la ruleta».
   var esperaVisible = 0; // ms de página visible esperando los 3 s (solo quien no la conoce)
   // Prueba «dedo» (el dueño, 2-ene-2027, para que no cierren tanto la ruleta): en la b no se abre sola mientras la persona
-  // desliza la página; espera a que pare, hasta 3 s más. Desliza = tiene el dedo en la pantalla, o la página se movió
-  // (también por la inercia) hace menos de 0,6 s.
-  var dedoAbajo = false, ultimoMovimiento = 0, esperaDedo = false, DEDO_QUIETO_MS = 600, DEDO_MAX_MS = 3000;
+  // desliza la página; espera a que pare y se abre 1,5 s después (el dueño, el mismo día: «que se abra hasta que deje de
+  // scrollear, 1 a 2 segundos»). Desliza = tiene el dedo en la pantalla, o la página se movió (también por la inercia) hace
+  // menos de 1,5 s. Si no para nunca, a los 10 s se abre igual (3 + 7).
+  var dedoAbajo = false, ultimoMovimiento = 0, esperaDedo = false, DEDO_QUIETO_MS = 1500, DEDO_MAX_MS = 7000;
   function moviendoDedo() { return dedoAbajo || Date.now() - ultimoMovimiento < DEDO_QUIETO_MS; }
   (function () {
     var mueve = function () { ultimoMovimiento = Date.now(); }, op = { passive: true };

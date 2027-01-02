@@ -38,7 +38,8 @@
 //    de la tarjeta la cierra (como estaba), b = no la cierra: quedan la ✕ y «No, gracias», y la ✕ se marca. Correos por
 //    cada 100 que ven la ruleta.
 //  - dedo (el mismo día): cuando se abre sola al entrar, a = a los 3 s aunque esté deslizando la página (como estaba),
-//    b = si está deslizando, espera a que pare, hasta 3 s más. Correos por cada 100 visitantes nuevos, como el momento.
+//    b = si está deslizando, espera a que pare y se abre 1,5 s después (como mucho a los 10 s; el dueño: «1 a 2 segundos»).
+//    Correos por cada 100 visitantes nuevos, como el momento.
 //
 // Cada día reparte las visitas nuevas según la probabilidad de que cada versión sea la mejor
 // (muestreo de Thompson con lo juntado hasta ayer), sin bajar ninguna de 10%. Antes de tener 150
@@ -224,7 +225,7 @@ const PRUEBAS = {
     decidir: 800,
     versiones: {
       a: 'Se abre a los 3 s igual (como estaba)',
-      b: 'Espera a que deje de deslizar, hasta 3 s más',
+      b: 'Espera a que deje de deslizar y se abre 1,5 s después (como mucho a los 10 s)',
     },
     cortos: { a: 'A (a los 3 s)', b: 'B (espera que pare)' },
   },

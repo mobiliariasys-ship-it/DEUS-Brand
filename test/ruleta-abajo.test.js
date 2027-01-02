@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 
 const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const EVENTO_OK = /^(hito|accion|disp|fuente|co):[a-z0-9_-]{1,24}$/;
@@ -36,7 +37,33 @@ test('la barra se va al deslizar y vuelve al quedarse quieto (16-dic-2026)', () 
   assert.ok(HTML.includes('QUIETO_MS = 1100'));
   assert.ok(HTML.includes("ver = puede && Date.now() - ultimoMov >= QUIETO_MS"));
   assert.ok(HTML.includes("raiz.classList.toggle('rl-abajo-on', puede);"), 'IA DEUS no salta mientras se desliza');
-  assert.ok(HTML.includes('{ passive: true, capture: true }'), 'cuenta también los carruseles, sin trabar el scroll');
+  assert.ok(HTML.includes('{ passive: true, capture: true }'), 'mira también lo que se desliza dentro de la página, sin trabar el scroll');
+});
+
+test('la barra no se va con lo que se mueve de lado: el carrusel de reseñas ni el rollo que avanza solo (2-ene-2027)', () => {
+  // El dueño: «que cuando muevan las reseñas lateralmente no se cierre». El rollo de fotos de las reseñas avanza solo
+  // y la tenía escondida todo el rato que estaba en pantalla; al deslizar el carrusel se iba 1,5 s.
+  const i = HTML.indexOf('  var QUIETO_MS = 1100,'), j = HTML.indexOf('}, { passive: true, capture: true });', i);
+  assert.ok(i > 0 && j > i);
+  let ahora = 1000, oyente = null;
+  const doc = { documentElement: {}, addEventListener: (n, f, op) => { if (n === 'scroll' && op && op.capture) oyente = f; } };
+  const ctx = vm.createContext({ Date: { now: () => ahora }, window: { scrollY: 0 }, document: doc, abajo: null, pintarAbajo: () => {}, setTimeout: () => 0, clearTimeout: () => {} });
+  vm.runInContext(HTML.slice(i, j) + '}, { passive: true, capture: true });', ctx);
+  const mov = () => vm.runInContext('ultimoMov', ctx);
+  const carrusel = { nodeType: 1, scrollTop: 0, scrollLeft: 0 };
+  carrusel.scrollLeft = 300; ahora = 2000; oyente({ target: carrusel });
+  assert.strictEqual(mov(), 0, 'deslizar las reseñas de lado no la esconde');
+  ahora = 2500; oyente({ target: carrusel });
+  assert.strictEqual(mov(), 0, 'el rollo que avanza solo tampoco');
+  ctx.window.scrollY = 240; ahora = 3000; oyente({ target: doc });
+  assert.strictEqual(mov(), 3000, 'la página bajando sí');
+  ctx.window.scrollY = 243; ahora = 3500; oyente({ target: doc });
+  assert.strictEqual(mov(), 3000, 'un rebote de 3 px no');
+  const lista = { nodeType: 1, scrollTop: 0 };
+  lista.scrollTop = 120; ahora = 4000; oyente({ target: lista });
+  assert.strictEqual(mov(), 4000, 'algo que baja por dentro sí');
+  ahora = 4500; oyente({ target: lista });
+  assert.strictEqual(mov(), 4000, 'y después, si se mueve de lado, no');
 });
 
 test('a quien no ha girado le ofrece la DEUS Band del sorteo, con el reloj de verdad', () => {

@@ -191,8 +191,11 @@ estaba; b = se ilumina la pestaña dorada con «🎁 Gana una de las 3 DEUS Band
 misma única reaparición). El 2-ene-2027 se sumaron dos para que no cierren tanto la ruleta que se abre sola (el dueño: «hace la 1
 y la 2»): **afuera** (tocar afuera de la tarjeta: a = la cierra, como estaba; b = no la cierra, quedan la ✕ y «No, gracias», y la
 tarjeta da un saltito y marca la ✕, `avisarCerrar`; correos por cada 100 que ven la ruleta) y **dedo** (cuando toca abrirse sola: a =
-a los 3 s aunque esté deslizando la página; b = si está deslizando, espera a que pare, hasta 3 s más, `moviendoDedo`; correos por cada
-100 visitantes nuevos que se quedan 3 s). Cómo la cierra quien no dejó su correo queda anotado (`ruleta-cerro-x`, `-no`, `-afuera`, y
+a los 3 s aunque esté deslizando la página; b = si está deslizando, espera a que pare y se abre 1,5 s después, como mucho a los 10 s,
+`moviendoDedo`; el dueño, el mismo día: «que se abra hasta que deje de scrollear, 1 a 2 segundos»; hasta esa tarde esperaba 0,6 s y
+hasta los 6 s; correos por cada 100 visitantes nuevos que se quedan 3 s). El aviso de abajo se esconde mientras la página se mueve
+hacia arriba o abajo, pero no con lo que se mueve de lado (el dueño, el mismo día: «que cuando muevan las reseñas lateralmente no se
+cierre»): el rollo de fotos de las reseñas, que avanza solo, lo tenía escondido todo el rato que estaba en pantalla (`seMueveDeLado`). Cómo la cierra quien no dejó su correo queda anotado (`ruleta-cerro-x`, `-no`, `-afuera`, y
 `ruleta-cerro-ya` si fue en sus primeros 2 s; `ruleta-abierta-se-fue` si se fue de la página con ella abierta). La tercera idea, que al
 cerrarla «vuele» a la pestaña dorada, no se hizo: el dueño recordó que el aviso de abajo y la pestaña ya se la recuerdan.
 **Cuando se abre sola va siempre en grande**: una más chica, abajo, sin tapar la página (`tamano`), estuvo
