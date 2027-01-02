@@ -1314,7 +1314,10 @@ html.mn-quieto,html.mn-quieto body{overflow:hidden;}
 .chat-fab svg{width:23px;height:23px;flex-shrink:0;}
 .chat-fab span{white-space:nowrap;}
 body.sb-on .chat-fab{bottom:82px;}
-@media(max-width:600px){.chat-fab{width:50px;height:50px;padding:0;justify-content:center;bottom:16px;right:16px;border-radius:50%;}.chat-fab svg{width:24px;height:24px;}.chat-fab span{display:none;}body.sb-on .chat-fab{bottom:88px;}}
+/* Quien ya dejó su correo y giró (estado 'giro') vuelve a ver «IA DEUS» escrito: a él ya no le sale el aviso de abajo
+   (pedido del dueño, 2-ene-2027: «que ponga IA DEUS cuando ya pongan su correo y giren la ruleta, ya que ahí no sale la
+   ruleta de abajo»). Al resto, el círculo (chat-txt lo pone pintarAbajo). */
+@media(max-width:600px){.chat-fab{width:50px;height:50px;padding:0;justify-content:center;bottom:16px;right:16px;border-radius:50%;}.chat-fab svg{width:24px;height:24px;}.chat-fab span{display:none;}body.sb-on .chat-fab{bottom:88px;}html.chat-txt .chat-fab{width:auto;padding:0 17px 0 13px;gap:8px;border-radius:25px;}html.chat-txt .chat-fab span{display:inline;}}
 /* Panel del chat */
 .chat-panel{position:fixed;bottom:20px;right:20px;width:min(370px,calc(100vw - 32px));height:min(540px,calc(100vh - 90px));background:#151e2a;border:1px solid #202f41;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.6);z-index:1200;display:none;flex-direction:column;overflow:hidden;font-family:'DM Sans',sans-serif;}
 .chat-panel.show{display:flex;}
@@ -4866,8 +4869,20 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     sm.children[1].textContent = (c.d ? c.d + 'd ' : '') + dosCifras(c.h) + ':' + dosCifras(c.m) + ':' + dosCifras(c.s);
   }
   setInterval(function () { if (abajo && abajo.classList.contains('on') && document.visibilityState === 'visible') moverRelojAbajo(); }, 1000);
+  // Con «IA DEUS» escrito el botón mide ~120 px de ancho: en un Android chico (360 × 640) tapaba «reseñas» en la primera
+  // pantalla. Mientras las estrellas y «reseñas ›» queden bajo ese ancho, sigue en círculo; al bajar, se escribe.
+  function chatTaparia() {
+    var f = document.getElementById('chat-fab'), pl = document.querySelector('.proof-line');
+    if (!f || !pl || window.innerWidth > 600) return false;
+    var a = f.getBoundingClientRect(), izq = a.right - 126;
+    return [].some.call(pl.querySelectorAll('.proof-count, .proof-arrow'), function (x) {
+      var r = x.getBoundingClientRect();
+      return r.height > 0 && r.bottom > a.top - 6 && r.top < a.bottom + 6 && r.right > izq && r.left < a.right;
+    });
+  }
   function pintarAbajo() {
     var e = leer(), raiz = document.documentElement;
+    raiz.classList.toggle('chat-txt', e.estado === 'giro' && !chatTaparia());   // ya giró con su correo: el chat dice «IA DEUS» (ver .chat-fab)
     // Los primeros 4 s de quien vuelve no sale ninguno: si no, vería el del sorteo y al tiro cambiaría por el suyo.
     if (Date.now() - llegoEn < ESPERA_ENTRA_MS && valeEspera()) return;
     var libre = !capa && !otraVentanaAbierta() && !raiz.classList.contains('mn-quieto'), w = libre || (abajo && abajo.classList.contains('espera')) ? porEsperar() : null;
