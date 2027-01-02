@@ -317,8 +317,13 @@ checkouts abiertos (12 al 25-dic-2026) vienen de «Usar mi premio» de la ruleta
 Pedido del dueño del 1-ene-2027: «que la web esté en constante razonamiento de coherencia». `services/coherencia.js` tiene una sola
 lista de verdades (`PROMESAS` y lo que sale de `precio.js`, `ruleta.js` y `ruleta-pruebas.js`) y un revisor que lee la tienda, las
 páginas de después de pagar, las bases, los correos, el chat armado, el panel y las páginas internas, y dice qué no calza, en qué
-línea y qué debería decir: precios y cuotas, plazo de envío, garantía, batería, correas y usuarios, sorteo del mes, premios de la
-ruleta, pruebas (la que ganó queda puesta), español de Chile (tú, no vos) y fotos o enlaces rotos.
+línea y qué debería decir: precios y cuotas, plazo de envío, garantía, batería, correas y usuarios, sorteo del mes, un solo giro,
+premios de la ruleta, pruebas (la que ganó queda puesta), español de Chile (tú, no vos) y fotos o enlaces rotos.
+- **Mira el sentido, no una palabra** (el dueño, 2-ene-2027, al ver «🎁 Otra oportunidad» sobre «1 giro por persona»: «te dije que la
+  página tenga conciencia sobre esos detalles sin coherencia»). La regla «un solo giro» (`OFRECE_OTRO`) no deja nada visible que
+  ofrezca otro giro u otra oportunidad, con otras palabras también; volver a girar sí vale cuando el premio venció. Lo que solo corre
+  con un interruptor apagado no cuenta (`sinSegundoGiro`: las pantallas del segundo giro, apagado con `OTRO_LANZAMIENTO`). Cuando
+  el dueño saca o cambia algo, agrega la regla de esa verdad: así no vuelve a aparecer por otro lado.
 - **Antes de publicar**: `node --test test/coherencia.test.js`. Si falla, no publiques: corrige el lugar que nombra. Si lo que
   cambió es la verdad (un precio, un plazo, el premio), cámbiala en `PROMESAS` o en su servicio y el test te dice cada lugar que
   quedó atrás. Una promesa nueva que se diga en más de una parte lleva su regla en `REGLAS`.

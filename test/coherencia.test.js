@@ -19,7 +19,7 @@ test('LO QUE SE VA A PUBLICAR NO SE CONTRADICE: precios, envío, garantía, sort
   const r = C.revisar();
   assert.deepStrictEqual(lista(r), []);
   assert.ok(r.ok && /^Todo calza: la tienda, .* y las páginas internas dicen lo mismo\.$/.test(r.texto));
-  assert.deepStrictEqual(r.reglas.map(x => x.id), ['precio', 'envio', 'garantia', 'producto', 'sorteo', 'premios', 'pruebas', 'idioma', 'enlaces']);
+  assert.deepStrictEqual(r.reglas.map(x => x.id), ['precio', 'envio', 'garantia', 'producto', 'sorteo', 'giro', 'premios', 'pruebas', 'idioma', 'enlaces']);
 });
 
 test('lo que cambia solo también calza: el mes que viene el sorteo sigue diciendo lo mismo', () => {
@@ -51,6 +51,33 @@ test('encuentra cada contradicción, dice dónde está y qué debería decir', (
   assert.strictEqual(caso('admin.html', "'Pon el precio de la venta.'", "'Poné el precio de la venta.'", 'español de Chile', /Poné/, /chileno: pon$/).lugar, 'el panel');
   caso('bases-sorteo.html', 'href="/favicon.svg"', 'href="/no-existe.svg"', 'fotos y enlaces', /no-existe\.svg/, /foto rota/);
   caso('index.html', "a: '$7.000'", "a: '$8.000'", 'premios de la ruleta', /8\.000/, /\$7\.000/);
+});
+
+test('un solo giro: nada visible ofrece otro giro u otra oportunidad (el dueño, 2-ene-2027)', () => {
+  const giro = r => r.problemas.filter(x => x.regla === 'un solo giro');
+  // Lo que vio el dueño: «Otra oportunidad» arriba de la ruleta cuando vuelve a salir, al lado de «1 giro por persona».
+  let r = con('index.html', "(chapa ? htmlChapaSorteo() : '') + TRES_BANDAS +", "(chapa ? htmlChapaSorteo() : segunda === true ? '<span class=\"rl-tag\">🎁 Otra oportunidad</span>' : '') + TRES_BANDAS +");
+  assert.strictEqual(giro(r).length, 1, lista(r).join('\n'));
+  assert.match(giro(r)[0].dice, /Otra oportunidad/); assert.match(giro(r)[0].deberia, /un solo giro por persona/);
+  // Con otras palabras también: es el sentido, no la palabra.
+  r = con('index.html', "'🎁 Gana una de las 3 DEUS Band gratis'", "'🎁 Te regalamos un giro más'");
+  assert.strictEqual(giro(r).length, 1, lista(r).join('\n'));
+  // Volver a girar es verdad cuando el premio venció: eso no es otro giro.
+  assert.ok(/venció\. <b>Gira de nuevo<\/b>/.test(leer('index.html')) && C.revisar().ok);
+  // Las pantallas del segundo giro existen, apagadas: no cuentan. Prendidas en la página y no en el servidor, sí.
+  const antes = process.env.RULETA_OTRO;
+  try {
+    delete process.env.RULETA_OTRO;
+    r = con('index.html', 'var OTRO_LANZAMIENTO = false;', 'var OTRO_LANZAMIENTO = true;');
+    assert.ok(giro(r).length >= 3 && giro(r).some(x => /Lanzar otra vez/.test(x.dice)), lista(r).join('\n'));
+    process.env.RULETA_OTRO = 'si';
+    r = con('index.html', 'var OTRO_LANZAMIENTO = false;', 'var OTRO_LANZAMIENTO = true;');
+    assert.deepStrictEqual(giro(r), [], 'prendido en los dos lados es verdad');
+  } finally { if (antes === undefined) delete process.env.RULETA_OTRO; else process.env.RULETA_OTRO = antes; }
+  // Lo apagado se deja en blanco sin mover las líneas.
+  const html = leer('index.html'), sin = C.sinSegundoGiro(C.sinComentarios(html, 'index.html'));
+  assert.strictEqual(sin.split('\n').length, C.sinComentarios(html, 'index.html').split('\n').length);
+  assert.ok(!/Lanzar otra vez|1 giro más/.test(sin) && /Girar de nuevo/.test(sin));
 });
 
 test('una prueba decidida queda puesta en la página, y una que corre no queda fija', () => {
