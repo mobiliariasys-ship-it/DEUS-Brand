@@ -346,6 +346,19 @@ const PRUEBAS = {
     // más (compraron 7 de 204 personas que giraron; sin abrirse sola, 8 de 234) y es algo que salta sin que lo pidan.
     elegida: { version: 'a', fecha: '2026-12-30' },
   },
+  // En qué orden van las reseñas (el dueño, 2-ene-2027: «testea cómo quedan mejor las reseñas, en qué orden; el video siempre
+  // déjalo primero»). El video de Marcelo va primero para todos y cambia lo que viene después: la mayoría mira las dos o tres
+  // primeras y no desliza más. Hasta ese día salían al azar en cada visita (30-dic-2026). Del 26-dic al 1-ene llegaron a las
+  // reseñas unas 300 visitas al día, así que cada versión junta unas 100 personas diarias. Qué reseña va primero en la b y la
+  // c está en ORDEN_RESENAS (index.html). Entra quien llega a verlas; el paso es abrir el checkout.
+  resenas: {
+    familia: 'tienda', exito: 'ventas', paso: 'abren el checkout',
+    nombre: 'En qué orden van las reseñas (el video siempre primero)',
+    prefijo: 'tr1', mide: 'ventas por cada 100 que llegan a las reseñas', quienes: 'personas que llegaron a las reseñas',
+    arranque: 200, decidir: 1500, ventasMin: 100,
+    versiones: { a: 'Después del video, al azar en cada visita (como estaba)', b: 'Después del video, las que cuentan que llegó bien y cómo los atendieron', c: 'Después del video, una de cada color: gris, rosada y negra' },
+    cortos: { a: 'A (al azar)', b: 'B (llegó bien)', c: 'C (los 3 colores)' },
+  },
 };
 // Familias: «ruleta» (las dos de la página), «correos» (las de los correos de la ruleta) y
 // «tienda» (las de la página de la tienda, que deciden con ventas).

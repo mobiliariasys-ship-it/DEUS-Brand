@@ -1974,6 +1974,17 @@ body.sb-on .wa-float{bottom:82px;}
 #checkout-overlay.con-banda.corto .cta-row{margin-top:8px!important;}
 #checkout-overlay.con-banda.corto .pay-buttons{gap:8px;margin-top:8px;}
 #checkout-overlay.tapones .co-garantia,#checkout-overlay.solo-correas .co-garantia{display:none;}
+/* El final del checkout en el celular (el dueño, 2-ene-2027: «no queda bien cuadrada la parte de abajo de pagar con
+   Webpay»): el borde de la pantalla rebanaba el botón blanco de Webpay. Arriba queda menos aire y las casillas van un
+   poco más juntas: en los iPhone grandes (Plus y Pro Max, en Safari) los dos botones caben enteros. En los más chicos,
+   donde igual hay que bajar, el borde se difumina en vez de cortar seco un botón; al llegar al final no tapa nada. */
+@media (max-width:600px){
+  .checkout-overlay{padding-top:14px;}
+  #checkout-overlay.con-banda .shipping-form{gap:8px;}
+  #checkout-overlay.con-banda:not(.corto) .co-garantia{padding:8px 13px;}
+  #checkout-overlay.con-banda .pay-buttons{margin-top:8px;}
+  .checkout-overlay.show::after{content:"";position:fixed;left:0;right:0;bottom:0;height:34px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.85));pointer-events:none;}
+}
 .checkout-modal .co-foto{background:#1e2d3e;border-color:#2b3b4f;}
 .checkout-modal .rescue-bar{background:#132a1b;border-color:#285838;}
 @keyframes slideUp{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
@@ -10577,14 +10588,33 @@ function scrollResenas(dir){
 // mueve nada en pantalla ni corta el video. Las que llegan después del panel entran en un lugar al azar de su grupo
 // (sumarResenasPanel): el orden sigue siendo al azar sin mover las que ya están.
 function barajar(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+// El video va siempre primero (el dueño, 2-ene-2027: «el video siempre déjalo primero»).
 function barajarResenas(){
   var carr=document.getElementById('reviewsCarr'); if(!carr) return;
   var cards=[].slice.call(carr.querySelectorAll(':scope > .review-card')), flecha=carr.querySelector(':scope > .rv-arrow');
   var fotos=barajar(cards.filter(function(c){ return !c.classList.contains('rv-sin-foto'); }));
   var textos=barajar(cards.filter(function(c){ return c.classList.contains('rv-sin-foto'); }));
-  fotos.concat(textos).forEach(function(c){ carr.insertBefore(c, flecha); });
+  var videos=fotos.filter(function(c){ return c.querySelector('video'); });
+  videos.concat(fotos.filter(function(c){ return videos.indexOf(c)<0; }), textos).forEach(function(c){ carr.insertBefore(c, flecha); });
 }
 try{ barajarResenas(); }catch(e){}
+// La prueba del orden de las reseñas (PRUEBAS_T → resenas, más abajo): deja primero las de `rids`, en ese orden, justo
+// después del video; las demás quedan como salieron al azar. Se guarda para ponerlas otra vez en su lugar cuando llegan
+// las del panel. Corre antes de que la persona llegue a verlas (están más abajo).
+var ordenResenas=null;
+function ordenarResenas(rids){
+  var carr=document.getElementById('reviewsCarr'); if(!carr) return;
+  if(rids) ordenResenas=rids;
+  var fotos=[].slice.call(carr.querySelectorAll(':scope > .review-card:not(.rv-sin-foto)'));
+  var videos=fotos.filter(function(c){ return c.querySelector('video'); });
+  var primero=[];
+  (ordenResenas||[]).forEach(function(id){ fotos.forEach(function(c){ if(c.getAttribute('data-rid')===id && videos.indexOf(c)<0 && primero.indexOf(c)<0) primero.push(c); }); });
+  var resto=fotos.filter(function(c){ return videos.indexOf(c)<0 && primero.indexOf(c)<0; });
+  var antes=carr.querySelector(':scope > .rv-sin-foto')||carr.querySelector(':scope > .rv-arrow');
+  videos.concat(primero,resto).forEach(function(c){ carr.insertBefore(c, antes); });
+  rehacerModalResenas();
+  armarRolloResenas();
+}
 (function(){
   var c=document.getElementById('reviewsCarr'), lbl=document.getElementById('rv-count');
   if(!c||!lbl) return;
@@ -10667,8 +10697,8 @@ function sumarResenasPanel(lista){
   });
   // Con reseñas que llegaron por correo, ya no son solo «Comentarios de Instagram».
   var sub=document.getElementById('rv-origen'); if(sub && lista.some(function(r){ return r.verificada; })) sub.textContent='Comentarios de la comunidad';
-  rehacerModalResenas();
-  armarRolloResenas();
+  // El video sigue primero y, si le tocó un orden en la prueba, las del panel quedan en su lugar (ordenarResenas).
+  ordenarResenas();
   // Contador junto a las estrellas, promedio y "Ver más reseñas (n)", con las nuevas incluidas.
   var tarjetas=document.querySelectorAll('.reviews .review-card');
   var rc=document.getElementById('rating-count'); if(rc) rc.textContent=tarjetas.length;
@@ -10886,15 +10916,24 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //    con «Comprar» (porEsperar, en la ruleta). Entra cuando le tocaría verlo; el paso es abrir la compra de nuevo.
 //  - lleva (tl1): terminó de girar la ruleta. b = la compra se le abre sola con el premio puesto; a = se queda en su
 //    premio y decide (como estaba). Entra al terminar de girar.
+//  - resenas (tr1): en qué orden van las reseñas (el dueño, 2-ene-2027: «testea cómo quedan mejor las reseñas, en qué
+//    orden; el video siempre déjalo primero»). El video va primero en todas. a = después, al azar en cada visita (como
+//    estaba); b = primero las que cuentan que llegó bien y cómo los atendieron; c = primero una de cada color (gris,
+//    rosada y negra). Entra quien llega a ver las reseñas; el paso es abrir la compra.
 // Se cuenta una vez por persona: <p>-<v> al entrar, <p>-<v>-giro al dar el paso siguiente y
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
 // llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
-// /?tienda=orden:b,pildora:a,formulario:c,medios:a,vuelve:b,lleva:b
+// /?tienda=orden:b,pildora:a,formulario:c,medios:a,vuelve:b,lleva:b,resenas:c
 (function () {
   var CLAVE = 'deus-tienda-prueba';
   // g = la que ganó, en las ya decididas: la que se ve si el reparto no llega a tiempo (services/coherencia.js avisa si falta).
-  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'], g: 'a' }, pildora: { p: 'tj1', v: ['a', 'b'], g: 'a' }, formulario: { p: 'tf1', v: ['a', 'c'], g: 'a' }, medios: { p: 'tm1', v: ['a', 'b'], g: 'b' }, vuelve: { p: 'te1', v: ['a', 'b'], g: 'a' }, lleva: { p: 'tl1', v: ['a', 'b'], g: 'a' } };
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'], g: 'a' }, pildora: { p: 'tj1', v: ['a', 'b'], g: 'a' }, formulario: { p: 'tf1', v: ['a', 'c'], g: 'a' }, medios: { p: 'tm1', v: ['a', 'b'], g: 'b' }, vuelve: { p: 'te1', v: ['a', 'b'], g: 'a' }, lleva: { p: 'tl1', v: ['a', 'b'], g: 'a' }, resenas: { p: 'tr1', v: ['a', 'b', 'c'] } };
+  // Las reseñas que van primero en cada versión de «resenas», después del video (ordenarResenas). Las que no estén
+  // (una del panel que se sacó) se saltan. b: «llegó en el tiempo… la atención 10 de 10» (Frutillar), «me llegó… gracias
+  // por la preocupación», el kinesiólogo y «gracias a los chicos de DEUS». c: gris (el kinesiólogo, foto sin editar),
+  // rosada («el color rose gold para mi polola») y negra (Diego, con la correa perforada).
+  var ORDEN_RESENAS = { b: ['f-pdrozzzz', 'c0d06ee98413', 'f-andres.fuentesg', 'f-keznit_god'], c: ['f-andres.fuentesg', 'f189a7aa1224', 'f-diego.vidal23'] };
   var conf = null, ver = null, lista = false, banda = true;
   try {
     var q = new URLSearchParams(location.search).get('tienda');
@@ -10967,14 +11006,27 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
       var w = document.getElementById('wp-btn'), m = document.getElementById('mp-btn');
       // Se mueve el botón (no solo se ve arriba): el orden al tabular es el mismo que se ve.
       if (v && w && m && w.parentNode === m.parentNode) w.parentNode.insertBefore(v === 'a' ? w : m, v === 'a' ? m : w);
+    },
+    resenas: function (v) {
+      if (ORDEN_RESENAS[v] && typeof window.ordenarResenas === 'function') window.ordenarResenas(ORDEN_RESENAS[v]);
     }
   };
   function partir() {
     if (lista) return; lista = true;
-    ['orden', 'pildora'].forEach(function (t) { try { PINTAR[t](version(t)); } catch (e) {} });
+    ['orden', 'pildora', 'resenas'].forEach(function (t) { try { PINTAR[t](version(t)); } catch (e) {} });
     if (ver) return;
     var yo = leer(); if (!yo.deIG && porInstagram(yo)) guardar(yo);
     marcar(); // si ya estaba en alguna, su compra de esta visita también cuenta
+    // Las reseñas: entra quien llega a verlas (las primeras tarjetas, sobre la barra de compra del celular).
+    var rv = document.getElementById('reviewsCarr');
+    if (rv && window.IntersectionObserver) {
+      var ojoRv = new IntersectionObserver(function (es) {
+        var e = es[es.length - 1];
+        if (!e.isIntersecting && e.boundingClientRect.top >= 0) return;
+        ojoRv.disconnect(); entrar('resenas');
+      }, { rootMargin: '0px 0px -120px 0px' });
+      ojoRv.observe(rv);
+    }
     // Una raya invisible bajo el recuadro de compra: al asomarse (sobre la barra fija) o quedar
     // arriba, la persona ya bajó hasta donde cambia el orden de las cifras.
     var caja = document.querySelector('.buybox');
@@ -10999,7 +11051,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
         var v = conDatos ? 'a' : version('formulario') || 'a';
         if (!conDatos) entrar('formulario');
         PINTAR.medios(version('medios') || 'b'); entrar('medios'); // Mercado Pago primero (30-dic-2026)
-        ['orden', 'pildora', 'vuelve'].forEach(paso);
+        ['orden', 'pildora', 'resenas', 'vuelve'].forEach(paso);
         if (!ver) marcar();
         return v;
       } catch (e) { return 'a'; }
