@@ -3213,37 +3213,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
    letrero de neón, y después se ilumina el borde. Menos de 2 s y queda suave. La luz son capas quietas a las que solo les
    cambia la opacidad: animar la sombra misma se pega en los celulares lentos. El botón va por encima: sigue blanco. */
 .rl-marco{position:relative;display:flex;width:100%;max-width:370px;isolation:isolate;}
-/* La ruleta chica (prueba «tamano»; el dueño, 1-ene-2027: «testeemos esta ruleta, hacerla menos invasiva, más pequeña, y esta
-   que queda en grande»): sale abajo, sobre la barra de compra, sin oscurecer ni trabar la página, con la ruleta asomada.
-   Mientras bajan se aparta. Al girar crece a la grande. Va bajo las demás ventanas (checkout, carro, chat). */
-.rl-capa.chica{z-index:906;inset:auto 0 0;display:block;padding:0 12px 16px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;opacity:1;pointer-events:none;}
-.rl-capa.chica .rl-marco{max-width:420px;margin:0 auto;pointer-events:auto;transform:translateY(calc(100% + 130px));transition:transform .45s cubic-bezier(.2,.8,.2,1);}
-.rl-capa.chica.abierta .rl-marco{transform:none;}
-.rl-capa.chica.aparte .rl-marco{transform:translateY(calc(100% + 130px));transition-duration:.3s;}
-.rl-capa.chica .rl-card{display:grid;grid-template-columns:110px minmax(0,1fr);column-gap:12px;max-width:none;max-height:none;overflow:visible;padding:13px 14px 11px;border:2px solid #ff9dca;border-radius:20px;text-align:left;transform:none;box-shadow:0 0 24px rgba(255,95,169,.5),inset 0 0 18px rgba(255,95,169,.12),0 14px 30px rgba(0,0,0,.55);}
-.rl-capa.chica .rl-card::before,.rl-capa.chica .rl-tag:not(.rl-tag-cd),.rl-capa.chica .rl-gan,.rl-capa.chica .rl-no{display:none;}
-.rl-capa.chica .rl-x{top:-12px;right:-7px;width:30px;height:30px;line-height:28px;font-size:13px;background:#2a2a31;color:#c9c9d1;}
-.rl-capa.chica .rl-x::after{content:'';position:absolute;inset:-8px;}
-.rl-capa.chica .rl-rueda{grid-area:1/1/3/2;margin:-34px -152px -152px 0;transform:scale(.42);transform-origin:0 0;}
-.rl-capa.chica .rl-aro{box-shadow:0 0 0 1px #45454f inset,0 0 0 4px #ffb9d8,0 0 46px 10px rgba(255,63,152,.65);}
-.rl-capa.chica .rl-tit{grid-area:1/2;margin:0;padding-right:12px;align-items:flex-start;line-height:1.05;}
-.rl-capa.chica .rl-tit2.tres{display:block;font-size:min(27px,7.1vw);letter-spacing:.9px;white-space:nowrap;}
-.rl-capa.chica .rl-tit2 i{display:block;margin-bottom:3px;font:500 13px/1.1 'DM Sans',sans-serif;letter-spacing:0;color:#ececf1;}
-.rl-capa.chica .rl-tit2.tres+.rl-tit3{margin-top:3px;font:500 12.5px/1.25 'DM Sans',sans-serif;letter-spacing:0;color:#c9c9d1;}
-.rl-capa.chica .rl-sub{grid-area:2/2;margin:4px 0 0;max-width:none;font-size:11.5px;line-height:1.35;}
-.rl-capa.chica .rl-form{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 8px;margin:11px 0 0;}
-.rl-capa.chica .rl-err{grid-area:2/1/3/3;}
-.rl-capa.chica .rl-btn{grid-area:1/2;width:auto;height:48px;padding:0 22px;}
-.rl-capa.chica .rl-pie{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;margin-top:8px;}
-.rl-capa.chica .rl-tag-cd{padding:0;border:0;background:none;font-size:11.5px;letter-spacing:0;text-transform:none;color:#c9c9d1;white-space:nowrap;}
-.rl-capa.chica .rl-fino{margin:0;font-size:11.5px;}
-body.sb-on .rl-capa.chica{padding-bottom:72px;} /* la barra de compra queda a la vista */
-html.rl-chica-on .rl-flota,html.rl-chica-on .chat-fab{opacity:0;pointer-events:none;}
-/* Con el teclado arriba, justo sobre él (--tecla la pone sobreTeclado). */
-@media (min-width:700px){.rl-capa.chica{right:auto;width:424px;padding:0 0 20px 20px;}body.sb-on .rl-capa.chica{padding-bottom:86px;}}
-body .rl-capa.chica.tecleando{padding-bottom:calc(var(--tecla,0px) + 10px);}
-@media (max-width:359px){.rl-capa.chica .rl-card{grid-template-columns:92px minmax(0,1fr);column-gap:9px;padding:12px 11px 10px;}.rl-capa.chica .rl-rueda{transform:scale(.35);margin:-26px -170px -170px 0;}.rl-capa.chica .rl-btn{padding:0 15px;}}
-@media (prefers-reduced-motion:reduce){.rl-capa.chica .rl-marco{transition:none;}}
 .rl-halo{display:none;}
 .rl-card.estreno + .rl-halo{display:block;position:absolute;inset:0;z-index:-1;border-radius:20px;pointer-events:none;will-change:opacity;box-shadow:0 0 0 1.5px rgba(255,196,222,.85),0 0 16px 1px rgba(255,79,160,.62),0 0 54px 3px rgba(255,63,152,.36),0 0 150px 26px rgba(150,20,85,.34);animation:rlNeonBorde 1.7s ease-out both;}
 .rl-halo::after,.rl-card.estreno .rl-aro::before,.rl-card.estreno .rl-aro::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;will-change:opacity;}
@@ -3380,8 +3349,6 @@ body .rl-capa.chica.tecleando{padding-bottom:calc(var(--tecla,0px) + 10px);}
   //  - diseno (rpd, 30-dic-2026): cómo se ve ese aviso (DISENOS). Entra quien lo ve; -giro = lo tocó y -tira = dejó su correo.
   //  - interes (rpi, 30-dic-2026): al minuto de ver el precio sin dejar su correo, a = se abre la ruleta encima
   //    (como estaba), b = se ilumina la pestaña dorada (momentoInteres). Entra cuando pasa una de las dos.
-  //  - tamano (rpt, 1-ene-2027): cuando la ruleta se abre sola, a = grande (como estaba), b = chica, abajo, sin tapar la
-  //    página ni «Comprar ahora» (.rl-capa.chica). Quien la abre tocando algo la ve siempre en grande. Entra al abrirse sola.
   //  - usar (rpu): a quien ganó sin dejar su correo, ¿se le ofrece «Usarlo ahora»? a = solo guardarlo con su
   //    correo, b = también ir directo a comprar. -giro = abrió la compra con su premio; -tira = dejó su correo.
   // La del mensaje (rpx, anunciar los «2 giros gratis») se retiró ese día junto con el giro de regalo.
@@ -3392,7 +3359,7 @@ body .rl-capa.chica.tecleando{padding-bottom:calc(var(--tecla,0px) + 10px);}
   var CLAVE_PRUEBA = 'deus-ruleta-prueba';
   // g = la que ganó, en una prueba ya decidida: la ven todos también si el reparto no alcanza a llegar (con señal lenta se
   // sorteaba de nuevo una ya cerrada). Al decidirse una se pone acá: services/coherencia.js avisa si falta o no calza.
-  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'c'] }, correo: { p: 'rpc', v: ['a', 'b'], g: 'a' }, aviso: { p: 'rpa', v: ['a', 'b'], g: 'a' }, diseno: { p: 'rpd', v: ['a', 'b', 'c', 'd'] }, interes: { p: 'rpi', v: ['a', 'b'] }, tamano: { p: 'rpt', v: ['a', 'b'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'], g: 'b' }, usar: { p: 'rpu', v: ['a', 'b'], g: 'b' } };
+  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'c'] }, correo: { p: 'rpc', v: ['a', 'b'], g: 'a' }, aviso: { p: 'rpa', v: ['a', 'b'], g: 'a' }, diseno: { p: 'rpd', v: ['a', 'b', 'c', 'd'] }, interes: { p: 'rpi', v: ['a', 'b'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'], g: 'b' }, usar: { p: 'rpu', v: ['a', 'b'], g: 'b' } };
   var ESPERA_PRUEBA = { a: 3000, c: 20000 };
   var confPrueba = null;
   function leerPrueba() { try { var x = JSON.parse(localStorage.getItem(CLAVE_PRUEBA) || 'null'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
@@ -3988,59 +3955,25 @@ body .rl-capa.chica.tecleando{padding-bottom:calc(var(--tecla,0px) + 10px);}
     var e = leer(); if (!e.estado || e.estado === 'gano') { e.estado = e.estado || 'visto'; e.cerro = Date.now(); guardar(e); }
     clearInterval(relojTimer);
     if (sinCorreoAun(e)) vigilarInteres();
-    var chica = esChica();
-    soltarCapa(chica ? 460 : 260);
-    // Abierta desde el cuadrado del checkout: la página sigue sin scroll detrás. La chica nunca lo trabó.
-    if (!chica) document.body.style.overflow = checkoutAbierto() ? 'hidden' : '';
+    capa.classList.remove('abierta');
+    var c = capa; capa = null; lienzo = null; ctx = null; rayos = [];
+    setTimeout(function () { if (c.parentNode) c.parentNode.removeChild(c); }, 260);
+    // Abierta desde el cuadrado del checkout: la página sigue sin scroll detrás.
+    document.body.style.overflow = checkoutAbierto() ? 'hidden' : '';
+    document.removeEventListener('keydown', teclaEsc);
     pintarFlota(); girarFlota();
   }
-  function soltarCapa(ms) {
-    var c = capa; if (!c) return;
-    c.classList.remove('abierta'); c.removeAttribute('role');
-    capa = null; lienzo = null; ctx = null; rayos = [];
-    document.documentElement.classList.remove('rl-chica-on');
-    document.removeEventListener('keydown', teclaEsc);
-    if (ms) setTimeout(function () { if (c.parentNode) c.parentNode.removeChild(c); }, ms); else c.parentNode.removeChild(c);
-  }
-  // ── La ruleta chica: se aparta mientras bajan y vuelve cuando se quedan quietos, como el aviso de abajo (el dueño,
-  // 16-dic-2026: «cuando se muevan desaparezca y cuando se quede quieto aparezca con un buen timing»). A la cuarta vez que
-  // la pasan de largo se va, y a los 8 s queda el aviso chico. Con su correo a medio escribir no se mueve.
-  var VUELTAS_CHICA = 3, vueltasChica = 0, timerChica = 0;
-  function escribiendoChica() { var i = document.getElementById('rl-email'); return !!i && (document.activeElement === i || !!i.value); }
-  function apartarChica() {
-    if (!esChica() || escribiendoChica()) return;
-    if (!capa.classList.contains('aparte')) { capa.classList.add('aparte'); vueltasChica++; }
-    clearTimeout(timerChica);
-    timerChica = setTimeout(function () {
-      if (!esChica()) return;
-      if (vueltasChica > VUELTAS_CHICA) return cerrarRuleta();
-      capa.classList.remove('aparte');
-    }, QUIETO_MS + 30);
-  }
-  // El teclado del teléfono tapa lo que va pegado abajo: la chica se para justo encima.
-  function sobreTeclado() {
-    if (!esChica() || !window.visualViewport) return;
-    var v = window.visualViewport, tapa = Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop)), i = document.getElementById('rl-email');
-    capa.style.setProperty('--tecla', tapa + 'px');
-    capa.classList.toggle('tecleando', document.activeElement === i && (tapa > 80 || window.innerHeight < altoSinTeclado - 120));
-  }
-  var altoSinTeclado = window.innerHeight;
-  if (window.visualViewport) { window.visualViewport.addEventListener('resize', sobreTeclado); window.visualViewport.addEventListener('scroll', sobreTeclado); }
   function teclaEsc(e) { if (e.key === 'Escape') cerrarRuleta(); }
-  function esChica() { return !!capa && capa.classList.contains('chica'); }
-  function montar(html, chica) {
-    // De la chica a la grande (giró, o la abrió desde otra parte): se cambia la ventana entera.
-    if (capa && esChica() !== !!chica) soltarCapa(0);
+  function montar(html) {
     if (!capa) {
       capa = document.createElement('div');
-      capa.className = 'rl-capa' + (chica ? ' chica' : '');
-      capa.setAttribute('role', chica ? 'region' : 'dialog');
-      if (!chica) capa.setAttribute('aria-modal', 'true');
+      capa.className = 'rl-capa';
+      capa.setAttribute('role', 'dialog');
+      capa.setAttribute('aria-modal', 'true');
       capa.setAttribute('aria-label', 'Ruleta Gira y gana');
-      if (!chica) capa.addEventListener('click', function (e) { if (e.target === capa) cerrarRuleta(); });
+      capa.addEventListener('click', function (e) { if (e.target === capa) cerrarRuleta(); });
       document.body.appendChild(capa);
-      if (!chica) document.body.style.overflow = 'hidden';
-      document.documentElement.classList.toggle('rl-chica-on', !!chica);
+      document.body.style.overflow = 'hidden';
       document.addEventListener('keydown', teclaEsc);
       requestAnimationFrame(function () { if (capa) capa.classList.add('abierta'); });
     }
@@ -4048,7 +3981,6 @@ body .rl-capa.chica.tecleando{padding-bottom:calc(var(--tecla,0px) + 10px);}
     capa.innerHTML = '<div class="rl-marco"><div class="rl-card" id="rl-card">' + html + '</div><div class="rl-halo" aria-hidden="true"></div></div>';
     var card = document.getElementById('rl-card');
     card.querySelector('.rl-x').addEventListener('click', cerrarRuleta);
-    if (chica) return card; // gira en grande: sin lienzo ni rayos
     prepararLienzo(card);
     card.addEventListener('pointermove', rayoAlPuntero);
     card.addEventListener('pointerdown', rayoAlPuntero);
@@ -4072,9 +4004,7 @@ body .rl-capa.chica.tecleando{padding-bottom:calc(var(--tecla,0px) + 10px);}
   // cuenta de nuevo en la prueba del correo.
   // conCorreo: en la c no se pudo girar sin correo (se cortó la conexión): lo pide antes, como en la a.
   var estrenada = false;
-  // grande: la chica crece al girar (intentarGiro).
-  var SE_ABRE_SOLA = ['inicio', 'vuelta', 'interes', 'salida', 'checkout'];
-  function pantallaInicio(segunda, sinPrueba, conCorreo, grande) {
+  function pantallaInicio(segunda, sinPrueba, conCorreo) {
     gajoApagado = -1;
     var previo = leer();
     if (porGuardar(previo)) return pantallaGuardar();
@@ -4085,8 +4015,6 @@ body .rl-capa.chica.tecleando{padding-bottom:calc(var(--tecla,0px) + 10px);}
     // Gira sin apretar nada: la d siempre; la c, si la abrió con «Participar» o con la pestaña dorada (pedido del
     // dueño, 27-dic-2026). No al repetir la pantalla (se le venció lo que ganó): ahí aprieta «Girar gratis».
     var sola = despues && !sinPrueba && (suya === 'd' || origenRuleta === 'abajo' || origenRuleta === 'pestana');
-    // Prueba del tamaño: solo cuando se abre sola. Quien la abre tocando la pestaña o el aviso la quiere ver: en grande.
-    if (!grande && !sinPrueba && !despues && SE_ABRE_SOLA.indexOf(origenRuleta) >= 0 && entrarPrueba('tamano') === 'b') return pantallaChica();
     // Prueba del contador: dónde va la cuenta del sorteo.
     // En «otra oportunidad» también va donde lo dejó el dueño (abajo): hasta el 1-ene-2027 ahí seguía arriba.
     var lugar = segunda === true || sinPrueba ? versionPrueba('reloj') : entrarPrueba('reloj'), abajoCd = lugar === 'b', chapa = lugar === 'c' && formaCd === 'reloj';
@@ -4113,7 +4041,7 @@ body .rl-capa.chica.tecleando{padding-bottom:calc(var(--tecla,0px) + 10px);}
     card.classList.add('inicio');
     // Se prende solo cuando se abre sola por primera vez. Si la pincha (la pestaña, la barra de arriba, la de abajo o el
     // cupón) se abre normal, como antes (el dueño, el mismo día); tampoco al volver ni al repetir la pantalla por un error.
-    if (origenRuleta === 'inicio' && !previo.estado && !estrenada && !grande) { estrenada = true; card.classList.add('estreno'); }
+    if (origenRuleta === 'inicio' && !previo.estado && !estrenada) { estrenada = true; card.classList.add('estreno'); }
     if (!relojSorteo) relojSorteo = setInterval(moverCuentaSorteo, 1000);
     card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
     // Despierta el servidor mientras la persona escribe su correo (si estaba
@@ -4124,23 +4052,6 @@ body .rl-capa.chica.tecleando{padding-bottom:calc(var(--tecla,0px) + 10px);}
     if (despues) card.querySelector('#rl-btn').addEventListener('click', girarPrimero);
     if (sola) girarSola(card.classList.contains('estreno') && !quieto ? 1500 : 650);
     else card.querySelector('#rl-form').addEventListener('submit', function (e) { e.preventDefault(); intentarGiro(); });
-  }
-  // La chica: lo mismo que la grande, en corto. Comparte la casilla, el botón y los errores (rl-email, rl-btn, rl-err).
-  function pantallaChica() {
-    vueltasChica = 0; altoSinTeclado = window.innerHeight;
-    var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' + rueda(rot) +
-      '<div class="rl-tit rl-tit-dos"><span class="rl-tit2 tres"><i>Gana hasta</i><b>3 DEUS Band</b> gratis</span>' +
-      '<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +
-      '<p class="rl-sub"><b>Premio seguro</b> y quedas en el sorteo. ' + REGLA_SORTEO + '</p>' +
-      '<form class="rl-form" id="rl-form" novalidate><input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" enterkeyhint="go" placeholder="Tu correo electrónico" aria-label="Tu correo electrónico">' +
-      '<div class="rl-err" id="rl-err" role="alert"></div><button class="rl-btn" id="rl-btn" type="submit">Girar</button></form>' +
-      '<div class="rl-pie">' + htmlChapaSorteo() + '<span class="rl-fino">' + BASES + '</span></div>', true);
-    card.classList.add('inicio');
-    if (!relojSorteo) relojSorteo = setInterval(moverCuentaSorteo, 1000);
-    pedirSorteo();
-    card.querySelector('#rl-form').addEventListener('submit', function (e) { e.preventDefault(); intentarGiro(); });
-    var inp = card.querySelector('#rl-email');
-    ['focus', 'blur'].forEach(function (x) { inp.addEventListener(x, function () { setTimeout(sobreTeclado, 60); }); });
   }
   // Versión c: gira sin dejar nada. Lo que sale queda guardado en su navegador hasta que deje su correo.
   function girarPrimero() {
@@ -4323,12 +4234,6 @@ body .rl-capa.chica.tecleando{padding-bottom:calc(var(--tecla,0px) + 10px);}
       evento('ruleta-sugerencia');
       document.getElementById('rl-sug').addEventListener('click', function () { inp.value = sug; evento('ruleta-corrigio'); intentarGiro(); });
       return;
-    }
-    // La chica crece para girar: la misma pantalla de siempre, con su correo puesto.
-    if (esChica()) {
-      inp.blur(); pantallaInicio(false, false, false, true);
-      document.getElementById('rl-email').value = correo;
-      return intentarGiro();
     }
     correoUsado = correo;
     var btnAntes = btn.innerHTML;
@@ -4870,7 +4775,6 @@ body .rl-capa.chica.tecleando{padding-bottom:calc(var(--tecla,0px) + 10px);}
       ultimoY = y;
     }
     ultimoMov = Date.now();
-    apartarChica();
     if (!abajo) return;
     if (abajo.classList.contains('on')) pintarAbajo();
     clearTimeout(timerQuieto);
@@ -4986,8 +4890,6 @@ body .rl-capa.chica.tecleando{padding-bottom:calc(var(--tecla,0px) + 10px);}
   }
   setInterval(function () { if (abajo && abajo.classList.contains('on') && document.visibilityState === 'visible') moverRelojAbajo(); }, 1000);
   function pintarAbajo() {
-    // Abrió la compra, el carro, el chat o el menú con la ruleta chica abajo: se cierra sola.
-    if (esChica() && !girando && (otraVentanaAbierta() || document.documentElement.classList.contains('mn-quieto'))) cerrarRuleta();
     var e = leer(), raiz = document.documentElement;
     // Los primeros 4 s de quien vuelve no sale ninguno: si no, vería el del sorteo y al tiro cambiaría por el suyo.
     if (Date.now() - llegoEn < ESPERA_ENTRA_MS && valeEspera()) return;
@@ -11399,7 +11301,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   // [nombre, se ve cuando..., su botón de cerrar]
   var VENTANAS = [
     ['checkout', '#checkout-overlay.show:not(.cerrando)', '#checkout-overlay .checkout-close'],
-    ['ruleta', '.rl-capa.abierta:not(.chica)', '.rl-capa.abierta .rl-x'],
+    ['ruleta', '.rl-capa.abierta', '.rl-capa.abierta .rl-x'],
     ['carrito', '#cart-drawer.open', '#cart-drawer .cart-drawer-close'],
     ['cantidad', '.qty-dialog.show', '.qty-dialog.show .cancel'],
     ['foto-resena', '#foto-lightbox.show', '#foto-lightbox .foto-lightbox-close'],

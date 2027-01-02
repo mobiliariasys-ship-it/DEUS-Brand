@@ -23,7 +23,7 @@ test('la prueba está en el servidor y en la página, con las mismas versiones y
 test('lo ya juntado en las otras pruebas sigue igual y la nueva parte pareja', () => {
   const st = RP.normalizar({ pruebas: { correo: { inicio: '2026-12-27', dias: { '2026-12-27': { a: { n: 40, correos: 5, ventas: 1 } } }, evaluaciones: [], ganador: null } } }, '2026-12-28');
   const r = RP.resumenDe(st, '2026-12-28').pruebas;
-  assert.deepStrictEqual(r.map(p => p.clave), ['momento', 'correo', 'aviso', 'diseno', 'interes', 'tamano', 'reloj', 'usar']);
+  assert.deepStrictEqual(r.map(p => p.clave), ['momento', 'correo', 'aviso', 'diseno', 'interes', 'reloj', 'usar']);
   assert.strictEqual(r[1].versiones[0].n, 40);
   assert.deepStrictEqual(r.find(p => p.clave === 'reloj').versiones.map(v => v.n), [0, 0, 0]);
   assert.deepStrictEqual(Object.keys(RP.configDe(st).reloj.pesos), ['a', 'b', 'c']);

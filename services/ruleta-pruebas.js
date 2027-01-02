@@ -28,8 +28,6 @@
 //    a = se le abre la ruleta encima (como estaba; del 24 al 30-dic la vieron así 278 y dejaron su correo 13), b = se
 //    ilumina la pestaña dorada, sin tapar la banda que está mirando. Correos por cada 100 que llegan a ese momento, con
 //    el freno de ventas en las dos versiones: la que se queda no puede ser la que vende menos.
-//  - tamano (desde el 1-ene-2027): cuando la ruleta se abre sola, ¿grande, tapando la pantalla (a, como estaba), o chica,
-//    abajo, sin tapar la página (b)? Correos por cada 100 que la ven abrirse sola, con el freno de ventas en las dos.
 //  - reloj (desde el 27-dic-2026): dónde va el contador del sorteo. a = sobre la ruleta (como estaba), b = abajo de todo,
 //    c = en la etiqueta de arriba, en una línea. También en correos por cada 100 que ven la ruleta.
 //  - usar (desde el 27-dic-2026): a quien ganó sin dejar su correo (c y d de la anterior), ¿se le ofrece «Usarlo
@@ -152,24 +150,6 @@ const PRUEBAS = {
       b: 'Se ilumina la pestaña dorada, sin tapar nada',
     },
     cortos: { a: 'A (se abre)', b: 'B (se ilumina la pestaña)' },
-  },
-  // El dueño, 1-ene-2027, con la imagen de la ruleta que dice 3: «testeemos esta ruleta, hacerla menos invasiva, más pequeña, y
-  // esta que queda en grande». Cuando se abre sola, la grande tapa la pantalla entera; la chica sale abajo, sobre la barra de
-  // compra, y la página se sigue usando. Las dos piden lo mismo y giran en grande. Decide por correos, con el freno de ventas
-  // en las dos: la que se queda no puede ser la que vende menos.
-  tamano: {
-    nombre: 'La ruleta que se abre sola: grande o chica',
-    prefijo: 'rpt',
-    mide: 'correos por cada 100 que la ven abrirse sola',
-    quienes: 'personas a las que se les abrió sola',
-    arranque: 150,
-    decidir: 800,
-    frenoParejo: true,
-    versiones: {
-      a: 'Grande: tapa la pantalla (como estaba)',
-      b: 'Chica: abajo, sin tapar la página ni «Comprar ahora»; crece al girar',
-    },
-    cortos: { a: 'A (grande)', b: 'B (chica)' },
   },
   // Idea del dueño (27-dic-2026, con una captura): «quizás el contador podría quedar abajo de la ruleta, hazlo como otra
   // opción, juega con opciones válidas y con coherencia». El reloj del sorteo empujaba el botón hacia abajo: en un iPhone
@@ -414,7 +394,10 @@ const IG_PARTE = 0.75;  // con esta parte de los mínimos (personas y ventas), I
 // tu1: dónde va «Únete a +1.000 usuarios». La dejó fija el dueño el mismo día, justo bajo la compra («déjalo fijo»), con
 // 87% de seguridad: ahí compraron 12 de 594 personas y al final de la página, 3 de 324.
 // rpm-b, rpc-c y rpc-d: la b del momento (a los 10 s) y la c y la d del correo (giran primero), sacadas el 30-dic-2026.
-const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tp1-|tu1-|tf1-b(-|$)|rpm-b(-|$)|rpc-[cd](-|$))/;
+// rpt: la ruleta que se abre sola, grande o chica abajo sin tapar la página. La pidió el dueño el 1-ene-2027 y la sacó ese
+// mismo día, a la hora de publicada («vuelve a como antes lo de la ruleta»): la grande la vieron 6 personas y la chica, 9.
+// Va siempre la grande.
+const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tp1-|tu1-|rpt-|tf1-b(-|$)|rpm-b(-|$)|rpc-[cd](-|$))/;
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };

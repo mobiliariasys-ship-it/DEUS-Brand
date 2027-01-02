@@ -224,8 +224,7 @@ test('se esconde con el chat abierto y gira al cerrar el popup', () => {
   // Se pinta al cargar, al cerrar la ruleta y cuando el código ya se usó; al
   // cerrar el popup además da su vuelta de una, para que se vea adónde se fue.
   assert.ok(html.includes("window.addEventListener('resize', ajustarLienzo);\n  pintarFlota();"));
-  const cierra = html.slice(html.indexOf('  function cerrarRuleta() {'), html.indexOf('  function soltarCapa('));
-  assert.match(cierra, /soltarCapa\(chica \? 460 : 260\);[\s\S]*pintarFlota\(\); girarFlota\(\);\n  \}/);
+  assert.ok(html.includes("document.removeEventListener('keydown', teclaEsc);\n    pintarFlota(); girarFlota();"));
   assert.ok(html.includes('est.usado = true; guardar(est); pintarFlota();'));
   assert.ok(html.includes("b.classList.remove('gira'); void b.offsetWidth; b.classList.add('gira');"));
 });

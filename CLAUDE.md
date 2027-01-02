@@ -185,12 +185,9 @@ gratis en las dos situaciones». No vuelvas a poner «giro gratis» en el aviso 
 30-dic-2026: a = la ruleta asomada en celeste, b = la banda asomada en celeste, c y d = las mismas en rosado; `DISENOS` y
 `.rl-abajo.asoma` en `index.html`. Decide cuántos lo tocan de cada 100 que lo ven, y aparte se ve cuántos dejan su correo) e **interes** (al minuto de ver el precio sin dejar su correo: a = se abre la ruleta encima, como
 estaba; b = se ilumina la pestaña dorada con «🎁 Gana hasta 3 DEUS Band gratis», sin tapar nada, `iluminarPestana`; las dos gastan la
-misma única reaparición). El 1-ene-2027 se sumó **tamano** («testeemos esta ruleta, hacerla menos invasiva, más pequeña, y esta que
-queda en grande»): cuando la ruleta se abre sola, a = grande, tapando la pantalla (como estaba); b = chica (`pantallaChica`,
-`.rl-capa.chica`), abajo, sobre la barra de compra, sin oscurecer ni trabar la página: se aparta mientras bajan y vuelve cuando se
-quedan quietos, a la cuarta vez que la pasan de largo se va, cede el lugar al checkout y al carro, y al girar crece a la grande.
-Quien la abre tocando la pestaña o el aviso la ve siempre en grande y no entra a la prueba. Decide por correos por cada 100 que la
-ven abrirse sola, con el freno en las dos. Se mira con `/?ruleta=momento:a,tamano:b`. En interes y en tamano el freno va en las dos direcciones (`frenoParejo`): la que vende claramente menos no gana,
+misma única reaparición). **Cuando se abre sola va siempre en grande**: una más chica, abajo, sin tapar la página (`tamano`), estuvo
+una hora el 1-ene-2027; la pidió el dueño y la sacó él mismo al verla («vuelve a como antes lo de la ruleta»): no la propongas de
+nuevo. En interes el freno va en las dos direcciones (`frenoParejo`): la que vende claramente menos no gana,
 sea cual sea (el dueño aprobó «esta no puede bajar las ventas»). Para que el dueño elija una versión sin esperar
 el 95%, se pone `elegida: { version, fecha }` en su prueba: desde ese día la ven todos, como una ganadora, y sale del panel
 (ver «Una prueba decidida sale del panel»). Desde
