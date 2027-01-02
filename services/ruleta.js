@@ -183,15 +183,15 @@ const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LARGO_CODIGO = 6;
 const FORMATO_CODIGO = /^[A-Z0-9]{3,8}-[A-Z0-9]{4,8}$/;
 
-// ── Sorteo mensual: una DEUS Band gratis al mes (tres, si la gana un cliente) ──
+// ── Sorteo mensual: una DEUS Band gratis para cada ganador (3 ganadores desde enero de 2027) ──
 // Pedido del dueño (1-dic-2026): "deja tu correo y participa por una gratis
 // al mes", para que más gente gire. La banda NO es un gajo de la ruleta: se
-// sortea UNA al mes, cuando el mes ya terminó, entre todos los que dejaron
+// sortea cuando el mes ya terminó, entre todos los que dejaron
 // su correo en la ruleta ese mes. Así:
 //  - No hay cómo "sacarla" desde la página: el giro no la puede dar, y el
 //    ganador lo elige el servidor con crypto cuando el dueño aprieta
 //    "Sortear" en el panel (y nunca antes de que termine el mes).
-//  - El costo es fijo: una banda al mes, giren 100 o 10.000 personas.
+//  - El costo es fijo: las bandas del mes (GANADORES), giren 100 o 10.000 personas.
 //  - Una participación por PERSONA y mes: el mismo correo normalizado del
 //    giro (Gmail sin puntos ni +etiqueta), sin correos temporales y con los
 //    límites por IP de /ruleta/girar. Inventar correos solo diluye: cada uno
@@ -207,10 +207,16 @@ const FORMATO_CODIGO = /^[A-Z0-9]{3,8}-[A-Z0-9]{4,8}$/;
 // Las bases están en bases-sorteo.html.
 const SORTEO_PLAZO_MS = 7 * 24 * 60 * 60 * 1000;    // para responder el correo
 const SORTEO_UNA_CADA_MS = 365 * 24 * 60 * 60 * 1000; // un mismo correo gana una vez al año
-// Desde el sorteo de enero de 2027 (el dueño, 27-dic-2026: «si el ganador es uno de nuestros compradores o clientes, se
-// lleva 3 DEUS Band»): toda compra pagada en la web participa sola en el sorteo de su mes, y si el ganador es cliente se
-// lleva 3 bandas en vez de 1. Participar sin comprar sigue siendo gratis. El de diciembre de 2026 queda como estaba.
-const SORTEO_CLIENTES_DESDE = '2027-01', BANDAS_CLIENTE = 3;
+// Desde el sorteo de enero de 2027, toda compra pagada en la web participa sola en el sorteo de su mes (el dueño,
+// 27-dic-2026). Comprar no hace falta ni da más probabilidades. El de diciembre de 2026 queda como estaba.
+const SORTEO_COMPRAS_DESDE = '2027-01';
+// Y son 3 ganadores, una DEUS Band para cada uno, del color que elija (el dueño, 1-ene-2027: «que muestre en 3 colores,
+// gris, rosada y negra, y pone que es para 3 ganadores»). Antes era uno solo.
+const GANADORES = 3, GANADORES_DESDE = '2027-01';
+const ganadoresDe = mes => (mes >= GANADORES_DESDE ? GANADORES : 1);
+// Entre el 27-dic-2026 y ese cambio, las bases y la tienda decían «si el ganador es cliente, se lleva 3». Es una promesa
+// hecha: a quien participó el 1 o el 2 de enero (dejó su correo o compró, hora de Chile) y es cliente, se le cumple.
+const PROMESA_3_HASTA = Date.parse('2027-01-03T03:00:00Z'), BANDAS_PROMESA = 3;
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const FORMATO_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -553,7 +559,7 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
   // Quiénes participan en un mes: los correos de la ruleta y, desde enero de 2027, las compras de ese mes.
   function participantesDe(mes) {
     const p = Object.assign(Object.create(null), (estado.sorteo[mes] || {}).p);
-    if (mes >= SORTEO_CLIENTES_DESDE) for (const c of comprasConClave()) {
+    if (mes >= SORTEO_COMPRAS_DESDE) for (const c of comprasConClave()) {
       if (c.mes === mes && !p[c.clave]) p[c.clave] = { e: c.e, f: c.f, h: null, orden: c.orden };
     }
     return p;
@@ -562,31 +568,37 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
   function compraDe(clave, mes) {
     return comprasConClave().filter(c => c.clave === clave && c.mes <= mes).sort((a, b) => b.f - a.f)[0] || null;
   }
+  // Cuántas bandas se lleva: 1. Son 3 solo para quien alcanzó a participar con la promesa de antes y es cliente (PROMESA_3_HASTA).
+  function bandasDe(clave, part, mes) {
+    const compra = compraDe(clave, mes);
+    const desde = Math.min(part.f, ...comprasConClave().filter(c => c.clave === clave && c.mes === mes).map(c => c.f));
+    return { bandas: compra && desde < PROMESA_3_HASTA ? BANDAS_PROMESA : 1, compra };
+  }
   const idGanador = g => g.email || g.clave;
-  const ganadorVigente = s => (s && s.ganadores || []).find(g => !g.anulado) || null;
+  const ganadoresVigentes = s => (s && s.ganadores || []).filter(g => !g.anulado);
 
-  // Elige al ganador de un mes que YA terminó (hora de Chile). Idempotente:
-  // si ese mes ya tiene ganador, lo devuelve sin sortear de nuevo (un doble
-  // clic en el panel no cambia al ganador). Para volver a sortear (no
-  // respondió en 7 días, o hizo trampa) hay que pasar `anular` con el correo
-  // del ganador actual: así dos clics seguidos anulan a uno solo, no a dos.
-  // Devuelve { mes, ganador, nuevo } (nuevo: si se acaba de elegir ahora).
+  // Elige a los ganadores de un mes que YA terminó (hora de Chile): 3, o 1 hasta diciembre de 2026 (ganadoresDe). Idempotente:
+  // con los cupos llenos los devuelve sin sortear de nuevo (un doble clic en el panel no los cambia ni suma otro). Para
+  // volver a sortear a uno (no respondió en 7 días, o hizo trampa) hay que pasar `anular` con el correo de ESE ganador: los
+  // otros quedan, y dos clics seguidos anulan a uno solo, no a dos.
+  // Devuelve { mes, cupos, ganadores, nuevos } (nuevos: los que se acaban de elegir ahora) y, como antes, ganador y nuevo.
   async function sortearMes(mes, opciones = {}) {
     await cargar();
     mes = String(mes || '');
     if (!FORMATO_MES.test(mes)) throw new Error('Mes inválido: ' + mes);
     const t = ahora();
     if (mes >= mesChile(t)) throw new Error('El sorteo de ' + nombreMes(mes) + ' se hace cuando termine el mes.');
-    const p = participantesDe(mes);
+    const p = participantesDe(mes), cupos = ganadoresDe(mes);
     if (!Object.keys(p).length) throw new Error('Nadie participó en el sorteo de ' + nombreMes(mes) + '.');
     const s = estado.sorteo[mes] || (estado.sorteo[mes] = { p: {}, ganadores: [] });
-    const actual = ganadorVigente(s);
-    if (actual) {
-      if (!opciones.anular || String(opciones.anular).trim().toLowerCase() !== idGanador(actual).toLowerCase()) {
-        return { mes, ganador: { ...actual }, nuevo: false };
-      }
-      actual.anulado = { fecha: t, motivo: String(opciones.motivo || 'No respondió a tiempo').slice(0, 200) };
-    }
+    const quien = String(opciones.anular || '').trim().toLowerCase();
+    const fueraAhora = quien ? ganadoresVigentes(s).find(g => idGanador(g).toLowerCase() === quien) : null;
+    if (fueraAhora) fueraAhora.anulado = { fecha: t, motivo: String(opciones.motivo || 'No respondió a tiempo').slice(0, 200) };
+    const quedan = ganadoresVigentes(s), listos = nuevos => {
+      const g = ganadoresVigentes(s).map(x => ({ ...x })), n = nuevos.map(x => ({ ...x }));
+      return { mes, cupos, ganadores: g, nuevos: n, ganador: n[0] || g[0], nuevo: n.length > 0 };
+    };
+    if (quedan.length >= cupos) return listos([]);
     // Fuera: los que ya salieron este mes (anulados incluidos) y los que
     // ganaron otro mes hace menos de 12 meses (sin contar los anulados: esos
     // nunca recibieron la banda).
@@ -597,47 +609,56 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
     }
     // Orden fijo (por correo) para que el índice al azar sea lo único que decide.
     const candidatos = Object.keys(p).filter(k => !fuera.has(k)).sort();
-    if (!candidatos.length) {
+    if (!candidatos.length && (fueraAhora || !quedan.length)) {
       await guardar();
       throw new Error('No quedan participantes para sortear en ' + nombreMes(mes) + '.');
     }
-    const clave = candidatos[elegirIndice(candidatos.length)];
-    const part = p[clave], compra = mes >= SORTEO_CLIENTES_DESDE ? compraDe(clave, mes) : null;
-    const g = {
-      clave,
-      email: part.e,
-      fecha: t,
-      plazo: t + SORTEO_PLAZO_MS,
-      candidatos: candidatos.length,
-      // Otros correos que participaron ese mes desde la misma conexión.
-      mismaConexion: part.h ? Object.values(p).filter(x => x.h === part.h).length - 1 : 0,
-      ...(mes >= SORTEO_CLIENTES_DESDE ? { cliente: !!compra, bandas: compra ? BANDAS_CLIENTE : 1, ...(compra ? { orden: compra.orden } : {}) } : {}),
-    };
-    s.ganadores.push(g);
-    await guardar();
-    return { mes, ganador: { ...g }, nuevo: true };
+    const nuevos = [];
+    while (quedan.length + nuevos.length < cupos && candidatos.length) {
+      const hay = candidatos.length, clave = candidatos.splice(elegirIndice(hay), 1)[0], part = p[clave];
+      const { bandas, compra } = mes >= SORTEO_COMPRAS_DESDE ? bandasDe(clave, part, mes) : {};
+      const g = {
+        clave,
+        email: part.e,
+        fecha: t,
+        plazo: t + SORTEO_PLAZO_MS,
+        candidatos: hay,
+        // Otros correos que participaron ese mes desde la misma conexión.
+        mismaConexion: part.h ? Object.values(p).filter(x => x.h === part.h).length - 1 : 0,
+        ...(bandas ? { bandas, cliente: !!compra, ...(compra ? { orden: compra.orden } : {}) } : {}),
+      };
+      s.ganadores.push(g); nuevos.push(g);
+    }
+    if (nuevos.length) await guardar();
+    return listos(nuevos);
   }
 
-  // Para el panel (con clave): cada mes con sus participantes y su ganador.
+  // Para el panel (con clave): cada mes con sus participantes y sus ganadores.
   async function resumenSorteo() {
     await cargar();
     const actual = mesChile(ahora());
     const meses = new Set(Object.keys(estado.sorteo));
-    for (const c of comprasConClave()) if (c.mes >= SORTEO_CLIENTES_DESDE) meses.add(c.mes);
+    for (const c of comprasConClave()) if (c.mes >= SORTEO_COMPRAS_DESDE) meses.add(c.mes);
+    const iso = x => new Date(x).toISOString();
     return [...meses].sort().reverse().map(mes => {
-      const s = estado.sorteo[mes] || { p: {}, ganadores: [] }, p = participantesDe(mes), nuevas = mes >= SORTEO_CLIENTES_DESDE;
-      const conCompra = nuevas ? new Set(comprasConClave().filter(c => c.mes <= mes).map(c => c.clave)) : null;
-      const g = ganadorVigente(s);
-      const iso = x => new Date(x).toISOString();
+      const s = estado.sorteo[mes] || { p: {}, ganadores: [] }, p = participantesDe(mes), cupos = ganadoresDe(mes), vig = ganadoresVigentes(s);
+      const conexion = g => (p[g.clave] || {}).h || null;
+      const ver = g => ({
+        id: idGanador(g), email: g.email, ...(g.bandas ? { cliente: g.cliente, bandas: g.bandas, orden: g.orden || null } : {}), fecha: iso(g.fecha), plazo: iso(g.plazo), candidatos: g.candidatos, mismaConexion: g.mismaConexion,
+        // Dos ganadores desde la misma conexión: puede ser la misma persona con dos correos (las bases dejan ganar una vez).
+        ...(vig.some(x => x !== g && conexion(g) && conexion(x) === conexion(g)) ? { conOtroGanador: true } : {}),
+      });
+      const ganadores = vig.map(ver);
       return {
         mes,
         nombre: nombreMes(mes) + ' ' + mes.slice(0, 4),
         participantes: Object.keys(p).length,
-        // clientes: los que, si salen, se llevan 3.
-        ...(nuevas ? { porCompra: Object.values(p).filter(x => x.orden).length, clientes: Object.keys(p).filter(k => conCompra.has(k)).length, bandasCliente: BANDAS_CLIENTE } : {}),
-        premio: nuevas ? `1 DEUS Band, o ${BANDAS_CLIENTE} si gana un cliente` : '1 DEUS Band',
+        ...(mes >= SORTEO_COMPRAS_DESDE ? { porCompra: Object.values(p).filter(x => x.orden).length } : {}),
+        cupos,
+        premio: cupos > 1 ? `${cupos} ganadores, 1 DEUS Band para cada uno` : '1 DEUS Band',
         cerrado: mes < actual,
-        ganador: g ? { id: idGanador(g), email: g.email, ...(g.bandas ? { cliente: g.cliente, bandas: g.bandas, orden: g.orden || null } : {}), fecha: iso(g.fecha), plazo: iso(g.plazo), candidatos: g.candidatos, mismaConexion: g.mismaConexion } : null,
+        ganadores,
+        ganador: ganadores[0] || null,
         anulados: (s.ganadores || []).filter(x => x.anulado).map(x => ({ email: idGanador(x), fecha: iso(x.anulado.fecha), motivo: x.anulado.motivo })),
       };
     });
@@ -648,11 +669,12 @@ function crearServicio({ load, save, ahora = () => Date.now(), azar, elegir, sec
   async function sorteoPublico() {
     await cargar();
     const actual = mesChile(ahora());
+    const tapado = g => (g.email ? enmascarar(g.email) : 'compra •••' + String(g.orden || '').slice(-4));
     const ganadores = Object.keys(estado.sorteo).filter(m => m < actual).sort().reverse()
-      .map(m => ({ mes: m, g: ganadorVigente(estado.sorteo[m]) }))
-      .filter(x => x.g)
+      .map(m => ({ mes: m, g: ganadoresVigentes(estado.sorteo[m]).map(tapado) }))
+      .filter(x => x.g.length)
       .slice(0, 3)
-      .map(x => ({ mes: x.mes, nombre: nombreMes(x.mes), correo: x.g.email ? enmascarar(x.g.email) : 'compra •••' + String(x.g.orden || '').slice(-4) }));
+      .map(x => ({ mes: x.mes, nombre: nombreMes(x.mes), correo: x.g[0], ...(x.g.length > 1 ? { correos: x.g } : {}) }));
     return { mes: actual, nombre: nombreMes(actual), ganadores };
   }
 
@@ -1048,7 +1070,7 @@ function servicio() {
 
 module.exports = {
   PREMIOS, VIGENCIA_MS, VIGENCIA_MANUAL_MS, RESERVA_MS, COLORES_CORREA, MENSAJES, DESECHABLES, LARGO_CODIGO,
-  SORTEO_PLAZO_MS, SORTEO_UNA_CADA_MS, SORTEO_CLIENTES_DESDE, BANDAS_CLIENTE, mesChile, nombreMes,
+  SORTEO_PLAZO_MS, SORTEO_UNA_CADA_MS, SORTEO_COMPRAS_DESDE, GANADORES, ganadoresDe, PROMESA_3_HASTA, mesChile, nombreMes,
   sortear, sortearOtro, premioPorId, normalizarCodigo, validarCorreo, enmascarar, crearServicio, servicio,
   RECORDATORIO_MS, MEJORA_PCT, MEJORA_A, partesChile, instanteChile, enHorarioCorreos, momentoRecordatorio, momentoUltimoRecordatorio,
 };

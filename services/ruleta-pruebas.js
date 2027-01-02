@@ -115,8 +115,8 @@ const PRUEBAS = {
     elegida: { version: 'a', fecha: '2026-12-30' },
   },
   // Los cuatro diseños que eligió el dueño ese mismo día («ruleta asomada celeste, neón celeste con la banda asomada y las
-  // mismas pero en rosado, testeemos esos 4»). Dicen lo mismo (desde el 1-ene-2027, «Gana hasta 3 DEUS Band gratis»: el texto
-  // cambió a la vez en los cuatro), así que decide cuál se toca más (47 de los 1.744 que vieron el
+  // mismas pero en rosado, testeemos esos 4»). Dicen lo mismo («Gana una DEUS Band gratis» y, desde el 1-ene-2027, que son 3
+  // ganadores: el texto cambia a la vez en los cuatro), así que decide cuál se toca más (47 de los 1.744 que vieron el
   // de antes); aparte se ve cuántos dejan su correo. No hay una «de antes»: el freno de ventas va entre todas.
   // Mínimos simulados con las 265 personas que lo ven al día: si uno se toca bastante más, decide en 2 a 6 semanas y eligió
   // bien 27 de 29 veces.
@@ -331,22 +331,6 @@ const PRUEBAS = {
     // el aviso, de 15 personas 6 volvieron a abrir la compra y ninguna compró; sin él, compró 1 de 13.
     elegida: { version: 'a', fecha: '2026-12-30' },
   },
-  // Idea del dueño (27-dic-2026: «si el ganador es uno de nuestros compradores o clientes, se lleva 3 DEUS Band»), desde el
-  // sorteo de enero de 2027. El premio vale para todos los clientes (services/ruleta.js, SORTEO_CLIENTES_DESDE): lo que
-  // se prueba es decirlo. En diciembre dejaron su correo unas 2.500 personas y compraron cerca de 200: quizás parte
-  // espera a ver si se la gana. Empieza a contar sola el 1-ene-2027.
-  triple: {
-    familia: 'tienda', exito: 'ventas', paso: 'aprietan pagar',
-    nombre: '«Si ganas el sorteo, te llevas 3» (desde el 1 de enero)',
-    prefijo: 'ts3', desde: '2027-01-01', mide: 'ventas por cada 100 que llegan a la compra', quienes: 'personas que llegaron a la compra o ganaron en la ruleta',
-    arranque: 200, decidir: 1500, ventasMin: 100,
-    versiones: { a: 'Sin decirlo', b: 'Se lo dice bajo la compra, al ganar en la ruleta y arriba en el checkout' },
-    cortos: { a: 'A (sin decirlo)', b: 'B (te llevas 3)' },
-    // La cerró el dueño el mismo 1-ene-2027: «revisa la ruleta, que salga que se sortean 3, que tenga sentido toda la web y
-    // el dashboard y los tests». Con la ruleta diciendo 3 a todos, esconderlo en la compra a la mitad no tenía sentido. Iban
-    // parejas: compraron 4 de 140 personas sin decirlo y 3 de 132 con el aviso.
-    elegida: { version: 'b', fecha: '2027-01-01' },
-  },
   // El dueño, 27-dic-2026: «que los lleve al checkout cuando terminen de girar la ruleta… el 50% de las veces, para
   // testear». En 7 días 449 dejaron su correo en la ruleta y 145 usaron su premio. Ojo al leerla: del 6 al 26-dic, de los
   // que pasaban de la ruleta al checkout compraba 1 de cada 10, y de los que lo abrían por su cuenta, 1 de cada 5. Por eso
@@ -397,7 +381,9 @@ const IG_PARTE = 0.75;  // con esta parte de los mínimos (personas y ventas), I
 // rpt: la ruleta que se abre sola, grande o chica abajo sin tapar la página. La pidió el dueño el 1-ene-2027 y la sacó ese
 // mismo día, a la hora de publicada («vuelve a como antes lo de la ruleta»): la grande la vieron 6 personas y la chica, 9.
 // Va siempre la grande.
-const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tp1-|tu1-|rpt-|tf1-b(-|$)|rpm-b(-|$)|rpc-[cd](-|$))/;
+// ts3: decir o no, en la compra, que si ganas el sorteo y eres cliente te llevas 3. Corrió solo el 1-ene-2027: compraron 4 de
+// 148 personas sin decírselo y 3 de 136 con el aviso. Ese día el dueño cambió el premio a 3 ganadores, una banda cada uno.
+const RETIRADAS = /^accion:(td1-|rpx-|tg1-|tn1-|tp1-|tu1-|rpt-|ts3-|tf1-b(-|$)|rpm-b(-|$)|rpc-[cd](-|$))/;
 const r3 = x => Math.round(x * 1000) / 1000;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return d.getUTCDate() + '-' + MESES[d.getUTCMonth()]; };

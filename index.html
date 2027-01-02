@@ -2979,33 +2979,21 @@ button.rl-sorteo[disabled]{opacity:.7;cursor:default;}
 .rl-sorteo.ok b em{color:#7fc9a0;}
 .rl-sorteo a{color:#a9a9b0;text-decoration:underline;text-underline-offset:2px;}
 .rl-card.gano .rl-sorteo{margin:2px 0 14px;}
-/* Opción B del sorteo (elegida por el dueño el 12-dic-2026): la DEUS Band
-   del sorteo sube al título, «Gana hasta $10.000 + una DEUS Band gratis», con
-   la banda recortada al final de la línea, sin cuadro y con su brillo rosado
-   alrededor (así lo pidió). El hueco de la correa va tapado en la imagen para
-   que el brillo no se cuele por dentro. Antes iba en un recuadro bajo el
-   botón, donde casi no se veía. */
-.rl-tit2{display:flex;align-items:center;justify-content:center;gap:7px;font-size:min(29px,7.2vw);margin-top:4px;color:#fff;}
+/* Arriba, las tres bandas en grande (el dueño, 1-ene-2027: «que muestre en 3 colores, gris, rosada y negra»; «más grande en la
+   parte superior de la ruleta las tres bandas y sacar el «un premio por visitarnos»»): gana una cada ganador, del color que
+   elija. El brillo rosado va parejo alrededor y el hueco de las correas, tapado en la imagen, para que no se cuele por dentro. */
+.rl-tres{display:block;width:auto;height:clamp(60px,14.6vh,116px);margin:0 auto;filter:drop-shadow(0 0 1px rgba(255,255,255,.6)) drop-shadow(0 0 14px rgba(255,143,191,.62));}
+.rl-tag+.rl-tres{height:clamp(46px,9.5vh,76px);margin-top:9px;}
+/* El título: el sorteo y el premio de la ruleta, cada línea entera y sin cortarse, también en celulares angostos (opciones B y 1
+   del dueño, 12 y 13-dic-2026). «3 ganadores» va pegado a la banda y «premio seguro» a la ruleta, para que no parezca que solo 3
+   personas ganan algo. Sin párrafo debajo: con las bandas grandes, el contador quedaba cortado en un iPhone dentro de Instagram. */
+.rl-tit-dos{display:flex;flex-direction:column;align-items:center;white-space:nowrap;}
+.rl-card.inicio .rl-x+.rl-tres{margin-top:-12px;}
+.rl-card.inicio .rl-tit{margin:9px 0 18px;}
+.rl-tit2{font-size:min(31px,calc((100vw - 72px) / 10.4));color:#fff;}
 .rl-tit2 b{color:#ff8fbf;}
-.rl-banda{flex:none;display:block;width:auto;height:52px;margin:-13px 0 -11px;transform:rotate(-16deg);filter:drop-shadow(0 0 1px rgba(255,255,255,.6)) drop-shadow(0 0 9px rgba(255,143,191,.75));}
-/* Opción 1 de los textos (elegida por el dueño el 13-dic-2026): dos líneas,
-   la banda primero, «Gana una DEUS Band gratis», y abajo «y hasta $10.000 en
-   descuentos». Cada línea va entera, sin cortarse, también en celulares
-   angostos. */
-.rl-tit-dos{display:flex;flex-direction:column;align-items:center;}
-/* La 1ª línea se achica con el ancho (la banda mide lo mismo): en un
-   celular de 360 px la banda se salía de la tarjeta. */
-.rl-tit-dos .rl-tit2{gap:6px;margin-top:0;font-size:min(28px,calc((100vw - 116px) / 10.5));white-space:nowrap;}
-.rl-tit-dos .rl-banda{height:42px;margin:-10px 0 -8px;}
-/* Desde el 1-ene-2027 dice 3 (el dueño: «revisa la ruleta, que salga que se sortean 3, que tenga sentido toda la web»):
-   «Gana hasta 3 DEUS Band gratis», con las tres en abanico. La regla (1, o 3 si eres cliente) va justo abajo. */
-.rl-tit-dos .rl-tit2.tres{font-size:min(25px,calc((100vw - 116px) / 12.4));}
-.rl-tit2.tres .rl-tres{position:relative;flex:none;width:47px;height:36px;margin:-8px 0 -6px;}
-.rl-tres .rl-banda{position:absolute;top:50%;left:0;height:32px;margin:0;transform:translateY(-50%) rotate(-24deg);filter:drop-shadow(0 0 1px rgba(255,255,255,.6)) drop-shadow(0 0 7px rgba(255,143,191,.75));}
-.rl-tres .rl-banda:nth-child(2){left:26px;transform:translateY(-50%) rotate(14deg);}
-.rl-tres .rl-banda:nth-child(3){left:13px;height:37px;transform:translateY(-50%) rotate(-6deg);}
-.rl-tit2.tres+.rl-tit3{font-size:min(22px,5.5vw);}
-.rl-tit3{display:block;font-size:min(24px,6vw);color:#ececf1;margin-top:8px;white-space:nowrap;}
+.rl-gs{margin-top:4px;font-size:min(22px,5.6vw);letter-spacing:1.1px;color:#fff;}
+.rl-tit3{margin-top:6px;font-size:min(19px,4.9vw);color:#c9c9d1;}
 .rl-kick{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:#ff8fbf;font-weight:800;margin:2px 0 8px;}
 .rl-gan{font-size:11px;color:#a9a9b0;margin:-4px 0 8px;}
 .rl-kick-cd{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px 8px;}
@@ -3047,7 +3035,6 @@ html.nvr-oro .rl-cdb-barra i{background:linear-gradient(90deg,#c88e3a,#f6e2a8);}
 .rl-btn-cd.ultimo small{opacity:1;color:#c0123a;}
 @media (prefers-reduced-motion: reduce){.rl-cdreloj b.gira{animation:none;}.rl-cdb-barra i::after{animation:none;display:none;}.rl-cdb-barra i{transition:none;}}
 .rl-gan:empty{display:none;}
-@media (max-width:359px){.rl-card.inicio .rl-tit{font-size:33px;}.rl-tit2{gap:4px;font-size:7vw;}.rl-banda{height:44px;}.rl-tit-dos .rl-tit2{gap:4px;}.rl-tit-dos .rl-banda{height:36px;margin:-8px 0 -6px;}}
 /* resultado */
 .rl-card.gano .rl-rueda{transform:scale(.58);margin:-42px auto -44px;}
 /* Inicio «premio a la vista» (pedido del dueño, 12-dic-2026): el correo y el
@@ -3056,10 +3043,12 @@ html.nvr-oro .rl-cdb-barra i{background:linear-gradient(90deg,#c88e3a,#f6e2a8);}
    transform, como al ganar: las luces quedan en su lugar. */
 .rl-card.inicio .rl-form{margin:0 0 12px;}
 @media (max-height:799px){.rl-card.inicio .rl-rueda{transform:scale(.84);margin:-17px auto -5px;}}
+@media (max-height:699px){.rl-card.inicio .rl-rueda{transform:scale(.8);margin:-22px auto -10px;}}
+@media (max-height:659px){.rl-card.inicio .rl-rueda{transform:scale(.7);margin:-35px auto -23px;}}
 /* En pantallas bajas (iPhone SE, 548 px con la barra de Safari) la rueda se
    achica un poco más y se juntan los textos, para que «Girar y participar» se
    vea entero aunque esté la línea del último ganador. */
-@media (max-height:600px){.rl-card.inicio .rl-rueda{transform:scale(.64);margin:-43px auto -31px;}.rl-card.inicio .rl-tit{margin:8px 0 4px;}.rl-card.inicio .rl-sub{margin-bottom:10px;}}
+@media (max-height:600px){.rl-card.inicio .rl-rueda{transform:scale(.64);margin:-43px auto -31px;}.rl-card.inicio .rl-tit{margin:7px 0 15px;}}
 /* Prueba «correo» (la ruleta aprende, 27-dic-2026): con la casilla arriba, la ruleta gira debajo. Un poco de aire
    para que el puntero no tope la cuenta; en pantallas bajas, todo más junto para que la ruleta se vea entera. */
 .rl-card.arriba .rl-sub{margin:5px auto 12px;}
@@ -3101,15 +3090,10 @@ html.nvr-oro .rl-cdb-barra i{background:linear-gradient(90deg,#c88e3a,#f6e2a8);}
 html.nvr-oro .rl-regalo{border-color:rgba(241,207,124,.65);background:rgba(226,183,102,.09);}
 html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 .rl-no.rl-usar-ya{margin-top:8px;}
-/* «Si ganas, te llevas 3» (idea del dueño, desde el sorteo de enero de 2027): el mismo rosado del sorteo, en la página,
-   en la ruleta al ganar y arriba en la compra. Para todos desde el 1-ene-2027 (era la prueba «triple»). */
+/* El sorteo bajo la compra: quien compra también participa (services/ruleta.js). El mismo rosado de la ruleta, con las tres
+   bandas de color (img/tres-bandas.webp, scripts/tres-bandas.py). En el checkout no va (el dueño, 1-ene-2027). */
 .s3{display:flex;align-items:center;gap:13px;padding:9px 12px;border-radius:14px;border:1px solid rgba(255,125,184,.6);background:linear-gradient(120deg,rgba(255,95,169,.16),rgba(255,95,169,.05));text-align:left;font-family:'DM Sans',sans-serif;}
-.s3[hidden]{display:none;}
-.s3-f{position:relative;flex:none;width:66px;height:44px;}
-.s3-f img{position:absolute;top:50%;width:auto;height:39px;filter:drop-shadow(0 0 1px rgba(255,255,255,.55)) drop-shadow(0 0 7px rgba(255,143,191,.6));}
-.s3-f img:nth-child(1){left:0;transform:translateY(-50%) rotate(-26deg);}
-.s3-f img:nth-child(2){left:36px;transform:translateY(-50%) rotate(14deg);}
-.s3-f img:nth-child(3){left:18px;height:44px;transform:translateY(-50%) rotate(-6deg);}
+.s3-f{flex:none;width:69px;height:44px;filter:drop-shadow(0 0 1px rgba(255,255,255,.55)) drop-shadow(0 0 7px rgba(255,143,191,.6));}
 .s3-t{flex:1;min-width:0;line-height:1.28;}
 .s3-t b{display:block;font-size:15px;font-weight:600;color:#fff;letter-spacing:0;}
 .s3-t em{font-style:normal;font-weight:600;color:#ffa3cc;white-space:nowrap;}
@@ -3117,12 +3101,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 .s3-t a{color:inherit;text-decoration:underline;text-underline-offset:2px;}
 .s3-pag{margin:14px 0 0;}
 .join-line+.s3-pag{margin-top:0;}
-.rl-card.guardar .s3{margin-top:10px;padding:7px 11px;}
-.rl-card.guardar .s3-t b{font-size:14px;}
-.rl-card.guardar .s3-f{height:34px;width:56px;} .rl-card.guardar .s3-f img{height:30px;} .rl-card.guardar .s3-f img:nth-child(2){left:31px;} .rl-card.guardar .s3-f img:nth-child(3){left:15px;height:34px;}
 @media (max-width:350px){.s3{gap:9px;padding:9px;}.s3-t em{white-space:normal;}}
-@media (max-height:640px){.rl-card.guardar .s3{display:none;}} /* en pantallas bajas no cabe: lo ve en la compra */
-.checkout-body .s3{margin:0 0 14px;}
+
 /* «Usarlo ahora» (prueba «usar», 27-dic-2026): segundo botón, dorado y sin relleno, para que «Guardar mi premio» siga mandando. */
 .rl-ya{display:block;width:100%;margin-top:9px;padding:12px 14px;border-radius:12px;border:1px solid rgba(226,183,102,.7);background:rgba(226,183,102,.08);color:#f3dcae;font:600 .92rem 'DM Sans',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 .rl-ya b{color:#ffe3a1;font-weight:700;}
@@ -3591,11 +3571,15 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     }
   }
   var BASES = '<a href="/bases-sorteo.html" target="_blank" rel="noopener">Bases del sorteo</a>';
-  // El premio del sorteo, dicho igual en todas partes (las bases y services/ruleta.js: 1 banda y, desde enero de 2027, 3 si
-  // el ganador es cliente). Antes de cambiar uno de estos textos, cambia la regla: services/coherencia.js los compara.
-  var REGLA_SORTEO = 'Si ganas te llevas <b>1</b>; si eres cliente, <b>3</b>.';
-  var TRES_BANDAS = '<span class="rl-tres" aria-hidden="true">' + Array(4).join('<img class="rl-banda" src="img/sorteo-banda.webp" width="23" height="37" alt="" decoding="async">') + '</span>';
-  // Último ganador (correo tapado), para que se vea que el sorteo es real.
+  // El sorteo se dice igual en todas partes: «Gana una DEUS Band gratis» y «3 ganadores» (GANADORES en services/ruleta.js y las
+  // bases). Antes de cambiar uno de estos textos, cambia la regla: services/coherencia.js los compara.
+  var TRES_BANDAS = '<img class="rl-tres" src="img/tres-bandas.webp" width="155" height="100" alt="DEUS Band gris, negra y rosada">';
+  // Que ya esté cuando la ruleta se abre sola: baja apenas terminó la foto principal, solo para quien todavía no gira.
+  if (window.deusTrasFoto && leer().estado !== 'giro') window.deusTrasFoto(function () { new Image().src = 'img/tres-bandas.webp'; });
+  // Los últimos ganadores (correo tapado), para que se vea que el sorteo es real. Con 3, solo el nombre del correo: caben en una línea.
+  function quienesGanaron(g) {
+    return g.correos ? 'Ganaron ' + g.nombre + ': ' + g.correos.map(function (x) { return x.split('@')[0]; }).join(', ') : 'Ganó ' + g.nombre + ': ' + g.correo;
+  }
   var ultimoGanador = null;
   function pedirSorteo() {
     try {
@@ -3604,7 +3588,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
         if (!g || !g.correo) return;
         ultimoGanador = g;
         var el = document.getElementById('rl-sorteo-gan');
-        if (el) el.textContent = 'Ganó ' + g.nombre + ': ' + g.correo;
+        if (el) el.textContent = quienesGanaron(g);
       }).catch(function () {});
     } catch (e) {}
   }
@@ -3908,10 +3892,10 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     var usado = giro && !!e.usado, vencido = giro && !vivo && !usado;
     b.hidden = false;
     b.querySelector('.rl-flota-pre').textContent = vivo ? (dos ? 'Tienes' : 'Tu premio ·') : usado ? 'Sorteo' : 'Gana hasta';
-    b.querySelector('.rl-flota-monto').textContent = vivo ? (dos ? '2 premios' : corto(e.premio)) : usado ? '3 DEUS Band' : MAYOR;
+    b.querySelector('.rl-flota-monto').textContent = vivo ? (dos ? '2 premios' : corto(e.premio)) : usado ? '3 ganadores' : MAYOR;
     b.setAttribute('aria-label', enPrecio ? 'Tu premio de la ruleta ya está en el precio' + (enPrecio.sello ? ' (' + enPrecio.sello + ')' : '') : vivo
       ? (dos ? 'Tus premios de la ruleta: elige uno' : 'Tu premio de la ruleta: ' + nombrePremio(e.premio) + (falta ? '. Falta tu correo para mandártelo' : ''))
-      : usado ? 'Sorteo del mes: eres cliente, si ganas te llevas 3 DEUS Band' : vencido ? 'Tu premio venció: gira de nuevo y gana hasta ' + MAYOR : 'Gira la ruleta gratis: gana hasta ' + MAYOR);
+      : usado ? 'Sorteo del mes: 3 ganadores de una DEUS Band' : vencido ? 'Tu premio venció: gira de nuevo y gana hasta ' + MAYOR : 'Gira la ruleta gratis: gana hasta ' + MAYOR);
     // La barra de arriba dice «ya estás participando» si se anotó este mes.
     document.documentElement.classList.toggle('rl-participa', e.sorteo === mesActual());
   }
@@ -4019,18 +4003,16 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     // En «otra oportunidad» también va donde lo dejó el dueño (abajo): hasta el 1-ene-2027 ahí seguía arriba.
     var lugar = segunda === true || sinPrueba ? versionPrueba('reloj') : entrarPrueba('reloj'), abajoCd = lugar === 'b', chapa = lugar === 'c' && formaCd === 'reloj';
     var cuenta = (chapa ? '' : htmlCuentaSorteo()) +
-      '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>';
-    var texto = '<p class="rl-sub">' + (despues
-        ? (sola ? '<b>Premio seguro.</b> Ya está girando: mira qué ganas y guárdalo con tu correo.' : '<b>Premio seguro.</b> Gira, mira qué ganaste y guárdalo con tu correo.')
-        : '<b>Premio seguro</b> y quedas en el sorteo. ' + REGLA_SORTEO) + '</p>';
+      '<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc(quienesGanaron(ultimoGanador)) : '') + '</div>';
+    var texto = despues ? '<p class="rl-sub">' + (sola ? '<b>Premio seguro.</b> Ya está girando: mira qué ganas y guárdalo con tu correo.' : '<b>Premio seguro.</b> Gira, mira qué ganaste y guárdalo con tu correo.') + '</p>' : '';
     var form = despues ? '<div class="rl-form"><div class="rl-err" id="rl-err" role="alert"></div><button type="button" class="rl-btn" id="rl-btn">Girar gratis</button></div>'
       : '<form class="rl-form" id="rl-form" novalidate><input class="rl-in" id="rl-email" type="email" inputmode="email" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Tu correo electrónico">' +
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
       htmlBotonGiro() + '</form>';
     var card = montar('<button class="rl-x" aria-label="Cerrar">✕</button>' +
-      (chapa ? htmlChapaSorteo() : '<span class="rl-tag">' + (segunda === true ? '🎁 Otra oportunidad' : '🎁 Un premio por visitarnos') + '</span>') +
-      '<div class="rl-tit rl-tit-dos"><span class="rl-tit2 tres"><span>Gana hasta <b>3 DEUS Band</b> gratis</span>' + TRES_BANDAS + '</span>' +
-      '<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +
+      (chapa ? htmlChapaSorteo() : segunda === true ? '<span class="rl-tag">🎁 Otra oportunidad</span>' : '') + TRES_BANDAS +
+      '<div class="rl-tit rl-tit-dos"><span class="rl-tit2">Gana una <b>DEUS Band</b> gratis</span><span class="rl-gs">3 ganadores · tú eliges el color</span>' +
+      '<span class="rl-tit3">y premio seguro de hasta <b class="oro">' + esc(MAYOR) + '</b></span></div>' +
       (abajoCd ? (arriba ? texto + form + rueda(rot) : texto + rueda(rot) + form) + cuenta
         : arriba ? texto + form + cuenta + rueda(rot) : cuenta + texto + rueda(rot) + form) +
       '<button type="button" class="rl-no" id="rl-no">No, gracias</button>' +
@@ -4093,7 +4075,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       '<div class="rl-err" id="rl-err" role="alert"></div>' +
       '<button class="rl-btn" id="rl-btn" type="submit">Guardar mi premio</button></form>' +
       (ya ? '<button type="button" class="rl-ya" id="rl-ya">' + (pr.tipo === 'descuento' ? 'Usarlo ahora: queda en <b>' + clp(precio() - ahorroDe(pr)) + '</b>' : 'Usarlo ahora en mi compra') + '</button>' : '') +
-      (window.deusTienda && window.deusTienda.triple && window.deusTienda.triple() ? window.deusTira3('Si la compras y ganas el sorteo, <em>te llevas 3 DEUS Band</em>', '') : '') +
       '<button type="button" class="rl-no" id="rl-no">No, gracias</button>' +
       '<div class="rl-fino">Dura 24 horas y quedas participando en el sorteo de ' + nombreMes(mesActual()) + ' · ' + BASES + '</div>');
     card.classList.add('gano', 'guardar');
@@ -4455,15 +4436,14 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // Si giró otro mes (o antes de que existiera el sorteo), un botón lo anota
   // en el de este mes con el mismo correo, sin girar otra vez.
   function bloqueSorteo(e) {
-    // Ya usó su premio en una compra: es cliente, así que si gana son 3 seguro.
-    var mes = mesActual(), por = '<em>' + (e.usado ? '' : 'hasta ') + '3 DEUS Band</em>';
+    var mes = mesActual(), por = 'por <em>una DEUS Band gratis</em>', dice = 'Sorteo de ' + nombreMes(mes) + ' · 3 ganadores · ';
     if (e.sorteo === mes) {
-      return '<div class="rl-sorteo ok"><span class="rl-sorteo-ico" aria-hidden="true">🎁</span><div><b>Participas por ' + por + '</b>' +
-        '<small>Sorteo de ' + nombreMes(mes) + ' · ' + (e.usado ? 'ya eres cliente: <em>si ganas, son 3</em>' : 'si ganas te llevas 1; <em>si compras, 3</em>') + ' · ' + BASES + '</small></div></div>';
+      return '<div class="rl-sorteo ok"><span class="rl-sorteo-ico" aria-hidden="true">🎁</span><div><b>Ya participas ' + por + '</b>' +
+        '<small>' + dice + BASES + '</small></div></div>';
     }
     if (!e.email) return '';
-    return '<button type="button" class="rl-sorteo" id="rl-participar"><span class="rl-sorteo-ico" aria-hidden="true">🎁</span><div><b>Participa por ' + por + '</b>' +
-      '<small>Sorteo de ' + nombreMes(mes) + ' · toca para anotarte con ' + esc(e.email) + '</small></div></button>';
+    return '<button type="button" class="rl-sorteo" id="rl-participar"><span class="rl-sorteo-ico" aria-hidden="true">🎁</span><div><b>Participa ' + por + '</b>' +
+      '<small>' + dice + 'toca para anotarte con ' + esc(e.email) + '</small></div></button>';
   }
   // Usa el mismo /ruleta/girar (con sus límites contra el abuso): con un
   // correo que ya giró lo anota en el sorteo del mes y le devuelve su mismo
@@ -4563,7 +4543,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     if (!barra) return;
     var abrir = function () { if (barra.querySelector('.ab-sorteo')) window.abrirRuleta('barra'); };
     barra.setAttribute('role', 'button'); barra.tabIndex = 0;
-    barra.setAttribute('aria-label', 'Sorteo de hasta 3 DEUS Band: gira la ruleta');
+    barra.setAttribute('aria-label', 'Sorteo de DEUS Band, 3 ganadores: gira la ruleta');
     barra.addEventListener('click', abrir);
     barra.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(); } });
   })();
@@ -4732,7 +4712,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     } catch (x) { return false; }
     var dice = tab.querySelector('.rl-flota-dice');
     if (!dice) { dice = document.createElement('span'); dice.className = 'rl-flota-dice'; dice.setAttribute('aria-hidden', 'true'); tab.appendChild(dice); }
-    dice.textContent = porGuardar(e) ? '🎁 Tu premio te espera' : '🎁 Gana hasta 3 DEUS Band gratis';
+    dice.textContent = porGuardar(e) ? '🎁 Tu premio te espera' : '🎁 Gana una de las 3 DEUS Band gratis';
     tab.classList.add('llama');
     setTimeout(function () { tab.classList.remove('llama'); }, LLAMA_MS);
     evento('ruleta-brilla');
@@ -4864,15 +4844,15 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     abajo.querySelector('.rl-abajo-ir').textContent = 'Comprar';
   }
   // Giró y no guardó su premio (versión c): la barra dice cuál es y que falta su correo. Si no, invita al sorteo:
-  // «Gana hasta 3 DEUS Band gratis» y el reloj (el dueño, 30-dic-2026; nada de «giro gratis»: hay uno solo; el 3, desde el
-  // 1-ene-2027), con el diseño que le tocó. El texto es el mismo en los cuatro: la prueba sigue comparando solo el diseño.
+  // «Gana una de las 3 DEUS Band gratis» (son 3 ganadores; «3 ganadores» en la línea del reloj no cabía) y el reloj (el dueño,
+  // 30-dic-2026; nada de «giro gratis»: hay uno solo), con el diseño que le tocó. El texto es el mismo en los cuatro: la prueba sigue comparando solo el diseño.
   var DISENOS = { a: 'con-ruleta', b: 'con-banda', c: 'con-ruleta rosa', d: 'con-banda rosa' };
   function textoAbajo(pr) {
     var clave = pr ? pr.id : 'invita ' + DISENOS[asignarPrueba('diseno')]; if (abajo.getAttribute('data-gano') === clave) return;
     abajo.setAttribute('data-gano', clave);
     abajo.className = 'rl-abajo' + (pr ? '' : ' asoma' + clave.slice(6)) + (abajo.classList.contains('on') ? ' on' : '');
     if (!pr) {
-      abajo.querySelector('.rl-abajo-t b').innerHTML = 'Gana hasta <em>3 DEUS Band <span>gratis</span></em>';
+      abajo.querySelector('.rl-abajo-t b').innerHTML = 'Gana una de las 3 <em>DEUS Band <span>gratis</span></em>';
       abajo.querySelector('.rl-abajo-t small').innerHTML = '<span></span> <strong></strong>';
       abajo.querySelector('.rl-abajo-ir').textContent = 'Participar';
       return moverRelojAbajo();
@@ -5575,8 +5555,9 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       <!-- Justo bajo la compra, fijo para todos (el dueño, 29-dic-2026: «déjalo fijo»; antes iba al final, bajo la app). Su
            diseño lo cerró el dueño el 1-ene-2027: con la banda asomada («ya ganó»). -->
       <div class="join-line con-banda"><span class="jl-banda" aria-hidden="true"><img src="img/pildora-negra.webp" width="54" height="84" alt="" loading="lazy" decoding="async"><img class="jl-rosada" src="img/pildora-rosada.webp" width="54" height="84" alt="" loading="lazy" decoding="async"></span><span class="jl-a">Únete a</span> <b>+1.000</b> <span class="jl-u">usuarios</span></div>
-      <!-- El sorteo, en la compra: fijo para todos desde el 1-ene-2027 (era la prueba «triple»). Mismo dibujo que tira3(). -->
-      <div class="s3-pag"><div class="s3"><span class="s3-f" aria-hidden="true"><img src="img/sorteo-banda.webp" width="28" height="44" alt="" loading="lazy" decoding="async"><img src="img/sorteo-banda.webp" width="28" height="44" alt="" loading="lazy" decoding="async"><img src="img/sorteo-banda.webp" width="28" height="44" alt="" loading="lazy" decoding="async"></span><span class="s3-t"><b>Cómprala hoy: si ganas el sorteo, <em>te llevas 3</em></b><small>Sin comprar también participas, por 1. <a href="/bases-sorteo.html" target="_blank" rel="noopener">Bases</a></small></span></div></div>
+      <!-- El sorteo, en la compra: cada compra pagada también participa. Dice que comprando hoy no se pierde la opción de
+           ganarse otra, para quien espera a ver si se la gana. -->
+      <div class="s3-pag"><div class="s3"><img class="s3-f" src="img/tres-bandas.webp" width="69" height="44" alt="" loading="lazy" decoding="async"><span class="s3-t"><b>Cómprala hoy y <em>participa por otra gratis</em></b><small>3 ganadores al mes · <a href="/bases-sorteo.html" target="_blank" rel="noopener">Bases</a></small></span></div></div>
 
       <!-- Las dos cifras que más venden, en dos recuadros grandes (con animación
            al aparecer): hasta 20 días de batería y suscripción $0. Van ARRIBA del
@@ -5708,8 +5689,6 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
           </div>
 
           <div class="checkout-body">
-            <!-- Desde enero de 2027: arriba, porque la mayoría se va sin escribir nada (184 de 264 en 7 días). -->
-            <div id="co-triple" hidden></div>
             <!-- Envío gratis ARRIBA DEL TODO, antes de pedir ningún dato.
                  Estaba debajo del botón de calcular (y=644) y con el teclado
                  abierto no se veía nunca: el cliente solo alcanzaba a leer
@@ -10905,19 +10884,15 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
 //    con «Comprar» (porEsperar, en la ruleta). Entra cuando le tocaría verlo; el paso es abrir la compra de nuevo.
 //  - lleva (tl1): terminó de girar la ruleta. b = la compra se le abre sola con el premio puesto; a = se queda en su
 //    premio y decide (como estaba). Entra al terminar de girar.
-//  - triple (ts3): desde el 1-ene-2027 a las 00:00 de Chile, el premio del sorteo es 3 para clientes. b = se lo dice
-//    bajo la compra, al ganar en la ruleta y arriba en el checkout; a = no se lo dice. La cerró el dueño el 1-ene-2027
-//    con la b («que salga que se sortean 3, que tenga sentido toda la web»): con la mitad sin saberlo, la ruleta decía 3 y
-//    la compra no. Iban parejas: compraron 4 de 140 personas sin decirlo y 3 de 132 con el aviso.
 // Se cuenta una vez por persona: <p>-<v> al entrar, <p>-<v>-giro al dar el paso siguiente y
 // <p>-<v>-cli entre las acciones de la sesión, para sumar su compra; con -ig al final si la persona
 // llegó por Instagram, que manda en las del checkout. Si el reparto no llega en 2 s,
 // esa visita ve la página de siempre y no entra. Para mirar una versión sin que cuente:
-// /?tienda=orden:b,pildora:a,formulario:c,medios:a,vuelve:b,triple:b,lleva:b
+// /?tienda=orden:b,pildora:a,formulario:c,medios:a,vuelve:b,lleva:b
 (function () {
   var CLAVE = 'deus-tienda-prueba';
   // g = la que ganó, en las ya decididas: la que se ve si el reparto no llega a tiempo (services/coherencia.js avisa si falta).
-  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'], g: 'a' }, pildora: { p: 'tj1', v: ['a', 'b'], g: 'a' }, formulario: { p: 'tf1', v: ['a', 'c'], g: 'a' }, medios: { p: 'tm1', v: ['a', 'b'], g: 'b' }, vuelve: { p: 'te1', v: ['a', 'b'], g: 'a' }, triple: { p: 'ts3', v: ['a', 'b'], g: 'b' }, lleva: { p: 'tl1', v: ['a', 'b'], g: 'a' } };
+  var PRUEBAS_T = { orden: { p: 'to1', v: ['a', 'b'], g: 'a' }, pildora: { p: 'tj1', v: ['a', 'b'], g: 'a' }, formulario: { p: 'tf1', v: ['a', 'c'], g: 'a' }, medios: { p: 'tm1', v: ['a', 'b'], g: 'b' }, vuelve: { p: 'te1', v: ['a', 'b'], g: 'a' }, lleva: { p: 'tl1', v: ['a', 'b'], g: 'a' } };
   var conf = null, ver = null, lista = false, banda = true;
   try {
     var q = new URLSearchParams(location.search).get('tienda');
@@ -10977,21 +10952,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     var x = leer(); if (ver || !conf || ganador(t) || !x.en[t] || x.g[t] || !valida(t, x.v[t])) return;
     x.g[t] = Date.now(); guardar(x); evento(PRUEBAS_T[t].p + '-' + x.v[t] + '-giro' + ig(x, t));
   }
-  // El mensaje de las 3 bandas: tres fotos de la banda del sorteo en abanico, un título y, si cabe, una línea chica.
-  var TRIPLE_DESDE = Date.UTC(2027, 0, 1, 3); // las 00:00 del 1-ene-2027 en Chile
-  function tira3(tit, sub) {
-    var f = '<img src="img/sorteo-banda.webp" width="28" height="44" alt="" loading="lazy" decoding="async">';
-    return '<div class="s3"><span class="s3-f" aria-hidden="true">' + f + f + f + '</span><span class="s3-t"><b>' + tit + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></div>';
-  }
-  window.deusTira3 = tira3;
-  function hayTriple() { return !!(ver && ver.triple) || Date.now() >= TRIPLE_DESDE; }
-  function verTriple() { try { if (!hayTriple()) return false; var v = version('triple'); entrar('triple'); return v !== 'a'; } catch (e) { return true; } }
   var PINTAR = {
-    triple: function (v) {
-      // Va escrito en la página, después de la píldora de los usuarios (.s3-pag). Solo la a, para mirarla, lo saca.
-      var c = v === 'a' && document.querySelector('.s3-pag');
-      if (c) c.parentNode.removeChild(c);
-    },
     orden: function (v) {
       var c = document.getElementById('specs');
       if (v === 'b' && c && c.children.length === 2) c.insertBefore(c.children[1], c.children[0]);
@@ -11008,7 +10969,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
   };
   function partir() {
     if (lista) return; lista = true;
-    ['orden', 'pildora'].concat(hayTriple() ? 'triple' : []).forEach(function (t) { try { PINTAR[t](version(t)); } catch (e) {} });
+    ['orden', 'pildora'].forEach(function (t) { try { PINTAR[t](version(t)); } catch (e) {} });
     if (ver) return;
     var yo = leer(); if (!yo.deIG && porInstagram(yo)) guardar(yo);
     marcar(); // si ya estaba en alguna, su compra de esta visita también cuenta
@@ -11022,7 +10983,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     var ojo = new IntersectionObserver(function (es) {
       var e = es[es.length - 1];
       if (!e.isIntersecting && e.boundingClientRect.top >= 0) return;
-      ojo.disconnect(); entrar('orden'); entrar('pildora'); if (hayTriple()) entrar('triple');
+      ojo.disconnect(); entrar('orden'); entrar('pildora');
     }, { rootMargin: '0px 0px -120px 0px' });
     ojo.observe(raya);
   }
@@ -11032,8 +10993,6 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     checkout: function (esBanda, conDatos) {
       try {
         banda = !!esBanda;
-        var co3 = document.getElementById('co-triple'), con3 = banda && verTriple();
-        if (co3) { co3.hidden = !con3; if (con3 && !co3.firstChild) co3.innerHTML = tira3('Con tu compra ya participas', 'Si ganas el sorteo, <em>te llevas 3 DEUS Band</em>'); }
         if (!banda) { if (!ver) marcar(); return 'a'; }
         var v = conDatos ? 'a' : version('formulario') || 'a';
         if (!conDatos) entrar('formulario');
@@ -11047,10 +11006,8 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') cerrarRese
     vuelve: function () { try { var v = version('vuelve'); if (v) entrar('vuelve'); return v; } catch (e) { return null; } },
     // Terminó de girar: ¿se le abre sola la compra? Con `mirar`, sin entrar a la prueba.
     lleva: function (mirar) { try { var v = version('lleva'); if (v && !mirar) entrar('lleva'); return v === 'b'; } catch (e) { return false; } },
-    // Desde enero de 2027: ¿se le dice que, si compra y gana el sorteo, se lleva 3? (prueba «triple»)
-    triple: verTriple,
     // Apretó pagar (con cómo contactarlo).
-    pagar: function () { ['formulario', 'medios', 'triple', 'lleva'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
+    pagar: function () { ['formulario', 'medios', 'lleva'].forEach(function (t) { try { paso(t); } catch (e) {} }); }
   };
   if (ver) partir();
   else {

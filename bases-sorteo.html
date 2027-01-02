@@ -4,14 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bases del sorteo mensual — DEUS Band</title>
-<meta name="description" content="Bases del sorteo mensual de DEUS Band: 1 banda gratis, o 3 si el ganador ya es cliente, entre quienes dejan su correo en la ruleta o compran en deusbrand.cl.">
+<meta name="description" content="Bases del sorteo mensual de DEUS Band: 3 ganadores cada mes, una banda gratis para cada uno, entre quienes dejan su correo en la ruleta o compran en deusbrand.cl.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<!-- Bases del sorteo mensual de una DEUS Band (desde el 1-dic-2026). Lo que
-     dice esta página tiene que calzar con services/ruleta.js (sortearMes,
-     SORTEO_PLAZO_MS, SORTEO_UNA_CADA_MS): lo cuida test/sorteo.test.js. -->
+<!-- Bases del sorteo mensual de la DEUS Band (desde el 1-dic-2026). Lo que
+     dice esta página tiene que calzar con services/ruleta.js (sortearMes, GANADORES, PROMESA_3_HASTA,
+     SORTEO_PLAZO_MS, SORTEO_UNA_CADA_MS): lo cuidan test/sorteo.test.js y test/sorteo-ganadores.test.js. Las reglas se
+     cambian antes de que parta el mes. La de los 3 ganadores (1-ene-2027) fue con enero recién partido porque le mejora la
+     opción a todos y a quien ya participaba se le cumple lo que decía antes. -->
 <style>
   *{margin:0;padding:0;box-sizing:border-box;}
   body{background:#121214;color:#d6d6dc;font-family:'DM Sans',sans-serif;line-height:1.65;padding:32px 16px 48px;}
@@ -36,49 +38,49 @@
 <main>
   <a class="marca" href="/">DEUS</a>
   <h1>Bases del sorteo mensual</h1>
-  <p class="sub">Una DEUS Band gratis cada mes, o 3 si el ganador ya es cliente, entre quienes dejan su correo en la ruleta “Gira y gana” o compran en deusbrand.cl.</p>
+  <p class="sub">Cada mes hay 3 ganadores y cada uno se lleva una DEUS Band gratis. Participan quienes dejan su correo en la ruleta “Gira y gana” o compran en deusbrand.cl.</p>
 
-  <div class="premio"><span aria-hidden="true">🎁</span><div><b>Premio:</b> 1 DEUS Band, del color que el ganador elija entre los disponibles, con envío gratis a cualquier comuna de Chile. <b>Desde el sorteo de enero de 2027, si el ganador ya es cliente, se lleva 3.</b></div></div>
+  <div class="premio"><span aria-hidden="true">🎁</span><div><b>Premio:</b> 3 DEUS Band al mes, una para cada uno de los 3 ganadores, con envío gratis a cualquier comuna de Chile. <b>Cada ganador elige el color de la suya: negra, gris o rosada</b>, entre las disponibles.</div></div>
 
   <h2>1. Organiza</h2>
   <p>DEUS Brand, tienda online deusbrand.cl, Santiago de Chile.</p>
 
   <h2>2. Vigencia</h2>
   <p>Desde el 1 de diciembre de 2026, con un sorteo por cada mes calendario (hora de Chile), hasta que DEUS Brand avise en esta página que termina. Si termina, el sorteo del mes en curso se hace igual.</p>
-  <p><b>Qué cambia desde el sorteo de enero de 2027</b> (avisado el 27 de diciembre de 2026): toda compra pagada en deusbrand.cl participa sola, y si el ganador es cliente se lleva 3 DEUS Band en vez de 1. El sorteo de diciembre de 2026 no cambia: es 1 DEUS Band, sea quien sea el ganador.</p>
+  <p><b>Qué cambia desde el sorteo de enero de 2027:</b> son 3 ganadores en vez de 1 (avisado el 1 de enero de 2027) y toda compra pagada en deusbrand.cl participa sola (avisado el 27 de diciembre de 2026). El sorteo de diciembre de 2026 no cambia: es 1 ganador y 1 DEUS Band.</p>
+  <p><b>Si participaste el 1 o el 2 de enero de 2027:</b> antes de ese cambio estas bases decían que, si el ganador era cliente, se llevaba 3 DEUS Band. Se te cumple: si sales sorteado y eres cliente, te llevas 3, del color que elijas cada una, en un solo envío. Es cliente quien tenga al menos una compra pagada en deusbrand.cl, hecha antes de que termine enero y que no se haya anulado ni devuelto. Vale cualquier compra anterior. Si compraste con otro correo, lo comprobamos con tu RUT, tu teléfono o tu n° de pedido.</p>
 
   <h2>3. Quiénes participan</h2>
   <ul>
-    <li>Personas con domicilio en Chile que dejen su correo en la ruleta de deusbrand.cl durante el mes. <b>No hace falta comprar.</b></li>
-    <li>Desde enero de 2027, también quien compre en deusbrand.cl durante el mes. Participa automáticamente al pagar, sin pasar por la ruleta. Si no quieres participar, escríbenos y te sacamos.</li>
+    <li>Personas con domicilio en Chile que dejen su correo en la ruleta de deusbrand.cl durante el mes. No hace falta comprar.</li>
+    <li>También quien compre en deusbrand.cl durante el mes (desde enero de 2027). Participa automáticamente al pagar, sin pasar por la ruleta. Si no quieres participar, escríbenos y te sacamos.</li>
     <li>Una participación por persona y por mes. Variantes de un mismo correo cuentan como uno solo (por ejemplo, en Gmail los puntos y lo que va después de un “+”).</li>
     <li>Quien ya giró la ruleta otro mes puede volver a participar dejando su correo de nuevo en la ruleta. Quien dejó su correo y además compró tiene una sola participación.</li>
     <li>No participan los correos temporales o desechables.</li>
   </ul>
 
-  <h2>4. Cómo se elige al ganador</h2>
-  <p>Dentro de los primeros 5 días hábiles del mes siguiente, un sistema computacional elige al azar un ganador entre todas las participaciones válidas del mes. Cada participación tiene la misma probabilidad de salir, con o sin compra.</p>
-  <p><b>Quién es cliente</b> (desde el sorteo de enero de 2027): quien tenga al menos una compra pagada en deusbrand.cl, hecha antes de que termine el mes del sorteo y que no se haya anulado ni devuelto. Vale cualquier compra anterior, no solo las de ese mes. Si compró con otro correo, lo comprobamos con su RUT, su teléfono o su n° de pedido.</p>
+  <h2>4. Cómo se elige a los ganadores</h2>
+  <p>Dentro de los primeros 5 días hábiles del mes siguiente, un sistema computacional elige al azar a 3 ganadores distintos entre todas las participaciones válidas del mes. Cada participación tiene la misma probabilidad de salir, con o sin compra.</p>
 
   <h2>5. Aviso y cómo reclamar el premio</h2>
   <ul>
-    <li>Le escribimos al ganador al correo con el que participó. Si compró sin dejar su correo, lo contactamos al teléfono de su compra.</li>
-    <li>Para recibir su premio, tiene <b>7 días corridos</b> para responder con su nombre, RUT, dirección de despacho, teléfono y el color que quiere (si gana 3, el color de cada una, entre los disponibles). Las 3 van en un solo envío.</li>
-    <li>Si no responde a tiempo, pierde el premio y se sortea otro ganador entre las demás participaciones de ese mes.</li>
+    <li>Le escribimos a cada ganador al correo con el que participó. Si compró sin dejar su correo, lo contactamos al teléfono de su compra.</li>
+    <li>Para recibir su premio, cada ganador tiene <b>7 días corridos</b> para responder con su nombre, RUT, dirección de despacho, teléfono y el color que elige: negra, gris o rosada, entre las disponibles.</li>
+    <li>Si no responde a tiempo, pierde el premio y se sortea otro ganador en su lugar, entre las demás participaciones de ese mes.</li>
     <li>El premio no se puede cambiar por dinero ni por otros productos.</li>
   </ul>
 
   <h2>6. Reglas contra el abuso</h2>
   <ul>
     <li>Un mismo correo, persona, RUT o domicilio puede ganar como máximo una vez cada 12 meses.</li>
-    <li>Se anulan las participaciones hechas con correos falsos o ajenos, con programas automáticos, o con muchos correos de una misma persona. Si el ganador está en uno de estos casos, pierde el premio y se sortea otro.</li>
+    <li>Se anulan las participaciones hechas con correos falsos o ajenos, con programas automáticos, o con muchos correos de una misma persona. Si un ganador está en uno de estos casos, pierde el premio y se sortea otro.</li>
   </ul>
 
-  <h2>7. Publicación del ganador</h2>
-  <p>El ganador de cada mes se muestra en la ruleta de deusbrand.cl con su correo parcialmente oculto (por ejemplo, “ca•••@gmail.com”) o con el final de su n° de compra.</p>
+  <h2>7. Publicación de los ganadores</h2>
+  <p>Los ganadores de cada mes se muestran en la ruleta de deusbrand.cl con su correo parcialmente oculto (por ejemplo, “ca•••@gmail.com”) o con el final de su n° de compra.</p>
 
   <h2>8. Datos personales</h2>
-  <p>El correo (o el teléfono, si compraste sin dejar correo) se usa para el sorteo, para mandar el premio de la ruleta y para avisos y novedades de DEUS Band. Puedes pedir que lo borremos respondiendo cualquiera de nuestros correos. Los datos del ganador se usan solo para despachar el premio.</p>
+  <p>El correo (o el teléfono, si compraste sin dejar correo) se usa para el sorteo, para mandar el premio de la ruleta y para avisos y novedades de DEUS Band. Puedes pedir que lo borremos respondiendo cualquiera de nuestros correos. Los datos de los ganadores se usan solo para despachar el premio.</p>
 
   <p class="nota">Dudas: responde cualquiera de nuestros correos o escríbenos por el chat de deusbrand.cl.</p>
   <a class="volver" href="/">Volver a la tienda</a>

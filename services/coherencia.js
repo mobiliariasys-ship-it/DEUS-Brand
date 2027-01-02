@@ -43,7 +43,7 @@ function verdades(ahora = Date.now()) {
   const cuota = Math.floor(banda / PROMESAS.cuotas / 10) * 10;
   const montos = new Set([banda, cuota, precio_.CORREAS_PRICE, precio_.TAPONES_PRICE, precio_.UPSELL_TAPONES, banda + precio_.CORREAS_PRICE, banda + 2 * precio_.CORREAS_PRICE]
     .concat(ruleta_.PREMIOS.map(p => p.monto).filter(Boolean)));
-  return { ...PROMESAS, banda, cuota, montos, mes, nombreMes: ruleta_.nombreMes(mes), sorteo: mes >= ruleta_.SORTEO_CLIENTES_DESDE ? { uno: 1, cliente: ruleta_.BANDAS_CLIENTE } : { uno: 1, cliente: 1 } };
+  return { ...PROMESAS, banda, cuota, montos, mes, nombreMes: ruleta_.nombreMes(mes), ganadores: ruleta_.ganadoresDe(mes) };
 }
 
 // ── Dónde mira ──
@@ -126,17 +126,19 @@ const REGLAS = [
       .concat(buscar(lugares, /\+ ?(\d{1,3}(?:\.\d{3})*) (?:usuarios|personas en chile|en chile)/gi, m => (numero(m[1]) === v.usuarios ? '' : '+1.000 usuarios'))),
   },
   {
-    id: 'sorteo', nombre: 'sorteo del mes', verdad: v => `${v.nombreMes}: 1 DEUS Band` + (v.sorteo.cliente > 1 ? `, o ${v.sorteo.cliente} si el ganador es cliente` : ''),
+    id: 'sorteo', nombre: 'sorteo del mes', verdad: v => `${v.nombreMes}: ${v.ganadores} ganadores, 1 DEUS Band para cada uno`,
     revisar: ({ v, lugares }) => {
-      const n = v.sorteo.cliente, bien = `hasta ${n} DEUS Band (1, o ${n} si es cliente)`;
-      const fuera = l => l.publico || l.id === 'panel';
-      return (n < 2 ? [] : buscar(lugares, /\bgan(?:a|ar) (?:una|1) deus band/gi, () => bien, fuera)
-        // «por una DEUS Band gratis», «sorteo de una DEUS Band»: vale si ahí cerca dice el 3.
-        .concat(buscar(lugares, /\b(?:por|sorteo de|sorteamos|premio:?) (?:una|1) deus band\b/gi, (m, t, i) => (new RegExp('\\b' + n + '\\b').test(t.slice(i, i + 260)) ? '' : bien), fuera)))
-        .concat(buscar(lugares, /(?:te llevas|se lleva|gana hasta|participas? por hasta) (\d+)(?: deus band)?\b/gi, m => ([1, n].includes(Number(m[1])) ? '' : bien), fuera))
-        .concat(buscar(lugares, /giros? gratis/gi, () => 'es un solo giro: «Gana hasta 3 DEUS Band gratis»'))
+      const bien = `${v.ganadores} ganadores, una DEUS Band para cada uno`, fuera = l => l.publico || l.id === 'panel';
+      const cerca = (t, i, re) => re.test(t.slice(Math.max(0, i - 260), i + 260));
+      // Lo de antes («si eres cliente, te llevas 3») solo se cuenta con su fecha, en las bases, el chat y el panel: se le cumple a
+      // quien ya participaba (PROMESA_3_HASTA en services/ruleta.js).
+      return buscar(lugares, /(?:te llevas|se lleva|gana hasta|participas? por hasta) (\d+)\b|\d+ bandas si eres cliente|si (?:lo |la )?gana un cliente/gi, (m, t, i) => (Number(m[1]) === 1 || cerca(t, i, /2 de enero|todavía prometía/) ? '' : bien), fuera)
+        .concat(buscar(lugares, /(\d+) ganador(?:es)?\b/gi, (m, t, i) => (Number(m[1]) === v.ganadores || Number(m[1]) === 1 && cerca(t, i, /diciembre/) ? '' : bien), fuera))
+        .concat(buscar(lugares, /giros? gratis/gi, () => 'es un solo giro: «Gana una DEUS Band gratis»'))
         .concat(buscar(lugares, /(\d+) giros? por persona/gi, m => (Number(m[1]) === v.giros ? '' : `${v.giros} giro por persona`)))
-        .concat(buscar(lugares, /entre nuestros compradores|tickets? (?:del sorteo|autom[aá]tico)/gi, () => 'el sorteo antiguo entre compradores ya no existe', fuera));
+        .concat(buscar(lugares, /entre nuestros compradores|tickets? (?:del sorteo|autom[aá]tico)/gi, () => 'el sorteo antiguo entre compradores ya no existe', fuera))
+        // Que no hace falta comprar es cierto y va en las bases; en la tienda el dueño pidió no ponerlo (1-ene-2027).
+        .concat(buscar(lugares, /sin comprar tambi[eé]n|no (?:hace falta|es necesario|necesitas) comprar/gi, () => 'dejarlo solo en las bases', l => l.publico && !['bases', 'chat'].includes(l.id)));
     },
   },
   {

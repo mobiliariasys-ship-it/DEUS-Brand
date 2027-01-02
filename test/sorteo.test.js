@@ -214,7 +214,7 @@ test('las bases dicen lo mismo que hace el servidor', () => {
 
 test('la ruleta anuncia el sorteo, enlaza las bases y ya no gasta un intento con /ruleta/codigo/HOLA', () => {
   const html = leer('index.html');
-  assert.match(html, /Gana hasta <b>3 DEUS Band<\/b> gratis/);
+  assert.match(html, /Gana una <b>DEUS Band<\/b> gratis/);
   assert.match(html, /href="\/bases-sorteo\.html"/);
   assert.match(html, /\/ruleta\/sorteo'/);
   assert.ok(!html.includes('/ruleta/codigo/HOLA'));
@@ -231,23 +231,18 @@ test('el servidor expone el sorteo y lo protege con la clave del panel', () => {
   assert.match(src, /girar\(correo_\.normalizar\(email\), \{ huella: huellaConexion\(ip\), origen, boleto, enCompra: /);
 });
 
-test('la banda del título (opción B) es liviana, sin cuadro y con su brillo rosado alrededor', () => {
+test('las bandas de la ruleta van sin cuadro y con su brillo rosado alrededor', () => {
   // Pedido del dueño (12-dic-2026): el cuadrito con la foto de la caja delante
   // del «+» quedaba raro; después, «arregla la parte rosada que se ve en la
   // parte de abajo de la banda» (era el brillo que se colaba por el hueco de
-  // la correa) y «deja ese efecto rosado alrededor de la banda». Va recortada,
-  // con el hueco de la correa tapado en la misma imagen, y el brillo rosado
-  // parejo alrededor: centrado, sin correrse hacia abajo.
+  // la correa) y «deja ese efecto rosado alrededor de la banda». Van recortadas,
+  // con el hueco de las correas tapado en la misma imagen (scripts/tres-bandas.py), y el
+  // brillo rosado parejo alrededor: centrado, sin correrse hacia abajo.
   const html = leer('index.html');
-  const kb = fs.statSync(path.join(__dirname, '..', 'img', 'sorteo-banda.webp')).size / 1024;
-  assert.ok(kb < 15, 'sorteo-banda.webp pesa ' + Math.round(kb) + ' KB');
-  const regla = html.match(/\.rl-banda\{[^}]*\}/);
-  assert.ok(regla, 'falta el estilo de la banda');
-  assert.match(regla[0], /drop-shadow\(0 0 \d+px rgba\(255,143,191,\.\d+\)\)/, 'falta el brillo rosado alrededor de la banda');
-  const sombras = regla[0].match(/drop-shadow\([^)]*\)\)?/g) || [];
-  for (const s of sombras) {
-    if (/255,\s*143,\s*191/.test(s)) assert.match(s, /^drop-shadow\(0 0 /, 'el brillo rosado se corrió hacia un lado: ' + s);
-  }
+  const regla = html.match(/\.rl-tres\{[^}]*\}/);
+  assert.ok(regla, 'falta el estilo de las bandas');
+  const rosado = (regla[0].match(/drop-shadow\([^)]*\)\)?/g) || []).filter(s => /255,\s*143,\s*191/.test(s));
+  assert.ok(rosado.length === 1 && /^drop-shadow\(0 0 \d+px /.test(rosado[0]), 'el brillo rosado se corrió hacia un lado: ' + rosado);
   assert.ok(!html.includes('function cajaSorteo()') && !html.includes('rl-sb-caja'), 'volvió el cuadrito de la caja');
 });
 
@@ -263,9 +258,8 @@ test('el aviso nombra el mes del sorteo ("Sorteo de diciembre"), no "cada mes" n
   // El 13-dic-2026 el dueño pidió sacar «· 1 ganador»: «desmotiva». Las bases
   // (bases-sorteo.html) siguen diciendo cómo se elige al ganador.
   assert.ok(!/1 ganador/i.test(fn), 'volvió «1 ganador» al aviso del sorteo');
-  assert.match(leer('bases-sorteo.html'), /elige al azar un ganador/);
   // Y el último ganador (con el correo tapado) se sigue mostrando debajo.
-  assert.ok(fn.includes(`'<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc('Ganó ' + ultimoGanador.nombre + ': ' + ultimoGanador.correo) : '') + '</div>'`));
+  assert.ok(fn.includes(`'<div class="rl-gan" id="rl-sorteo-gan">' + (ultimoGanador ? esc(quienesGanaron(ultimoGanador)) : '') + '</div>'`));
   assert.ok(!/cada mes|al mes/.test(fn), 'el pedido del dueño: por diciembre, no por mes');
 });
 

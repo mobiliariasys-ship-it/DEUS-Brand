@@ -97,18 +97,14 @@ test('premio a la vista y opción B: los dos premios en el título y «Girar y p
   assert.ok(ini > 0, 'falta pantallaInicio');
   const fn = HTML.slice(ini, HTML.indexOf('\n  }\n', ini));
   assert.ok(HTML.includes("var MAYOR = (GAJOS.filter(function (g) { return g.dorado; })[0] || {}).a || '$10.000';"));
-  // Opción 1 de los textos (13-dic-2026): primero la banda y abajo «y hasta $10.000 en descuentos» con el monto dorado.
-  // Desde el 1-ene-2027, «Gana hasta 3 DEUS Band gratis» con las tres en abanico (el dueño: «que salga que se sortean 3»).
-  assert.ok(fn.includes(`'<div class="rl-tit rl-tit-dos"><span class="rl-tit2 tres"><span>Gana hasta <b>3 DEUS Band</b> gratis</span>' + TRES_BANDAS + '</span>' +`));
-  assert.ok(HTML.includes(`Array(4).join('<img class="rl-banda" src="img/sorteo-banda.webp"`), 'tres bandas');
-  assert.ok(fn.includes(`'<span class="rl-tit3">y hasta <b class="oro">' + esc(MAYOR) + '</b> en descuentos</span></div>' +`));
-  assert.ok(!fn.includes('Gana hasta $') && !fn.includes('Gana una'), 'quedó un título viejo');
-  // Cada línea va entera (sin cortarse) y la 1ª se achica con el ancho: con
-  // 7vw, en un celular de 360 px la banda se salía de la tarjeta.
-  assert.match(HTML, /\.rl-tit-dos \.rl-tit2\{[^}]*font-size:min\(28px,calc\(\(100vw - 116px\) \/ 10\.5\)\);white-space:nowrap;\}/);
-  assert.match(HTML, /\.rl-tit3\{[^}]*white-space:nowrap;\}/);
+  // Desde el 1-ene-2027, las tres bandas grandes arriba y el título en tres líneas: la banda, los 3 ganadores y el premio
+  // seguro, con el monto dorado (test/sorteo-ganadores.test.js). Cada línea va entera y se achica con el ancho: con 7vw, en un
+  // celular de 360 px se salía de la tarjeta.
+  assert.ok(fn.includes(`<b class="oro">' + esc(MAYOR) + '</b></span></div>' +`));
+  assert.match(HTML, /\.rl-tit-dos\{[^}]*white-space:nowrap;\}/);
+  assert.match(HTML, /\.rl-tit2\{font-size:min\(31px,calc\(\(100vw - 72px\) \/ 10\.4\)\);/);
+  assert.match(HTML, /\.rl-gs\{[^}]*font-size:min\(22px,5\.6vw\)/);
   // «Un solo premio por correo» (pedido del dueño, 15-dic-2026): ya no dice «2 premios».
-  assert.ok(fn.includes("'🎁 Un premio por visitarnos'"));
   assert.ok(!fn.includes('2 premios'));
   // El correo va justo bajo la rueda (la versión a de la prueba «correo»; en la b, arriba) y después «No, gracias».
   const orden = fn.indexOf('cuenta + texto + rueda(rot) + form)'), no = fn.indexOf('id="rl-no"');
@@ -117,23 +113,18 @@ test('premio a la vista y opción B: los dos premios en el título y «Girar y p
   // El botón lo arma htmlBotonGiro() (con el reloj del 23-dic-2026 queda igual que siempre).
   assert.ok(fn.includes("      htmlBotonGiro() + '</form>';"));
   assert.ok(HTML.includes(`if (formaCd !== 'boton') return '<button class="rl-btn" id="rl-btn" type="submit">Girar y participar</button>';`));
-  assert.ok(fs.statSync(path.join(__dirname, '..', 'img', 'sorteo-banda.webp')).size < 15 * 1024, 'la banda del título pesa de más');
   assert.ok(!HTML.includes('Girar la ruleta'), 'quedó el texto viejo del botón');
   assert.ok(fn.includes("card.classList.add('inicio');"));
-  // En pantallas bajas la rueda se achica con transform (las luces quedan en su lugar).
-  assert.ok(HTML.includes('@media (max-height:799px){.rl-card.inicio .rl-rueda{transform:scale(.84);'));
-  // En las más bajas (iPhone SE con la barra de Safari, 548 px) se achica un
-  // poco más y se juntan los textos: «Girar y participar» tiene que verse
-  // entero aunque esté la línea del último ganador del sorteo.
-  assert.ok(HTML.includes('@media (max-height:600px){.rl-card.inicio .rl-rueda{transform:scale(.64);'));
-  assert.ok(HTML.includes('.rl-card.inicio .rl-tit{margin:8px 0 4px;}.rl-card.inicio .rl-sub{margin-bottom:10px;}}'));
+  // En pantallas bajas la rueda se achica con transform (las luces quedan en su lugar). Medido: en un iPhone dentro de Instagram
+  // (390 x 672) y en un Android chico (360 x 640) se ven sin bajar las bandas, el correo, el botón y el contador.
+  for (const [alto, escala] of [[799, '.84'], [699, '.8'], [659, '.7'], [600, '.64']]) assert.ok(HTML.includes(`@media (max-height:${alto}px){.rl-card.inicio .rl-rueda{transform:scale(${escala});`), alto);
 });
 
 test('aparece a los 3 segundos y el giro dura máximo 3 segundos', () => {
   // 20-nov-2026: de 5,4 a 3 s (el 55% de las visitas se iba antes de verla).
   assert.match(HTML, /var ESPERA_MS = 3000;/);
   // Y dice de entrada que todos los gajos son premio.
-  assert.ok(HTML.includes("'<b>Premio seguro</b> y quedas en el sorteo. ' + REGLA_SORTEO"));
+  assert.ok(HTML.includes('<span class="rl-tit3">y premio seguro de hasta <b class="oro">'));
   assert.ok(HTML.includes('Todos los gajos son premio'));
   // El reloj avanza de a 200 ms y solo con la pestaña a la vista. Desde el
   // 12-dic-2026 es esperaVisible, para anotar a qué segundo se fue quien no
@@ -872,7 +863,6 @@ test('un solo giro (27-dic-2026): no hay giro de regalo, la letra chica lo dice 
   const ini = HTML.slice(HTML.indexOf('  function pantallaInicio(segunda, sinPrueba, conCorreo) {'), HTML.indexOf('  // «¿Quisiste decir'));
   assert.ok(ini.includes('Todos los gajos son premio · 1 giro por persona · '));
   assert.ok(!/2 giros|1 de regalo|en cada giro/.test(ini), 'quedó un texto de los dos giros');
-  assert.ok(ini.includes("'<b>Premio seguro</b> y quedas en el sorteo. ' + REGLA_SORTEO"));
   // El servidor tampoco lo da (RULETA_OTRO=si lo vuelve a prender).
   const src = leer('server.js');
   const ep = src.slice(src.indexOf("app.post('/ruleta/otra'"));

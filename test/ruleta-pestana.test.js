@@ -170,7 +170,7 @@ test('dice lo que corresponde: antes de girar, con premio vivo, usado o vencido 
   assert.strictEqual(r.aria, 'Tus premios de la ruleta: elige uno');
   // Antes se escondía usado o vencido; el dueño la echó de menos en su PC (15-dic-2026): queda siempre.
   r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: luego, usado: true });
-  assert.deepStrictEqual([r.hidden, r.texto, r.aria], [false, 'Sorteo 3 DEUS Band', 'Sorteo del mes: eres cliente, si ganas te llevas 3 DEUS Band'], 'usado: invita al sorteo, y como ya compró son 3');
+  assert.deepStrictEqual([r.hidden, r.texto, r.aria], [false, 'Sorteo 3 ganadores', 'Sorteo del mes: 3 ganadores de una DEUS Band'], 'usado: invita al sorteo');
   r = pintar({ estado: 'giro', premio: p10, codigo: 'X', vence: antes });
   assert.deepStrictEqual([r.hidden, r.texto, r.aria], [false, 'Gana hasta $10.000', 'Tu premio venció: gira de nuevo y gana hasta $10.000'], 'vencido: gira de nuevo (15-dic-2026)');
   // Anotado en el sorteo de un mes pasado: la barra lo invita a participar de nuevo.

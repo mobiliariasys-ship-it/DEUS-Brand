@@ -328,7 +328,7 @@ test('tienda: el aviso de abajo y el minuto después del precio se reparten ante
   assert.strictEqual(tienda({ busca: '?ruleta=interes:b' }).run("asignarPrueba('interes')"), 'b', 'se puede mirar sin que cuente');
   // El aviso dice lo mismo para todos (cerrada por el dueño el 30-dic-2026).
   const ta = HTML.slice(HTML.indexOf('  function textoAbajo(pr) {'), HTML.indexOf('  // Lo que falta de verdad para el cierre del sorteo'));
-  assert.ok(ta.includes("innerHTML = 'Gana hasta <em>3 DEUS Band <span>gratis</span></em>';") && ta.includes("textContent = 'Participar';"));
+  assert.ok(ta.includes("innerHTML = 'Gana una de las 3 <em>DEUS Band <span>gratis</span></em>';") && ta.includes("textContent = 'Participar';"));
   assert.ok(!/giro gratis/i.test(HTML.replace(/^\s*(\/\/|\/\*).*$/gm, '')), 'el dueño: «queda raro giro gratis»');
   assert.deepStrictEqual(RP.PRUEBAS.aviso.elegida, { version: 'a', fecha: '2026-12-30' });
   assert.ok(HTML.includes("      if (!antes) evento(w ? 'espera-vista' : 'ruleta-abajo-vista');") && !HTML.includes("entrarPrueba('aviso')"));

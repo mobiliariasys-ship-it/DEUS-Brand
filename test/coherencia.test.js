@@ -26,7 +26,7 @@ test('lo que cambia solo también calza: el mes que viene el sorteo sigue dicien
   for (const [f, mes] of [['2027-02-01T03:00:00Z', 'febrero'], ['2027-12-15T12:00:00Z', 'diciembre']]) {
     const r = C.revisar({ ahora: Date.parse(f) });
     assert.deepStrictEqual(lista(r), []);
-    assert.strictEqual(r.reglas.find(x => x.id === 'sorteo').verdad, mes + ': 1 DEUS Band, o 3 si el ganador es cliente');
+    assert.strictEqual(r.reglas.find(x => x.id === 'sorteo').verdad, mes + ': 3 ganadores, 1 DEUS Band para cada uno');
   }
 });
 
@@ -38,8 +38,9 @@ test('encuentra cada contradicción, dice dónde está y qué debería decir', (
     assert.match(p.dice, dice); assert.match(p.deberia, deberia);
     return p;
   };
-  caso('index.html', '<span>Gana hasta <b>3 DEUS Band</b> gratis</span>', '<span>Gana una <b>DEUS Band</b> gratis</span>', 'sorteo del mes', /Gana una DEUS Band gratis/, /hasta 3 DEUS Band \(1, o 3 si es cliente\)/);
-  caso('success.html', '<em>te llevas 3 DEUS Band</em>', '<em>te llevas 5 DEUS Band</em>', 'sorteo del mes', /te llevas 5/, /hasta 3/);
+  caso('index.html', '3 ganadores · tú eliges el color', '5 ganadores · tú eliges el color', 'sorteo del mes', /5 ganadores/, /^3 ganadores, una DEUS Band para cada uno$/);
+  caso('success.html', 'otra DEUS Band gratis</em></b>', 'otra DEUS Band gratis</em></b>Si ganas, te llevas 3. ', 'sorteo del mes', /te llevas 3/, /3 ganadores/); // lo que se prometía antes
+  caso('index.html', '3 ganadores al mes · ', 'Sin comprar también participas. ', 'sorteo del mes', /Sin comprar también/, /solo en las bases/); // pedido del dueño
   caso('index.html', "textContent = 'Participar';", "textContent = '1 giro gratis';", 'sorteo del mes', /giro gratis/, /un solo giro/);
   caso('services/email.js', '1 a 2 días hábiles', '1 a 3 días hábiles', 'plazo de envío', /1 a 3 días hábiles/, /^1 a 2 días$/);
   caso('index.html', 'gratis a todo Chile en 1-2 días', 'gratis a todo Chile en 1-3 días', 'plazo de envío', /1-3 días/, /^1 a 2 días$/); // la descripción para Google

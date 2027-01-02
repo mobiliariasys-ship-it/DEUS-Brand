@@ -90,11 +90,10 @@ test('una compra suma una vez a cada versión que vio la persona', async () => {
 });
 
 // ── La página ──
-// El reloj de la página simulada: por defecto el 31-dic-2026, antes de que partiera «triple» (1-ene-2027), que estas pruebas
-// no esperan (se prueba en sorteo-clientes.test.js). Sin esto fallaban solas desde ese día.
-const ANTES_DE_TRIPLE = Date.UTC(2026, 11, 31, 12);
+// El reloj de la página simulada va fijo: una prueba con fecha propia (`desde`) no las hace fallar solas ese día.
+const UN_DIA = Date.UTC(2026, 11, 31, 12);
 const relojEn = t => class extends Date { constructor(...a) { super(...(a.length ? a : [t])); } static now() { return t; } };
-function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '', referrer = '', ahora = ANTES_DE_TRIPLE } = {}) {
+function pagina({ conf = null, url = '', app = false, ls = {}, ss = {}, ua = '', referrer = '', ahora = UN_DIA } = {}) {
   const i = HTML.indexOf("(function () {\n  var CLAVE = 'deus-tienda-prueba';"), j = HTML.indexOf('\n})();\n', i);
   assert.ok(i > 0 && j > i, 'falta el bloque de las pruebas de la tienda');
   const enviados = [], relojes = [];

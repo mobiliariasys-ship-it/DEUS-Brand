@@ -866,9 +866,9 @@ app.get('/ruleta/sorteo', async (req, res) => {
   catch (e) { res.status(500).json({ error: 'No disponible' }); }
 });
 
-// Panel: sortea el ganador de un mes que ya terminó y le manda el correo.
-// { mes: 'AAAA-MM' } elige al ganador (si ya tenía, lo devuelve sin sortear
-// otra vez). Para volver a sortear: { mes, anular: <correo del ganador>,
+// Panel: sortea a los ganadores de un mes que ya terminó (3; 1 hasta diciembre de 2026) y le manda su correo a cada uno.
+// { mes: 'AAAA-MM' } los elige (si ya estaban, los devuelve sin sortear
+// otra vez). Para volver a sortear a uno: { mes, anular: <correo de ese ganador>,
 // motivo } (no respondió en 7 días, o hizo trampa). Misma clave que /pedidos.
 app.post('/admin/ruleta/sortear', async (req, res) => {
   const clave = (process.env.STOCK_KEY || '').trim();
@@ -879,8 +879,8 @@ app.post('/admin/ruleta/sortear', async (req, res) => {
   try {
     const s = ruleta_.servicio();
     const r = await s.sortearMes(mes, { anular, motivo });
-    if (r.nuevo) {
-      enviarGanadorSorteo({ email: r.ganador.email, mes: r.mes, plazo: r.ganador.plazo, bandas: r.ganador.bandas, orden: r.ganador.orden })
+    for (const g of r.nuevos) {
+      enviarGanadorSorteo({ email: g.email, mes: r.mes, plazo: g.plazo, bandas: g.bandas, orden: g.orden, ganadores: r.cupos })
         .catch(e => console.error('[sorteo] correo al ganador:', e.message));
     }
     res.json({ ...r, sorteo: await s.resumenSorteo() });
