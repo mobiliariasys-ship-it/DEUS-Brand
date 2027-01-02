@@ -2825,7 +2825,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       pintar('bot', '¡Hola! 👋 Soy el asistente de DEUS. Pregúntame lo que quieras de la banda: envíos, compatibilidad, batería, lo que sea.');
     }
     setTimeout(function(){ $('chat-input').focus(); }, 100);
-    try{ if(window.deusEv) window.deusEv('accion:chat'); }catch(e){}
+    // Hasta el 2-ene-2027 llamaba a window.deusEv, que no existe: el chat nunca se midió.
+    try{ if(window.deusEvento) window.deusEvento('accion:chat'); }catch(e){}
   };
   window.cerrarChat = function(){
     $('chat-panel').classList.remove('show');
@@ -2855,7 +2856,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         }).catch(function(){});
       }catch(e){}
     }
-    try{ if(window.deusEv) window.deusEv('accion:chat-persona'); }catch(e){}
+    try{ if(window.deusEvento) window.deusEvento('accion:chat-persona'); }catch(e){}
     window.open('https://wa.me/' + WA + '?text=' + encodeURIComponent(txt), '_blank', 'noopener');
   };
 
