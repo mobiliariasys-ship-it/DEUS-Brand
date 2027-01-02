@@ -33,6 +33,11 @@
 //  - usar (desde el 27-dic-2026): a quien ganó sin dejar su correo (c y d de la anterior), ¿se le ofrece «Usarlo
 //    ahora»? a = solo guardarlo con su correo, b = además, ir directo a comprar con el precio rebajado. Se mide en
 //    cuántos abren la compra con su premio; aparte se ve cuántos dejan su correo (en la ruleta o en el checkout).
+//  - afuera (desde el 2-ene-2027; el dueño: «hace la 1 y la 2», para que no cierren tanto la ruleta): a = tocar afuera
+//    de la tarjeta la cierra (como estaba), b = no la cierra: quedan la ✕ y «No, gracias», y la ✕ se marca. Correos por
+//    cada 100 que ven la ruleta.
+//  - dedo (el mismo día): cuando se abre sola al entrar, a = a los 3 s aunque esté deslizando la página (como estaba),
+//    b = si está deslizando, espera a que pare, hasta 3 s más. Correos por cada 100 visitantes nuevos, como el momento.
 //
 // Cada día reparte las visitas nuevas según la probabilidad de que cada versión sea la mejor
 // (muestreo de Thompson con lo juntado hasta ayer), sin bajar ninguna de 10%. Antes de tener 150
@@ -46,8 +51,8 @@
 // rpm-<v>-giro (dejó su correo); en cada visita de alguien de la prueba, rpm-<v>-cli, para que su
 // compra lo lleve entre sus acciones. Lo mismo con rpr- para la del contador y rpc- para la del correo; en la c, además,
 // rpc-c-tira (o -d-) cuando gira, antes de dejar su correo. En la de «Usarlo ahora» (rpu-), -giro es que abrió la
-// compra con su premio y -tira, que dejó su correo. rpa- es la del aviso de abajo y rpi-, la del minuto después del
-// precio. Solo cuentas: nada de clientes.
+// compra con su premio y -tira, que dejó su correo. rpa- es la del aviso de abajo, rpi-, la del minuto después del
+// precio, rpf-, la de tocar afuera, y rpg-, la del dedo. Solo cuentas: nada de clientes.
 //
 // El dueño puede elegir una sin esperar el 95% (`elegida` en la prueba): desde ese día la ven todos, como una ganadora,
 // y queda anotado que la eligió él. Una prueba decidida, por él o sola, sale del panel el mismo día (`corriendo`; el dueño,
@@ -191,6 +196,35 @@ const PRUEBAS = {
     // La eligió el dueño (30-dic-2026, «usarlo ahora, déjalo, es mejor»): de 55 que ganaron, 6 abrieron la compra con su
     // premio y 4 compraron; con la de antes, 3 de 67 y ninguna compra. Las dos juntaron 16 correos.
     elegida: { version: 'b', fecha: '2026-12-30' },
+  },
+  // Las dos que siguen las aprobó el dueño el 2-ene-2027 («hace la 1 y la 2»), para que no cierren tanto la ruleta que se
+  // abre sola: del 31-dic al 2-ene, de 738 personas de Instagram que la vieron abrirse sola, 108 dejaron su correo; de las
+  // 36 que la abrieron ellas, 21. La b de las dos la deja en pantalla un poco más, sin tapar más ni agregar nada.
+  afuera: {
+    nombre: 'Tocar afuera de la ruleta: ¿la cierra?',
+    prefijo: 'rpf',
+    mide: 'correos por cada 100 que ven la ruleta',
+    quienes: 'personas que vieron la ruleta',
+    arranque: 150,
+    decidir: 800,
+    versiones: {
+      a: 'Tocar afuera la cierra (como estaba)',
+      b: 'Tocar afuera no la cierra: quedan la ✕ y «No, gracias»',
+    },
+    cortos: { a: 'A (afuera la cierra)', b: 'B (solo la ✕)' },
+  },
+  dedo: {
+    nombre: 'Si está deslizando la página cuando toca abrirse sola',
+    prefijo: 'rpg',
+    mide: 'correos por cada 100 visitantes nuevos',
+    quienes: 'visitantes nuevos',
+    arranque: 150,
+    decidir: 800,
+    versiones: {
+      a: 'Se abre a los 3 s igual (como estaba)',
+      b: 'Espera a que deje de deslizar, hasta 3 s más',
+    },
+    cortos: { a: 'A (a los 3 s)', b: 'B (espera que pare)' },
   },
   // ── Los correos aprenden (pedido del dueño, 25-dic-2026: «un sistema de aprendizaje de correos
   // para que se autoalimenten de información y aprendan solos»). Cada correo de la ruleta prueba

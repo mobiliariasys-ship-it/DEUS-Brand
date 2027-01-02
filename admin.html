@@ -3538,7 +3538,9 @@
   var RU_NOVE = [
     ['sale', 'Se fue antes de los 3 s (llegaba sin conocerla)'],
     // Desde el 23-dic, la prueba del momento (🎯 La ruleta aprende): a algunos se les abre a los 10 s o al bajar a las reseñas.
-    ['espera', 'Se fue esperando que se abriera (prueba: 10 s o reseñas)'], ['ventana', 'Tenía abierto el checkout o el chat'],
+    ['espera', 'Se fue esperando que se abriera (prueba: 10 s o reseñas)'],
+    // Desde el 2-ene-2027, la prueba del dedo: en la b, si está deslizando la página, espera a que pare (hasta 3 s más).
+    ['dedo', 'Se fue mientras esperaba que dejara de deslizar (prueba del dedo)'], ['ventana', 'Tenía abierto el checkout o el chat'],
     ['giro', 'Volvió y ya había girado'], ['visto', 'Volvió y ya la había visto'], ['correo', 'Llegó del correo del premio']
   ];
   function visitasSinRuleta(vistasPorDia, conductaPorDia, dias, hoy){

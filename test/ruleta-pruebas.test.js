@@ -181,7 +181,7 @@ test('el resumen explica en palabras cómo va cada prueba', async () => {
   const h = nuevo();
   const r0 = await h.s.resumen();
   assert.strictEqual(r0.ok, true);
-  assert.deepStrictEqual(r0.pruebas.map(p => p.clave), ['momento', 'correo', 'aviso', 'diseno', 'interes', 'reloj', 'usar']);
+  assert.deepStrictEqual(r0.pruebas.map(p => p.clave), ['momento', 'correo', 'aviso', 'diseno', 'interes', 'reloj', 'usar', 'afuera', 'dedo']);
   assert.match(r0.pruebas[0].texto, /^Arrancó el 23-dic\. Reparte parejo hasta que cada versión tenga 150 visitantes nuevos \(la que menos lleva va en 0\)\.$/);
   assert.match(r0.pruebas[1].texto, /^Arrancó el 23-dic\. Reparte parejo hasta que cada versión tenga 150 personas que vieron la ruleta /);
   assert.match(r0.pruebas[1].mide, /correos por cada 100 que ven la ruleta/);
@@ -388,7 +388,7 @@ test('tienda: se abre sola a los 3 s (a) o al bajar a las reseñas o a los 20 s 
   assert.strictEqual(toca(3000, 'c'), true, 'llegó a las reseñas');
   assert.strictEqual(toca(2000, 'c'), false, 'pero nunca antes de los 3 s');
   // El temporizador entra a la prueba a los 3 s y espera lo de su versión.
-  assert.ok(HTML.includes("      if (!vMomento) vMomento = entrarPrueba('momento') || 'a';\n      if (!tocaAbrirSola(esperaVisible, vMomento)) return;"));
+  assert.ok(HTML.includes("      if (!vMomento) vMomento = entrarPrueba('momento') || 'a';\n      if (!vDedo) vDedo = entrarPrueba('dedo') || 'a';\n      if (!tocaAbrirSola(esperaVisible, vMomento)) return;"));
 });
 
 test('tienda: la c y la d ya no se reparten, y quien ya giró sin dejar su correo sigue con su premio por guardar', () => {
@@ -447,8 +447,8 @@ test('panel: «🎯 La ruleta aprende» muestra cada prueba con sus versiones', 
   ctx.r = await h.s.resumen();
   vm.runInContext('pintarRuletaAprende(r)', ctx);
   const html = els['ru-aprende-pruebas'].innerHTML;
-  assert.strictEqual((html.match(/class="ru-ap"/g) || []).length, 7);
-  assert.strictEqual((html.match(/class="ru-ap-v[ "]/g) || []).length, 17, 'una fila por versión: 2 + 2 + 2 + 4 + 2 + 3 + 2');
+  assert.strictEqual((html.match(/class="ru-ap"/g) || []).length, 9);
+  assert.strictEqual((html.match(/class="ru-ap-v[ "]/g) || []).length, 21, 'una fila por versión: 2 + 2 + 2 + 4 + 2 + 3 + 2 + 2 + 2');
   // La de «Usarlo ahora» se lee sola: cuántos abren la compra y cuántos dejan su correo.
   assert.ok(html.includes('20 entraron · 5 dejaron su correo · 8 abrieron la compra con su premio · 0 ventas') && html.includes('40 <small>de 100</small>'));
   assert.ok(!html.includes('giraron'), 'ya ninguna gira antes de dejar su correo');
@@ -460,7 +460,7 @@ test('panel: «🎯 La ruleta aprende» muestra cada prueba con sus versiones', 
   assert.match(html, /entraron · [\d.]+ correos · [\d.]+ ventas? · recibe hoy \d+% de las visitas · \d+% de ser la mejor/);
   assert.ok(html.includes('✓ va ganando'));
   assert.strictEqual(els['ru-aprende-empty'].style.display, 'none');
-  assert.strictEqual(els['ru-aprende-nota'].textContent, '7 pruebas corriendo');
+  assert.strictEqual(els['ru-aprende-nota'].textContent, '9 pruebas corriendo');
   assert.strictEqual(els['ru-aprende'].hidden, false);
   // El dueño, 1-ene-2027: «saca todas las decididas del dashboard». La que se decide sale sola, y sin ninguna corriendo se
   // va la tarjeta entera. Los resultados no se borran: siguen en el resumen de siempre.
@@ -470,7 +470,7 @@ test('panel: «🎯 La ruleta aprende» muestra cada prueba con sus versiones', 
   assert.strictEqual(els['ru-aprende-nota'].textContent, '2 pruebas corriendo');
   assert.ok(!/decidida|ganó</i.test(els['ru-aprende-pruebas'].innerHTML));
   const solo = RP.corriendo(ctx.r);
-  assert.deepStrictEqual([solo.pruebas.length, solo.decididas, ctx.r.pruebas.length], [2, 5, 7]);
+  assert.deepStrictEqual([solo.pruebas.length, solo.decididas, ctx.r.pruebas.length], [2, 7, 9]);
   ctx.r.pruebas.forEach(p => { p.estado = 'decidida'; });
   vm.runInContext('pintarRuletaAprende(r)', ctx);
   assert.strictEqual(els['ru-aprende'].hidden, true);
@@ -504,7 +504,7 @@ test('IA DEUS: lee las pruebas con ruleta_aprende', async () => {
   await asis.esperar();
   assert.ok(llamadas[0].tools.some(t => t.name === 'ruleta_aprende'));
   const res = JSON.parse(llamadas[1].messages.at(-1).content[0].content);
-  assert.deepStrictEqual(res.pruebas.map(p => p.clave), ['momento', 'correo', 'aviso', 'diseno', 'interes', 'reloj', 'usar']);
+  assert.deepStrictEqual(res.pruebas.map(p => p.clave), ['momento', 'correo', 'aviso', 'diseno', 'interes', 'reloj', 'usar', 'afuera', 'dedo']);
   assert.match(res.nota, /Con menos de 150 por versión todavía es suerte/);
 });
 

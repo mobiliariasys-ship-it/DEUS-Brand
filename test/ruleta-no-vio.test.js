@@ -44,6 +44,7 @@ function tienda({ estado = '', codigoUrl = null, sesion = {}, version = null, re
   return {
     enviados, ss,
     esperar: ms => vm.runInContext('esperaVisible = ' + ms, ctx),
+    dedo: si => vm.runInContext('esperaDedo = ' + !!si, ctx),
     ocultar: () => { ctx.document.visibilityState = 'hidden'; oyentes['doc:visibilitychange'](); },
     salir: () => oyentes['win:pagehide'](),
     volver: () => { ctx.document.visibilityState = 'visible'; },
@@ -116,17 +117,36 @@ test('prueba del momento: si se va esperando la apertura de su versión, no se c
   }
 });
 
+test('prueba del dedo (2-ene-2027): si se va mientras la ruleta espera que deje de deslizar, anota «dedo»', () => {
+  const t = tienda({ version: 'a' });
+  t.esperar(4000);
+  t.dedo(true);
+  t.ocultar();
+  assert.deepStrictEqual(t.enviados, ['accion:ruleta-no-dedo']);
+  // Si ya paró de deslizar y se abrió otra ventana, es la ventana.
+  const u = tienda({ version: 'a' });
+  u.esperar(4000);
+  u.dedo(false);
+  u.salir();
+  assert.deepStrictEqual(u.enviados, ['accion:ruleta-no-ventana']);
+  // Y ya conocía la ruleta: eso manda, aunque estuviera deslizando.
+  const w = tienda({ version: 'a', estado: 'visto' });
+  w.dedo(true);
+  w.salir();
+  assert.deepStrictEqual(w.enviados, ['accion:ruleta-no-visto']);
+});
+
 test('el servidor acepta todos los nombres (sin tocarlo) y sale el pop-up según la versión de la prueba', () => {
   const metrics = fs.readFileSync(path.join(__dirname, '..', 'services', 'metrics.js'), 'utf8');
   const ok = new RegExp(metrics.match(/const EVENTO_OK = \/(.+)\/;/)[1]);
-  for (const r of ['sale-0', 'sale-1', 'sale-2', 'ventana', 'giro', 'visto', 'correo', 'espera-b', 'espera-c']) {
+  for (const r of ['sale-0', 'sale-1', 'sale-2', 'ventana', 'giro', 'visto', 'correo', 'espera-b', 'espera-c', 'dedo']) {
     for (const k of ['accion:ruleta-no-' + r, 'accion:ruleta-no-' + r + '-luego']) assert.ok(ok.test(k), k + ' no pasa el filtro del servidor');
   }
   // Desde los 3 s de página visible entra a la prueba del momento y se abre cuando toca en su
   // versión (a: 3 s, la de antes; c: reseñas o 20 s; la b, 10 s, se sacó el 30-dic-2026), siempre con el momento «inicio».
   assert.ok(HTML.includes('  var ESPERA_MS = 3000;'));
   assert.ok(HTML.includes("  var ESPERA_PRUEBA = { a: 3000, c: 20000 };"));
-  assert.match(HTML, /esperaVisible \+= PASO_MS;\n\s+if \(esperaVisible < ESPERA_MS\) return;\n\s+if \(leer\(\)\.estado\) \{ clearInterval\(t\); return; \}\n[^\n]*\n\s+if \(!vMomento\) vMomento = entrarPrueba\('momento'\) \|\| 'a';\n\s+if \(!tocaAbrirSola\(esperaVisible, vMomento\)\) return;\n\s+if \(capa \|\| otraVentanaAbierta\(\)\) return;[^\n]*\n\s+clearInterval\(t\);\n\s+window\.abrirRuleta\('inicio'\);/);
+  assert.match(HTML, /esperaVisible \+= PASO_MS;\n\s+if \(esperaVisible < ESPERA_MS\) return;\n\s+if \(leer\(\)\.estado\) \{ clearInterval\(t\); return; \}\n[^\n]*\n\s+if \(!vMomento\) vMomento = entrarPrueba\('momento'\) \|\| 'a';\n\s+if \(!vDedo\) vDedo = entrarPrueba\('dedo'\) \|\| 'a';\n\s+if \(!tocaAbrirSola\(esperaVisible, vMomento\)\) return;\n\s+esperaDedo = vDedo === 'b' && moviendoDedo\(\) && esperaVisible < ESPERA_MS \+ DEDO_MAX_MS;\n\s+if \(esperaDedo\) return;\n\s+if \(capa \|\| otraVentanaAbierta\(\)\) return;[^\n]*\n\s+clearInterval\(t\);\n\s+window\.abrirRuleta\('inicio'\);/);
   // La IA DEUS sabe qué significa cada razón en el recorrido de las visitas.
   const { LEYENDA } = require('../services/actividad.js');
   assert.ok(LEYENDA.includes('ruleta-no-<razón>') && LEYENDA.includes('-luego'));
@@ -165,7 +185,9 @@ const conducta = {
   '2026-12-13': { 'accion:ruleta-vista': 660, 'accion:ruleta-no-sale-0': 70, 'accion:ruleta-no-sale-1': 40, 'accion:ruleta-no-sale-2': 20,
     'accion:ruleta-no-sale-1-luego': 5, 'accion:ruleta-no-ventana': 10, 'accion:ruleta-no-giro': 60, 'accion:ruleta-no-visto': 90, 'accion:ruleta-no-correo': 4,
     // La prueba del momento (desde el 23-dic): se fueron esperando la versión b o c.
-    'accion:ruleta-no-espera-b': 8, 'accion:ruleta-no-espera-c': 6, 'accion:ruleta-no-espera-c-luego': 2 },
+    'accion:ruleta-no-espera-b': 8, 'accion:ruleta-no-espera-c': 6, 'accion:ruleta-no-espera-c-luego': 2,
+    // La prueba del dedo (desde el 2-ene-2027): se fueron mientras esperaba que dejaran de deslizar.
+    'accion:ruleta-no-dedo': 3 },
   '2026-12-14': { 'accion:ruleta-vista': 700, 'accion:ruleta-no-sale-0': 60, 'accion:ruleta-no-visto': 100, 'accion:ruleta-no-visto-luego': 10 }
 };
 
@@ -177,7 +199,7 @@ test('panel: cuántas visitas no la vieron y por qué, descontando a las que vol
   assert.strictEqual(r.vieron, 1360);
   assert.strictEqual(r.no, 640);
   const n = Object.fromEntries(r.filas.map(f => [f.id, f.n]));
-  assert.deepStrictEqual(n, { sale: 70 + 60 + 35 + 20, espera: 8 + 4, ventana: 10, giro: 60, visto: 180, correo: 4, 'sin-dato': 640 - (185 + 12 + 10 + 60 + 180 + 4) });
+  assert.deepStrictEqual(n, { sale: 70 + 60 + 35 + 20, espera: 8 + 4, dedo: 3, ventana: 10, giro: 60, visto: 180, correo: 4, 'sin-dato': 640 - (185 + 12 + 3 + 10 + 60 + 180 + 4) });
   assert.deepStrictEqual(r.filas[0].seg, [130, 35, 20]);
   assert.strictEqual(r.filas[0].pct, 185 / 2000 * 100);
   assert.strictEqual(r.filas[r.filas.length - 1].nombre, 'Sin dato');
@@ -189,13 +211,14 @@ test('panel: la tabla se pinta con el detalle de los segundos, y antes del 13-di
   // pintarVisitasSinRuleta usa la fecha de hoy: se fija acá para que el test no dependa del día.
   p.run('var _vsr = visitasSinRuleta; visitasSinRuleta = function (a, b, d) { return _vsr(a, b, d, "2026-12-14"); };');
   p.run('pintarVisitasSinRuleta()');
-  assert.strictEqual(p.tbody.filas.length, 7);
+  assert.strictEqual(p.tbody.filas.length, 8);
   assert.ok(p.tbody.filas[1].includes('Se fue esperando que se abriera'));
+  assert.ok(p.tbody.filas[2].includes('prueba del dedo'));
   assert.ok(p.tbody.filas[0].includes('Se fue antes de los 3 s') && p.tbody.filas[0].replace(/<[^>]+>/g, '').includes('a los 0-1 s: 130 · 1-2 s: 35 · 2-3 s: 20'));
   assert.strictEqual(p.els['ru-nove-nota'].textContent, '640 de 2.000 visitas (32%)');
   assert.strictEqual(p.els['ru-nove-empty'].style.display, 'none');
   p.run('_vsr2 = _vsr; visitasSinRuleta = function (a, b, d) { return _vsr2(a, b, d, "2026-12-12"); }; pintarVisitasSinRuleta()');
-  assert.strictEqual(p.tbody.filas.length, 7, 'no agrega filas: la tabla se vació');
+  assert.strictEqual(p.tbody.filas.length, 8, 'no agrega filas: la tabla se vació');
   assert.strictEqual(p.els['ru-nove-empty'].style.display, 'block');
   assert.ok(PANEL.includes('Se empezó a medir el 12-dic en la tarde: la tabla parte el 13-dic, el primer día completo.'));
   // Se pinta con las métricas y junto a la tabla de momentos.

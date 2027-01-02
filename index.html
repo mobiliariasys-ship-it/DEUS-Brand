@@ -3203,7 +3203,11 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
 /* Cuando se abre sola se ve igual que cuando vuelve a salir, sin la luz de neón de la primera vez (el dueño, 2-ene-2027:
    «que cuando se abra sola sea como la segunda foto, ya que la primera es muy invasiva»). */
 .rl-marco{position:relative;display:flex;width:100%;max-width:370px;}
-@media (prefers-reduced-motion: reduce){.rl-capa,.rl-card{transition:none;}.rl-rueda.golpe .rl-giro,.rl-card.temblor,.rl-ganador{animation:none;}.rl-flash{display:none;}}
+/* Prueba «afuera» (2-ene-2027), la b: tocar afuera no la cierra; la tarjeta da un saltito y se marca la ✕. */
+.rl-card.toque{animation:rlToque .34s ease-out;}
+.rl-card.toque .rl-x{border-color:#e6e6ec;color:#fff;background:#2a2a31;}
+@keyframes rlToque{45%{transform:scale(1.018)}}
+@media (prefers-reduced-motion: reduce){.rl-capa,.rl-card{transition:none;}.rl-rueda.golpe .rl-giro,.rl-card.temblor,.rl-card.toque,.rl-ganador{animation:none;}.rl-flash{display:none;}}
 </style>
 
 <!-- Pestaña dorada del costado (12-dic-2026, la opción A de las maquetas
@@ -3330,6 +3334,11 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   //    (como estaba), b = se ilumina la pestaña dorada (momentoInteres). Entra cuando pasa una de las dos.
   //  - usar (rpu): a quien ganó sin dejar su correo, ¿se le ofrece «Usarlo ahora»? a = solo guardarlo con su
   //    correo, b = también ir directo a comprar. -giro = abrió la compra con su premio; -tira = dejó su correo.
+  //  - afuera (rpf, 2-ene-2027; el dueño: «hace la 1 y la 2», para que no cierren tanto la ruleta): tocar afuera de la
+  //    tarjeta, a = la cierra (como estaba), b = no la cierra: quedan la ✕ y «No, gracias», y la tarjeta le marca la ✕
+  //    (avisarCerrar). Entra quien ve la pantalla de girar, como la del correo.
+  //  - dedo (rpg, el mismo día): cuando se abre sola al entrar, a = a los 3 s aunque esté deslizando la página (como
+  //    estaba), b = si está deslizando, espera a que pare, hasta 3 s más (moviendoDedo). Entra a los 3 s, como la del momento.
   // La del mensaje (rpx, anunciar los «2 giros gratis») se retiró ese día junto con el giro de regalo.
   // Se cuenta una vez por persona: rp?-<v> al entrar y rp?-<v>-giro al dejar su correo. En cada
   // visita de alguien que está en una prueba queda rp?-<v>-cli entre las acciones de la sesión
@@ -3338,13 +3347,13 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   var CLAVE_PRUEBA = 'deus-ruleta-prueba';
   // g = la que ganó, en una prueba ya decidida: la ven todos también si el reparto no alcanza a llegar (con señal lenta se
   // sorteaba de nuevo una ya cerrada). Al decidirse una se pone acá: services/coherencia.js avisa si falta o no calza.
-  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'c'], g: 'a' }, correo: { p: 'rpc', v: ['a', 'b'], g: 'a' }, aviso: { p: 'rpa', v: ['a', 'b'], g: 'a' }, diseno: { p: 'rpd', v: ['a', 'b', 'c', 'd'] }, interes: { p: 'rpi', v: ['a', 'b'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'], g: 'b' }, usar: { p: 'rpu', v: ['a', 'b'], g: 'b' } };
+  var PRUEBAS_RL = { momento: { p: 'rpm', v: ['a', 'c'], g: 'a' }, correo: { p: 'rpc', v: ['a', 'b'], g: 'a' }, aviso: { p: 'rpa', v: ['a', 'b'], g: 'a' }, diseno: { p: 'rpd', v: ['a', 'b', 'c', 'd'] }, interes: { p: 'rpi', v: ['a', 'b'] }, reloj: { p: 'rpr', v: ['a', 'b', 'c'], g: 'b' }, usar: { p: 'rpu', v: ['a', 'b'], g: 'b' }, afuera: { p: 'rpf', v: ['a', 'b'] }, dedo: { p: 'rpg', v: ['a', 'b'] } };
   var ESPERA_PRUEBA = { a: 3000, c: 20000 };
   var confPrueba = null;
   function leerPrueba() { try { var x = JSON.parse(localStorage.getItem(CLAVE_PRUEBA) || 'null'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } }
   function guardarPrueba(x) { try { localStorage.setItem(CLAVE_PRUEBA, JSON.stringify(x)); } catch (e) {} }
   function marcaPrueba(t, v) { try { sessionStorage.setItem('deus-ev-accion:' + PRUEBAS_RL[t].p + '-' + v + '-cli', '1'); } catch (e) {} }
-  // Para mirar una versión sin que cuente: /?ruleta=correo:b (o diseno:c, interes:b). Se porta como la ganadora.
+  // Para mirar una versión sin que cuente: /?ruleta=correo:b (o diseno:c, interes:b, afuera:b, dedo:b). Se porta como la ganadora.
   var miraPrueba = {};
   try {
     String(new URLSearchParams(location.search).get('ruleta') || '').split(',').forEach(function (x) {
@@ -3933,8 +3942,28 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     var b = document.getElementById('ruleta-tab'); if (!b || b.hidden) return;
     b.classList.remove('gira'); void b.offsetWidth; b.classList.add('gira');
   }
-  function cerrarRuleta() {
+  // Cómo la cierra quien todavía no deja su correo (el dueño, 2-ene-2027: «que no la cierren tanto»): con la ✕ (o Esc),
+  // con «No, gracias» o tocando afuera, y si fue en los primeros 2 s, sin alcanzar a leerla (ruleta-cerro-ya). Si se va
+  // de la página o cambia de app con ella abierta, ruleta-abierta-se-fue. Una vez por visita cada uno (deusEvento), y la
+  // ficha lo junta por persona para el embudo de correos.
+  function pideCorreo() { return !!(capa && !girando && capa.querySelector('.rl-card.inicio')); }
+  function anotarCierre(como) {
+    if (typeof como !== 'string' || !pideCorreo()) return;
+    evento('ruleta-cerro-' + como);
+    if (Date.now() - Number(capa.querySelector('.rl-card.inicio').getAttribute('data-desde') || 0) < 2000) evento('ruleta-cerro-ya');
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && pideCorreo()) evento('ruleta-abierta-se-fue'); });
+  window.addEventListener('pagehide', function () { if (pideCorreo()) evento('ruleta-abierta-se-fue'); });
+  // En la b de «afuera», tocar afuera no la cierra: la tarjeta da un saltito y se marca la ✕, para que se vea cómo cerrarla.
+  function avisarCerrar() {
+    var c = document.getElementById('rl-card'); if (!c) return;
+    c.classList.remove('toque'); void c.offsetWidth; c.classList.add('toque');
+    clearTimeout(avisarCerrar.t); avisarCerrar.t = setTimeout(function () { c.classList.remove('toque'); }, 900);
+  }
+  // como: 'x', 'no' o 'afuera' cuando la cierra la persona; sin él, la cierra la página (al abrir la compra, por ejemplo).
+  function cerrarRuleta(como) {
     if (!capa || girando) return;
+    anotarCierre(como);
     var e = leer(); if (!e.estado || e.estado === 'gano') { e.estado = e.estado || 'visto'; e.cerro = Date.now(); guardar(e); }
     clearInterval(relojTimer);
     if (sinCorreoAun(e)) vigilarInteres();
@@ -3946,7 +3975,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     document.removeEventListener('keydown', teclaEsc);
     pintarFlota(); girarFlota();
   }
-  function teclaEsc(e) { if (e.key === 'Escape') cerrarRuleta(); }
+  function teclaEsc(e) { if (e.key === 'Escape') cerrarRuleta('x'); }
   function montar(html) {
     if (!capa) {
       capa = document.createElement('div');
@@ -3954,7 +3983,8 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       capa.setAttribute('role', 'dialog');
       capa.setAttribute('aria-modal', 'true');
       capa.setAttribute('aria-label', 'Ruleta Gira y gana');
-      capa.addEventListener('click', function (e) { if (e.target === capa) cerrarRuleta(); });
+      // Tocar afuera de la tarjeta la cierra; en la b de la prueba «afuera», no: se le marca la ✕ (avisarCerrar).
+      capa.addEventListener('click', function (e) { if (e.target !== capa) return; if (versionPrueba('afuera') === 'b') avisarCerrar(); else cerrarRuleta('afuera'); });
       document.body.appendChild(capa);
       document.body.style.overflow = 'hidden';
       document.addEventListener('keydown', teclaEsc);
@@ -3962,7 +3992,7 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     }
     capa.innerHTML = '<div class="rl-marco"><div class="rl-card" id="rl-card">' + html + '</div></div>';
     var card = document.getElementById('rl-card');
-    card.querySelector('.rl-x').addEventListener('click', cerrarRuleta);
+    card.querySelector('.rl-x').addEventListener('click', function () { cerrarRuleta('x'); });
     prepararLienzo(card);
     card.addEventListener('pointermove', rayoAlPuntero);
     card.addEventListener('pointerdown', rayoAlPuntero);
@@ -4019,8 +4049,11 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
     card.classList.toggle('cd-abajo', abajoCd);
     card.classList.toggle('cd-chapa', chapa);
     card.classList.add('inicio');
+    card.setAttribute('data-desde', Date.now());
+    // Prueba «afuera»: qué pasa al tocar afuera de la tarjeta (ver montar). Entra quien la ve, como en la del correo.
+    if (!sinPrueba) entrarPrueba('afuera');
     if (!relojSorteo) relojSorteo = setInterval(moverCuentaSorteo, 1000);
-    card.querySelector('#rl-no').addEventListener('click', cerrarRuleta);
+    card.querySelector('#rl-no').addEventListener('click', function () { cerrarRuleta('no'); });
     // Despierta el servidor mientras la persona escribe su correo (si estaba
     // dormido, el giro igual termina en 3 segundos) y de paso trae el último
     // ganador del sorteo. Antes despertaba validando un código inventado, que
@@ -4930,11 +4963,28 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
   // evento()) para descontarla. No cambia nada de lo que ve el visitante.
   // El panel lo muestra en «Visitas que no vieron la ruleta».
   var esperaVisible = 0; // ms de página visible esperando los 3 s (solo quien no la conoce)
+  // Prueba «dedo» (el dueño, 2-ene-2027, para que no cierren tanto la ruleta): en la b no se abre sola mientras la persona
+  // desliza la página; espera a que pare, hasta 3 s más. Desliza = tiene el dedo en la pantalla, o la página se movió
+  // (también por la inercia) hace menos de 0,6 s.
+  var dedoAbajo = false, ultimoMovimiento = 0, esperaDedo = false, DEDO_QUIETO_MS = 600, DEDO_MAX_MS = 3000;
+  function moviendoDedo() { return dedoAbajo || Date.now() - ultimoMovimiento < DEDO_QUIETO_MS; }
+  (function () {
+    var mueve = function () { ultimoMovimiento = Date.now(); }, op = { passive: true };
+    try {
+      window.addEventListener('touchstart', function () { dedoAbajo = true; mueve(); }, op);
+      window.addEventListener('touchend', function () { dedoAbajo = false; mueve(); }, op);
+      window.addEventListener('touchcancel', function () { dedoAbajo = false; }, op);
+      window.addEventListener('scroll', mueve, op);
+      window.addEventListener('wheel', mueve, op);
+    } catch (e) {}
+  })();
   function razonNoVio() {
     if (codigoUrl) return 'correo';
     var e = leer();
     if (e.estado === 'giro') return 'giro';
     if (e.estado) return 'visto';
+    // Se fue mientras la ruleta esperaba que dejara de deslizar (la b de la prueba del dedo).
+    if (esperaDedo) return 'dedo';
     // Se fue esperando que se abriera en su versión de la prueba (c: reseñas o 20 s; la b, de 10 s, se sacó el 30-dic-2026).
     var vm = versionPrueba('momento');
     if (esperaVisible >= ESPERA_MS && !tocaAbrirSola(esperaVisible, vm)) return 'espera-' + vm;
@@ -4989,15 +5039,18 @@ html.nvr-oro .rl-regalo .t b{color:#f6e2a8;}
       return;
     }
     if (leer().estado) return;
-    var PASO_MS = 200, vMomento = null;
+    var PASO_MS = 200, vMomento = null, vDedo = null;
     var t = setInterval(function () {
       if (document.visibilityState !== 'visible') return;
       esperaVisible += PASO_MS;
       if (esperaVisible < ESPERA_MS) return;
       if (leer().estado) { clearInterval(t); return; }
-      // A los 3 s entra a la prueba del momento: desde ahí cada versión espera lo suyo.
+      // A los 3 s entra a la prueba del momento (decidida: la a) y a la del dedo: desde ahí cada versión espera lo suyo.
       if (!vMomento) vMomento = entrarPrueba('momento') || 'a';
+      if (!vDedo) vDedo = entrarPrueba('dedo') || 'a';
       if (!tocaAbrirSola(esperaVisible, vMomento)) return;
+      esperaDedo = vDedo === 'b' && moviendoDedo() && esperaVisible < ESPERA_MS + DEDO_MAX_MS;
+      if (esperaDedo) return;
       if (capa || otraVentanaAbierta()) return; // espera a que cierre la otra ventana
       clearInterval(t);
       window.abrirRuleta('inicio');

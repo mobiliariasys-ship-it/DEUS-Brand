@@ -147,8 +147,8 @@ respuesta, factor «🔁 Aprende de sus errores»).
 La ruleta también aprende sola (pedido del dueño del 23-dic-2026: «que se
 retroalimente para darme mejores resultados en absorción de datos»; tarjeta
 «🎯 La ruleta aprende» en la sección Ruleta del panel, herramienta
-`ruleta_aprende` de la IA DEUS, modelo en `services/ruleta-pruebas.js`). Corren
-seis pruebas (dos ya las eligió el dueño): **momento** (cuándo se abre sola al entrar: a = 3 s, la de antes;
+`ruleta_aprende` de la IA DEUS, modelo en `services/ruleta-pruebas.js`). Hay
+nueve pruebas (las ya decididas lo dicen en su parte): **momento** (cuándo se abre sola al entrar: a = 3 s, la de antes;
 b = 10 s; c = al bajar a las reseñas o a los 20 s; se mide en correos por cada
 100 visitantes nuevos que se quedan 3 s; **se decidió sola el 2-ene-2027 con la a**, 14 correos por cada 100 contra 12
 con la c, y va con `g` en la página y `decidida` en el servicio) y **correo** (cómo pide el correo; el
@@ -186,7 +186,14 @@ gratis en las dos situaciones». No vuelvas a poner «giro gratis» en el aviso 
 30-dic-2026: a = la ruleta asomada en celeste, b = la banda asomada en celeste, c y d = las mismas en rosado; `DISENOS` y
 `.rl-abajo.asoma` en `index.html`. Decide cuántos lo tocan de cada 100 que lo ven, y aparte se ve cuántos dejan su correo) e **interes** (al minuto de ver el precio sin dejar su correo: a = se abre la ruleta encima, como
 estaba; b = se ilumina la pestaña dorada con «🎁 Gana una de las 3 DEUS Band gratis», sin tapar nada, `iluminarPestana`; las dos gastan la
-misma única reaparición). **Cuando se abre sola va siempre en grande**: una más chica, abajo, sin tapar la página (`tamano`), estuvo
+misma única reaparición). El 2-ene-2027 se sumaron dos para que no cierren tanto la ruleta que se abre sola (el dueño: «hace la 1
+y la 2»): **afuera** (tocar afuera de la tarjeta: a = la cierra, como estaba; b = no la cierra, quedan la ✕ y «No, gracias», y la
+tarjeta da un saltito y marca la ✕, `avisarCerrar`; correos por cada 100 que ven la ruleta) y **dedo** (cuando toca abrirse sola: a =
+a los 3 s aunque esté deslizando la página; b = si está deslizando, espera a que pare, hasta 3 s más, `moviendoDedo`; correos por cada
+100 visitantes nuevos que se quedan 3 s). Cómo la cierra quien no dejó su correo queda anotado (`ruleta-cerro-x`, `-no`, `-afuera`, y
+`ruleta-cerro-ya` si fue en sus primeros 2 s; `ruleta-abierta-se-fue` si se fue de la página con ella abierta). La tercera idea, que al
+cerrarla «vuele» a la pestaña dorada, no se hizo: el dueño recordó que el aviso de abajo y la pestaña ya se la recuerdan.
+**Cuando se abre sola va siempre en grande**: una más chica, abajo, sin tapar la página (`tamano`), estuvo
 una hora el 1-ene-2027; la pidió el dueño y la sacó él mismo al verla («vuelve a como antes lo de la ruleta»): no la propongas de
 nuevo. En interes el freno va en las dos direcciones (`frenoParejo`): la que vende claramente menos no gana,
 sea cual sea (el dueño aprobó «esta no puede bajar las ventas»). Para que el dueño elija una versión sin esperar
@@ -195,7 +202,7 @@ el 95%, se pone `elegida: { version, fecha }` en su prueba: desde ese día la ve
 ese día es **un solo giro por persona** («deja solo un giro, no dos»): no hay giro
 de regalo ni se anuncia (`OTRO_LANZAMIENTO` en `index.html` y `RULETA_OTRO` en el
 servidor); los pares que ya existían siguen sirviendo. Para mirar una versión sin
-que cuente: `/?ruleta=correo:b` (o `diseno:c`, `interes:b`). A cada visitante le toca una versión de cada una y siempre
+que cuente: `/?ruleta=correo:b` (o `diseno:c`, `interes:b`, `afuera:b`, `dedo:b`). A cada visitante le toca una versión de cada una y siempre
 ve esa (`deus-ruleta-prueba` en su navegador); cada día la que va ganando recibe
 más visitas, ninguna baja de 10%, y con 95% de seguridad tres días seguidos (y
 800 por versión) queda para todos. Si una junta más correos pero vende
